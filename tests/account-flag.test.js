@@ -238,3 +238,23 @@ test("event piece ids stay inside the server charset", async () => {
     assert.equal(odd.filter(function (event) { return event.pieceId === id; }).length, 2);
   });
 });
+
+test("failed account script is removed and retry runs only the new callback", async () => {
+  const booted = runBoot({ apiBase: "https://api.example", healthOk: true, hash: "#/login" });
+  await new Promise(resolve => setImmediate(resolve));
+  const first = booted.created.find(node => node.src);
+  let removed = false, calls = 0;
+  first.remove = () => { removed = true; };
+  first.onerror();
+  assert.ok(removed);
+  const click = () => booted.header.children[0].listeners.click({ preventDefault() {} });
+  click();
+  const second = booted.created.at(-1);
+  click();
+  second.remove = () => {};
+  second.onerror();
+  click();
+  booted.window.gwgzAccount = { ready: true, route() { calls++; } };
+  booted.created.at(-1).onload();
+  assert.equal(calls, 1);
+});

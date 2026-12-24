@@ -16,6 +16,7 @@
     ready: false,
   };
   if (!API) return;
+  var session = { token: token(), userId: "" };
 
   function bridge() { return window.gwgzAccountBridge || null; }
 
@@ -23,8 +24,24 @@
     try { return localStorage.getItem(TOKEN_KEY) || ""; } catch (_) { return ""; }
   }
 
+  function switchSession(value) {
+    clearTimeout(flushTimer);
+    clearTimeout(pushTimer);
+    flushTimer = pushTimer = 0;
+    flushing = pushing = pushAgain = false;
+    queue = [];
+    session = { token: value, userId: "" };
+    var api = bridge();
+    if (api && api.setHistoryUser) api.setHistoryUser("");
+  }
+
+  function current(owner) {
+    return owner === session && owner.token === token();
+  }
+
   function clearToken() {
     try { localStorage.removeItem(TOKEN_KEY); } catch (_) {}
+    switchSession("");
     clearTongjiUser();
   }
 
@@ -59,8 +76,10 @@
   }
 
   function request(method, path, body) {
+    var owner = session;
+    if (!current(owner)) return Promise.reject(new Error("登录状态已改变"));
     var headers = { "Content-Type": "application/json" };
-    if (token()) headers.Authorization = "Bearer " + token();
+    if (owner.token) headers.Authorization = "Bearer " + owner.token;
     return fetch(API + path, {
       method: method,
       headers: headers,
@@ -68,6 +87,7 @@
       keepalive: (method === "POST" && path === "/events") || (method === "PUT" && path === "/state"),
     }).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (data) {
+        if (!current(owner)) throw new Error("登录状态已改变");
         if (res.status === 401) {
           clearToken();
           refreshEntry();
@@ -84,11 +104,13 @@
 
   function flush() {
     if (!enabled || !token() || flushing || !queue.length) return;
+    var owner = session;
     var batch = queue.splice(0, 20);
     flushing = true;
     request("POST", "/events", { events: batch }).catch(function () {
       return null;
     }).then(function () {
+      if (!current(owner)) return;
       flushing = false;
       if (queue.length) flush();
     });
@@ -119,6 +141,7 @@
 
   function track(event) {
     if (!enabled || !token() || !event || !event.type) return;
+    if (!current(session)) restoreSession();
     var item = { type: event.type, ts: Date.now() };
     if (event.pieceId) {
       var pieceId = pieceKey(event.pieceId);
@@ -249,7 +272,9 @@
         go.disabled = true;
         request("POST", "/auth/verify", { email: email.value, code: code.value }).then(function (data) {
           try { localStorage.setItem(TOKEN_KEY, data.token); } catch (_) {}
-          rememberUser(data && data.userId);
+          if (token() !== data.token) throw new Error("浏览器未能保存登录状态");
+          switchSession(data.token);
+          confirmUser(data.userId);
           refreshEntry();
           pullHistory();
           location.hash = "#/me";
@@ -279,16 +304,19 @@
       var err = el("p", "account-error", "");
       wrap.appendChild(err);
       legalLinks(wrap);
+      var owner = session;
       out.addEventListener("click", function () {
-        request("POST", "/auth/logout").catch(function () {}).then(function () {
-          clearToken();
-          refreshEntry();
-          location.hash = "#/login";
-        });
+        if (!current(owner)) return;
+        request("POST", "/auth/logout").catch(function () {});
+        clearToken();
+        refreshEntry();
+        location.hash = "#/login";
       });
       del.addEventListener("click", function () {
+        if (!current(owner)) return;
         if (!window.confirm("删除账号后，云端的邮箱、会话、行为记录和阅读记录会清除，不能恢复。")) return;
         request("DELETE", "/account").then(function () {
+          if (!current(owner)) return;
           clearToken();
           refreshEntry();
           location.hash = "#/";
@@ -359,14 +387,16 @@
   }
 
   function schedulePush() {
-    if (!token()) return;
+    var owner = session;
+    if (!owner.userId || !current(owner)) return;
     clearTimeout(pushTimer);
-    pushTimer = setTimeout(pushHistory, 12000);
+    pushTimer = setTimeout(function () { if (current(owner)) pushHistory(); }, 12000);
   }
 
   function pushHistory() {
     pushTimer = 0;
-    if (!token()) return;
+    var owner = session;
+    if (!owner.userId || !current(owner)) return;
     if (pushing) {
       pushAgain = true;
       return;
@@ -377,9 +407,11 @@
     var sentRev = snapshotRev();
     pushing = true;
     request("PUT", "/state", snapshot).then(function (remote) {
+      if (!current(owner)) return;
       if (api.applyHistory) api.applyHistory(remote);
       if (snapshotRev() !== sentRev) schedulePush();
     }).catch(function () {}).then(function () {
+      if (!current(owner)) return;
       pushing = false;
       if (!pushAgain) return;
       pushAgain = false;
@@ -387,13 +419,42 @@
     });
   }
 
-  function pullHistory() {
-    if (!token()) return;
+  function confirmUser(value) {
+    var id = validUserId(value);
+    if (!id) return;
+    rememberUser(id);
     var api = bridge();
-    request("GET", "/state").then(function (remote) {
-      if (api && api.applyHistory) api.applyHistory(remote);
+    // Older cached readers only have a shared snapshot. Never upload it.
+    if (!api || !api.setHistoryUser) return;
+    api.setHistoryUser(id);
+    session.userId = id;
+  }
+
+  function pullHistory() {
+    var owner = session;
+    if (!owner.token || !current(owner)) return;
+    var state = request("GET", "/state");
+    var identity = owner.userId ? null : request("GET", "/me").then(function (data) {
+      if (current(owner)) confirmUser(data.userId);
+    });
+    Promise.all([state, identity]).then(function (results) {
+      if (!current(owner) || !owner.userId) return;
+      var api = bridge();
+      if (api && api.applyHistory) api.applyHistory(results[0]);
       schedulePush();
     }).catch(function () {});
+  }
+
+  function restoreSession() {
+    if (current(session)) return;
+    switchSession(token());
+    refreshEntry();
+    if (session.token && bridge()) pullHistory();
+    if (!session.token && tongjiUserId) {
+      tongjiUserId = "";
+      hmtPush("_setUserId", "");
+    }
+    if (location.hash === "#/me" || location.hash === "#/login") route(location.hash);
   }
 
   function pieceFromHash() {
@@ -425,9 +486,6 @@
     if (token()) {
       rememberUser(readUser());
       pullHistory();
-      request("GET", "/me").then(function (data) {
-        if (token()) rememberUser(data && data.userId);
-      }).catch(function () {});
     }
   }
 
@@ -440,6 +498,9 @@
       clearTimeout(pushTimer);
       pushHistory();
     }
+  });
+  window.addEventListener("storage", function (event) {
+    if (event.key === TOKEN_KEY || event.key === null) restoreSession();
   });
   window.addEventListener("hashchange", refreshEntry);
   enable();

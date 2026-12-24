@@ -1,5 +1,6 @@
 "use strict";
 
+const { randomUUID } = require("node:crypto");
 const { TABLES } = require("./tables");
 
 function fromInt(value) {
@@ -48,21 +49,33 @@ function createTableStore(client, codec) {
     return attributesOf(data.row);
   }
 
-  async function put(tableName, pkName, pkValue, columns) {
+  // undefined is an unconditional write, null means a new row.
+  function writeCondition(previous) {
+    if (previous === undefined) return condition();
+    const T = require("tablestore");
+    if (!previous) return new T.Condition(T.RowExistenceExpectation.EXPECT_NOT_EXIST, null);
+    // The sentinel never occurs in generated UUIDs. Only legacy rows may lack a revision.
+    const check = new T.SingleColumnCondition("revision", previous.revision || "legacy",
+      T.ComparatorType.EQUAL, !previous.revision, true);
+    return new T.Condition(T.RowExistenceExpectation.EXPECT_EXIST, check);
+  }
+
+  async function put(tableName, pkName, pkValue, columns, previous) {
+    if (previous !== undefined) columns.push({ revision: randomUUID() });
     const params = {
       tableName: tableName,
       primaryKey: [{ [pkName]: pkValue }],
       attributeColumns: columns,
-      condition: condition(),
+      condition: writeCondition(previous),
     };
     await call(client, "putRow", params);
   }
 
-  async function remove(tableName, pkName, pkValue) {
+  async function remove(tableName, pkName, pkValue, previous) {
     await call(client, "deleteRow", {
       tableName: tableName,
       primaryKey: [{ [pkName]: pkValue }],
-      condition: condition(),
+      condition: writeCondition(previous),
     });
   }
 
@@ -75,6 +88,7 @@ function createTableStore(client, codec) {
       userId: String(cols.userId || ""),
       createdAt: readInt(cols.createdAt),
       sessionHashes: sessionHashes,
+      revision: cols.revision,
     };
   }
 
@@ -83,48 +97,52 @@ function createTableStore(client, codec) {
       const cols = await get("users", "email", email);
       return cols ? userFrom(email, cols) : null;
     },
-    async putUser(user) {
+    async putUser(user, previous) {
       await put("users", "email", user.email, [
         { userId: user.userId },
         { createdAt: toInt(user.createdAt || 0) },
         { sessionHashes: JSON.stringify(user.sessionHashes || []) },
-      ]);
+      ], previous);
     },
-    async deleteUser(email) { await remove("users", "email", email); },
+    async deleteUser(email, previous) { await remove("users", "email", email, previous); },
     async getCode(email) {
       const cols = await get("codes", "email", email);
       if (!cols) return null;
       return {
+        revision: cols.revision,
+        codeId: cols.codeId,
         hash: String(cols.codeHash || ""),
         expiresAt: readInt(cols.expiresAt),
         attempts: readInt(cols.attempts),
         sentAt: readInt(cols.sentAt),
       };
     },
-    async putCode(email, row) {
+    async putCode(email, row, previous) {
       await put("codes", "email", email, [
         { codeHash: row.hash },
+        { codeId: row.codeId || "legacy" },
         { expiresAt: toInt(row.expiresAt || 0) },
         { attempts: toInt(row.attempts || 0) },
         { sentAt: toInt(row.sentAt || 0) },
-      ]);
+      ], previous);
     },
-    async deleteCode(email) { await remove("codes", "email", email); },
+    async deleteCode(email, previous) { await remove("codes", "email", email, previous); },
     async getLimit(id) {
       const cols = await get("limits", "id", id);
       if (!cols) return null;
       return {
+        revision: cols.revision,
         hourStart: readInt(cols.hourStart),
         hourCount: readInt(cols.hourCount),
         lastSent: readInt(cols.lastSent),
       };
     },
-    async putLimit(id, row) {
+    async putLimit(id, row, previous) {
       await put("limits", "id", id, [
         { hourStart: toInt(row.hourStart || 0) },
         { hourCount: toInt(row.hourCount || 0) },
         { lastSent: toInt(row.lastSent || 0) },
-      ]);
+      ], previous);
     },
     async deleteLimit(id) { await remove("limits", "id", id); },
     async getSession(tokenHash) {
@@ -162,29 +180,43 @@ function createTableStore(client, codec) {
       }
     },
     async deleteEventsForUser(userId) {
-      if (typeof client.getRange !== "function") return;
       const bounds = codec && codec.range || {};
-      let start = [{ userId: userId }, { ts: bounds.min }];
       const end = [{ userId: userId }, { ts: bounds.max }];
-      for (let round = 0; round < 20; round += 1) {
+      function eventKey(columns) {
+        // getRange returns {name, value} pairs, but requests require {name: value}.
+        const key = {};
+        for (const col of columns) {
+          if (col.name || col.columnName) key[col.name || col.columnName] = col.value;
+          else Object.assign(key, col);
+        }
+        if (key.userId !== userId || typeof key.ts !== "string") throw new Error("Invalid event key");
+        return [{ userId: userId }, { ts: key.ts }];
+      }
+      let start = [{ userId: userId }, { ts: bounds.min }];
+      let cursor = null;
+      let emptyPages = 0;
+      for (;;) {
         const data = await call(client, "getRange", {
           tableName: "events",
           direction: bounds.forward,
           inclusiveStartPrimaryKey: start,
           exclusiveEndPrimaryKey: end,
+          maxVersions: 1,
           limit: 50,
         });
-        const found = data.rows || [];
-        if (!found.length) return;
-        for (let i = 0; i < found.length; i += 1) {
-          const pk = (found[i].primaryKey || []).map(function (col) {
-            const name = col.name || col.columnName;
-            return { [name]: col.value };
-          });
-          await call(client, "deleteRow", { tableName: "events", primaryKey: pk, condition: condition() });
+        for (let i = 0; i < data.rows.length; i += 10) {
+          await Promise.all(data.rows.slice(i, i + 10).map(async function (row) {
+            const pk = eventKey(row.primaryKey);
+            if (cursor !== null && pk[1].ts < cursor) throw new Error("Event page moved backwards");
+            await call(client, "deleteRow", { tableName: "events", primaryKey: pk, condition: condition() });
+          }));
         }
         if (!data.nextStartPrimaryKey || !data.nextStartPrimaryKey.length) return;
-        start = data.nextStartPrimaryKey;
+        emptyPages = data.rows.length ? 0 : emptyPages + 1;
+        if (emptyPages > 32) throw new Error("Event scan made no progress");
+        start = eventKey(data.nextStartPrimaryKey);
+        if (cursor !== null && start[1].ts <= cursor) throw new Error("Event cursor stalled");
+        cursor = start[1].ts;
       }
     },
     async getState(userId) {

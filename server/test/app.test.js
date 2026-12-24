@@ -489,3 +489,101 @@ test("custom domain api.lucca.top leaves CORS to the FC gateway", async function
   assert.equal(res.status, 204);
   assert.equal(res.headers["Access-Control-Allow-Origin"], undefined);
 });
+
+test("concurrent sends, wrong guesses and consumption respect their limits", async () => {
+  const w = world(), email = "race@example.com";
+  const send = email => call(w.app, { method: "POST", path: "/auth/request-code", body: { email } });
+  const verify = code => call(w.app, { method: "POST", path: "/auth/verify", body: { email, code } });
+  const batch = fn => Promise.all(Array.from({ length: 25 }, (_, i) => fn(i)));
+  const sent = await batch(() => send(email));
+  assert.equal(sent.filter(r => r.status === 200).length, 1);
+  assert.equal(sent.filter(r => r.status === 429).length, 24);
+  assert.equal(w.sent.length, 1);
+  assert.equal((await w.store.getLimit("ip:203.0.113.8")).hourCount, 20);
+  const code = w.sent[0].code;
+  const wrong = await batch(() => verify(code === "000000" ? "123456" : "000000"));
+  assert.equal(wrong.filter(r => r.status === 400).length, 4);
+  assert.equal((await w.store.getCode(email)).attempts, 5);
+  assert.equal((await verify(code)).status, 429);
+  w.advance(3600000);
+  await send(email);
+  const verified = await batch(() => verify(w.sent[1].code));
+  assert.equal(verified.filter(r => r.status === 200).length, 1);
+  assert.equal(w.store.dump().sessions.size, 1);
+});
+
+test("a late mail failure cannot delete a newer code, even with identical digits", async () => {
+  const store = createMemoryStore(), email = "mail@example.com";
+  let clock = 1000, fail, started;
+  const pending = new Promise(resolve => { started = resolve; });
+  const app = createApp({ store, authSecret: SECRET, now: () => clock, randomCode: () => "123456",
+    mailer: () => fail ? Promise.resolve() : new Promise((_, reject) => { fail = reject; started(); }) });
+  const send = () => call(app, { method: "POST", path: "/auth/request-code", body: { email } });
+  const first = send();
+  await pending;
+  clock += 60000;
+  assert.equal((await send()).status, 200);
+  fail(new Error("delayed mail error"));
+  assert.equal((await first).status, 502);
+  assert.equal((await store.getCode(email)).sentAt, clock);
+});
+
+test("concurrent logouts keep a new session and an old session row cannot bypass revocation", async () => {
+  const w = world(), email = "sessions@example.com";
+  const tokens = [];
+  for (let i = 0; i < 3; i++) {
+    tokens.push(await login(w, email));
+    w.advance(60000);
+  }
+  const [oldHash, oldRow] = [...w.store.dump().sessions][0];
+  const logout = token => call(w.app, { method: "POST", path: "/auth/logout", headers: { authorization: "Bearer " + token } });
+  const me = token => call(w.app, { path: "/me", headers: { authorization: "Bearer " + token } });
+  const [next, ...outs] = await Promise.all([login(w, email), ...tokens.map(logout)]);
+  assert.ok(outs.every(r => r.status === 200));
+  assert.equal((await w.store.getUser(email)).sessionHashes.length, 1);
+  assert.equal((await me(next)).status, 200);
+  await w.store.putSession(oldHash, oldRow);
+  assert.equal((await me(tokens[0])).status, 401);
+  await logout(next);
+  assert.equal((await me(tokens[0])).status, 401);
+  const user = w.store.dump().users.get(email);
+  delete user.revision;
+  assert.equal((await me(tokens[0])).status, 200);
+  assert.deepEqual((await w.store.getUser(email)).sessionHashes, [oldHash]);
+});
+
+test("event deletion follows SDK cursors beyond 1000 rows and rejects a stalled cursor", async () => {
+  const key = i => [{ name: "userId", value: "u1" }, { name: "ts", value: String(i).padStart(6, "0") }];
+  let removed = 0;
+  const client = {
+    getRange(params, cb) {
+      const offset = Number(params.inclusiveStartPrimaryKey[1].ts || 0);
+      const rows = Array.from({ length: Math.min(params.limit, 1053 - offset) }, (_, i) => ({ primaryKey: key(offset + i) }));
+      cb(null, { rows, nextStartPrimaryKey: rows.length ? key(offset + rows.length) : null });
+    },
+    deleteRow(params, cb) {
+      assert.equal(params.primaryKey[1].ts, key(removed++)[1].value);
+      cb(null, {});
+    },
+  };
+  const store = createTableStore(client);
+  await store.deleteEventsForUser("u1");
+  assert.equal(removed, 1053);
+  client.getRange = (_, cb) => cb(null, { rows: [], nextStartPrimaryKey: key(1) });
+  await assert.rejects(store.deleteEventsForUser("u1"), /stalled/);
+});
+
+test("an evicted token stays invalid even if session cleanup leaves a row behind", async () => {
+  const w = world(), email = "devices@example.com";
+  const first = await login(w, email);
+  const [hash, row] = [...w.store.dump().sessions][0];
+  for (let i = 0; i < 8; i++) {
+    w.advance(3600000);
+    await login(w, email);
+  }
+  assert.equal((await w.store.getUser(email)).sessionHashes.length, 8);
+  assert.equal(await w.store.getSession(hash), null);
+  await w.store.putSession(hash, row);
+  const res = await call(w.app, { path: "/me", headers: { authorization: "Bearer " + first } });
+  assert.equal(res.status, 401);
+});

@@ -9,6 +9,7 @@ function storage(initial = {}) {
   return { data, get length() { return data.size; },
     key(i) { return [...data.keys()][i] ?? null; },
     getItem(key) { return data.get(key) ?? null; },
+    removeItem(key) { data.delete(key); },
     setItem(key, value) { data.set(key, String(value)); },
   };
 }
@@ -34,7 +35,7 @@ function reader(localStorage = storage()) {
   };
   const window = { listeners: {}, addEventListener(key, callback) { this.listeners[key] = callback; },
     matchMedia() { return { matches: false }; }, scrollTo() {}, scrollY: 0 };
-  const context = vm.createContext({ document, window, localStorage, URL,
+  const context = vm.createContext({ document, window, localStorage, sessionStorage: storage(), URL,
     location: { hash: '', reload() {} }, console: { error() {}, log() {} },
     setTimeout, clearTimeout, requestAnimationFrame: fn => fn(),
     fetch: async () => { throw new Error('Unexpected network request in test'); },
@@ -46,7 +47,7 @@ function reader(localStorage = storage()) {
     showArticle, route, startBoot, audioPath, playSyllable, loadAudioManifest,
     pagerLink, appendSourceLine, appendProvenance, appendGlossCredit, openLineCard,
     analyticsPath, trackPageview,
-    noteReading, markRead, historySnapshot, mergeHistory, applyHistory, historyRev: historyRevCount,
+    beginReading, noteReading, markRead, historySnapshot, mergeHistory, applyHistory, historyRev: historyRevCount,
     setHooks(hooks) {
       renderArticle = hooks.renderArticle;
       renderPiece = hooks.renderPiece;
