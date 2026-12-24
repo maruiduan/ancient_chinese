@@ -148,3 +148,162 @@ test('only the latest requested syllable plays after a delayed manifest load', a
   assert.equal(await latest, true);
   assert.deepEqual(played, ['audio/shan1.ogg']);
 });
+
+test('Shiji read markers survive reload and removal, Guwen resumes within its own catalog', async () => {
+  const shared = storage(), a = reader(shared);
+  for (const id of ['s001', 's130', 'v01-02', 'z01-01', 'l01-01', 'd01-01', 'h01-01']) {
+    a.app.state.progress.learned[id] = 123;
+  }
+  a.app.saveProgress();
+  const b = reader(shared);
+  assert.equal(Object.keys(b.app.state.progress.learned).length, 7);
+  delete b.app.state.progress.learned.s130;
+  b.app.saveProgress();
+  assert.equal(reader(shared).app.state.progress.learned.s130, undefined);
+  b.context.fetch = async url => ({ ok: true, json: async () => ({ id: url.split('/').pop().split('.')[0], volume: 1 }) });
+  await b.app.showArticle('v01-02');
+  await b.app.showArticle('s001');
+  const c = reader(shared);
+  c.app.state.catalog = { articleCount: 2, volumes: [{ volume: 1, articles: [{ id: 'v01-01' }, { id: 'v01-02' }] }] };
+  c.context.location.hash = '#/gwgz';
+  await c.app.route();
+  const children = c.get('main').children[0].children;
+  assert.match(children[1].textContent, /已读 1 \/ 2/);
+  assert.equal(children.find(el => el.className === 'resume').href, '#/read/v01-02');
+});
+
+test('only a single uninterrupted swipe outside tables and horizontal scrollers turns a page', () => {
+  const t = reader(), events = t.get('main').listeners;
+  const articles = [{ id: 's013' }, { id: 's014' }];
+  Object.assign(t.app.state, { view: 'article', article: articles[0], shiji: { volumes: [{ articles }] } });
+  const finger = { identifier: 1, clientX: 240, clientY: 80 };
+  const start = (target = {}, touches = [finger]) => events.touchstart({ target, touches });
+  const end = (identifier = 1) => events.touchend({ changedTouches: [{ ...finger, identifier, clientX: 50 }], touches: [] });
+  for (const selector of ['.biao-scroll', 'table', '.verse-panel']) {
+    start({ closest: selectors => selectors.split(', ').includes(selector) });
+    end();
+  }
+  t.context.getComputedStyle = () => ({ overflowX: 'auto' });
+  start({ parentElement: { clientWidth: 300, scrollWidth: 600 } });
+  end();
+  start(); events.touchcancel(); end();
+  start(); start({}, [finger, { identifier: 2 }]); end(2); end();
+  start(); t.window.listeners.touchstart({ touches: [finger, { identifier: 2 }] }); end();
+  start(); end(2);
+  assert.equal(t.context.location.hash, '');
+  start(); end();
+  assert.equal(t.context.location.hash, '#/read/s014');
+});
+
+function catalogReader() {
+  const t = reader();
+  const catalog = prefix => ({ articleCount: 2, volumes: [{ volume: 1, articles: [
+    { id: prefix + '01-01', title: '春秋' }, { id: prefix + '01-02', title: '冬至' },
+  ] }] });
+  t.app.state.catalog = catalog('v');
+  t.app.state.renjian = catalog('h');
+  return t;
+}
+
+test('both catalog searches keep the same input and refresh only results during IME composition', async () => {
+  for (const hash of ['#/gwgz', '#/rjch']) {
+    const t = catalogReader();
+    t.context.location.hash = hash;
+    await t.app.route();
+    const children = () => t.get('main').children[0].children;
+    const input = children().find(el => el.className === 'catalog-search');
+    for (const [value, composing] of [['chun', true], ['春', false], ['', false]]) {
+      input.value = value;
+      input.listeners.input({ isComposing: composing });
+      assert.ok(children().includes(input));
+      const results = children().at(-1);
+      const list = hash === '#/gwgz' ? results.children.at(-1) : results;
+      if (composing) assert.equal(list.children[0].className, 'catalog-empty');
+      else if (value) assert.equal(list.children[0].children[1].textContent, '春秋');
+      else if (hash === '#/gwgz') assert.equal(list.className, 'vol-rows');
+      else assert.equal(list.children.length, 2);
+    }
+  }
+});
+
+test('continue and recent links restore saved offsets once, after fonts and layout', async () => {
+  for (const hash of ['#/', '#/gwgz', '#/tang', '#/ci']) {
+    const t = catalogReader(), kind = hash.slice(2), state = t.app.state;
+    const poem = kind === 'tang' || kind === 'ci';
+    const id = poem ? kind + ':spring' : 'v01-01';
+    const title = { s: '春秋' };
+    state.progress.last = 'v01-01';
+    state.progress.collections[kind] = 'spring';
+    state.collections[kind] = { title, pieces: [{ id: 'spring', title, author: { s: '作者' } }] };
+    t.app.applyHistory({ recent: [{ id, at: Date.now(), title: title.s, y: 720 }] });
+    t.context.location.hash = hash;
+    await t.app.route();
+    const children = t.get('main').children[0].children;
+    const recent = children.find(el => el.className === 'recent-reads').children[1].children[0];
+    recent.listeners.click();
+    assert.equal(t.context.sessionStorage.getItem('gwgz-resume'), id);
+    t.context.sessionStorage.removeItem('gwgz-resume');
+    const link = children.find(el => el.className === 'resume');
+    link.listeners.click();
+    assert.equal(t.context.sessionStorage.getItem('gwgz-resume'), id);
+    const frames = [], scrolls = [];
+    let loaded;
+    t.context.document.fonts = { ready: new Promise(resolve => { loaded = resolve; }) };
+    t.context.requestAnimationFrame = fn => frames.push(fn);
+    t.context.setTimeout = () => 0;
+    t.window.scrollTo = (x, y) => scrolls.push(y);
+    t.context.location.hash = link.href;
+    t.context.fetch = async () => ({ ok: true, json: async () => ({ id, title, volume: 1 }) });
+    await t.app.route();
+    t.app.beginReading();
+    assert.equal(t.context.sessionStorage.getItem('gwgz-resume'), null);
+    frames.shift()();
+    t.window.listeners.scroll();
+    assert.equal(frames.length, 0);
+    loaded();
+    await Promise.resolve();
+    assert.deepEqual(scrolls, []);
+    frames.shift()();
+    assert.deepEqual(scrolls, [720]);
+    await t.app.route();
+    t.app.beginReading();
+    assert.equal(frames.length, 0);
+  }
+});
+
+test('a late font load cannot override manual scrolling or navigation', async () => {
+  for (const action of ['scroll', 'navigate']) {
+    const t = catalogReader();
+    t.context.setTimeout = () => 0;
+    t.context.sessionStorage.setItem('gwgz-resume', 'v01-01');
+    t.app.applyHistory({ recent: [{ id: 'v01-01', at: Date.now(), title: '春秋', y: 820 }] });
+    let loaded;
+    t.context.document.fonts = { ready: new Promise(resolve => { loaded = resolve; }) };
+    const scrolls = [];
+    t.window.scrollTo = (x, y) => scrolls.push(y);
+    Object.assign(t.app.state, { view: 'article', article: { id: 'v01-01', title: { s: '春秋' } } });
+    t.app.beginReading();
+    if (action === 'scroll') {
+      t.window.scrollY = 200;
+      t.window.listeners.scroll();
+    } else {
+      t.context.location.hash = '#/';
+      await t.app.route();
+    }
+    loaded();
+    await Promise.resolve();
+    assert.deepEqual(scrolls, []);
+  }
+});
+
+test('per-account progress keeps the signed-in reader\'s earlier marks and isolates other accounts', () => {
+  const A = 'a'.repeat(32), B = 'b'.repeat(32);
+  const shared = storage({ 'gwgz-session-v1': 'tok', 'gwgz-user-v1': A,
+    'gwgz-progress-v2:learned:v01-01': '123', 'gwgz-progress-v2:learned:s005': '99' });
+  assert.equal(reader(shared).app.state.progress.learned['v01-01'], 123);
+  assert.equal(reader(shared).app.state.progress.learned['s005'], 99);
+  shared.setItem('gwgz-user-v1', B);
+  assert.equal(reader(shared).app.state.progress.learned['v01-01'], undefined);
+  shared.removeItem('gwgz-session-v1');
+  assert.equal(reader(shared).app.state.progress.learned['v01-01'], 123);
+});

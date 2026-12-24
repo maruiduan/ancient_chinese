@@ -72,17 +72,14 @@ function loadBuf(k) {
     .then(function (b) { bufs[k] = b; delete loading[k]; return b; }, function (e) { delete loading[k]; throw e; });
   return loading[k];
 }
-var speaking = null;
-function speak(k) {
-  return loadBuf(k).then(function (b) {
-    var a = ctx(); if (speaking) { try { speaking.stop(); } catch (e) {} }
-    var src = a.createBufferSource(), gn = a.createGain(); gn.gain.value = 1; src.buffer = b; src.connect(gn); gn.connect(a.destination);
-    var sp = $$('.speaker'); sp.forEach(function (e) { e.classList.add('playing'); });
-    src.onended = function () { if (speaking === src) { speaking = null; sp.forEach(function (e) { e.classList.remove('playing'); }); } };
-    speaking = src; src.start();
-    return { start: performance.now(), dur: b.duration * 1000 };
-  });
+var playRequest = 0, speaking = [];
+function stopSpeech() {
+  playRequest++;
+  speaking.forEach(function (src) { src.onended = null; try { src.stop(); } catch (e) {} });
+  speaking = [];
+  $$('.speaker').forEach(function (e) { e.classList.remove('playing'); });
 }
+function speak(k) { return speakWord([k]); }
 function tone(freq, dur, type, vol, when, slide) {
   var a = ctx(), o = a.createOscillator(), g = a.createGain(), t = a.currentTime + (when || 0);
   o.type = type || 'square'; o.frequency.setValueAtTime(freq, t); if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + dur);
@@ -108,8 +105,75 @@ var SFX = {
 /* ========== 存档 ========== */
 var KEY = 'lucca-pinyin-v1', S;
 function blank() { return { v: 2, chars: {}, arcade: { best: 0, runs: 0 }, items: {}, gems: 0, place: null, weak: null, days: {}, conf: {}, oral: {}, settings: { size: 10 } }; }
+function escapeHTML(text) {
+  return String(text).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+function validSave(o) {
+  function obj(x) { return x !== null && typeof x === 'object' && !Array.isArray(x); }
+  function fields(x, names) { return obj(x) && Object.keys(x).every(function (k) { return names.includes(k); }); }
+  function uint(n, max) { return Number.isSafeInteger(n) && n >= 0 && n <= max; }
+  function count(n) { return uint(n, 1e9); }
+  function time(n) { return uint(n, 8640000000000000); }
+  function syllable(k) { return typeof k === 'string' && Object.hasOwn(SYL, k); }
+  function list(a, max, check) { return Array.isArray(a) && a.length <= max && a.every(check); }
+  function map(x, max, check) { return obj(x) && list(Object.keys(x), max, function (k) { return check(k, x[k]); }); }
+  function scores(x) { return count(x.n) && uint(x.c, x.n); }
+  function item(k, x) {
+    return syllable(k) && fields(x, ['n','c','st','lv','rt','last','gd','due','iv','w','lw','ob']) &&
+      scores(x) && uint(x.st, x.c) && uint(x.lv, 3) && list(x.rt, 6, function (n) { return uint(n, 2147483647); }) &&
+      ['last','lw'].every(function (f) { return !(f in x) || time(x[f]); }) &&
+      ['gd','due','w','ob'].every(function (f) { return !(f in x) || count(x[f]); }) &&
+      (!('iv' in x) || uint(x.iv, 60)) && (x.lv < 2 || count(x.gd)) && (x.lv < 3 || count(x.due));
+  }
+  var words = new Set((PYC.W || []).map(function (w) { return w[0]; }));
+  var readings = new Set(KEYS);
+  Object.values(PYC.syl).forEach(function (info) { (info.x || []).forEach(function (pair) { readings.add(pair[1]); }); });
+  function confusion(k, n) {
+    if (!count(n) || k.length > 64) return false;
+    var parts = k.split('>');
+    return parts.length === 2 && (syllable(parts[0]) || words.has(parts[0])) &&
+      (readings.has(parts[1]) || /^\*[a-züāáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ ]{1,40}$/.test(parts[1]));
+  }
+  function placement(p) {
+    if (p === null) return true;
+    if (!fields(p, ['list','idx','done','res','date','skipped']) || !list(p.list, PLACE_N, syllable) ||
+        !uint(p.idx, p.list.length) || p.done !== (p.idx === p.list.length) || ('date' in p && !time(p.date)) ||
+        ('skipped' in p && p.skipped !== true) || (p.skipped ? p.list.length !== 0 : !p.list.length)) return false;
+    return list(p.res, PLACE_N * 10, function (r) {
+      return Array.isArray(r) && r.length === 3 && p.list.includes(r[0]) && uint(r[1], 1) && uint(r[2], 2147483647);
+    });
+  }
+  function weak(w) {
+    return w === null || (fields(w, ['i','f','t']) && list(w.i, INI_ALL.length, k => INI_ALL.includes(k)) &&
+      list(w.f, 64, k => BASES.some(b => b.f === k)) && list(w.t, 4, n => [1,2,3,4].includes(n)));
+  }
+  function core(x) {
+    return count(x.gems) && map(x.items, TOTAL, item) && placement(x.place) && weak(x.weak) && map(x.conf, 20000, confusion);
+  }
+  if (!fields(o, Object.keys(blank()).concat(['words','catTurn','pickSeen','camp','legacy'])) || o.v !== 2 || !core(o) ||
+      !fields(o.settings, ['size']) || ![10,15,20].includes(o.settings.size) ||
+      !fields(o.arcade, ['best','runs']) || !count(o.arcade.best) || !count(o.arcade.runs) ||
+      ('catTurn' in o && !count(o.catTurn)) || ('pickSeen' in o && o.pickSeen !== 1)) return false;
+  if ('legacy' in o && (!fields(o.legacy, ['items','place','weak','conf','gems']) || !core(o.legacy))) return false;
+  if ('camp' in o) {
+    var c = o.camp;
+    if (!fields(c, ['done','best','inv','runs']) || !count(c.runs) ||
+        !map(c.done, 3, (k,n) => /^[123]$/.test(k) && uint(n,c.runs)) ||
+        !map(c.best, 3, (k,n) => /^[123]$/.test(k) && uint(n,3)) ||
+        !map(c.inv, 9, (k,n) => ['grass','dirt','stone','iron','gold','diamond','orb','egg','crystal'].includes(k) && count(n))) return false;
+  }
+  return map(o.days, 36525, (k,x) => /^(0|[1-9]\d{0,5})$/.test(k) && fields(x,['sec','q','c','oq','oc']) &&
+      Number.isFinite(x.sec) && x.sec >= 0 && x.sec <= 172800 && count(x.q) && uint(x.c,x.q) && count(x.oq) && uint(x.oc,x.oq)) &&
+    map(o.oral, TOTAL, (k,x) => syllable(k) && fields(x,['ok','bad','last']) && count(x.ok) && count(x.bad) && time(x.last)) &&
+    map(o.chars, 10000, (k,x) => /^\p{Script=Han}$/u.test(k) && fields(x,['k','n','c','last']) && syllable(x.k) &&
+      hasReading(k,x.k) && scores(x) && time(x.last)) &&
+    (!('words' in o) || map(o.words, words.size, (k,x) => words.has(k) && fields(x,['n','c']) && scores(x)));
+}
 function load() {
   try { S = JSON.parse(localStorage.getItem(KEY)) || blank(); } catch (e) { S = blank(); }
+  if (typeof S !== "object" || Array.isArray(S)) S = blank();
   if (!S.settings) S.settings = { size: 10 };
   ['items', 'days', 'conf', 'oral', 'chars'].forEach(function (k) { S[k] = S[k] || {}; });
   if ((S.v || 1) < 2) { // 第一版是「听音选拼音」，掌握度换成「看拼音读、按音找字」后重新算；旧记录原样留在 legacy 里
@@ -117,6 +181,7 @@ function load() {
     S.items = {}; S.place = null; S.weak = null; S.conf = {}; S.v = 2;
   }
   S.arcade = S.arcade || { best: 0, runs: 0 };
+  if (!validSave(S)) S = blank();
 }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('进度没存上：浏览器存储已满或被禁用'); } }
 function it(k) { return S.items[k] || (S.items[k] = { n: 0, c: 0, st: 0, lv: 0, rt: [] }); }
@@ -243,6 +308,8 @@ function distractors(k) {
 /* ========== 画面切换 ========== */
 var cur = 'home';
 function show(id) {
+  clearQuestion();
+  if (beamFrame) { cancelAnimationFrame(beamFrame); beamFrame = 0; }
   $$('.screen').forEach(function (s) { s.hidden = s.id !== id; }); cur = id; window.scrollTo(0, 0);
   if (id === 'home') renderHome(); if (id === 'map') renderMap(); if (id === 'parent') renderParent(); if (id === 'camp') renderCampMap();
 }
@@ -314,6 +381,29 @@ function noteChar(c, k, ok) { if (!c) return; S.chars = S.chars || {}; var x = S
 /* ========== 练习：拼音认字 + 按音找字 ========== */
 var G = null; // 当前一局
 function speakerHTML(id) { return '<button id="' + id + '" class="speaker" type="button" aria-label="听一听"><span class="waves"><i></i><i></i><i></i></span><canvas width="16" height="16" data-sprite="noteblock"></canvas></button>'; }
+var timers = new Set(), beamFrame = 0;
+function questionGuard(fn) {
+  var game = G || A, question = game && game.q;
+  return function () {
+    if (game && game === (G || A) && game.q === question) fn.apply(null, arguments);
+  };
+}
+function later(fn, ms) {
+  var run = questionGuard(fn);
+  var id = setTimeout(function () { timers.delete(id); run(); }, ms);
+  timers.add(id);
+  return id;
+}
+function repeat(fn, ms) {
+  var id = setInterval(questionGuard(fn), ms);
+  timers.add(id);
+  return id;
+}
+function clearQuestion() {
+  timers.forEach(function (id) { clearTimeout(id); clearInterval(id); });
+  timers.clear();
+  stopSpeech();
+}
 function startRound(mode, only) {
   ctx();
   var q;
@@ -356,6 +446,8 @@ function taskFor(k) {
   return { t: 'w' };
 }
 function nextQ() {
+  if (!G) return;
+  clearQuestion();
   if (G.pos >= G.queue.length) return endRound();
   var k = G.queue[G.pos], T = taskFor(k); G.lastT = T.t;
   var q = G.q = { k: k, t: T.t, c: T.c || (T.word ? T.word.w : null), word: T.word || null, opts: T.opts || null, t0: null, first: null, heard: false, done: false, wrong: false, shown: performance.now() };
@@ -381,7 +473,7 @@ function mine() {
   var q = G && G.q; if (!q || q.t0 != null || q.mining) return; q.mining = true;
   var b = $('#mine'), cr = $('canvas.crack', b), s = 0;
   SFX.hit(); drawCrack(cr, 0); b.classList.add('hitting');
-  var h = setInterval(function () {
+  var h = repeat(function () {
     s++; if (s <= 2) { SFX.hit(); drawCrack(cr, s); return; }
     clearInterval(h); SFX.brk(); burst($('.face', b));
     b.classList.add('broken'); var c = $('#card'); c.hidden = false; c.classList.add('pop'); fitCard();
@@ -421,9 +513,10 @@ function finishQ(mark, fromEl, wait, listen) {
   flyItem(fromEl, MARK_TEX[mark](), slot, function () { if (!G) return; G.marks.push(mark); renderProgress(); });
   if (listen) {
     var go = false, nx = function () { if (!go) { go = true; advance(); } };
-    speakQ(G.q).then(function (r) { setTimeout(nx, r.dur + 900); }).catch(function () { setTimeout(nx, 1200); });
-    setTimeout(nx, 4500);
-  } else setTimeout(advance, wait);
+    speakQ(G.q).then(questionGuard(function (r) { later(nx, r ? r.dur + 900 : 1200); }))
+      .catch(questionGuard(function () { later(nx, 1200); }));
+    later(nx, 4500);
+  } else later(advance, wait);
 }
 function flyItem(fromEl, tex, slot, cb) {
   if (!fromEl || !slot) { cb(); return; }
@@ -431,7 +524,8 @@ function flyItem(fromEl, tex, slot, cb) {
   var x0 = r.left + r.width / 2 - 32, y0 = r.top + r.height / 2 - 32; g.style.left = x0 + 'px'; g.style.top = y0 + 'px'; $('#fx').appendChild(g);
   var a = g.animate([{ transform: 'translate(0,0) scale(.3)' }, { transform: 'translate(0,-60px) scale(1.15)', offset: .3 },
     { transform: 'translate(' + (t.left + t.width / 2 - 32 - x0) + 'px,' + (t.top + t.height / 2 - 32 - y0) + 'px) scale(.6)' }], { duration: 620, easing: 'ease-in-out', fill: 'forwards' });
-  a.onfinish = function () { g.remove(); cb(); };
+  var done = questionGuard(cb);
+  a.onfinish = function () { g.remove(); done(); };
 }
 function renderFind(q, st) {
   var P = q.t === 'p' || q.t === 'i';
@@ -446,7 +540,7 @@ function renderFind(q, st) {
   });
   if (!P) $('#btnSpeak').onclick = function () { hear(); };
   if (P) fitPy();
-  setTimeout(function () { if (G && G.q === q) { q.t0 = performance.now(); if (!P) speak(q.k).catch(audioErr); } }, 450);
+  later(function () { if (G && G.q === q) { q.t0 = performance.now(); if (!P) speak(q.k).catch(audioErr); } }, 450);
 }
 function fitPy() { fitAll($$('#ores .lab.pyo')); }
 function pickChar(i, btn) {
@@ -472,7 +566,8 @@ function pickChar(i, btn) {
       if (G.mode === 'place') S.place.res.push([q.k, 0, Math.round(rt)]); else requeue(q.k);
       logTime(); save();
     }
-    setTimeout(function () {
+    later(function () {
+      if (q.done) return;
       $$('#ores .ore').forEach(function (b, j) { if (q.opts[j].right) b.classList.add('hintme'); else b.classList.add('dim'); });
       speakQ(q).catch(function () {});
     }, 380);
@@ -482,7 +577,7 @@ function advance() {
   if (!G) return;
   G.pos++;
   if (G.mode === 'place') { S.place.idx++; if (S.place.idx >= S.place.list.length) finishPlacement(); save(); }
-  setTimeout(nextQ, 120);
+  later(nextQ, 120);
 }
 function logTime() { var q = G ? G.q : A && A.q; if (!q) return; var t = today(); var dt = Math.min(30000, performance.now() - (q.lastLog || q.shown)); q.lastLog = performance.now(); t.sec += dt / 1000; }
 function rect(e) { return e.getBoundingClientRect(); }
@@ -501,7 +596,7 @@ function breakOre(btn, cb) {
   var cr = $('canvas.crack', btn), st = 0;
   $$('#ores .ore').forEach(function (b) { if (b !== btn) b.classList.add('dim'); });
   SFX.hit(); drawCrack(cr, 0);
-  var h = setInterval(function () {
+  var h = repeat(function () {
     st++; if (st <= 2) { SFX.hit(); drawCrack(cr, st); return; }
     clearInterval(h); SFX.brk(); SFX.gem(); burst($('.face', btn)); btn.classList.add('broken'); cb();
   }, 80);
@@ -537,7 +632,7 @@ function endRound() {
   if (m === 'place') {
     $('#resTitle').textContent = '摸底完成！';
     var w = S.weak, names = [].concat(w.i.filter(Boolean), w.f.map(finName)).slice(0, 12);
-    up.innerHTML = marksRow(G.marks) + (names.length ? '<p class="res-note">先多练：<span class="py">' + names.join('  ') + '</span>' + (w.t.length ? '　' + w.t.map(function (t) { return TONE_NAME[t]; }).join(' ') : '') + '</p>' : '');
+    up.innerHTML = marksRow(G.marks) + (names.length ? '<p class="res-note">先多练：<span class="py">' + escapeHTML(names.join('  ')) + '</span>' + (w.t.length ? '　' + w.t.map(function (t) { return TONE_NAME[t]; }).join(' ') : '') + '</p>' : '');
   } else {
     $('#resTitle').textContent = G.ok === G.total ? '全对，太棒了！' : '挖完啦！';
     up.innerHTML = marksRow(G.marks);
@@ -627,12 +722,26 @@ function wordOptions(w) {
 function wordTask(w) { var o = wordOptions(w); return o ? { word: w, opts: o } : null; }
 // 连着播一个词的每个音节（每个音节都是核对过的录音）
 function speakWord(ks) {
+  stopSpeech();
+  var request = playRequest;
   return Promise.all(ks.map(loadBuf)).then(function (bs) {
-    var a = ctx(); if (speaking) { try { speaking.stop(); } catch (e) {} }
-    var t = a.currentTime + .03, last = null, sp = $$('.speaker'); sp.forEach(function (e) { e.classList.add('playing'); });
-    bs.forEach(function (b) { var s = a.createBufferSource(); s.buffer = b; s.connect(a.destination); s.start(t); t += b.duration + .06; last = s; });
-    speaking = last; last.onended = function () { if (speaking === last) { speaking = null; sp.forEach(function (e) { e.classList.remove('playing'); }); } };
+    if (request !== playRequest) return null;
+    var a = ctx(), t = a.currentTime + (bs.length > 1 ? .03 : 0);
+    $$('.speaker').forEach(function (e) { e.classList.add('playing'); });
+    bs.forEach(function (b) {
+      var src = a.createBufferSource();
+      src.buffer = b; src.connect(a.destination); speaking.push(src);
+      src.onended = function () {
+        if (request !== playRequest) return;
+        speaking = speaking.filter(function (s) { return s !== src; });
+        if (!speaking.length) $$('.speaker').forEach(function (e) { e.classList.remove('playing'); });
+      };
+      src.start(t); t += b.duration + (bs.length > 1 ? .06 : 0);
+    });
     return { start: performance.now(), dur: (t - a.currentTime) * 1000 };
+  }).catch(function (err) {
+    if (request !== playRequest) return null;
+    stopSpeech(); throw err;
   });
 }
 function speakQ(q) { return q.word ? speakWord(q.word.ks) : speak(q.k); }
@@ -653,12 +762,13 @@ function pickWord(prefer, avoid) {
 
 // 第 3 章：治疗光束从最近的水晶连到末影龙；打掉水晶就断
 function endBeamLoop() {
+  if (!A || cur !== 'game') return;
   var sc = $('#scene'); if (!sc || !sc.classList.contains('ch3')) return;
   var beam = $('.ebeam', sc), dr = $('#dragon'); if (!beam || !dr) return;
   var r0 = sc.getBoundingClientRect(), d = dr.getBoundingClientRect(), dx = d.left + d.width * .45 - r0.left, dy = d.top + d.height * .55 - r0.top, best = null, bd = 1e9;
   $$('.pil:not(.gone) .ecore', sc).forEach(function (c) { var b = c.getBoundingClientRect(), x = b.left + b.width / 2 - r0.left, y = b.top + b.height / 2 - r0.top, dd = Math.hypot(x - dx, y - dy); if (dd < bd) { bd = dd; best = [x, y]; } });
   if (!best || (A && A.hp <= 0)) { beam.style.opacity = 0; } else { beam.style.opacity = 1; beam.style.left = best[0] + 'px'; beam.style.top = best[1] + 'px'; beam.style.width = bd + 'px'; beam.style.transform = 'rotate(' + Math.atan2(dy - best[1], dx - best[0]) + 'rad)'; }
-  requestAnimationFrame(endBeamLoop);
+  beamFrame = requestAnimationFrame(endBeamLoop);
 }
 function endScene() {
   var pil = function (n) { return '<div class="pil p' + n + '"><img class="obs" src="' + ART.pillar() + '"><div class="ecrys"><img class="ebase" src="' + ART.crystalBase() + '"><img class="ecage" src="' + ART.crystalCage() + '"><img class="ecage c2" src="' + ART.crystalCage() + '"><img class="ecore" src="' + ART.crystalCore() + '"></div></div>'; };
@@ -721,7 +831,7 @@ function startChapter(id) {
   var ch = CHAPTERS[id - 1];
   A = { ch: ch, seed: rnd(6), i: 0, hearts: 3, ok: 0, n: 0, learned: [], queue: campQueue(), qi: 0, got: [], start: performance.now(), hp: ch.n };
   show('game'); $('#game').dataset.ch = id; $('#chName').textContent = ch.name;
-  buildScene(); renderHud(); setTimeout(nextCampQ, 900);
+  buildScene(); renderHud(); later(nextCampQ, 900);
 }
 function renderHud() {
   var h = ''; for (var i = 0; i < 3; i++) h += '<i class="ic' + (i < A.hearts ? '' : ' lost') + '" style="background-image:url(' + spriteURL('heart') + ')"></i>'; $('#hearts').innerHTML = h;
@@ -730,6 +840,7 @@ function renderHud() {
 function qTime() { var t = A.ch.time; return t[0] + (t[1] - t[0]) * Math.min(1, A.i / (A.ch.n - 1)); }
 function nextCampQ() {
   if (!A) return;
+  clearQuestion();
   if (A.hearts <= 0) return endChapter(false);
   if (A.i >= A.ch.n) return endChapter(true);
   var q = campQuestion(); if (!q) return endChapter(true);
@@ -749,8 +860,8 @@ function nextCampQ() {
   });
   fitOpts();
   var bar = $('#qTimer'); bar.style.transition = 'none'; bar.style.width = '100%'; void bar.offsetWidth; bar.style.transition = 'width ' + q.T + 's linear'; bar.style.width = '0%';
-  setTimeout(function () { if (A && A.q === q) { q.t0 = performance.now(); if (q.type === 'f') speak(q.k).catch(function () {}); } }, 300);
-  q.timer = setTimeout(function () { campTimeout(q); }, q.T * 1000 + 300);
+  later(function () { if (A && A.q === q) { q.t0 = performance.now(); if (q.type === 'f') speak(q.k).catch(function () {}); } }, 300);
+  q.timer = later(function () { campTimeout(q); }, q.T * 1000 + 300);
   sceneQ(q);
   (q.word ? q.word.ks : [q.k]).forEach(function (k) { loadBuf(k).catch(function () {}); });
 }
@@ -764,12 +875,12 @@ function campAnswer(i, b) {
   if (o.right) {
     q.done = true; clearTimeout(q.timer); stopTimer(); b.classList.add('yes');
     if (!q.wrong && q.word) A.ok++;
-    if (!q.wrong && !q.word) { var res = record(q.k, true, rt, rt <= FAST_MS); A.ok++; if (res.after > res.before && res.after >= 2) setTimeout(SFX.up, 500); }
+    if (!q.wrong && !q.word) { var res = record(q.k, true, rt, rt <= FAST_MS); A.ok++; if (res.after > res.before && res.after >= 2) later(SFX.up, 500); }
     if (q.word) { if (!q.wrong) recordWord(q, true, o, rt); A.learned.push([q.c, q.k, q.word.ks]); $('#qPrompt').classList.add('said'); } else A.learned.push([q.c || o.l, q.k]);
     A.n++; logTime(); save();
     speakQ(q).catch(function () {});
     A.i++; renderHud();
-    sceneHit(q, function () { setTimeout(nextCampQ, 250); });
+    sceneHit(q, function () { later(nextCampQ, 250); });
   } else {
     SFX.bonk(); b.classList.add('no');
     if (q.type === 'f') { var ck = q.k + '>' + o.k; S.conf[ck] = (S.conf[ck] || 0) + 1; } else { var ck2 = (q.word ? q.word.w : q.k) + '>*' + o.l; S.conf[ck2] = (S.conf[ck2] || 0) + 1; }
@@ -782,14 +893,15 @@ function campTimeout(q) {
   A.n++; logTime(); save(); if (q.word) $('#qPrompt').classList.add('said');
   $$('#qOpts .qopt').forEach(function (b, j) { if (q.opts[j].right) b.classList.add('show'); else b.classList.add('no'); });
   speakQ(q).catch(function () {});
-  sceneMiss(q, true, function () { A.i++; renderHud(); setTimeout(nextCampQ, 600); });
+  sceneMiss(q, true, function () { A.i++; renderHud(); later(nextCampQ, 600); });
 }
 function loseHeart() { A.hearts = Math.max(0, A.hearts - 1); renderHud(); var h = $$('#hearts .ic')[A.hearts]; if (h) h.classList.add('lose'); }
 function addInv(n) { var st = campState(); st.inv[n] = (st.inv[n] || 0) + 1; A.got.push(n); }
 function flyTo(img, from, to, cb) {
   var r = rect(from), t = rect(to), g = el('img', 'drop-gem'); g.src = img; var x0 = r.left + r.width / 2 - 32, y0 = r.top + r.height / 2 - 32; g.style.left = x0 + 'px'; g.style.top = y0 + 'px'; $('#fx3').appendChild(g);
   var a = g.animate([{ transform: 'translate(0,0) scale(.4)' }, { transform: 'translate(0,-50px) scale(1)', offset: .3 }, { transform: 'translate(' + (t.left + t.width / 2 - 32 - x0) + 'px,' + (t.top + t.height / 2 - 32 - y0) + 'px) scale(.55)' }], { duration: 650, easing: 'ease-in-out', fill: 'forwards' });
-  a.onfinish = function () { g.remove(); SFX.gem(); to.classList.remove('pop'); void to.offsetWidth; to.classList.add('pop'); if (cb) cb(); };
+  var done = questionGuard(function () { SFX.gem(); to.classList.remove('pop'); void to.offsetWidth; to.classList.add('pop'); if (cb) cb(); });
+  a.onfinish = function () { g.remove(); done(); };
 }
 function bagSlot() { var s = $('#bag'); return s; }
 function updBag() { var g = A.got, html = ''; g.slice(-9).forEach(function (n) { html += '<span class="slot got"><i style="background-image:url(' + (n === 'orb' || n === 'egg' || n === 'crystal' ? ART[n]() : layerTex(n, 4)) + ')"></i></span>'; }); for (var i = g.slice(-9).length; i < 9; i++) html += '<span class="slot"></span>'; $('#bag').innerHTML = html; }
@@ -820,7 +932,7 @@ function buildScene() {
   } else {
     sc.innerHTML = endScene() +
       '<div class="boss"><img id="dragon" class="dragon" src="' + ART.dragon() + '"></div><img class="archer end" src="' + spriteURL('hero') + '"><div class="boss-hp"><span>末影龙</span><div class="hpbar"><i id="hpFill"></i></div></div>';
-    requestAnimationFrame(endBeamLoop);
+    beamFrame = requestAnimationFrame(endBeamLoop);
   }
 }
 function placeMiner(instant) {
@@ -850,50 +962,51 @@ function sceneHit(q, cb) {
   if (id === 1) {
     var row = $$('.shaft .srow', sc)[A.depth], blk = row.children[3], cr = $('canvas', blk), name = A.blocks[A.depth], pk = $('.pick', sc), st = 0;
     pk.classList.add('swing'); SFX.hit(); drawCrack(cr, 0);
-    var h = setInterval(function () {
+    var h = repeat(function () {
       st++; if (st <= 2) { SFX.hit(); drawCrack(cr, st); return; }
       clearInterval(h); pk.classList.remove('swing'); SFX.brk(); burstAt(blk); blk.classList.add('gone');
       addInv(name); flyTo(layerTex(name, A.depth), blk, $('#bag').children[Math.min(8, A.got.length - 1)], function () { updBag(); });
       A.depth++; $('#depthN').textContent = A.depth * 3;
       if (A.depth < A.blocks.length) placeMiner(); else { var m = $('.miner', sc); m.style.transition = 'top .5s'; m.style.top = (parseFloat(m.style.top) + blk.clientHeight) + 'px'; }
-      setTimeout(cb, 520);
+      later(cb, 520);
     }, 110);
   } else if (id === 2) {
     var mob = q.mob; shootArrow($('.archer', sc), mob, function () {
       mob.style.transition = 'none'; mob.style.left = getComputedStyle(mob).left; mob.classList.add('poof'); burstAt(mob, '#ffffff'); SFX.brk();
       addInv('orb'); flyTo(ART.orb(), mob, $('#bag').children[Math.min(8, A.got.length - 1)], function () { updBag(); });
-      setTimeout(function () { mob.remove(); cb(); }, 450);
+      later(function () { mob.remove(); cb(); }, 450);
     });
   } else {
     var dr = $('#dragon'); shootArrow($('.archer', sc), dr, function () {
-      dr.classList.remove('hit'); void dr.offsetWidth; dr.classList.add('hit'); setTimeout(function () { dr.classList.remove('hit'); }, 260); SFX.brk(); A.hp--; $('#hpFill').style.width = (100 * A.hp / A.ch.n) + '%';
+      dr.classList.remove('hit'); void dr.offsetWidth; dr.classList.add('hit'); later(function () { dr.classList.remove('hit'); }, 260); SFX.brk(); A.hp--; $('#hpFill').style.width = (100 * A.hp / A.ch.n) + '%';
       burstAt(dr, '#d98cff');
       if (A.i % 3 === 0) { addInv('crystal'); updBag(); endCrystalBreak(); }
       if (A.hp <= 0) { var ex = $('.exitp', sc); if (ex) ex.classList.add('won'); }
-      setTimeout(cb, 500);
+      later(cb, 500);
     });
   }
 }
 function sceneMiss(q, timeout, cb) {
   var id = A.ch.id, sc = $('#scene');
   if (id === 1) {
-    if (timeout) { loseHeart(); var m = $('.miner', sc); m.classList.add('ouch'); setTimeout(function () { m.classList.remove('ouch'); }, 500); }
-    else { var row = $$('.shaft .srow', sc)[A.depth]; if (row) { row.children[3].classList.add('nope'); setTimeout(function () { row.children[3].classList.remove('nope'); }, 400); } }
-    if (cb) setTimeout(function () { if (A) sceneHit(q, cb); }, 1100); // 超时也把这块挖开，钻石层一定挖得到
+    if (timeout) { loseHeart(); var m = $('.miner', sc); m.classList.add('ouch'); later(function () { m.classList.remove('ouch'); }, 500); }
+    else { var row = $$('.shaft .srow', sc)[A.depth]; if (row) { row.children[3].classList.add('nope'); later(function () { row.children[3].classList.remove('nope'); }, 400); } }
+    if (cb) later(function () { if (A) sceneHit(q, cb); }, 1100); // 超时也把这块挖开，钻石层一定挖得到
   } else if (id === 2) {
     var mob = q.mob;
-    if (!timeout) { mob.classList.add('hop'); setTimeout(function () { mob.classList.remove('hop'); }, 400); var cur2 = parseFloat(getComputedStyle(mob).left); mob.style.transition = 'none'; mob.style.left = cur2 + 'px'; void mob.offsetWidth; var left = Math.max(0, (performance.now() - q.shown) / 1000); mob.style.transition = 'left ' + Math.max(1.5, q.T - left - 2) + 's linear'; mob.style.left = ''; mob.classList.add('walk'); q.T -= 0; }
-    else { loseHeart(); mob.classList.add('boom'); SFX.pop(); burstAt(mob, q.mobKind === 'creeper' ? '#8fdc6a' : '#bbbbbb'); setTimeout(function () { mob.remove(); }, 500); if (cb) setTimeout(cb, 1500); }
+    if (!timeout) { mob.classList.add('hop'); later(function () { mob.classList.remove('hop'); }, 400); var cur2 = parseFloat(getComputedStyle(mob).left); mob.style.transition = 'none'; mob.style.left = cur2 + 'px'; void mob.offsetWidth; var left = Math.max(0, (performance.now() - q.shown) / 1000); mob.style.transition = 'left ' + Math.max(1.5, q.T - left - 2) + 's linear'; mob.style.left = ''; mob.classList.add('walk'); q.T -= 0; }
+    else { loseHeart(); mob.classList.add('boom'); SFX.pop(); burstAt(mob, q.mobKind === 'creeper' ? '#8fdc6a' : '#bbbbbb'); later(function () { mob.remove(); }, 500); if (cb) later(cb, 1500); }
   } else {
-    if (timeout) { loseHeart(); var dr = $('#dragon'); dr.classList.add('swoop'); setTimeout(function () { dr.classList.remove('swoop'); }, 1100); if (cb) setTimeout(cb, 1500); }
-    else { var d2 = $('#dragon'); d2.classList.add('roar'); setTimeout(function () { d2.classList.remove('roar'); }, 500); }
+    if (timeout) { loseHeart(); var dr = $('#dragon'); dr.classList.add('swoop'); later(function () { dr.classList.remove('swoop'); }, 1100); if (cb) later(cb, 1500); }
+    else { var d2 = $('#dragon'); d2.classList.add('roar'); later(function () { d2.classList.remove('roar'); }, 500); }
   }
 }
 function shootArrow(from, to, cb) {
   var a = rect(from), b = rect(to), ar = el('img', 'arrow-fly'); ar.src = ART.arrow(); $('#fx3').appendChild(ar);
   var x0 = a.right - 10, y0 = a.top + a.height * .35, x1 = b.left + b.width * .4, y1 = b.top + b.height * .45, ang = Math.atan2(y1 - y0, x1 - x0) * 180 / Math.PI;
   ar.style.left = x0 + 'px'; ar.style.top = y0 + 'px'; SFX.combo();
-  ar.animate([{ transform: 'translate(0,0) rotate(' + ang + 'deg)' }, { transform: 'translate(' + (x1 - x0) + 'px,' + (y1 - y0) + 'px) rotate(' + ang + 'deg)' }], { duration: 320, easing: 'linear', fill: 'forwards' }).onfinish = function () { ar.remove(); cb(); };
+  var done = questionGuard(cb);
+  ar.animate([{ transform: 'translate(0,0) rotate(' + ang + 'deg)' }, { transform: 'translate(' + (x1 - x0) + 'px,' + (y1 - y0) + 'px) rotate(' + ang + 'deg)' }], { duration: 320, easing: 'linear', fill: 'forwards' }).onfinish = function () { ar.remove(); done(); };
 }
 function burstAt(elm, col) {
   var r = rect(elm), fx = $('#fx3'), tex = col ? null : elm.style.backgroundImage;
@@ -936,6 +1049,7 @@ function startOral() {
   show('oral'); oralCard();
 }
 function oralCard() {
+  stopSpeech();
   if (O.i >= O.list.length) {
     save(); $('#oralCard').innerHTML = '<span class="sign-done">读对 ' + O.ok + ' / ' + O.list.length + '</span>';
     $('#oralCount').textContent = ''; $('#oralOk').hidden = $('#oralBad').hidden = $('#oralListen').hidden = true;
@@ -1023,7 +1137,7 @@ function renderParent() {
   // 认字和闯关
   var cs = Object.keys(S.chars || {}), cOk = cs.filter(function (ch) { return S.chars[ch].c > 0; });
   var pA = el('div', 'panel');
-  pA.innerHTML = '<h3>认字和闯关</h3><p>拼音认字见过 ' + cs.length + ' 个新字，自己读对过 ' + cOk.length + ' 个。' + (cOk.length ? '<br><span class="hz-list">' + cOk.slice(-40).join(' ') + '</span>' : '') + '</p>' +
+  pA.innerHTML = '<h3>认字和闯关</h3><p>拼音认字见过 ' + cs.length + ' 个新字，自己读对过 ' + cOk.length + ' 个。' + (cOk.length ? '<br><span class="hz-list">' + escapeHTML(cOk.slice(-40).join(' ')) + '</span>' : '') + '</p>' +
     (function () { var ws = S.words || {}, seen = Object.keys(ws), n = 0, c = 0; seen.forEach(function (w) { n += ws[w].n; c += ws[w].c; }); return '<p>我的世界词语（看图选拼音）共 ' + WORDS.length + ' 个，见过 ' + seen.length + ' 个' + (n ? '，答对 ' + Math.round(100 * c / n) + '%' : '') + '。</p>'; })() +
     '<p>冒险玩过 ' + campState().runs + ' 次，通关：' + CHAPTERS.map(function (c) { return c.name + (campState().done[c.id] ? ' ✓' : ' -'); }).join('、') + '。</p><p class="small">认字只用最常用的 1000 个字里、他课本字表（一年级和二年级上册）以外的字，没有合适的字的音节只做纯拼音热身；按音找字的 4 个字全部是他认识的字（课本字表加常用虚词），干扰字按读音相近程度挑。</p>';
   body.appendChild(pA);
@@ -1040,14 +1154,14 @@ function renderParent() {
   p3.innerHTML = '<h3>最需要练的部分</h3>' + (rows.length ? '<table><tr><th>部分</th><th>正确率</th><th>平均用时</th><th>次数</th></tr>' + rows.slice(0, 10).map(function (r) {
     return '<tr><td class="py">' + r.k + '</td><td>' + Math.round(r.acc * 100) + '%</td><td>' + (r.rt ? (r.rt / 1000).toFixed(1) + ' 秒' : '-') + '</td><td>' + r.n + '</td></tr>';
   }).join('') + '</table>' : '<p class="small">练几局以后这里会显示。</p>');
-  if (S.place && S.place.done && S.weak) p3.innerHTML += '<p class="small">摸底时没答好或偏慢：' + S.weak.i.filter(Boolean).concat(S.weak.f.map(finName)).join(' ') + (S.weak.t.length ? '，' + S.weak.t.map(function (x) { return TONE_NAME[x]; }).join(' ') : '') + '</p>';
+  if (S.place && S.place.done && S.weak) p3.innerHTML += '<p class="small">摸底时没答好或偏慢：' + escapeHTML(S.weak.i.filter(Boolean).concat(S.weak.f.map(finName)).join(' ')) + (S.weak.t.length ? '，' + S.weak.t.map(function (x) { return TONE_NAME[x]; }).join(' ') : '') + '</p>';
   body.appendChild(p3);
   // 混淆
   var conf = Object.keys(S.conf).map(function (k) { return [k, S.conf[k]]; }).sort(function (x, y) { return y[1] - x[1]; }).slice(0, 12);
   var p4 = el('div', 'panel');
   p4.innerHTML = '<h3>常混的音</h3>' + (conf.length ? '<table><tr><th>要找的音</th><th>点成了</th><th>次数</th></tr>' + conf.map(function (c2) {
     var parts = c2[0].split('>'), w = parts[1].charAt(0) === '*' ? parts[1].slice(1) + '（错误写法）' : (SYL[parts[1]] ? label(parts[1]) : parts[1].replace(/5$/, '（轻声）').replace(/v/g, 'ü'));
-    return '<tr><td class="py">' + (SYL[parts[0]] ? label(parts[0]) : parts[0]) + '</td><td class="py">' + w + '</td><td>' + c2[1] + '</td></tr>';
+    return '<tr><td class="py">' + escapeHTML(SYL[parts[0]] ? label(parts[0]) : parts[0]) + '</td><td class="py">' + escapeHTML(w) + '</td><td>' + escapeHTML(c2[1]) + '</td></tr>';
   }).join('') + '</table>' : '<p class="small">还没有。</p>');
   body.appendChild(p4);
   // 口读
@@ -1066,7 +1180,17 @@ function renderParent() {
   $('#setSize').onchange = function (e) { S.settings.size = +e.target.value; save(); toast('每局 ' + S.settings.size + ' 题'); };
   $('#rePlace').onclick = function () { S.place = null; save(); startRound('place'); };
   $('#exp').onclick = function () { var blob = new Blob([JSON.stringify(S)], { type: 'application/json' }); var u = URL.createObjectURL(blob), l = el('a'); l.href = u; l.download = 'pinyin-progress-' + new Date().toISOString().slice(0, 10) + '.json'; l.click(); setTimeout(function () { URL.revokeObjectURL(u); }, 1000); };
-  $('#imp').onchange = function (e) { var f = e.target.files[0]; if (!f) return; f.text().then(function (t) { var o = JSON.parse(t); if (!o || !o.items) throw 0; S = o; save(); newOrder = null; toast('已导入'); renderParent(); }).catch(function () { toast('文件不对'); }); };
+  $('#imp').onchange = function (e) {
+    var f = e.target.files[0]; if (!f) return;
+    if (f.size > 5 * 1024 * 1024) return toast('文件太大');
+    f.text().then(function (t) {
+      var o = JSON.parse(t);
+      if (!validSave(o)) throw new Error('invalid save');
+      if (cur !== 'parent') return;
+      try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (_) { return toast('进度没存上：浏览器存储已满或被禁用'); }
+      S = o; newOrder = null; toast('已导入'); renderParent();
+    }).catch(function () { toast('文件不对'); });
+  };
   $('#reset').onclick = function () { if (confirm('确定清空全部进度？')) { S = blank(); save(); newOrder = null; toast('已清空'); renderParent(); } };
   // 出处
   var ex = window.PY.excludedVerify, p7 = el('div', 'panel');
@@ -1147,9 +1271,8 @@ function init() {
   $('#btnAgain').onclick = function () { if (lastGame === 'camp') startChapter(lastChapter); else if (lastGame === 'pick') startRound('srs', 'p'); else startRound(S.place && !S.place.done ? 'place' : 'srs'); };
   $('#btnResMap').onclick = function () { show('map'); };
   $('#btnResHome').onclick = function () { show(lastGame === 'camp' ? 'camp' : 'home'); };
-  var stopAll = function () { if (speaking) try { speaking.stop(); } catch (e) {} stopHow(); };
-  $('#btnQuit').onclick = function () { if (G && G.mode === 'place') save(); G = null; stopAll(); show('home'); };
-  $('#btnArcQuit').onclick = function () { if (A) { clearTimeout(A.q && A.q.timer); save(); } A = null; stopAll(); show('camp'); };
+  $('#btnQuit').onclick = function () { if (G && G.mode === 'place') save(); G = null; stopHow(); show('home'); };
+  $('#btnArcQuit').onclick = function () { if (A) { clearTimeout(A.q && A.q.timer); save(); } A = null; stopHow(); show('camp'); };
   $('#qSpeak').onclick = function () { if (A && A.q && A.q.type === 'f') speak(A.q.k).catch(audioErr); };
   $('#oralOk').onclick = function () { oralMark(true); };
   $('#oralBad').onclick = function () { oralMark(false); };

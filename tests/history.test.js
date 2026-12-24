@@ -139,8 +139,10 @@ test("a stored token pulls state and a later change pushes the local snapshot", 
   const booted = bootAccount({
     apiBase: "https://api.lucca.top",
     storage: { "gwgz-session-v1": "token-1" },
+    route(url) { if (url.endsWith("/me")) return { body: { userId: TONGJI_USER } }; },
     reply: { recent: [{ id: "ci:sumu", title: "水调歌头", at: 20, y: 0 }], read: {} },
     bridge: {
+      setHistoryUser(id) { assert.equal(id, TONGJI_USER); },
       historySnapshot() {
         return { recent: [{ id: "v01-01", title: "郑伯克段于鄢", at: 30, y: 0, href: "#/read/v01-01" }], read: { "v01-01": 30 } };
       },
@@ -158,7 +160,7 @@ test("a stored token pulls state and a later change pushes the local snapshot", 
   assert.equal(booted.fetches[1].url, "https://api.lucca.top/me");
   assert.equal(applied.length, 1);
   assert.equal(applied[0].recent[0].id, "ci:sumu");
-  assert.equal(booted.window._hmt, undefined);
+  assert.equal(booted.storage.get("gwgz-user-v1"), TONGJI_USER);
   assert.equal(booted.later.length, 1);
   booted.later[0]();
   await new Promise(function (resolve) { setImmediate(resolve); });
@@ -377,4 +379,48 @@ test("login without a userId does not invent one", async () => {
   assert.equal(booted.storage.get("gwgz-session-v1"), "tok-1");
   assert.equal(booted.storage.has("gwgz-user-v1"), false);
   assert.deepEqual(booted.window._hmt, []);
+});
+
+test("switching accounts isolates legacy guest data, pending callbacks and late responses", async () => {
+  const guest = JSON.stringify({ recent: [], read: { "v01-01": 1 } });
+  const shared = storage({ "gwgz-history-v1": guest, "gwgz-session-v1": "first" });
+  shared.removeItem = key => shared.data.delete(key);
+  const t = reader(shared), writes = [], timers = new Map();
+  const other = "b".repeat(32);
+  let finishFirst, seq = 0;
+  t.window.API_BASE = "https://api.example";
+  t.context.setTimeout = fn => { timers.set(++seq, fn); return seq; };
+  t.context.clearTimeout = key => timers.delete(key);
+  t.context.fetch = async (url, init) => {
+    const first = init.headers.Authorization === "Bearer first";
+    if (init.method === "PUT") {
+      writes.push([init.headers.Authorization, JSON.parse(init.body).read]);
+      if (first) return new Promise(resolve => { finishFirst = resolve; });
+    }
+    const body = url.endsWith("/me") ? { userId: first ? TONGJI_USER : other } : { recent: [], read: {} };
+    return { ok: true, status: 200, json: async () => body };
+  };
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "../js/account.js"), "utf8"), t.context);
+  await flushSoon();
+  t.app.markRead("v01-02", 2);
+  t.app.state.progress.learned.s001 = 1;
+  t.app.saveProgress();
+  const stale = [...timers.values()].at(-1);
+  t.window.listeners.pagehide();
+  shared.removeItem("gwgz-session-v1");
+  t.window.listeners.storage({ key: "gwgz-session-v1" });
+  assert.equal(timers.size, 0);
+  assert.equal(t.app.historySnapshot().read["v01-01"], 1);
+  shared.setItem("gwgz-session-v1", "second");
+  t.window.listeners.storage({ key: "gwgz-session-v1" });
+  await flushSoon();
+  stale();
+  finishFirst({ ok: true, status: 200, json: async () => ({ read: { "v01-04": 4 } }) });
+  await flushSoon();
+  assert.equal(t.app.state.progress.learned.s001, undefined);
+  t.app.markRead("v01-03", 3);
+  t.window.listeners.pagehide();
+  assert.deepEqual(writes, [["Bearer first", { "v01-02": 2 }], ["Bearer second", { "v01-03": 3 }]]);
+  assert.equal(shared.getItem("gwgz-history-v1"), guest);
+  assert.deepEqual(JSON.parse(shared.getItem("gwgz-history-v1:" + TONGJI_USER)).read, { "v01-02": 2 });
 });

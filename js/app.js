@@ -1,9 +1,12 @@
 (function () {
   "use strict";
 
+  const ARTICLE_ID = /^(?:[vhdzl]\d{2}-\d{2}|s\d{3})$/;
+  let historyUser = signedInUserId();
   const KEY = "gwgz-progress-v1";
   const PROGRESS_PREFIX = "gwgz-progress-v2:";
-  const PROGRESS_FIELDS = ["font", "mode", "sentence", "sentenceSet", "last", "pinyin", "pinyinSet"];
+  const PROGRESS_FIELDS = ["font", "mode", "sentence", "sentenceSet", "last", "lastGwgz", "pinyin", "pinyinSet"];
+  adoptLegacyProgress(historyUser);
   const state = {
     catalog: null,
     dict: null,
@@ -52,7 +55,7 @@
     const raw = value && typeof value === "object" && !Array.isArray(value) ? value : {};
     const learned = {};
     Object.keys(raw.learned || {}).forEach(function (id) {
-      if (/^[vhdzl]\d{2}-\d{2}$/.test(id) && Number.isFinite(raw.learned[id]) && raw.learned[id] > 0) learned[id] = raw.learned[id];
+      if (ARTICLE_ID.test(id) && Number.isFinite(raw.learned[id]) && raw.learned[id] > 0) learned[id] = raw.learned[id];
     });
     const collections = {};
     ["tang", "ci", "ke"].forEach(function (kind) {
@@ -64,7 +67,8 @@
       font: raw.font === "t" ? "t" : "s", mode: raw.mode === "study" ? "study" : "read",
       sentenceSet: !!raw.sentenceSet, sentence: raw.sentenceSet ? !!raw.sentence : true,
       pinyinSet: !!raw.pinyinSet, pinyin: raw.pinyinSet ? !!raw.pinyin : true,
-      last: typeof raw.last === "string" ? raw.last : "",
+      last: typeof raw.last === "string" && ARTICLE_ID.test(raw.last) ? raw.last : "",
+      lastGwgz: typeof raw.lastGwgz === "string" && /^v\d{2}-\d{2}$/.test(raw.lastGwgz) ? raw.lastGwgz : "",
     };
   }
 
@@ -86,14 +90,60 @@
     }
   }
 
+  // Reading data belongs to the reader. Display preferences stay device-wide.
+  function progressKey(field) {
+    const personal = /^(?:last|lastGwgz|learned:|collections:)/.test(field);
+    return PROGRESS_PREFIX + (personal && historyUser ? historyUser + ":" : "") + field;
+  }
+
+  // One-time adoption: reading progress saved before per-account storage has no owner.
+  // The account already signed in on this device when the new code first runs keeps it;
+  // any other account starts empty, so one account's marks never show up for another.
+  function adoptLegacyProgress(userId) {
+    if (!userId) return;
+    try {
+      const owner = localStorage.getItem("gwgz-progress-owner-v1");
+      if (owner !== null) return;
+      localStorage.setItem("gwgz-progress-owner-v1", userId);
+      const ownPrefix = PROGRESS_PREFIX + userId + ":";
+      const copies = [];
+      let legacy = {};
+      try { legacy = normalizeProgress(JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (_) { /* Ignore corrupt legacy data. */ }
+      const fields = progressFields(legacy);
+      for (let i = 0; i < localStorage.length; i += 1) {
+        const key = localStorage.key(i);
+        if (!key || key.indexOf(PROGRESS_PREFIX) !== 0) continue;
+        const field = key.slice(PROGRESS_PREFIX.length);
+        if (!/^(?:last|lastGwgz|learned:|collections:)/.test(field)) continue;
+        copies.push([field, localStorage.getItem(key)]);
+      }
+      Object.keys(fields).forEach(function (field) {
+        if (/^(?:last|learned:|collections:)/.test(field) && fields[field] !== undefined && fields[field] !== "") {
+          copies.push([field, JSON.stringify(fields[field])]);
+        }
+      });
+      copies.forEach(function (pair) {
+        const target = ownPrefix + pair[0];
+        if (pair[1] !== null && localStorage.getItem(target) === null) localStorage.setItem(target, pair[1]);
+      });
+    } catch (_) { /* Storage can be unavailable; reading remains usable. */ }
+  }
+
   function loadProgress(fallback) {
     let progress = normalizeProgress(fallback);
     try {
       try { progress = normalizeProgress(JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (_) { /* Ignore corrupt legacy data. */ }
+      if (historyUser) {
+        progress.learned = {};
+        progress.collections = {};
+        progress.last = progress.lastGwgz = "";
+      }
       for (let i = 0; i < localStorage.length; i += 1) {
         const key = localStorage.key(i);
         if (!key || key.indexOf(PROGRESS_PREFIX) !== 0) continue;
-        try { applyProgressField(progress, key.slice(PROGRESS_PREFIX.length), JSON.parse(localStorage.getItem(key))); } catch (_) { /* Isolate a corrupt field. */ }
+        const field = key.slice(PROGRESS_PREFIX.length).replace(/^[a-f0-9]{32}:/, "");
+        if (key !== progressKey(field)) continue;
+        try { applyProgressField(progress, field, JSON.parse(localStorage.getItem(key))); } catch (_) { /* Isolate a corrupt field. */ }
       }
     } catch (_) { /* Storage can be unavailable; reading remains usable. */ }
     return normalizeProgress(progress);
@@ -124,7 +174,7 @@
       try {
         // Each field has its own key. Other tabs cannot overwrite unrelated
         // changes; null persists an explicit removal over the legacy snapshot.
-        localStorage.setItem(PROGRESS_PREFIX + key, JSON.stringify(value));
+        localStorage.setItem(progressKey(key), JSON.stringify(value));
         delete pendingProgress[key];
       } catch (_) {
         showNotice("浏览器未能保存进度。本页仍可阅读，未保存的更改暂留在当前页面。");
@@ -141,7 +191,10 @@
     try { api.track(event); } catch (err) { console.error(err); }
   }
 
-  const HISTORY_KEY = "gwgz-history-v1";
+  // The original key may contain records of unknown ownership. Keep it guest-only.
+  function historyKey() {
+    return "gwgz-history-v1" + (historyUser ? ":" + historyUser : "");
+  }
   const RESUME_KEY = "gwgz-resume";
   const HISTORY_SCOPE = /^(?:v\d{2}-\d{2}|(?:tang|ci):[A-Za-z0-9_-]{1,40})$/;
   const HISTORY_RECENT_CAP = 24;
@@ -150,6 +203,8 @@
   let historyRev = 0;
   let historySilent = false;
   let readingId = "";
+  let pendingResume = null;
+  let pageReader = historyUser;
   let readTimer = 0;
   let scrollTimer = 0;
   let historyState = { recent: [], read: {} };
@@ -235,7 +290,7 @@
   }
 
   function persistHistory() {
-    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(historyState)); } catch (_) {}
+    try { localStorage.setItem(historyKey(), JSON.stringify(historyState)); } catch (_) {}
     if (historySilent) return;
     historyRev += 1;
     const api = window.gwgzAccount;
@@ -245,10 +300,26 @@
 
   function loadHistoryState() {
     try {
-      const raw = localStorage.getItem(HISTORY_KEY);
+      const raw = localStorage.getItem(historyKey());
       if (!raw) return;
       historyState = mergeHistory(JSON.parse(raw), { recent: [], read: {} }, Date.now());
     } catch (_) {}
+  }
+
+  function setHistoryUser(userId) {
+    if (historyUser === userId) return;
+    stopReading();
+    historyUser = userId;
+    adoptLegacyProgress(userId);
+    historyRev = 0;
+    historyState = { recent: [], read: {} };
+    loadHistoryState();
+    Object.keys(pendingProgress).forEach(function (key) { delete pendingProgress[key]; });
+    state.progress = loadProgress();
+    progressBase = progressFields(state.progress);
+    try { sessionStorage.removeItem(RESUME_KEY); } catch (_) {}
+    refreshHistory();
+    if (state.catalog) syncChrome();
   }
 
   function historySnapshot() {
@@ -263,10 +334,14 @@
     historySilent = true;
     try {
       historyState = mergeHistory(remote, historyState, Date.now());
-      try { localStorage.setItem(HISTORY_KEY, JSON.stringify(historyState)); } catch (_) {}
+      try { localStorage.setItem(historyKey(), JSON.stringify(historyState)); } catch (_) {}
     } finally {
       historySilent = false;
     }
+    refreshHistory();
+  }
+
+  function refreshHistory() {
     if (!state.catalog) return;
     if (state.view === "hub") showHub();
     else if (state.view === "book") showBook();
@@ -334,6 +409,14 @@
     readTimer = 0;
     scrollTimer = 0;
     readingId = "";
+    pendingResume = null;
+  }
+
+  function enableResume(link, id) {
+    if (!HISTORY_SCOPE.test(id)) return;
+    link.addEventListener("click", function () {
+      try { sessionStorage.setItem(RESUME_KEY, id); } catch (_) {}
+    });
   }
 
   function takeResume(id) {
@@ -342,10 +425,26 @@
     if (resume !== id) return;
     try { sessionStorage.removeItem(RESUME_KEY); } catch (_) {}
     const item = historyState.recent.find(function (row) { return row.id === id; });
-    if (item && item.y) window.scrollTo(0, item.y);
+    if (!item || !item.y) return;
+    const y = item.y;
+    function restore() {
+      if (pendingResume !== restore) return;
+      pendingResume = null;
+      window.scrollTo(0, y);
+    }
+    pendingResume = restore;
+    // Let the new text trigger font loads, then wait for fitVerse/scheduleBalance.
+    requestAnimationFrame(function () {
+      if (pendingResume !== restore) return;
+      const afterFonts = function () { requestAnimationFrame(restore); };
+      if (document.fonts) document.fonts.ready.then(afterFonts, afterFonts);
+      else afterFonts();
+    });
   }
 
   function beginReading() {
+    // A late render of an already open page must not start a different reader's history.
+    if (pageReader !== historyUser) return;
     const id = currentReadingId();
     if (!id) {
       stopReading();
@@ -367,6 +466,9 @@
 
   function rememberY() {
     if (!readingId) return;
+    // Ignore the initial scroll to the top, but respect a reader who already moved.
+    if (pendingResume && !window.scrollY) return;
+    pendingResume = null;
     clearTimeout(scrollTimer);
     scrollTimer = setTimeout(function () {
       const id = readingId;
@@ -440,9 +542,7 @@
       const link = document.createElement("a");
       link.href = item.href;
       link.textContent = item.title;
-      link.addEventListener("click", function () {
-        try { sessionStorage.setItem(RESUME_KEY, item.id); } catch (_) {}
-      });
+      enableResume(link, item.id);
       line.appendChild(link);
     });
     block.appendChild(heading);
@@ -463,10 +563,6 @@
     else if (state.view === "piece" && state.piece) renderPiece(true);
     else route();
     syncChrome();
-  }
-
-  function learnedCount() {
-    return Object.keys(state.progress.learned || {}).length;
   }
 
   function assetUrl(path) {
@@ -733,11 +829,16 @@
     main.replaceChildren(box);
   }
 
+  function readRoute(hash) {
+    const match = hash.match(/^#\/read\/(.+)$/);
+    return match && ARTICLE_ID.test(match[1]) ? match : null;
+  }
+
   function analyticsPath(hash) {
     // Build public paths from known catalog entries, never from arbitrary hash text.
     if (!hash || hash === "#/") return "/#/";
     if (/^#\/(gwgz|zztj|shiji|rjch|daode|lunyu|tang|ci|ke)$/.test(hash)) return "/" + hash;
-    let match = hash.match(/^#\/read\/([vzhdl]\d{2}-\d{2}|s\d{3})$/);
+    let match = readRoute(hash);
     if (match) {
       const meta = findArticleMeta(match[1]);
       return meta ? "/#/read/" + meta.id : null;
@@ -806,7 +907,7 @@
   function dispatchRoute() {
     stopReading();
     const hash = location.hash || "#/";
-    const read = hash.match(/^#\/read\/((?:v|h|z|d|l)\d{2}-\d{2}|s\d{3})$/);
+    const read = readRoute(hash);
     const vol = hash.match(/^#\/gwgz\/(\d{1,2})$/);
     const zjuan = hash.match(/^#\/zztj\/(\d{1,2})$/);
     const authorPage = hash.match(/^#\/(tang|ci|ke)\/author\/(.+)$/);
@@ -853,8 +954,6 @@
     closePopup();
     state.view = "hub";
     state.article = null;
-    const total = state.catalog.articleCount;
-    const n = learnedCount();
     const first = state.catalog.volumes[0].articles[0];
     const last = state.progress.last ? findArticleMeta(state.progress.last) : null;
     const wrap = document.createElement("article");
@@ -872,6 +971,7 @@
       const resume = document.createElement("a");
       resume.className = "resume";
       resume.href = "#/read/" + last.id;
+      enableResume(resume, last.id);
       const copy = document.createElement("div");
       const rk = document.createElement("p");
       rk.className = "kicker";
@@ -1231,14 +1331,31 @@
     catalogEl.replaceChildren(root);
   }
 
+  function catalogSearch(label, field, update) {
+    const input = document.createElement("input");
+    input.className = "catalog-search";
+    input.placeholder = label;
+    input.value = state[field];
+    input.setAttribute("aria-label", label);
+    input.addEventListener("input", function () {
+      state[field] = input.value;
+      update();
+    });
+    return input;
+  }
+
   function showBook() {
     loadToken += 1;
     closePopup();
     state.view = "book";
     state.article = null;
     const total = state.catalog.articleCount;
-    const n = learnedCount();
-    const last = state.progress.last ? findArticleMeta(state.progress.last) : null;
+    const articles = flatArticles();
+    const n = learnedIn(articles);
+    const recent = historyState.recent.find(function (item) { return /^v\d{2}-\d{2}$/.test(item.id); });
+    const lastId = /^v\d{2}-\d{2}$/.test(state.progress.last) ? state.progress.last :
+      (state.progress.lastGwgz || (recent && recent.id));
+    const last = articles.find(function (art) { return art.id === lastId; });
     const first = state.catalog.volumes[0].articles[0];
     const wrap = document.createElement("article");
     wrap.className = "home";
@@ -1254,6 +1371,7 @@
     const resume = document.createElement("a");
     resume.className = "resume";
     resume.href = "#/read/" + (last ? last.id : first.id);
+    if (last) enableResume(resume, last.id);
     const copy = document.createElement("div");
     const rk = document.createElement("p");
     rk.className = "kicker";
@@ -1270,37 +1388,32 @@
     wrap.appendChild(resume);
     appendRecent(wrap, "v");
 
-    const input = document.createElement("input");
-    input.className = "catalog-search";
-    input.placeholder = "搜索篇名";
-    input.value = state.query;
-    input.setAttribute("aria-label", "搜索篇名");
-    input.addEventListener("input", function () {
-      state.query = input.value;
-      showBook();
-      const next = main.querySelector(".catalog-search");
-      if (next) {
-        next.focus();
-        const len = next.value.length;
-        next.setSelectionRange(len, len);
-      }
-    });
-    wrap.appendChild(input);
+    const results = document.createElement("div");
+    function update() {
+      results.replaceChildren();
+      appendBookResults(results, articles);
+    }
+    wrap.appendChild(catalogSearch("搜索篇名", "query", update));
     appendCatalogTools(wrap, "gwgz");
+    wrap.appendChild(results);
+    update();
+    main.replaceChildren(wrap);
+    document.title = "古文观止 · 古文";
+    syncChrome();
+  }
+
+  function appendBookResults(wrap, articles) {
     if ((state.gradeFilter || state.famousOnly) && !state.query.trim()) {
-      appendGradeHits(wrap, flatArticles(), function (art) {
+      appendGradeHits(wrap, articles, function (art) {
         return pieceLink(art, true);
       });
-      main.replaceChildren(wrap);
-      document.title = "古文观止 · 古文";
-      syncChrome();
       return;
     }
 
     const q = state.query.trim();
     if (q) {
-      const hits = flatArticles().filter(function (art) {
-        return (art.title + (art.titleT || "") + art.author).indexOf(q) >= 0;
+      const hits = articles.filter(function (art) {
+        return (art.title + (art.titleT || "") + art.author).indexOf(q) >= 0 && gradeMatches(art.id) && famousMatches(art.id);
       });
       const box = document.createElement("div");
       box.className = "piece-list";
@@ -1310,7 +1423,7 @@
         empty.textContent = "没有匹配的篇目。";
         box.appendChild(empty);
       }
-      hits.filter(function (art) { return gradeMatches(art.id) && famousMatches(art.id); }).slice(0, 40).forEach(function (art) {
+      hits.slice(0, 40).forEach(function (art) {
         box.appendChild(pieceLink(art, true));
       });
       wrap.appendChild(box);
@@ -1339,9 +1452,6 @@
       });
       wrap.appendChild(rows);
     }
-    main.replaceChildren(wrap);
-    document.title = "古文观止 · 古文";
-    syncChrome();
   }
 
   function pieceLink(art, withVol) {
@@ -1469,36 +1579,25 @@
     resume.appendChild(copy);
     resume.appendChild(go);
     wrap.appendChild(resume);
-    const input = document.createElement("input");
-    input.className = "catalog-search";
-    input.placeholder = "搜索条目";
-    input.value = state.renjianQuery;
-    input.setAttribute("aria-label", "搜索条目");
-    input.addEventListener("input", function () {
-      state.renjianQuery = input.value;
-      showRenjian();
-      const next = main.querySelector(".catalog-search");
-      if (next) {
-        next.focus();
-        const len = next.value.length;
-        next.setSelectionRange(len, len);
-      }
-    });
-    wrap.appendChild(input);
-    const q = state.renjianQuery.trim();
-    const shown = q ? articles.filter(function (art) {
-      return (art.title + (art.titleT || "")).indexOf(q) >= 0;
-    }) : articles;
     const list = document.createElement("div");
     list.className = "piece-list";
-    if (!shown.length) {
-      const empty = document.createElement("p");
-      empty.className = "catalog-empty";
-      empty.textContent = "没有匹配的条目。";
-      list.appendChild(empty);
+    function update() {
+      const q = state.renjianQuery.trim();
+      const shown = q ? articles.filter(function (art) {
+        return (art.title + (art.titleT || "")).indexOf(q) >= 0;
+      }) : articles;
+      list.replaceChildren();
+      if (!shown.length) {
+        const empty = document.createElement("p");
+        empty.className = "catalog-empty";
+        empty.textContent = "没有匹配的条目。";
+        list.appendChild(empty);
+      }
+      shown.forEach(function (art) { list.appendChild(pieceLink(art, false)); });
     }
-    shown.forEach(function (art) { list.appendChild(pieceLink(art, false)); });
+    wrap.appendChild(catalogSearch("搜索条目", "renjianQuery", update));
     wrap.appendChild(list);
+    update();
     main.replaceChildren(wrap);
     document.title = "人间词话 · 古文";
     syncChrome();
@@ -1682,6 +1781,7 @@
       const resume = document.createElement("a");
       resume.className = "resume";
       resume.href = "#/" + kind + "/" + last.id;
+      enableResume(resume, kind + ":" + last.id);
       const copy = document.createElement("div");
       const rk = document.createElement("p");
       rk.className = "kicker";
@@ -1823,6 +1923,7 @@
   async function showPiece(kind, id) {
     const token = ++loadToken;
     closePopup();
+    pageReader = historyUser;
     state.view = "piece";
     state.kind = kind;
     state.article = null;
@@ -1838,9 +1939,10 @@
       return;
     }
     state.piece = piece;
-    state.progress.collections = state.progress.collections || {};
-    state.progress.collections[kind] = id;
-    saveProgress();
+    if (pageReader === historyUser) {
+      state.progress.collections[kind] = id;
+      saveProgress();
+    }
     renderPiece(false);
   }
 
@@ -2502,7 +2604,7 @@
     document.title = title + " · 古文";
     syncChrome();
     window.scrollTo(0, y);
-    if (!keepScroll) trackAccount({ type: "page_view", pieceId: kind + ":" + piece.id });
+    if (!keepScroll && pageReader === historyUser) trackAccount({ type: "page_view", pieceId: kind + ":" + piece.id });
     beginReading();
   }
 
@@ -2537,6 +2639,7 @@
   async function showArticle(id) {
     const token = ++loadToken;
     closePopup();
+    pageReader = historyUser;
     state.view = "article";
     state.verseTab = "";
     state.article = null;
@@ -2546,9 +2649,12 @@
     const article = await fetchJson("data/articles/" + id + ".json");
     if (token !== loadToken) return;
     state.article = article;
-    state.progress.last = id;
     state.openVol = state.article.volume;
-    saveProgress();
+    if (pageReader === historyUser) {
+      state.progress.last = id;
+      if (/^v\d{2}-\d{2}$/.test(id)) state.progress.lastGwgz = id;
+      saveProgress();
+    }
     renderArticle();
   }
 
@@ -2610,7 +2716,7 @@
     syncChrome();
     window.scrollTo(0, y);
     scheduleBalance();
-    if (!keepScroll) trackAccount({ type: "page_view", pieceId: art.id });
+    if (!keepScroll && pageReader === historyUser) trackAccount({ type: "page_view", pieceId: art.id });
     beginReading();
   }
 
@@ -4039,22 +4145,37 @@
     scheduleBalance();
   });
 
-  let swipeX = 0;
-  let swipeY = 0;
+  let swipe = null;
   let lastSwipeAt = 0;
+  function ownsHorizontalSwipe(target) {
+    if (target.closest && target.closest("table, .biao-scroll, .verse-panel, .verse-bar, .author-card, .verse-turn, .foot-links, .mark, .read-tools")) return true;
+    for (let el = target; el && el !== main; el = el.parentElement) {
+      if (el.scrollWidth > el.clientWidth && /^(auto|scroll|overlay)$/.test(getComputedStyle(el).overflowX)) return true;
+    }
+    return false;
+  }
+
+  // A second finger may land outside main, then lift before the first one.
+  window.addEventListener("touchstart", function (event) {
+    if (event.touches.length !== 1) swipe = null;
+  }, { capture: true, passive: true });
   main.addEventListener("touchstart", function (event) {
-    if (event.touches.length !== 1) return;
-    swipeX = event.touches[0].clientX;
-    swipeY = event.touches[0].clientY;
+    swipe = null;
+    if (event.touches.length !== 1 || ownsHorizontalSwipe(event.target)) return;
+    swipe = event.touches[0];
   }, { passive: true });
+  main.addEventListener("touchcancel", function () { swipe = null; }, { passive: true });
   main.addEventListener("touchend", function (event) {
+    const start = swipe;
+    swipe = null;
+    if (!start || event.touches.length || event.changedTouches.length !== 1) return;
+    const touch = event.changedTouches[0];
+    if (touch.identifier !== start.identifier) return;
     const readingPiece = state.view === "piece" && !!state.piece;
     const readingArticle = state.view === "article" && !!state.article;
     if (!readingPiece && !readingArticle) return;
-    if (event.target.closest && event.target.closest(".verse-panel, .verse-bar, .author-card, .verse-turn, .foot-links, .mark, .read-tools")) return;
-    const touch = event.changedTouches[0];
-    const dx = touch.clientX - swipeX;
-    const dy = touch.clientY - swipeY;
+    const dx = touch.clientX - start.clientX;
+    const dy = touch.clientY - start.clientY;
     if (Math.abs(dx) < 72 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
     lastSwipeAt = Date.now();
     if (readingPiece) {
@@ -4285,6 +4406,7 @@
 
   window.gwgzAccountBridge = {
     preparePage: showAccountPage,
+    setHistoryUser: setHistoryUser,
     historySnapshot: historySnapshot,
     historyRev: historyRevCount,
     mergeHistory: mergeHistory,
