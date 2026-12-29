@@ -1,10 +1,6 @@
 import * as THREE from 'three'
 import { OrbitControls } from '../../shared/three/addons/controls/OrbitControls.js'
-import { MeshoptDecoder } from '/shared/three/addons/libs/meshopt_decoder.module.js'
-import { GLTFLoader } from '/shared/three/addons/loaders/GLTFLoader.js'
-
-// Start compiling Meshopt WASM as soon as the 3D stage module is imported.
-MeshoptDecoder.ready?.catch?.(() => {})
+import { loadGLB as loadSharedGLB, releaseObject, setMaxAnisotropy } from '../../shared/three-loader.js'
 
 export const SPACE = 0x0e1628,
   OCEAN = 0x123244,
@@ -152,74 +148,8 @@ export function displayScan(model, elevation = 2.9, azimuth = 0.32) {
   return s
 }
 
-// Lazy hall modules share a single active museum renderer.
-let maxAnisotropy = 1
-const models = new Map()
 export async function loadGLB(url, report) {
-  const key = new URL(url, new URL('../', import.meta.url)).href
-  const cached = models.has(key)
-  if (!cached) {
-    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-    models.set(
-      key,
-      new Promise((resolve, reject) => {
-        loader.load(
-          key,
-          ({ scene }) => {
-            const bounds = new THREE.Box3().setFromObject(scene, true)
-            const center = bounds.getCenter(new THREE.Vector3())
-            center.y = bounds.min.y
-            const scale = 1 / Math.max(...bounds.getSize(new THREE.Vector3()).toArray())
-            const root = group()
-            const normalized = group(root)
-            normalized.position.copy(center).multiplyScalar(-scale)
-            normalized.scale.setScalar(scale)
-            normalized.add(scene)
-            resolve(root)
-          },
-          (event) => {
-            if (!report) return
-            const total = event.total || 0
-            const loaded = event.loaded || 0
-            const ratio = total > 0 ? Math.min(0.92, (loaded / total) * 0.92) : Math.min(0.85, loaded / 900000)
-            report(ratio, { loaded, total })
-          },
-          (error) => {
-            models.delete(key)
-            reject(error)
-          },
-        )
-      }),
-    )
-  }
-  // A cache hit can still be an in-flight prefetch.
-  const model = await models.get(key)
-  if (cached) report?.(0.9, { cached: true })
-  // Exhibit animations mutate geometry and materials independently.
-  const copy = model.clone(true)
-  const materials = new Map()
-  const textures = new Map()
-  function cloneMaterial(source) {
-    if (materials.has(source)) return materials.get(source)
-    const mat = source.clone()
-    for (const [slot, map] of Object.entries(mat)) {
-      if (!map?.isTexture) continue
-      if (!textures.has(map)) textures.set(map, map.clone())
-      mat[slot] = textures.get(map)
-      mat[slot].anisotropy = maxAnisotropy
-    }
-    materials.set(source, mat)
-    return mat
-  }
-  copy.traverse((node) => {
-    if (!node.isMesh) return
-    node.geometry = node.geometry.clone()
-    node.castShadow = node.receiveShadow = true
-    node.material = Array.isArray(node.material)
-      ? node.material.map(cloneMaterial)
-      : cloneMaterial(node.material)
-  })
-  return copy
+  return loadSharedGLB(url, report, { baseUrl: new URL('../', import.meta.url) })
 }
 
 let audio
@@ -251,17 +181,7 @@ export function playGentleChime(freq = 660) {
 export function release(item) {
   if (!item) return
   item.dispose?.()
-  item.group.removeFromParent()
-  const resources = new Set()
-  item.group.traverse((node) => {
-    if (node.isInstancedMesh) resources.add(node)
-    if (node.geometry && !node.isSprite) resources.add(node.geometry)
-    for (const mat of [].concat(node.material || [])) {
-      resources.add(mat)
-      for (const value of Object.values(mat)) if (value?.isTexture) resources.add(value)
-    }
-  })
-  for (const resource of resources) resource.dispose()
+  releaseObject(item.group)
 }
 
 function createLabels(layer, labels = []) {
@@ -379,7 +299,7 @@ export function createMuseumStage({ canvas, labelLayer, onProgress }) {
   const environment = galleryEnvironment(renderer)
   scene.environment = environment.texture
   scene.environmentIntensity = 0.85
-  maxAnisotropy = renderer.capabilities.getMaxAnisotropy()
+  setMaxAnisotropy(renderer.capabilities.getMaxAnisotropy())
   scene.add(new THREE.HemisphereLight(0xfff9f0, 0x706252, 0.62))
   const key = place(scene, new THREE.DirectionalLight(0xffe6c5, 2.25), [9, 14, 10])
   renderer.shadowMap.enabled = true

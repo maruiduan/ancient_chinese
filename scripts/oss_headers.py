@@ -104,7 +104,7 @@ def persistent_pairs(bucket: str, key: str) -> tuple[tuple[str, str], ...] | Non
         csp = WWW_CSP if bucket == WWW_BUCKET else GUWEN_CSP
         if bucket == WWW_BUCKET and key == "pinyin-fluency/index.html":
             csp = FLUENCY_CSP
-        elif bucket == WWW_BUCKET and key == "history/index.html":
+        elif bucket == WWW_BUCKET and key in {"history/index.html", "subjects/index.html"}:
             csp = HISTORY_CSP
         pairs.append(("content-security-policy", csp))
     return tuple(pairs)
@@ -118,12 +118,15 @@ def persistent_header_value(bucket: str, key: str) -> str | None:
 
 
 def object_metadata(name: str) -> tuple[str, str]:
-    """Content-Type and Cache-Control. Unhashed public files stay revalidated."""
+    """Content-Type and Cache-Control. Revalidate unhashed files outside the listed asset paths."""
     path = Path(name)
     hashed = bool(HASHED_NAME.search(path.name))
     posix = path.as_posix().lstrip("/")
     long_lived = (
         (posix.startswith("history/assets/") and path.suffix.lower() in {".glb", ".webp"})
+        or (posix.startswith(("astro/assets/", "subjects/assets/"))
+            and path.suffix.lower() in {".glb", ".webp", ".png", ".jpg", ".jpeg"})
+        or posix == "shared/three-loader.js"
         or (posix.startswith("shared/three/") and path.suffix.lower() == ".js")
     )
     if hashed:

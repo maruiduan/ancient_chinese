@@ -21,6 +21,8 @@ class PersistentHeaderTests(unittest.TestCase):
                          ("image/webp", expected_cache))
         self.assertEqual(oss_headers.object_metadata("shared/three/three.module.js"),
                          ("application/javascript", expected_cache))
+        self.assertEqual(oss_headers.object_metadata("shared/three-loader.js"),
+                         ("application/javascript", expected_cache))
         self.assertEqual(oss_headers.object_metadata("history/index.html"),
                          ("text/html; charset=utf-8", "no-cache, must-revalidate"))
 
@@ -29,7 +31,15 @@ class PersistentHeaderTests(unittest.TestCase):
                           ("jpg", "image/jpeg"), ("jpeg", "image/jpeg"), ("png", "image/png")):
             with self.subTest(ext=ext):
                 self.assertEqual(oss_headers.object_metadata("astro/assets/body." + ext),
-                                 (mime, "no-cache, must-revalidate"))
+                                 (mime, "public, max-age=604800, stale-while-revalidate=2592000"))
+
+    def test_subjects_asset_cache(self):
+        for ext in ("glb", "webp", "png", "jpg", "jpeg"):
+            with self.subTest(ext=ext):
+                self.assertEqual(oss_headers.object_metadata("subjects/assets/models/body." + ext)[1],
+                                 "public, max-age=604800, stale-while-revalidate=2592000")
+        for key in ("subjects/index.html", "subjects/assets/data.json", "subjects/app.js"):
+            self.assertEqual(oss_headers.object_metadata(key)[1], "no-cache, must-revalidate")
 
     def test_aliyun_example_encoding(self):
         encoded = oss_headers.encode_persistent_headers([
@@ -75,7 +85,7 @@ class PersistentHeaderTests(unittest.TestCase):
         self.assertFalse(oss_headers.requires_persistent("css/app.css"))
         self.assertTrue(oss_headers.requires_persistent("stats.html"))
 
-    def test_history_model_permissions_are_scoped_to_www_history_index(self):
+    def test_model_permissions_are_scoped_to_www_history_and_subjects_indexes(self):
         def csp(bucket, key):
             encoded = oss_headers.persistent_header_value(bucket, key)
             return oss_headers.decode_persistent_headers(encoded)["content-security-policy"]
@@ -88,7 +98,10 @@ class PersistentHeaderTests(unittest.TestCase):
         self.assertEqual(directives["connect-src"], {"'self'", "blob:"})
         self.assertEqual(directives["img-src"], {"'self'", "data:", "blob:"})
         self.assertNotIn("'unsafe-eval'", active)
-        for name in ("index.html", "history/other.html", "other/history/index.html"):
+        self.assertEqual(csp(oss_headers.WWW_BUCKET, "subjects/index.html"), oss_headers.HISTORY_CSP)
+        self.assertEqual(csp(oss_headers.GUWEN_BUCKET, "subjects/index.html"), oss_headers.GUWEN_CSP)
+        for name in ("index.html", "astro/index.html", "pinyin/index.html", "subjects/other.html",
+                     "other/subjects/index.html", "history/other.html", "other/history/index.html"):
             self.assertEqual(csp(oss_headers.WWW_BUCKET, name), oss_headers.WWW_CSP)
         self.assertEqual(csp(oss_headers.GUWEN_BUCKET, key), oss_headers.GUWEN_CSP)
         self.assertEqual(csp(oss_headers.WWW_BUCKET, "pinyin-fluency/index.html"), oss_headers.FLUENCY_CSP)
