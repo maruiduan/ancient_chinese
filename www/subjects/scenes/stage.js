@@ -1,7 +1,6 @@
 import * as T from '/shared/three/three.module.js'
 import { OrbitControls } from '/shared/three/addons/controls/OrbitControls.js'
 import { loadGLB, prefetchGLB, releaseObject, setMaxAnisotropy } from '/shared/three-loader.js'
-import { physicsScene } from './physics-scenes.js'
 
 const asset = id => new URL('../assets/models/' + id + '.glb', import.meta.url).href
 let renderer
@@ -18,7 +17,7 @@ function studio(dark) {
   return scene
 }
 
-export function openStage(host, id, next, state, progress) {
+export function openStage(createScene, host, id, next, state, progress) {
   if (!renderer) {
     renderer = new T.WebGLRenderer({antialias:true, alpha:true})
     renderer.setPixelRatio(Math.min(devicePixelRatio,2))
@@ -70,7 +69,7 @@ export function openStage(host, id, next, state, progress) {
   const ready = loadGLB(asset(id),progress,{normalize:false}).then(model => {
     if (disposed) return releaseObject(model)
     root = model
-    activeScene = physicsScene(id,root,state)
+    activeScene = createScene(id,root,state)
     scene = studio(activeScene.darkStage)
     scene.add(root)
     observer = new ResizeObserver(resize)

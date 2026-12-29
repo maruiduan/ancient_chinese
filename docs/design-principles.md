@@ -68,8 +68,8 @@ These principles guide autonomous design and engineering decisions for `lucca.to
 - **How to check:** Render preview PNGs from Blender or headless Chrome and visually inspect each one before PR merge.
 - **When it does not apply:** Trivial icon/CSS tweaks verified in full-page screenshots.
 
-## 12. Codex writes main code, strictly via US exit
-- **Rule:** Route main coding work through local Codex CLI (`gpt-6.3-astra`, fast mode) strictly via `/home/box/.local/bin/codex-us`. Never run plain `codex` or bypass the US IP guard.
-- **Why:** Owner hard rules (2026-12-28 coding workflow; 2026-12-29 China IP risks banning ChatGPT account).
-- **How to check:** All Codex invocations go through `codex-us`; report any guard refusals honestly.
-- **When it does not apply:** Non-coding tasks (Blender modeling, screenshot inspection, docs) or if `codex-us` refuses for > 60 minutes continuously.
+## 12. Orchestrator coding workflow: Codex CLI via US-only guard
+- **Rule (for the orchestrator, not for Codex itself):** The orchestrator routes substantial code changes through local Codex CLI wrapped in `/home/box/.local/bin/codex-us` (model `gpt-6.3-astra`, `service_tier = "fast"`), never plain `codex` and never from a non-US exit IP. If you are the Codex worker already running inside `codex-us`, implement changes directly and never invoke `codex` or `codex-us` recursively.
+- **Why:** Owner standing instruction (2026-12-28, 2026-12-29): Codex does the main coding; China/non-US exit risks ChatGPT account ban.
+- **How to check:** Orchestrator verifies `codex-us` exit check passes (all three OpenAI endpoints `loc=US`) before invoking Codex, and reviews/tests all Codex diffs before PR merge.
+- **When it does not apply:** Inside a Codex worker session (which is already guarded), non-coding tasks (Blender modeling, screenshot inspection, docs), or if `codex-us` refuses for > 60 minutes continuously.

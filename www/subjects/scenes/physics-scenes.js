@@ -1,3 +1,4 @@
+import { findNode } from './nodes.js'
 import * as T from '/shared/three/three.module.js'
 import { playGentleChime, unlockAudio } from '../stars.js'
 
@@ -6,14 +7,6 @@ const rad = PI/180
 const list = (n,fn) => Array.from({length:n},(_,i) => fn(i))
 const damp = T.MathUtils.damp
 const vector = (...xyz) => new T.Vector3(...xyz)
-
-export function findNode(root,name) {
-  let found = root.getObjectByName(name)
-  if (!found) root.traverse(node => {
-    if (!found && node.name.toLowerCase().startsWith(name.toLowerCase())) found = node
-  })
-  return found
-}
 
 // A unit cylinder between two points keeps the rays legible at any pixel density.
 function beam(parent,color,r=.012,opacity=1) {

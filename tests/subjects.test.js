@@ -6,25 +6,35 @@ const path = require('node:path')
 
 const www = path.resolve(__dirname, '../www')
 const models = path.join(www, 'subjects/assets/models')
-const physics = import('../www/subjects/data/physics.js')
+const catalogue = import('../www/subjects/data/halls.js')
+const exhibits = catalogue.then(({ HALLS }) => HALLS.flatMap(h => h.exhibits))
 
 test('Science Halls follows River of Time on the homepage', () => {
   const page = fs.readFileSync(path.join(www, 'index.html'), 'utf8')
   assert.match(page, /href="\/history\/index.html"[^]*?<\/a>\s*<a class="card live" href="\/subjects\/index.html">/)
 })
 
-test('18 interactive physics exhibits have bilingual copy, safe lab labels and controls', async () => {
-  const { PHYSICS } = await physics
-  const { ROOMS } = await import('../www/subjects/data/halls.js')
-  assert.equal(PHYSICS.length, 18)
-  assert.equal(new Set(PHYSICS.map(x => x.id)).size, 18)
-  assert.deepEqual(ROOMS.map(room => PHYSICS.filter(x => x.room === room.id).length), [4, 4, 3, 3, 2, 2])
-  for (const exhibit of PHYSICS) {
+test('36 interactive exhibits have bilingual copy, safe lab labels and controls', async () => {
+  const { HALLS } = await catalogue
+  const all = await exhibits
+  assert.deepEqual(HALLS.map(h => h.id), ['physics', 'chemistry'])
+  assert.equal(new Set(all.map(x => x.id)).size, 36)
+  for (const hall of HALLS) {
+    assert.equal(hall.available, true)
+    assert.equal(hall.exhibits.length, 18)
+    assert.deepEqual(hall.rooms.map(room => hall.exhibits.filter(x => x.room === room.id).length),
+      hall.id === 'physics' ? [4,4,3,3,2,2] : [3,3,3,2,3,2,2])
+  }
+  const cola = all.find(x => x.id === 'coke_mentos')
+  assert.match(cola.answer.zh, /物理成核.*不是化学反应/)
+  assert.match(cola.answer.en, /physical nucleation.*not a chemical reaction/i)
+  for (const exhibit of all) {
     const { id, name, question, tryPrompt, answer, parentNote, homeLab, controls } = exhibit
     assert.equal(typeof homeLab.adultNeeded, 'boolean', id)
     assert.ok(Array.isArray(controls) && controls.length, id)
     assert.equal(new Set(controls.map(c => c.key)).size, controls.length)
     const copy = [name, question, tryPrompt, answer, parentNote, homeLab.title, homeLab.steps]
+    if (HALLS[1].exhibits.includes(exhibit)) copy.push(exhibit.tagline)
     for (const c of controls) {
       assert.ok(c.key.trim() && ['range', 'toggle', 'button', 'select'].includes(c.type), id)
       if (c.type === 'range') assert.ok(c.min < c.max && c.min <= c.value && c.value <= c.max, id)
@@ -43,9 +53,10 @@ test('18 interactive physics exhibits have bilingual copy, safe lab labels and c
   }
 })
 
-test('every physics GLB is a compact binary glTF 2 model', async () => {
-  const { PHYSICS } = await physics
-  for (const { id } of PHYSICS) {
+test('every exhibit GLB is a compact binary glTF 2 model', async () => {
+  for (const { id } of await exhibits) {
+    const preview = fs.readFileSync(path.join(models, '../previews', id + '.webp'))
+    assert.equal(preview.toString('ascii', 8, 12), 'WEBP', id)
     const file = fs.readFileSync(path.join(models, id + '.glb'))
     assert.ok(file.length < 600000, id)
     assert.equal(file.toString('ascii', 0, 4), 'glTF')
@@ -60,10 +71,9 @@ test('every physics GLB is a compact binary glTF 2 model', async () => {
   }
 })
 
-test('physics links lead to existing history entries', async () => {
-  const { PHYSICS } = await physics
+test('exhibit links lead to existing history entries', async () => {
   const { CARD_MAP } = await import('../www/history/data/index.js')
-  const linked = PHYSICS.filter(x => x.historyLink)
-  assert.equal(linked.length, 8)
+  const linked = (await exhibits).filter(x => x.historyLink)
+  assert.equal(linked.length, 13)
   for (const { historyLink } of linked) assert.ok(Object.hasOwn(CARD_MAP, historyLink.id), historyLink.id)
 })

@@ -14,7 +14,7 @@ const site = path.resolve(process.argv[2] || 'site');
 const chrome = [process.env.CHROME_BIN, process.env.CHROME_PATH, '/usr/bin/google-chrome',
   '/usr/bin/chromium', '/usr/bin/chromium-browser', '/opt/google/chrome/chrome'].find(p => p && fs.existsSync(p));
 assert(chrome, 'Chrome not found. Set CHROME_BIN to the Chrome executable.');
-assert(fs.existsSync(path.join(site, 'version.json')), 'Run scripts/stage_site.py first');
+if (require.main === module) assert(fs.existsSync(path.join(site, 'version.json')), 'Run scripts/stage_site.py first');
 const errors = [], servers = [], requests = [];
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
   '.glb': 'model/gltf-binary', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png',
