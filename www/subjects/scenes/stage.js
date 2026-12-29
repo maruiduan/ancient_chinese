@@ -17,7 +17,7 @@ function studio(dark) {
   return scene
 }
 
-export function openStage(createScene, host, id, next, state, progress) {
+export function openStage(createScene, host, id, next, state, progress, onChange) {
   if (!renderer) {
     renderer = new T.WebGLRenderer({antialias:true, alpha:true})
     renderer.setPixelRatio(Math.min(devicePixelRatio,2))
@@ -69,7 +69,7 @@ export function openStage(createScene, host, id, next, state, progress) {
   const ready = loadGLB(asset(id),progress,{normalize:false}).then(model => {
     if (disposed) return releaseObject(model)
     root = model
-    activeScene = createScene(id,root,state)
+    activeScene = createScene(id,root,state,onChange)
     scene = studio(activeScene.darkStage)
     scene.add(root)
     observer = new ResizeObserver(resize)

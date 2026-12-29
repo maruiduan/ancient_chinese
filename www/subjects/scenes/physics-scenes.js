@@ -1,5 +1,5 @@
 import { findNode } from './nodes.js'
-import * as T from '/shared/three/three.module.js'
+import * as T from '../../shared/three/three.module.js'
 import { playGentleChime, unlockAudio } from '../stars.js'
 
 const {sin,cos,PI,exp,abs} = Math
@@ -58,6 +58,389 @@ function light(parent,x,y,z,color) {
 // The framing tuple specifies horizontal and vertical spans, target height,
 // then optional horizontal and vertical offsets relative to camera depth.
 const scenes = {
+  ship_buoyancy(root,node) {
+    const ship=node('SteelShip'), ball=node('SteelBall'), water=node('WaterVol')
+    const boxes=list(3,i=>node('Cargo_'+(i+1))), ripple=ring(root,0xc4faff)
+    let cargo=1, speed=0, splash=1
+    ball.position.y=.385
+    return {view:[3.9,2.75,1.05,.2,.32],
+      action(key) {
+        if (key==='dropBall') { ball.position.y=1.94; speed=0; splash=1 }
+      },
+      update(dt,t,s) {
+        boxes.forEach((box,i)=>box.visible=i<s.cargo)
+        cargo=damp(cargo,s.cargo,5,dt)
+        const rise=.012*(cargo-1)+.018*T.MathUtils.clamp((1.3-ball.position.y)/.48,0,1)
+        const level=1.06+rise
+        water.scale.y=1.36*(1+rise/.92)
+        water.position.y=.6+rise/2
+        ship.position.y=level-.04-.032*(cargo-1)+.009*sin(3*t)
+        const y=ball.position.y
+        speed=y>level ? speed+6*dt : damp(speed,1.1,10,dt)
+        ball.position.y=Math.max(.385,y-speed*dt)
+        if (y>level && ball.position.y<=level) splash=0
+        splash=Math.min(1,splash+dt*1.6)
+        ripple.position.set(ball.position.x,level+.008,0)
+        ripple.scale.setScalar(.2+.32*splash)
+        ripple.material.opacity=1-splash
+      }}
+  },
+
+  surface_tension_coin(root,node,state,onChange) {
+    const coin=node('Coin'), rim=node('MeniscusRing'), drop=node('SoapDrop')
+    const shimmer=ring(root,0xc5ffff)
+    let falling=false, support=1
+    return {view:[3.15,2.5,.82,.18,.52],
+      action(key) {
+        if (key==='addSoap') { falling=true; drop.position.y=1.24 }
+      },
+      update(dt,t,s) {
+        if (falling) {
+          drop.position.y-=dt*1.25
+          if (drop.position.y<=.82) {
+            falling=false
+            s.tension=10
+            onChange?.('tension')
+          }
+        }
+        drop.visible=falling || s.tension>=45
+        if (!falling) drop.position.y=1.24
+        support=damp(support,s.tension>=45?1:0,4,dt)
+        coin.position.y=.13+support*(.715+.007*sin(t*3))
+        coin.rotation.z=.85*support*(1-support)
+        rim.scale.y=.328*support
+        rim.material.opacity=(.65+.12*sin(t*4))*support
+        shimmer.position.y=.827
+        shimmer.scale.setScalar(.34+.28*(t%2))
+        shimmer.material.opacity=support*(1-t%2/2)*.55
+      }}
+  },
+
+  vortex_tornado(root,node) {
+    const funnel=node('FunnelMesh'), duck=node('RubberDuck'), foam=particles(root,72,0xdcffff,.015)
+    let angle=0
+    return {view:[2.95,2.95,1,.24,.67],update(dt,t,s) {
+      const spin=s.spin/100, radius=.62-.29*spin
+      angle+=dt*spin*3
+      funnel.visible=spin>0
+      funnel.rotation.y=angle*2
+      funnel.scale.setScalar(.61*spin)
+      funnel.position.y=1.505-.61*spin
+      duck.position.set(radius*cos(angle),1.54+.018*sin(4*t)-.18*spin**4,-radius*sin(angle))
+      duck.rotation.y=angle+PI/2
+      for (let i=0;i<72;i++) {
+        const f=(i/72+angle*.09)%1, a=i*2.4+angle*2+f*6
+        const r=(.56-.49*f)*spin
+        foam(i,r*cos(a),spin?1.52-1.2*f*spin:.1,-r*sin(a))
+      }
+    }}
+  },
+
+  heat_conduction(root,node) {
+    const sides=['Metal','Wood'].map((name,i)=>{
+      const ice=node('Ice'+name), puddle=node('Puddle'+name), block=node(name+'Block')
+      const flow=new T.Group()
+      root.add(flow)
+      flow.position.x=block.position.x
+      return {ice,puddle,flow,dot:particles(flow,24,0xff8224,.018),rate:i ? .16 : 1.4}
+    })
+    return {view:[3.5,2.15,.47,.1,.54],update(dt,t,s) {
+      sides.forEach(({ice,puddle,flow,dot,rate},i)=>{
+        const melted=Math.min(1,s.elapsed/100*(i ? .18 : 1.45))
+        const size=.22*Math.cbrt(1-melted)
+        ice.visible=flow.visible=size>0
+        ice.scale.setScalar(size)
+        ice.position.y=.46+size
+        puddle.visible=melted>0
+        puddle.scale.x=puddle.scale.z=.42*Math.sqrt(melted)
+        if (!flow.visible) return
+        for (let j=0;j<24;j++) {
+          const f=(j*.618+t*rate)%1
+          const y=.16+f*(.3+size)
+          const z=.46-.4*Math.max(0,(y-.46)/size)
+          dot(j,(j%6-2.5)*.075,y,z,0,1.7,PI/2)
+        }
+      })
+    }}
+  },
+
+  egg_in_bottle(root,node) {
+    const air=node('AirGlow'), egg=node('Egg'), rim=node('BottleRim')
+    air.material.emissive.set(0xff6800)
+    const arrows=[-.43,0,.43].map(x=>{
+      const arrow=new T.ArrowHelper(vector(0,-1,0),vector(x,0,0),.33,0x168cd6,.13,.12)
+      root.add(arrow)
+      return arrow
+    })
+    let inside=0
+    return {view:[3,3.35,1.34,.22,.2],update(dt,t,s) {
+      const warm=(s.airTemp-10)/90
+      air.material.opacity=.12+.34*warm
+      air.material.emissiveIntensity=warm*1.8
+      air.scale.setScalar(.29+.216*warm)
+      inside=damp(inside,s.airTemp<45?1:0,2.1,dt)
+      const travel=T.MathUtils.smoothstep(inside,0,1)
+      egg.position.y=rim.position.y+.28-1.56*travel
+      const squeeze=Math.max(0,1-abs(egg.position.y-1.59)/.55)
+      egg.scale.set(.366-.065*squeeze,.366+.065*squeeze,.366-.065*squeeze)
+      arrows.forEach(a=>{
+        a.visible=warm<.6 && inside<.85
+        a.position.y=2.86-.14*sin(t*5)-.32*travel
+      })
+    }}
+  },
+
+  ice_skater_spin(root,node) {
+    const skater=node('SkaterPivot'), left=node('LeftArmPivot'), right=node('RightArmPivot')
+    let fold=0
+    return {view:[3,2.4,.78,.18,.32],update(dt,t,s) {
+      fold=damp(fold,1.22*(1-s.armSpan/100),8,dt)
+      left.rotation.z=fold
+      right.rotation.z=-fold
+      // Constant angular momentum, fixed torso inertia and two equal end masses.
+      const radius=.18+.68*cos(fold)
+      skater.rotation.y+=dt*.92/(.08+radius*radius)
+    }}
+  },
+
+  pendulum_clock(root,node) {
+    const ref=node('PendRef'), variable=node('PendVar'), rod=node('VarRod'), bob=node('VarBob')
+    let phase=0
+    // Leave clearance above the base even for the longest rod and largest bob.
+    for (const pivot of [ref,variable]) pivot.position.y=2.23
+    node('TopBeam').position.y+=.23
+    for (const post of root.children.filter(n=>n.name.startsWith('Post'))) {
+      post.position.y+=.115
+      post.scale.y+=.115
+    }
+    return {view:[3,2.95,1.2,.09,.13],update(dt,t,s) {
+      const ratio=s.length/100
+      rod.scale.y=.64*ratio
+      rod.position.y=-rod.scale.y
+      bob.position.y=-1.28*ratio
+      bob.scale.setScalar(.16*Math.cbrt(s.bobWeight))
+      phase+=dt*PI/Math.sqrt(ratio)
+      ref.rotation.z=.136*cos(t*PI)
+      variable.rotation.z=.136*cos(phase)
+    }}
+  },
+
+  gear_pulley(root,node) {
+    const drive=node('DriveGear'), driven=node('DrivenGear'), crate=node('CrateGroup')
+    const rope=beam(root,0xeac576,.016), guide=vector(1.02,1.73,.36)
+    const drum=new T.Mesh(new T.CylinderGeometry(.12,.12,.21,32),node('DrivenHub').material)
+    drum.rotation.x=PI/2
+    drum.position.z=.28
+    driven.add(drum)
+    node('Crank').position.x=.16
+    crate.position.z=.36
+    const wheel=new T.Mesh(new T.CylinderGeometry(.09,.09,.045,32),drum.material)
+    wheel.geometry.rotateX(PI/2)
+    wheel.position.set(.93,1.73,.36)
+    root.add(wheel)
+    beam(root,0x795036,.03)(vector(.93,1.73,-.18),wheel.position)
+    beam(wheel,0xffd78e,.011)(vector(0,0,.024),vector(.08,0,.024))
+    // Common external tangent from the winding drum to the guide wheel.
+    const tangent=vector(-.68,.65,0).normalize()
+    beam(root,0xeac576,.016)(vector(.28,1.05,.36).addScaledVector(tangent,.12),
+      wheel.position.clone().addScaledVector(tangent,.09))
+    const wrap=new T.Mesh(new T.TorusGeometry(.09,.016,8,28,2.33),
+      new T.MeshBasicMaterial({color:0xeac576}))
+    wrap.position.copy(wheel.position)
+    root.add(wrap)
+    let turn=0
+    return {view:[3.55,2.65,1,.15,.23],update(dt,t,s) {
+      turn=T.MathUtils.clamp(turn+dt*s.crankSpeed*.018*(s.direction==='lift'?1:-1),-.5,8)
+      drive.rotation.z=-2*turn
+      driven.rotation.z=turn+PI/16
+      wheel.rotation.z=turn*.12/.09
+      crate.position.y=.42+.12*turn
+      rope(guide,vector(crate.position.x,crate.position.y+.21,crate.position.z))
+    }}
+  },
+
+  pinhole_camera(root,node) {
+    const hole=node('PinholeRing'), flame=node('CandleFlame'), body=node('CandleBody')
+    const screen=node('BackScreen'), frame=node('ScreenFrame'), plate=node('AperturePlate')
+    const source=node('CandleGroup').position, centre=hole.position
+    // Move the screen in so the full image fits even at maximum candle height.
+    screen.position.set(.87,.72,0)
+    frame.position.set(.9,.72,0)
+    screen.scale.y=.59
+    frame.scale.y=.63
+    const planeX=.848, magnification=(planeX-centre.x)/(centre.x-source.x)
+    const rays=[0xffac38,0xffe88c,0xff7633].map(c=>beam(root,c,.008,.86))
+    const glow=light(root,source.x,1,.08,0xff922c)
+    flame.material.emissive.set(0xff7818)
+    screen.material.color.set(0x15223d)
+    // The supplied plate is solid. Cut an actual circular opening around the ring.
+    const shape=new T.Shape()
+    shape.moveTo(-.525,-.565)
+    shape.lineTo(.525,-.565)
+    shape.lineTo(.525,.485)
+    shape.lineTo(-.525,.485)
+    shape.closePath()
+    plate.visible=false
+    const mask=new T.Mesh(new T.ShapeGeometry(shape),plate.material)
+    mask.rotation.y=-PI/2
+    mask.position.copy(centre)
+    mask.material.side=T.DoubleSide
+    root.add(mask)
+    const canvas=document.createElement('canvas')
+    canvas.width=canvas.height=512
+    const ctx=canvas.getContext('2d'), map=new T.CanvasTexture(canvas)
+    const image=new T.Mesh(new T.PlaneGeometry(1.1,1.1),
+      new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,toneMapped:false}))
+    image.rotation.y=-PI/2
+    image.position.set(planeX,centre.y,0)
+    root.add(image)
+    let lastHole,lastHeight
+    return {darkStage:true,view:[3.8,2.25,.72,-.67,.29],update(dt,t,s) {
+      glow.intensity=.26+.024*sin(t*12)
+      if (s.holeSize===lastHole && s.candleHeight===lastHeight) return
+      lastHeight=s.candleHeight
+      lastHole=s.holeSize
+      const height=.68*lastHeight/100, radius=.024+.012*lastHole
+      body.position.y=body.scale.y=height/2
+      flame.position.y=height+.12
+      glow.position.y=source.y+flame.position.y
+      hole.scale.setScalar(radius)
+      const opening=new T.Path()
+      opening.absarc(0,0,radius*.72,0,2*PI,true)
+      shape.holes=[opening]
+      mask.geometry.dispose()
+      mask.geometry=new T.ShapeGeometry(shape,48)
+      const project=y=>centre.y+(centre.y-y)*magnification
+      const levels=[source.y,source.y+height,source.y+height+.24]
+      rays.forEach((draw,i)=>draw(vector(source.x,levels[i],0),vector(planeX,project(levels[i]),0)))
+      // Canvas y increases downwards, so the flame extends below the wax.
+      const pixels=512/1.1, scale=magnification*pixels
+      const base=256+(centre.y-project(source.y))*pixels
+      const wick=base+height*scale
+      ctx.clearRect(0,0,512,512)
+      ctx.filter='blur('+[0,0,1,5,11,18][lastHole]+'px)'
+      ctx.fillStyle='#fff2b9'
+      ctx.fillRect(256-.11*scale,base,.22*scale,height*scale)
+      ctx.fillStyle='#ff9626'
+      ctx.beginPath()
+      ctx.moveTo(256-.07*scale,wick)
+      ctx.lineTo(256+.07*scale,wick)
+      ctx.lineTo(256,wick+.24*scale)
+      ctx.closePath()
+      ctx.fill()
+      map.needsUpdate=true
+    }}
+  },
+
+  color_mixing(root,node) {
+    const wall=node('GalleryWall')
+    wall.material.color.set(0x000000)
+    wall.material.roughness=1
+    const lamps=['R','G','B'].map((name,i)=>{
+      const lamp=node('Lamp'+name), lens=node('Lamp'+name+'_Lens')
+      const start=lamp.position.clone().add(lens.position)
+      const end=vector(wall.position.x-.052,i===1?1.08:.72,(1-i)*.23)
+      const color=[0xff0000,0x00ff00,0x0000ff][i]
+      const material=new T.MeshBasicMaterial({color,transparent:true,blending:T.AdditiveBlending,
+        depthWrite:false,toneMapped:false})
+      const disc=new T.Mesh(new T.CircleGeometry(.415,80),material)
+      disc.position.copy(end)
+      disc.rotation.y=-PI/2
+      const delta=end.clone().sub(start)
+      const cone=new T.Mesh(new T.CylinderGeometry(.415,.095,delta.length(),48,1,true),material.clone())
+      cone.position.lerpVectors(start,end,.5)
+      cone.quaternion.setFromUnitVectors(vector(0,1,0),delta.normalize())
+      cone.material.side=T.DoubleSide
+      root.add(disc,cone)
+      return {disc,cone,lens,key:['red','green','blue'][i]}
+    })
+    return {darkStage:true,view:[3.95,2.7,.78,-1.45,.54],update(dt,t,s) {
+      for (const {disc,cone,lens,key} of lamps) {
+        const power=s[key]/100
+        disc.material.opacity=power
+        cone.material.opacity=.075*power
+        lens.material.emissive.copy(disc.material.color)
+        lens.material.emissiveIntensity=power*2
+        lens.material.color.copy(disc.material.color).multiplyScalar(power)
+      }
+    }}
+  },
+
+  static_hair(root,node) {
+    const balloon=node('BalloonPivot'), head=node('HeadGroup')
+    const hair=list(9,i=>node('Hair_'+(i+1)))
+    const sparks=[0x008cff,0xffab16].map(c=>particles(root,9,c,.015))
+    let charge=0
+    return {view:[3.45,2.75,1,.12,.16],update(dt,t,s) {
+      charge=damp(charge,s.charge/100,6,dt)
+      balloon.position.set(.94-.56*charge,1.16+.73*charge+.026*sin(3*t),0)
+      hair.forEach((strand,i)=>{
+        const side=(4-i)/4
+        strand.rotation.z=side*1.75*(1-charge)-charge*(.45-.16*side+.045*sin(t*6+i))
+        const tip=strand.position.clone().add(head.position)
+        tip.addScaledVector(vector(-sin(strand.rotation.z),cos(strand.rotation.z),0),.41)
+        sparks.forEach((dot,j)=>{
+          const f=(t*1.25+i*.618+j*.5)%1
+          const p=tip.clone().lerp(balloon.position,.56*f)
+          dot(i,p.x,charge*9>i?p.y+.035*sin(PI*f):.05,.14+.07*cos(i),0,1.8,f*PI)
+        })
+      })
+    }}
+  },
+
+  lightning_cloud(root,node) {
+    const cloud=node('CloudGroup'), tip=node('RodTip'), bolt=new T.Group()
+    root.add(bolt)
+    const flash=light(root,0,1.62,.25,0xbddcff)
+    flash.distance=3
+    const signs=list(12,i=>{
+      const sign=new T.Group(), positive=i<6
+      const color=positive?0xffbe43:0x51cfff
+      beam(sign,color,.014)(vector(-.061,0,0),vector(.061,0,0))
+      if (positive) beam(sign,color,.014)(vector(0,-.061,0),vector(0,.061,0))
+      sign.position.set((i%6-2.5)*.254,positive?.15:-.17,.54)
+      cloud.add(sign)
+      return sign
+    })
+    const segments=list(10,()=>[beam(bolt,0xf4ffff,.017),beam(bolt,0x689aff,.045,.36)])
+    const branch=list(3,()=>beam(bolt,0xa2deff,.011))
+    let remaining=0, high=false
+    function strike() {
+      if (remaining>0) return
+      remaining=.48
+      playGentleChime(784)
+      const start=cloud.position.clone().add(vector(-.32,-.24,.12))
+      let prev=start
+      segments.forEach((pair,i)=>{
+        const p=start.clone().lerp(tip.position,(i+1)/segments.length)
+        if (i<9) {
+          p.x+=(i%2?1:-1)*(.045+Math.random()*.1)
+          p.z+=Math.random()*.16
+        }
+        pair.forEach(draw=>draw(prev,p))
+        if (i===3) branch.forEach((draw,j)=>{
+          const next=prev.clone().add(vector(j===1 ? .04 : -.14,-.105,.05))
+          draw(prev,next)
+          prev=next
+        })
+        prev=p
+      })
+    }
+    return {darkStage:true,view:[3.85,3.64,1.4,.14,.19],
+      action(key) { if (key==='strike') strike() },
+      update(dt,t,s) {
+        if (s.charge>=85 && !high) strike()
+        high=s.charge>=85
+        signs.forEach((sign,i)=>{
+          sign.visible=i%6<6*s.charge/100
+          sign.scale.setScalar(.58+s.charge*.005+.05*sin(t*4+i))
+        })
+        remaining=Math.max(0,remaining-dt)
+        bolt.visible=remaining>0
+        flash.intensity=6*(remaining/.48)**4
+      }}
+  },
+
   newtons_cradle(root,node) {
     // Blender batched the strings separately. Reattach a pair to each pivot.
     root.traverse(n => { if (n.isInstancedMesh) n.visible = false })
@@ -666,6 +1049,6 @@ function fieldLines(parent,radius,height) {
   return group
 }
 
-export function physicsScene(id,root,state) {
-  return scenes[id](root,name=>findNode(root,name),state)
+export function physicsScene(id,root,state,onChange) {
+  return scenes[id](root,name=>findNode(root,name),state,onChange)
 }
