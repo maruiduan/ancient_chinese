@@ -14,12 +14,14 @@ function beam(parent,color,r=.012,opacity=1) {
     new T.MeshBasicMaterial({color,toneMapped:false,transparent:opacity<1,opacity}))
   parent.add(mesh)
   const up = vector(0,1,0), delta = vector()
-  return (a,b) => {
+  const draw = (a,b) => {
     delta.subVectors(b,a)
     mesh.position.lerpVectors(a,b,.5)
     mesh.scale.y = delta.length()
     mesh.quaternion.setFromUnitVectors(up,delta.normalize())
   }
+  draw.material = mesh.material
+  return draw
 }
 
 function particles(parent,count,color,r) {
@@ -28,9 +30,9 @@ function particles(parent,count,color,r) {
   mesh.frustumCulled = false
   parent.add(mesh)
   const dot = new T.Object3D()
-  return (i,x,y,z,yaw=0,length=1) => {
+  return (i,x,y,z,yaw=0,length=1,roll=0) => {
     dot.position.set(x,y,z)
-    dot.rotation.y = yaw
+    dot.rotation.set(0,yaw,roll)
     dot.scale.x = length
     dot.updateMatrix()
     mesh.setMatrixAt(i,dot.matrix)
@@ -128,57 +130,207 @@ const scenes = {
   },
 
   prism_rainbow(root,node) {
-    const table = node('PrismTurntable'), screen = node('Screen')
-    const origin = vector(0,.82,0)
-    beam(root,0xffffff,.023)(vector(-.96,.82,0),origin)
-    const rays = [0xff3242,0xff9023,0xffed23,0x24fa77,0x24dbff,0x536aff,0xc450ff].map(c=>beam(root,c,.019))
-    return {darkStage:true,view:[3.9,2.45,.67,-.42,.65],update(dt,t,s) {
-      table.rotation.y = s.angle*rad
-      rays.forEach((ray,i) => ray(origin,vector(screen.position.x-.05,.98-i*.1,.014*s.angle+.06*(i-3))))
+    const prism=node('OpticalPrism'), base=node('LabBase')
+    // The optimized GLB batches the brass caps and screen into LabBase.
+    // Split their triangles while retaining the original palette UVs.
+    base.updateMatrix()
+    const geometry=base.geometry, indices=geometry.index
+    const bench=[], caps=[], panel=[]
+    for (let i=0;i<indices.count;i+=3) {
+      const p=vector().fromBufferAttribute(geometry.attributes.position,indices.getX(i)).applyMatrix4(base.matrix)
+      const part=p.x>1.25 && p.y>.165 ? panel :
+        p.y>.22 && Math.hypot(p.x,p.z)<.6 ? caps : bench
+      part.push(indices.getX(i),indices.getX(i+1),indices.getX(i+2))
+    }
+    function piece(indices) {
+      const mesh=base.clone()
+      mesh.geometry=geometry.clone().setIndex(indices)
+      return mesh
+    }
+    const table=new T.Group(), glass=new T.Group(), screen=new T.Group()
+    table.name='PrismTurntable'
+    screen.name='Screen'
+    root.add(table,screen)
+    table.add(glass)
+    glass.add(prism,piece(caps))
+    glass.rotation.y=-30*rad
+    // Bring the receiver closer and across the bench to catch the dispersed fan.
+    const frame=piece(panel)
+    frame.position.sub(vector(1.315,.7,0))
+    screen.add(frame)
+    screen.position.set(.83,.7,.46)
+    geometry.setIndex(bench)
+
+    prism.add(new T.LineSegments(new T.EdgesGeometry(prism.geometry),
+      new T.LineBasicMaterial({color:0x99edff,transparent:true,opacity:.95,toneMapped:false})))
+    glass.updateMatrix()
+    prism.updateMatrix()
+    const corners=[], positions=prism.geometry.attributes.position
+    for (let i=0;i<positions.count;i++) {
+      const p=vector().fromBufferAttribute(positions,i).applyMatrix4(prism.matrix).applyMatrix4(glass.matrix)
+      p.y=.82
+      if (!corners.some(q=>q.distanceToSquared(p)<1e-8)) corners.push(p)
+    }
+    // Each side is the line normal.dot(point) = offset, normal pointing out.
+    const faces=corners.map((p,i)=>{
+      const q=corners[(i+1)%3], normal=vector(q.z-p.z,0,p.x-q.x).normalize()
+      if (normal.dot(p)<0) normal.negate()
+      return {normal,initial:normal.clone(),offset:normal.dot(p)}
+    })
+    function hit(p,d) {
+      let distance=Infinity, normal
+      for (const face of faces) {
+        const rate=d.dot(face.normal)
+        if (rate<=1e-8) continue
+        const t=(face.offset-p.dot(face.normal))/rate
+        if (t<distance) { distance=Math.max(0,t); normal=face.normal }
+      }
+      return {point:p.clone().addScaledVector(d,distance),normal}
+    }
+    // Scale the tangential component by n1/n2. A negative discriminant
+    // means total internal reflection, so trace to the next face.
+    function refract(d,normal,ratio) {
+      const c=d.dot(normal), k=1-ratio*ratio*(1-c*c)
+      if (k < -1e-8) return null
+      return d.clone().multiplyScalar(ratio).addScaledVector(normal,
+        Math.sign(c)*Math.sqrt(Math.max(0,k))-ratio*c).normalize()
+    }
+    const lamp=node('LampLens').position, white=beam(root,0xffffff,.021)
+    const colors=[0xff3242,0xff9023,0xffed23,0x24fa77,0x24dbff,0x536aff,0xc450ff]
+    const rays=[1.46,1.49,1.52,1.55,1.58,1.61,1.65].map((n,i)=>{
+      const color=colors[i], band=new T.Mesh(new T.BoxGeometry(.004,.38,.055),
+        new T.MeshBasicMaterial({color,toneMapped:false}))
+      const reflected=new T.Group(), outside=new T.Group()
+      root.add(reflected,outside)
+      outside.add(band)
+      return {n,band,reflected,outside,inside:beam(root,color,.009,.48),
+        bounce:beam(reflected,color,.009,.48),exit:beam(outside,color,.014)}
+    })
+    let angle
+    return {darkStage:true,view:[3.9,2.85,.72,-.48,1.05],update(dt,t,s) {
+      if (angle===s.angle) return
+      angle=s.angle
+      table.rotation.y=angle*rad
+      const axis=vector(0,1,0)
+      for (const face of faces) face.normal.copy(face.initial).applyAxisAngle(axis,table.rotation.y)
+      const incoming=vector(1,0,0)
+      // Trace the incident axis backwards from the interior to find the entry face.
+      const entry=hit(vector(0,.82,0),incoming.clone().negate())
+      white(lamp,entry.point)
+      for (const ray of rays) {
+        let d=refract(incoming,entry.normal,1/ray.n)
+        let out=hit(entry.point,d)
+        ray.inside(entry.point,out.point)
+        let transmitted=refract(d,out.normal,ray.n)
+        ray.reflected.visible=!transmitted
+        if (!transmitted) {
+          d.reflect(out.normal)
+          const next=hit(out.point,d)
+          ray.bounce(out.point,next.point)
+          out=next
+          transmitted=refract(d,out.normal,ray.n)
+        }
+        ray.outside.visible=!!transmitted
+        if (!transmitted) continue
+        // Reflected rays can leave towards the lamp and miss the screen.
+        ray.band.visible=transmitted.x>1e-6
+        if (!ray.band.visible) {
+          ray.exit(out.point,out.point.clone().addScaledVector(transmitted,1))
+          continue
+        }
+        const x=screen.position.x-.03
+        const z=out.point.z+(x-out.point.x)*transmitted.z/transmitted.x
+        const target=vector(x,.82,T.MathUtils.clamp(z,screen.position.z-.64,screen.position.z+.64))
+        ray.exit(out.point,target)
+        ray.band.position.copy(target)
+        ray.band.position.x-=.003
+      }
     }}
   },
 
   bent_chopstick(root,node) {
-    const water = node('WaterVol'), top = node('ChopstickTop'), sub = node('ChopstickSub')
-    const rays = new T.Group()
+    const water=node('WaterVol'), top=node('ChopstickTop'), sub=node('ChopstickSub')
+    // The normalized cylinders span [-1,1] along local Y. Preserve the
+    // exported tilt and center the full stick inside the cup.
+    const tilt=top.rotation.z, height=top.position.y+top.scale.y*cos(tilt)
+    water.geometry.computeBoundingBox()
+    const waterHeight=water.geometry.boundingBox.getSize(vector()).y
+    const handle=vector(-.44,height,0)
+    const tip=vector(handle.x+(height-.11)*Math.tan(tilt),.11,0)
+    function segment(mesh,a,b) {
+      mesh.position.lerpVectors(a,b,.5)
+      mesh.scale.y=a.distanceTo(b)/2
+      mesh.rotation.z=Math.atan2(b.x-a.x,a.y-b.y)
+    }
+    const rays=new T.Group()
     root.add(rays)
-    const incident = beam(rays,0xff9724), refracted = beam(rays,0xf64825)
-    return {view:[2.8,2.85,1,.22,.24],update(dt,t,s) {
-      const h = s.waterLevel*.0135, y = .11+h, x = .54-(1.94-y)*.48
-      water.visible = sub.visible = h>0
-      water.scale.y = h/1.395
-      water.position.y = .11+h/2
-      top.scale.y = (1.94-y)/1.8
-      top.position.set((x+.54)/2,(1.94+y)/2,0)
-      sub.scale.y = h/1.932
-      sub.position.set(x-h*.133,.11+h/2,0)
-      rays.visible = s.showRays && h>0
-      const surface = vector(x+.17,y,.17)
-      incident(sub.position,surface)
-      refracted(surface,vector(x+1,y+.46,.65))
+    const incident=beam(rays,0xff9724), refracted=beam(rays,0xf64825)
+    const azimuth=vector(-.8,0,.6)
+    const theta=Math.atan(.48), airAngle=Math.asin(1.333*sin(theta))
+    const apparentDepth=Math.tan(theta)/Math.tan(airAngle)
+    return {view:[2.8,2.85,1,-.28,.34],update(dt,t,s) {
+      const h=s.waterLevel*.0135, y=.11+h
+      water.visible=sub.visible=h>0
+      water.scale.y=h/waterHeight
+      water.position.y=.11+h/2
+      const joint=vector(tip.x-h*Math.tan(tilt),y,0)
+      segment(top,handle,joint)
+      segment(sub,joint,vector(tip.x,y-h*apparentDepth,0))
+      rays.visible=s.showRays && h>0
+      if (!rays.visible) return
+      // The real tip emits the ray. Its emergent line extrapolates back
+      // through the apparent tip of the submerged segment.
+      const surface=vector(tip.x,y,0).addScaledVector(azimuth,h*Math.tan(theta))
+      incident(tip,surface)
+      refracted(surface,surface.clone().addScaledVector(azimuth,sin(airAngle)).add(vector(0,cos(airAngle),0)))
     }}
   },
 
   blue_sky_sunset(root,node) {
-    const sun = node('SunOrb'), sky = node('Atmosphere').material
-    const noon = new T.Color(0x379aff)
-    const day = new T.Color(0x142d59), sunlight = new T.Color(0xffedaf)
-    const rays = list(12,i => beam(root,i%2?0x5ecbff:0xff6948,.011,.85))
-    const house = vector(0,2,.05)
-    const direct = beam(root,0xffd49b,.023)
-    sky.opacity = .48
-    return {darkStage:true,view:[4.6,4.05,1.65,0,.12],update(dt,t,s) {
-      const a = s.sunElevation*rad
-      sun.position.set(-1.72*cos(a),2+1.12*sin(a),0)
-      const blue = Math.min(1,sin(a)*2)
+    const sun=node('SunOrb'), dome=node('Atmosphere'), sky=dome.material
+    const noon=new T.Color(0x379aff), day=new T.Color(0x142d59), sunlight=new T.Color(0xfff3c4)
+    const house=vector(0,2.16,.05)
+    const direct=list(16,()=>beam(root,0xfff3c4,.019))
+    const rays=list(24,i=>{
+      const a=(i+.5)*PI/12
+      return {angle:a,draw:beam(root,i%3?0x52caff:0xb0efff,.007,.9),
+        glow:beam(root,0x279aff,.021,.18)}
+    })
+    // Thicken the shell for visibility at exhibit scale.
+    dome.scale.setScalar(1.58)
+    sky.opacity=.48
+    return {darkStage:true,view:[4.65,4.6,1.53,0,.23],update(dt,t,s) {
+      const a=s.sunElevation*rad, blue=Math.min(1,sin(a)*2)
+      const direction=vector(-cos(a),sin(a),0)
+      sun.position.copy(house).addScaledVector(direction,1.12+.58*cos(a)**2)
       sky.color.set(0xff3021).lerp(noon,blue)
       root.parent.background.set(0x641628).lerp(day,blue)
       sun.material.emissive.set(0xff3512).lerp(sunlight,blue)
-      direct(sun.position,house)
-      rays.forEach((ray,i) => {
-        const p = vector().lerpVectors(sun.position,house,.5+i*.04)
-        const length = i%2 ? .48 : .42*(1-sin(a))+.02
-        ray(p,p.clone().addScaledVector(vector(cos(i*4),sin(i*4),.7),length))
+      // Distance to the spherical atmosphere along the line to the sun.
+      const offset=house.clone().sub(dome.position), radius=dome.scale.x
+      function distance(p,d) {
+        const b=p.dot(d)
+        return Math.sqrt(Math.max(0,b*b+radius*radius-p.lengthSq()))-b
+      }
+      const path=distance(offset,direction), entry=house.clone().addScaledVector(direction,path)
+      const warm=new T.Color(0xff481c)
+      direct.forEach((draw,i)=>{
+        const p=i ? entry.clone().lerp(house,(i-1)/15) : sun.position
+        draw(p,entry.clone().lerp(house,i/15))
+        draw.material.color.copy(sunlight).lerp(warm,(1-blue)*i/15)
+      })
+      const center=entry.clone().lerp(house,.17+.31*blue)
+      rays.forEach(({angle,draw,glow},i)=>{
+        // A fan around the beam with alternating near and far rays.
+        const lateral=cos(angle)
+        const p=center.clone().addScaledVector(direction,.065*sin(angle))
+        const side=vector(sin(a)*lateral,cos(a)*lateral,i%2 ? .38 : -.38)
+          .addScaledVector(direction,.5*sin(angle)).normalize()
+        const reach=distance(p.clone().sub(dome.position),side)
+        const length=Math.min(reach,.28+.37*blue)*(.88+.1*sin(2*t+angle))
+        const end=p.clone().addScaledVector(side,length)
+        draw(p,end)
+        glow(p,end)
       })
     }}
   },
@@ -243,8 +395,8 @@ const scenes = {
   },
 
   doppler_ambulance(root,node) {
-    const van=node('Ambulance'), waves=list(10,()=>ring(root,0x378abc))
-    let x=-1.48, timer=0, index=0, audio, tone
+    const van=node('Ambulance'), waves=list(10,()=>ring(root,0x278cd9)), period=.21
+    let x=-.86, timer=-(waves.length-1)*period, index=0, audio, tone
     function stop() { tone?.stop(); tone=null }
     return {view:[5.3,3,.43,.05,.86],dispose:stop,
       action(key) {
@@ -264,15 +416,16 @@ const scenes = {
         if (x>1.45) x=-1.48
         van.position.x=x
         // Wavefronts keep the source position at emission, with a fixed sound speed.
-        if (s.siren && (timer-=dt)<=0) {
+        timer-=dt
+        while (timer<=0) {
           const wave=waves[index++%waves.length]
-          wave.userData.start=t
-          wave.position.set(x+.22,.82,0)
-          timer+=.21
+          wave.userData.start=t+timer
+          wave.position.set(x+.22+timer*speed,.82,0)
+          timer+=period
         }
         for (const w of waves) {
           const age=t-w.userData.start
-          w.visible=s.siren && age<1.23
+          w.visible=age<1.23
           if (!w.visible) continue
           w.scale.setScalar(age*2)
           w.material.opacity=.8-age*.64
@@ -402,25 +555,68 @@ const scenes = {
   },
 
   airplane_wing(root,node) {
-    const wing=node('WingPivot'), air=particles(root,240,0x248caf,.014)
-    const lift=new T.ArrowHelper(vector(0,1,0),vector(.95,1,0),1,0x3b9962)
+    const wing=new T.Group()
+    wing.name='WingPivot'
+    wing.position.y=1
+    root.add(wing)
+    for (const mesh of [node('AirfoilWing'),node('Tip_')]) wing.attach(mesh)
+    const lift=new T.ArrowHelper(vector(0,1,0),vector(1.07,1,.66),1,0x10b963)
     root.add(lift)
-    let travel=0
-    return {view:[3.65,2.85,1,.24,.3],update(dt,t,s) {
+    const shaft=beam(root,0x10b963,.023)
+    // Sample the cambered section at chord stations in pivot coordinates.
+    const stations=[-.72,-.68,-.61,-.51,-.38,-.24,-.08,.08,.24,.38,.51,.61,.72]
+    const upper=[0,.064,.112,.157,.191,.21,.209,.19,.157,.117,.077,.042,.002]
+    const lower=[0,0,.015,.035,.056,.072,.08,.077,.065,.048,.03,.015,.002]
+    const streams=[upper,lower].map((profile,index)=>{
+      const color=index?0x216bda:0x00cfc9, dot=particles(root,96,color,.012)
+      const paths=list(6,i=>{
+        const geometry=new T.BufferGeometry()
+        geometry.setAttribute('position',new T.BufferAttribute(new Float32Array(81*3),3))
+        const line=new T.Line(geometry,new T.LineBasicMaterial({color,transparent:true,opacity:.4}))
+        line.frustumCulled=false
+        root.add(line)
+        function shape(pitch) {
+          const sign=index?-1:1, gap=sign*(.055+.095*(i%3)), z=i<3?.49:-.45
+          const points=stations.map((x,j)=>{
+            const y=profile[j]+gap+(index ? 0 : .05*exp(-((x+.72)**2)/.008))
+            return vector(x*cos(pitch)+y*sin(pitch),1+y*cos(pitch)-x*sin(pitch),z)
+          })
+          const lead=points[0], trail=points.at(-1)
+          points.unshift(vector(-1.65,1+gap,z),vector(-1.16,1+gap+.22*pitch,z),
+            vector(-.87,lead.y-(index ? .005 : .046),z))
+          const slope=.105+pitch*.9
+          points.push(vector(1.02,trail.y-.3*slope,z),vector(1.65,trail.y-.93*slope,z))
+          const curve=new T.CatmullRomCurve3(points)
+          const attr=geometry.attributes.position
+          curve.getSpacedPoints(80).forEach((p,j)=>attr.setXYZ(j,p.x,p.y,p.z))
+          attr.needsUpdate=true
+          return curve
+        }
+        return {line,shape}
+      })
+      return {paths,dot,travel:0}
+    })
+    let pitch
+    return {view:[3.85,2.9,1,.2,.28],update(dt,t,s) {
       const speed=s.windSpeed/100
       wing.rotation.z=-s.pitch*rad
-      travel+=dt*speed
       lift.visible=speed>0
-      lift.setLength(.1+speed**2*(.32+s.pitch*.045),.1,.08)
-      for (let i=0;i<240;i++) {
-        const top=i<120
-        const x=((i/20+travel*(top?1.4+s.pitch*.025:1))%1-.5)*3
-        const curve=exp(-x*x*2.1)
-        const downwash = Math.max(0,x-.5)*(.09+s.pitch*.01)
-        const y=(top?1:-1)*(.17+.08*(Math.floor(i/20)%3))+
-          curve*((top ? .28 : -.11)-x*s.pitch*rad*1.6)-downwash
-        air(i,x,1+y,i%2?.53:-.45,0,2.6)
-      }
+      const length=speed>0 ? .22+speed**2*(.44+s.pitch*.048):0
+      lift.setLength(length,.13,.13)
+      shaft(lift.position,lift.position.clone().add(vector(0,Math.max(0,length-.11),0)))
+      streams.forEach((stream,index)=>{
+        stream.travel+=Math.max(0,dt)*speed*(index ? .68 : 1.04+s.pitch*.018)
+        stream.paths.forEach((path,i)=>{
+          if (pitch!==s.pitch) path.curve=path.shape(s.pitch*rad)
+          path.line.visible=speed>0
+          for (let j=0;j<16;j++) {
+            const u=(stream.travel+(j+(i*.618+index*.47)%1)/16)%1
+            const p=path.curve.getPointAt(u), d=path.curve.getTangentAt(u)
+            stream.dot(i*16+j,p.x,p.y,p.z,0,speed>0?3.5:0,Math.atan2(d.y,d.x))
+          }
+        })
+      })
+      pitch=s.pitch
     }}
   },
 
