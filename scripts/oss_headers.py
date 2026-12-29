@@ -121,7 +121,17 @@ def object_metadata(name: str) -> tuple[str, str]:
     """Content-Type and Cache-Control. Unhashed public files stay revalidated."""
     path = Path(name)
     hashed = bool(HASHED_NAME.search(path.name))
-    cache = "public, max-age=31536000, immutable" if hashed else "no-cache, must-revalidate"
+    posix = path.as_posix().lstrip("/")
+    long_lived = (
+        (posix.startswith("history/assets/") and path.suffix.lower() in {".glb", ".webp"})
+        or (posix.startswith("shared/three/") and path.suffix.lower() == ".js")
+    )
+    if hashed:
+        cache = "public, max-age=31536000, immutable"
+    elif long_lived:
+        cache = "public, max-age=604800, stale-while-revalidate=2592000"
+    else:
+        cache = "no-cache, must-revalidate"
     types = {
         ".js": "application/javascript",
         ".json": "application/json",

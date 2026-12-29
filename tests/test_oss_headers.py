@@ -13,6 +13,17 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class PersistentHeaderTests(unittest.TestCase):
+    def test_history_and_shared_three_long_lived_cache(self):
+        expected_cache = "public, max-age=604800, stale-while-revalidate=2592000"
+        self.assertEqual(oss_headers.object_metadata("history/assets/models/great_wall.glb"),
+                         ("model/gltf-binary", expected_cache))
+        self.assertEqual(oss_headers.object_metadata("history/assets/dynasties/han_gaozu.webp"),
+                         ("image/webp", expected_cache))
+        self.assertEqual(oss_headers.object_metadata("shared/three/three.module.js"),
+                         ("application/javascript", expected_cache))
+        self.assertEqual(oss_headers.object_metadata("history/index.html"),
+                         ("text/html; charset=utf-8", "no-cache, must-revalidate"))
+
     def test_astronomy_asset_metadata(self):
         for ext, mime in (("glb", "model/gltf-binary"), ("webp", "image/webp"),
                           ("jpg", "image/jpeg"), ("jpeg", "image/jpeg"), ("png", "image/png")):
