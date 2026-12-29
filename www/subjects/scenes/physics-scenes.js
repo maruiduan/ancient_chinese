@@ -30,7 +30,7 @@ function particles(parent,count,color,r) {
   mesh.frustumCulled = false
   parent.add(mesh)
   const dot = new T.Object3D()
-  return (i,x,y,z,yaw=0,length=1,roll=0) => {
+  const place = (i,x,y,z,yaw=0,length=1,roll=0) => {
     dot.position.set(x,y,z)
     dot.rotation.set(0,yaw,roll)
     dot.scale.x = length
@@ -38,6 +38,16 @@ function particles(parent,count,color,r) {
     mesh.setMatrixAt(i,dot.matrix)
     if (i === count-1) mesh.instanceMatrix.needsUpdate = true
   }
+  place.mesh = mesh
+  return place
+}
+
+function pivotGroup(root,position,parts) {
+  const group = new T.Group()
+  group.position.copy(position)
+  root.add(group)
+  for (const part of parts) group.attach(part)
+  return group
 }
 
 function ring(parent,color) {
@@ -731,7 +741,13 @@ const scenes = {
     const spot = new T.Mesh(new T.SphereGeometry(1,16,12),
       new T.MeshBasicMaterial({color:0xffed74,transparent:true,toneMapped:false}))
     spot.position.set(target,1.02,0)
+    // Keep the retinal image readable through the opaque back of the eye.
+    spot.material.depthTest=false
+    spot.renderOrder=2
     root.add(spot)
+    const focalDot=new T.Mesh(new T.SphereGeometry(.028,12,8),
+      new T.MeshBasicMaterial({color:0xfff5ab,toneMapped:false}))
+    root.add(focalDot)
     const rays = list(8,()=>[beam(root,0xf5b833,.009),beam(root,0xff7712,.011)])
     return {view:[3.9,2.35,.8,-.34,.35],update(dt,t,s) {
       const x = lens.position.x = -1+s.lensPos*.014
@@ -1020,6 +1036,278 @@ const scenes = {
         const angle=s.tilt*rad*cos(time*7)*exp(-time*1.15)
         doll.rotation.z=angle
         doll.position.set(.62*(sin(angle)-angle),.1+.62*(1-cos(angle)),0)
+      }}
+  },
+
+  mirage_desert(root,node) {
+    const pool=node('MiragePool'), eye=node('ObserverEye').position
+    const rays=new T.Group()
+    root.add(rays)
+    const paths=list(3,()=>list(20,()=>beam(rays,0x54dfff,.01)))
+    const haze=particles(root,36,0xffdf94,.009)
+    haze.mesh.material.transparent=true
+    let previous
+    return {view:[3.6,2.45,.84,.08,.27],update(dt,t,s) {
+      const heat=(s.groundHeat-20)/50
+      pool.material.opacity=heat*(.83+.15*sin(9*t))
+      pool.scale.x=.493*(1+heat*.08*sin(7*t))
+      pool.scale.z=.231*(1+heat*.13*cos(11*t))
+      rays.visible=s.showRays
+      if (heat!==previous) {
+        paths.forEach((segments,i)=>{
+          const z=(i-1)*.13
+          const curve=new T.CatmullRomCurve3([
+            vector(1.32,1.22+z,z),vector(.65,.48+z*.3,z),
+            vector(.2,.19+.32*(1-heat),z),vector(-.4,.28+.24*(1-heat),z*.6),eye
+          ])
+          const points=curve.getPoints(segments.length)
+          segments.forEach((draw,j)=>draw(points[j],points[j+1]))
+        })
+        previous=heat
+      }
+      haze.mesh.material.opacity=heat*.8
+      for (let i=0;i<36;i++) {
+        const u=(t*.64+i*.618)%1
+        haze(i,-.7+i*.05+.035*sin(9*t+i),.19+u*.5*heat,.24*sin(i*13),0,3*(1-u),PI/2)
+      }
+    }}
+  },
+
+  inertia_tablecloth(root,node,state) {
+    const cloth=node('TableCloth'), hang=node('ClothHang')
+    const pot=pivotGroup(root,vector(.15,.75,0),['Plate','TeapotBody','TeapotLid'].map(node))
+    const cup=pivotGroup(root,vector(.64,.74,.18),[node('Teacup')])
+    const arrow=new T.ArrowHelper(vector(-1,0,0),vector(-.25,.88,.58),1,0xf49b26)
+    root.add(arrow)
+    let time=2.4, speed=0
+    return {view:[3.75,2.25,.68,.13,.28],
+      action(key) {
+        if (key==='pull') { time=0; speed=state.pullSpeed }
+      },
+      update(dt,t,s) {
+        arrow.setLength(.28+.009*s.pullSpeed,.15,.14)
+        arrow.setColor(s.pullSpeed>=65 ? 0x12bfaa : 0xf49b26)
+        time=Math.min(2.4,time+dt)
+        const fast=speed>=65, reset=1-T.MathUtils.smoothstep(time,1.72,2.4)
+        const pull=reset*T.MathUtils.smoothstep(time,0,1.6-.014*speed)
+        cloth.position.x=-.05-2.1*pull
+        hang.position.x=-1.02-2.1*pull
+        cloth.position.y=.72-.33*pull**5
+        hang.position.y=.51-.33*pull**5
+        const drag=fast ? .018*sin(time*32)*exp(-time*5)*reset : .79*pull
+        const tilt=fast ? 0 : pull*(.48+.09*sin(9*time))
+        pot.position.set(.15-drag,.75+.34*sin(tilt)-.04*pull,0)
+        pot.rotation.z=tilt
+        cup.position.set(.64-1.15*drag,.74+.11*sin(1.6*tilt)-.04*pull,.18)
+        cup.rotation.z=1.6*tilt
+      }}
+  },
+
+  tightrope_balance(root,node) {
+    const pole=['PoleCenter','PoleWeightL','PoleWeightR'].map(node)
+    for (const weight of pole.slice(1)) weight.position.y=pole[0].position.y
+    const walker=pivotGroup(root,node('Tightrope').position,[node('WalkerBody'),node('WalkerHead'),...pole])
+    let phase=0
+    return {view:[3.7,2.65,.91,.79,.35],update(dt,t,s) {
+      pole.forEach(part=>part.visible=s.usePole)
+      const wind=s.wind/100
+      phase+=dt*(s.usePole ? 1.45 : 3.4+wind*2)
+      const swing=(s.usePole ? .13 : 1.25)*wind
+      walker.rotation.x=damp(walker.rotation.x,(.025+swing)*sin(phase)+swing*.22*sin(2.4*phase),12,dt)
+    }}
+  },
+
+  sundial_shadow(root,node) {
+    const sun=node('SunOrb'), bar=node('ShadowBar'), pin=node('Gnomon')
+    const tip=pin.position.clone().add(vector(0,pin.scale.y,0))
+    const sunlight=beam(root,0xffcb55,.016,.84)
+    return {view:[3.55,2.95,1,.06,.58],update(dt,t,s) {
+      const angle=(s.hour-6)*PI/12, height=sin(angle)
+      sun.position.set(-1.29*cos(angle),1.04+1.09*height,-.55*height)
+      sunlight(sun.position,tip)
+      const yaw=Math.atan2(sun.position.z,-sun.position.x)
+      bar.rotation.y=yaw
+      bar.scale.x=.46-.35*height
+      bar.position.set(pin.position.x+bar.scale.x*cos(yaw),.362,pin.position.z-bar.scale.x*sin(yaw))
+    }}
+  },
+
+  eye_lens_focus(root,node) {
+    const rim=node('GlassesRim'), glasses=node('GlassesLens'), lens=node('CrystalLens').position
+    const source=node('ObjectTip').position, retina=node('Retina').position
+    const paths=list(3,()=>list(4,()=>beam(root,0xffd452,.009)))
+    const spot=new T.Mesh(new T.SphereGeometry(1,24,16),
+      new T.MeshBasicMaterial({color:0xffdf67,transparent:true,depthWrite:false,toneMapped:false}))
+    // Keep the retinal image readable through the opaque back of the eye.
+    spot.material.depthTest=false
+    spot.renderOrder=2
+    root.add(spot)
+    const focalDot=new T.Mesh(new T.SphereGeometry(.028,12,8),
+      new T.MeshBasicMaterial({color:0xfff5ab,toneMapped:false}))
+    root.add(focalDot)
+    spot.position.copy(retina)
+    const focus=vector(), entry=vector(), exit=vector(), hit=vector()
+    return {darkStage:true,view:[3.4,1.95,.72,.04,.11],update(dt,t,s) {
+      rim.visible=glasses.visible=s.glasses
+      const error=s.vision==='near' ? -1 : s.vision==='far' ? 1 : 0
+      const offset=s.glasses ? 0 : error*.43
+      focus.copy(retina)
+      focus.x+=offset
+      focalDot.position.copy(focus)
+      paths.forEach(([incoming,corrected,refracted,extension],i)=>{
+        const h=(i-1)*.19
+        exit.copy(lens)
+        exit.y+=h
+        entry.copy(glasses.position)
+        entry.y+=.09+h*(.6+error*.18)
+        incoming(source,s.glasses ? entry : exit)
+        corrected(entry,exit)
+        corrected.material.visible=s.glasses
+        refracted(exit,focus)
+        // Nearsighted rays cross before reaching the retinal surface.
+        hit.copy(retina)
+        hit.y+=h*offset/(focus.x-lens.x)
+        extension(focus,hit)
+        extension.material.visible=offset<0
+      })
+      spot.scale.setScalar(offset ? .145 : .036)
+      spot.material.opacity=offset ? .42 : 1
+    }}
+  },
+
+  hand_generator(root,node) {
+    const rotor=pivotGroup(root,node('RotorAxle').position,
+      ['CopperCoil','RotorAxle','CrankArm','CrankKnob'].map(node))
+    const bulb=node('LightBulb'), socket=node('BulbSocket')
+    const glow=light(root,...bulb.position,0xffb641)
+    const wire=new T.CatmullRomCurve3([vector(-.3,.54,.42),vector(-.22,.23,.46),
+      vector(.27,.16,.48),vector(.72,.16,.33),socket.position])
+    root.add(new T.Mesh(new T.TubeGeometry(wire,48,.022,8),
+      new T.MeshStandardMaterial({color:0xbd5925,metalness:.54,roughness:.38})))
+    const current=particles(root,12,0xffe569,.034), point=vector()
+    let phase=0
+    return {view:[3.55,2,.56,.18,.3],update(dt,t,s) {
+      const speed=s.crankSpeed/100
+      phase+=dt*speed
+      rotor.rotation.z=-phase*9
+      bulb.material.emissiveIntensity=4*speed
+      glow.intensity=2.3*speed
+      current.mesh.visible=speed>0
+      for (let i=0;i<12;i++) {
+        wire.getPointAt(T.MathUtils.euclideanModulo(phase*.45+i/12,1),point)
+        current(i,point.x,point.y,point.z)
+      }
+    }}
+  },
+
+  vacuum_bell_jar(root,node) {
+    const hammer=node('BellHammer'), bell=node('AlarmBell'), jar=node('BellJar')
+    const needle=node('GaugeNeedle'), gauge=node('GaugeFace')
+    const air=particles(root,84,0x36baff,.018), waves=list(4,()=>ring(root,0xffaa34))
+    air.mesh.material.transparent=true
+    return {view:[3.45,2.36,.79,.14,.19],update(dt,t,s) {
+      const density=s.air/100, angle=(1-density)*PI
+      hammer.position.x=.145-.073*cos(22*t)
+      needle.rotation.z=angle
+      needle.position.set(gauge.position.x+.055*cos(angle),gauge.position.y+.055*sin(angle),.22)
+      air.mesh.count=Math.round(84*density)
+      air.mesh.material.opacity=density
+      for (let i=0;i<84;i++) {
+        const a=i*2.4+.6*t, r=.5*Math.sqrt((i*.618)%1)
+        air(i,jar.position.x+r*cos(a),jar.position.y+.46*sin(i*17+t*(1+i%4*.27)),r*sin(a))
+      }
+      waves.forEach((wave,i)=>{
+        const u=(t*1.75+i/4)%1
+        wave.position.copy(bell.position)
+        wave.scale.setScalar(density*(.23+u*1.09))
+        wave.material.opacity=density*(1-u)
+      })
+    }}
+  },
+
+  resonance_glass(root,node) {
+    const cone=node('SpeakerCone'), bowl=node('GlassBowl'), rim=node('GlassRim')
+    const waves=list(4,()=>ring(root,0x27afff)), halo=ring(root,0xffbc28)
+    halo.position.copy(rim.position)
+    rim.material.emissive.set(0xffa01c)
+    let phase=0
+    return {view:[3.45,2.04,.65,.14,.26],update(dt,t,s) {
+      const detuning=(s.freq-520)/55, res=exp(-detuning*detuning)
+      phase+=dt*s.freq*.027
+      cone.position.x=-.42+.047*sin(phase)
+      waves.forEach((wave,i)=>{
+        const u=(phase/(2*PI)+i/4)%1
+        wave.rotation.set(0,PI/2,0)
+        wave.position.set(-.34+.86*u,.68+.12*u,0)
+        wave.scale.setScalar(.15+.2*u)
+        wave.material.opacity=1-u
+      })
+      const flex=(.008+.24*res)*sin(phase)
+      bowl.scale.set(.28*(1+flex),.35,.28*(1-flex))
+      rim.scale.set(.278*(1+flex),.278,.278*(1-flex))
+      rim.material.emissiveIntensity=res*(.75+.45*cos(2*phase))
+      halo.scale.set(.37*(1+flex),.37*(1-flex),.54)
+      halo.material.opacity=res*(.78+.21*cos(phase))
+    }}
+  },
+
+  siphon_water(root,node) {
+    const tank=node('LowerTank'), water=node('LowerWater')
+    const left=node('TubeLeft'), top=node('TubeTop'), right=node('TubeRight')
+    const drops=particles(root,16,0x009cff,.039)
+    drops.mesh.name='FlowDrops'
+    const tube=left.material
+    tube.emissive.set(0x007aff)
+    let travel=0
+    return {view:[3.55,2.42,.86,.1,.19],update(dt,t,s) {
+      // Water surfaces start at 1.11 and .37. They meet at 80% lift.
+      const lift=.74*s.lowerHeight/80, head=.74-lift
+      tank.position.y=.44+lift
+      water.position.y=.26+lift
+      const bottom=water.position.y, crest=top.position.y
+      right.scale.y=(crest-bottom)/2
+      right.position.y=bottom+right.scale.y
+      const rise=crest-(left.position.y-left.scale.y), across=right.position.x-left.position.x
+      const length=rise+across+crest-bottom
+      const flowing=s.primed && abs(head)>1e-6
+      tube.emissiveIntensity=s.primed ? .62 : 0
+      drops.mesh.visible=flowing
+      if (!flowing) return
+      travel+=dt*Math.sign(head)*Math.sqrt(abs(head))*.36
+      for (let i=0;i<16;i++) {
+        const d=T.MathUtils.euclideanModulo(travel+i/16,1)*length
+        const x=left.position.x+T.MathUtils.clamp(d-rise,0,across)
+        drops(i,x,crest-Math.max(0,rise-d,d-rise-across),0)
+      }
+    }}
+  },
+
+  echo_canyon(root,node) {
+    const cliff=node('CliffBase'), ledge=node('CliffLedge'), horn=node('Megaphone')
+    const waves=list(3,()=>ring(root,0xffa023))
+    let time=0, strength=.55
+    return {view:[3.8,2.38,.8,.17,.24],
+      action(key) {
+        if (key==='shout') { time=0; strength=1 }
+      },
+      update(dt,t,s) {
+        cliff.position.x=.88+(s.distance-60)*.012
+        ledge.position.x=cliff.position.x+.06
+        const start=horn.position.x+.11, end=cliff.position.x-.31
+        const duration=s.distance/60
+        time+=dt
+        if (time>2*duration+1.2) { time=0; strength=.55 }
+        waves.forEach((wave,i)=>{
+          const u=(time-.09*i)/duration
+          wave.visible=u>=0 && u<=2
+          if (!wave.visible) return
+          const f=1-abs(1-u)
+          wave.rotation.set(0,PI/2,0)
+          wave.position.set(start+(end-start)*f,horn.position.y,0)
+          wave.scale.setScalar(.115+.37*f)
+          wave.material.color.set(u<1 ? 0xff9820 : 0x00caff)
+          wave.material.opacity=strength*(1-.19*i)
+        })
       }}
   },
 

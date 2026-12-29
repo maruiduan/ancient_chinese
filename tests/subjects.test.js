@@ -14,16 +14,16 @@ test('Science Halls follows River of Time on the homepage', () => {
   assert.match(page, /href="\/history\/index.html"[^]*?<\/a>\s*<a class="card live" href="\/subjects\/index.html">/)
 })
 
-test('60 interactive exhibits have bilingual copy, safe lab labels and controls', async () => {
+test('70 interactive exhibits have bilingual copy, safe lab labels and controls', async () => {
   const { HALLS } = await catalogue
   const all = await exhibits
   assert.deepEqual(HALLS.map(h => h.id), ['physics', 'chemistry'])
-  assert.equal(new Set(all.map(x => x.id)).size, 60)
+  assert.equal(new Set(all.map(x => x.id)).size, 70)
   for (const hall of HALLS) {
     assert.equal(hall.available, true)
-    assert.equal(hall.exhibits.length, 30)
+    assert.equal(hall.exhibits.length, hall.id === 'physics' ? 40 : 30)
     assert.deepEqual(hall.rooms.map(room => hall.exhibits.filter(x => x.room === room.id).length),
-      hall.id === 'physics' ? [7,6,3,5,6,3] : [5,4,4,3,3,6,5])
+      hall.id === 'physics' ? [9,9,6,6,7,3] : [5,4,4,3,3,6,5])
   }
   const cola = all.find(x => x.id === 'coke_mentos')
   assert.match(cola.answer.zh, /物理成核.*不是化学反应/)
@@ -81,7 +81,7 @@ test('every exhibit GLB is a compact binary glTF 2 model', async () => {
 test('exhibit links lead to existing history entries', async () => {
   const { CARD_MAP } = await import('../www/history/data/index.js')
   const linked = (await exhibits).filter(x => x.historyLink)
-  assert.equal(linked.length, 20)
+  assert.equal(linked.length, 22)
   for (const { historyLink } of linked) assert.ok(Object.hasOwn(CARD_MAP, historyLink.id), historyLink.id)
 })
 
@@ -106,19 +106,83 @@ async function loadScene(id, hall) {
     : (await import('../www/subjects/scenes/chemistry-scenes.js')).chemistryScene
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   // Node has no browser image decoder. Keep the actual meshes and transforms.
-  if (hall === 'chemistry') loader.register(() => ({ name:'EXT_texture_webp', loadTexture:() => Promise.resolve(null) }))
+  loader.register(() => ({ name:'EXT_texture_webp', loadTexture:() => Promise.resolve(null) }))
   const data = fs.readFileSync(path.join(models, id + '.glb'))
   const { scene } = await loader.parseAsync(Uint8Array.from(data).buffer, '')
   const { controls } = (await exhibits).find(e => e.id === id)
   const state = Object.fromEntries(controls.map(c => [c.key, c.value]))
   const changes = []
   const sim = create(id, scene, state, key => changes.push(key))
-  let frame = 0
-  function advance(frames) {
-    for (let i = 0; i < frames; i++) sim.update(1/60, ++frame/60, state)
+  let elapsed = 0
+  function advance(frames, dt = 1/60) {
+    for (let i = 0; i < frames; i++) {
+      elapsed += dt
+      sim.update(dt, elapsed, state)
+    }
   }
   return { state, changes, advance, action: sim.action, node: name => scene.getObjectByName(name) }
 }
+
+test('a fast pull leaves the dishes upright and a slow pull drags them until reset', async () => {
+  const { state, node, action, advance } = await loadPhysics('inertia_tablecloth')
+  const cup = node('Teacup'), cloth = node('TableCloth')
+  const initial = cup.getWorldPosition(cup.position.clone())
+  for (const speed of [65,64]) {
+    state.pullSpeed = speed
+    action('pull')
+    advance(60)
+    assert.ok(cloth.position.x < -1)
+    const position = cup.getWorldPosition(initial.clone())
+    const rotation = cup.getWorldQuaternion(cup.quaternion.clone())
+    if (speed === 65) {
+      assert.ok(Math.abs(position.x-initial.x) < .02)
+      assert.ok(Math.abs(rotation.z) < .001)
+    } else {
+      assert.ok(position.x < initial.x-.5)
+      assert.ok(Math.abs(rotation.z) > .2)
+    }
+  }
+  advance(90)
+  assert.ok(cup.getWorldPosition(initial.clone()).distanceTo(initial) < 1e-6)
+  assert.ok(Math.abs(cloth.position.x+.05) < 1e-6)
+})
+
+test('generator handles an early animation timestamp and stops when cranking stops', async () => {
+  const { state, node, advance } = await loadPhysics('hand_generator')
+  // The first RAF timestamp can precede the initial performance.now() render.
+  advance(1,-.005)
+  advance(10)
+  const bulb = node('LightBulb'), knob = node('CrankKnob')
+  const position = () => knob.getWorldPosition(knob.position.clone())
+  const moving = position()
+  assert.ok(bulb.material.emissiveIntensity > 0)
+  advance(10)
+  const stopped = position()
+  assert.ok(moving.distanceTo(stopped) > .1)
+  state.crankSpeed = 0
+  advance(10)
+  assert.equal(bulb.material.emissiveIntensity,0)
+  assert.ok(position().distanceTo(stopped) < 1e-6)
+})
+
+test('siphon drops reverse at equal head and stop with an empty tube or level water', async () => {
+  const { state, node, advance } = await loadPhysics('siphon_water')
+  const drops = node('FlowDrops')
+  // Follow a drop on the horizontal section of the tube.
+  const matrix = drops.matrix.clone()
+  const x = () => {
+    drops.getMatrixAt(6,matrix)
+    return matrix.elements[12]
+  }
+  for (const [lowerHeight,primed,direction] of [[20,true,1],[80,true,0],[100,true,-1],[20,false,0]]) {
+    Object.assign(state,{lowerHeight,primed})
+    advance(1)
+    assert.equal(drops.visible, direction !== 0)
+    const start = x()
+    advance(2)
+    assert.equal(Math.sign(x()-start),direction)
+  }
+})
 
 test('soap changes the slider on contact and the coin sinks below the water', async () => {
   const { state, changes, advance, action, node } = await loadPhysics('surface_tension_coin')
