@@ -1056,6 +1056,23 @@ html[lang=en] .hall-info, html[lang=en] .contemporaries > div { overflow-wrap: a
 .china-band .period { background: var(--color); color: white; font-size: 17px; }
 .period span, .china-band strong { z-index: 1; position: absolute; top: 50%; transform: translateY(-50%); text-align: center; }
 .china-band .period span { text-shadow: 0 1px 3px #48271e; }
+.china-band .period span.vertical {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  letter-spacing: 0.05em;
+  line-height: 1.05;
+  top: 8px;
+  transform: none;
+  height: calc(100% - 16px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.china-band .period span.tiny {
+  font-weight: 700;
+  letter-spacing: 0;
+}
 .world-band .period span { text-shadow: 0 0 3px white; }
 .period small { display: block; color: inherit; font-size: 12px; margin-top: 3px; }
 .china-band strong {

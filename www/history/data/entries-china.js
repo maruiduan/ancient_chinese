@@ -300,7 +300,7 @@ export const CHINA_ENTRIES = [
     parentDetail: '长城由多条不同时期的防御系统组成，早期年代因地而异。时间轴定位取战国阶段，沿线也有贸易和人口往来。',
     disciplines: ['history', 'engineering', 'geography'],
     related: ['qin_emperor', 'forbidden_city'],
-    hallId: 'hall_qin_han',
+    hallId: 'hall_ming_qing',
     exhibitId: 'great_wall_scan',
   },
   {

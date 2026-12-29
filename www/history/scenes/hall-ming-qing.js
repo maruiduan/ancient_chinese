@@ -1,5 +1,5 @@
 import { t } from '../i18n.js'
-import { exhibit, group, box, rod, roof, label } from './stage.js'
+import { exhibit, group, box, rod, roof, label, displayScan, loadGLB } from './stage.js'
 
 function forbiddenCity() {
   const s = exhibit([3.25, 7.24, 9.89], [0, 0.46, 0]),
@@ -61,5 +61,6 @@ function forbiddenCity() {
 }
 
 export async function buildExhibit(exhibitId, ctx) {
+  if (exhibitId === 'great_wall_scan') return displayScan(await loadGLB('./assets/models/great_wall.glb'), 4.2, 1.55)
   return { forbidden_city: forbiddenCity }[exhibitId](ctx)
 }
