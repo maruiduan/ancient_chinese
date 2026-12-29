@@ -37,7 +37,7 @@ function tree() {
       ${[0,60,120].map(a => `<ellipse rx="44" ry="17" transform="rotate(${a})"/>`).join('')}
       <circle r="8" fill="currentColor"/><circle cx="32" cy="-12" r="5" fill="#efb449"/></svg>
       <h2>${pick(physics)}</h2>
-      <strong>${counter(idsOf(physics))}</strong><p>${t('18 件 3D 展品','18 interactive exhibits')}</p>
+      <strong>${counter(idsOf(physics))}</strong><p>${t(`${physics.exhibits.length} 件 3D 展品`,`${physics.exhibits.length} interactive exhibits`)}</p>
       <b>${t('进入物理馆','Explore physics')} →</b></a>
     <img src="./assets/tree.svg" width="440" height="430" alt="">
     <a class="hall-card chemistry" data-hall="chemistry" href="#chemistry">
@@ -45,14 +45,14 @@ function tree() {
       <path d="M-23 9Q-11 4 0 9T23 9L36 28Q42 39 28 39H-28Q-42 39-36 28Z" fill="#efb449"/>
       <circle cy="-5" r="4"/><circle cx="22" cy="-22" r="6"/></svg>
       <h2>${pick(chemistry)}</h2>
-      <strong>${counter(idsOf(chemistry))}</strong><p>${t('18 件 3D 化学魔术','18 chemistry tricks')}</p>
+      <strong>${counter(idsOf(chemistry))}</strong><p>${t(`${chemistry.exhibits.length} 件 3D 化学魔术`,`${chemistry.exhibits.length} chemistry tricks`)}</p>
       <b>${t('进入化学馆','Explore chemistry')} →</b></a></div>
     <div class="branches">${BRANCHES.map(b => `<span>${b.icon} ${pick(b)}</span>`).join('')}</div>`
 }
 
 function menu() {
   main.innerHTML = `<a href="#tree">← ${t('知识树','Knowledge Tree')}</a>
-    <h1>⚛ ${pick(hall)}</h1><div class="filters">
+    <h1>${hall.id === 'chemistry' ? '🧪' : '⚛'} ${pick(hall)}</h1><div class="filters">
     ${[{id:'',zh:'全部',en:'All'}, ...hall.rooms].map(r =>
       `<button data-room="${r.id}" aria-pressed="${room === r.id}">${pick(r)}</button>`).join('')}</div>
     <div class="grid">${hall.exhibits.map(({id,name,room:r},i) => room && r !== room ? '' :
@@ -91,7 +91,7 @@ function exhibit() {
   const viewport = main.querySelector('.viewport')
   const expanded = main.querySelector('details')?.open
   main.innerHTML = `<div class="pager"><a href="#${hall.id}">← ${t('返回'+pick(hall),'Back to Hall')}</a>
-    <a href="${link(-1)}">‹ ${t('上一个','Prev')}</a>${number(i)} / 18<a href="${link(1)}">${t('下一个','Next')} ›</a></div>
+    <a href="${link(-1)}">‹ ${t('上一个','Prev')}</a>${number(i)} / ${ids.length}<a href="${link(1)}">${t('下一个','Next')} ›</a></div>
     <h1>${pick(name)}</h1><div class="experiment">
     <section class="bench"><div class="frame"><div class="viewport"></div>
       <button id="reset">↺ ${t('重置视角','Reset view')}</button>
