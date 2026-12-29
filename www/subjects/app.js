@@ -1,13 +1,14 @@
-import { ROOMS, BRANCHES } from './data/halls.js'
-import { PHYSICS } from './data/physics.js'
+import { HALLS, BRANCHES } from './data/halls.js'
 import { setLang, t, pick } from './i18n.js'
 import { countStars, isLit, lightStar, playGentleChime, unlockAudio } from './stars.js'
 
 const main = document.querySelector('main')
 const header = document.querySelector('header')
-const ids = PHYSICS.map(item => item.id)
-const hall = () => t('物理馆', 'Physics Hall')
-const counter = () => '★ ' + countStars(ids) + ' / ' + ids.length
+const active = HALLS.filter(h => h.available)
+const idsOf = h => h.exhibits.map(item => item.id)
+const allIds = active.flatMap(idsOf)
+const counter = (ids = allIds) => '★ ' + countStars(ids) + ' / ' + ids.length
+let hall, ids
 const number = i => String(i + 1).padStart(2, '0')
 let room = '', current, stage, state, revealed, loading, failed
 
@@ -26,6 +27,7 @@ function renderHeader() {
 }
 
 function tree() {
+  const [physics, chemistry] = active
   main.innerHTML = `<section class="intro"><small>LUCCA · SCIENCE HALLS</small>
     <h1>${t('知识树','Knowledge Tree')}</h1>
     <p>${t('选一座馆，动手做实验，点亮你的星星。','Pick a hall, try an experiment and light up a star.')}</p></section>
@@ -34,28 +36,30 @@ function tree() {
       <svg viewBox="-50 -50 100 100" aria-hidden="true">
       ${[0,60,120].map(a => `<ellipse rx="44" ry="17" transform="rotate(${a})"/>`).join('')}
       <circle r="8" fill="currentColor"/><circle cx="32" cy="-12" r="5" fill="#efb449"/></svg>
-      <h2>${hall()}</h2><p>${t('18 件 3D 展品','18 interactive exhibits')}</p>
+      <h2>${pick(physics)}</h2>
+      <strong>${counter(idsOf(physics))}</strong><p>${t('18 件 3D 展品','18 interactive exhibits')}</p>
       <b>${t('进入物理馆','Explore physics')} →</b></a>
     <img src="./assets/tree.svg" width="440" height="430" alt="">
-    <section class="hall-card chemistry">
+    <a class="hall-card chemistry" data-hall="chemistry" href="#chemistry">
       <svg viewBox="-50 -50 100 100" aria-hidden="true"><path d="M-16-39H16M-11-39V-9L-36 28Q-42 39-28 39H28Q42 39 36 28L11-9V-39"/>
       <path d="M-23 9Q-11 4 0 9T23 9L36 28Q42 39 28 39H-28Q-42 39-36 28Z" fill="#efb449"/>
       <circle cy="-5" r="4"/><circle cx="22" cy="-22" r="6"/></svg>
-      <h2>${t('化学馆','Chemistry Hall')}</h2><p>${t('18 件 3D 化学魔术','18 chemistry tricks')}</p>
-      <b>${t('即将开放','Opening soon')}</b></section></div>
+      <h2>${pick(chemistry)}</h2>
+      <strong>${counter(idsOf(chemistry))}</strong><p>${t('18 件 3D 化学魔术','18 chemistry tricks')}</p>
+      <b>${t('进入化学馆','Explore chemistry')} →</b></a></div>
     <div class="branches">${BRANCHES.map(b => `<span>${b.icon} ${pick(b)}</span>`).join('')}</div>`
 }
 
 function menu() {
   main.innerHTML = `<a href="#tree">← ${t('知识树','Knowledge Tree')}</a>
-    <h1>⚛ ${hall()}</h1><div class="filters">
-    ${[{id:'',zh:'全部',en:'All'}, ...ROOMS].map(r =>
+    <h1>⚛ ${pick(hall)}</h1><div class="filters">
+    ${[{id:'',zh:'全部',en:'All'}, ...hall.rooms].map(r =>
       `<button data-room="${r.id}" aria-pressed="${room === r.id}">${pick(r)}</button>`).join('')}</div>
-    <div class="grid">${PHYSICS.map(({id,name,room:r},i) => room && r !== room ? '' :
-      `<a class="card" href="#physics/${id}"><small>${number(i)}</small>
+    <div class="grid">${hall.exhibits.map(({id,name,room:r},i) => room && r !== room ? '' :
+      `<a class="card" href="#${hall.id}/${id}"><small>${number(i)}</small>
       <span class="star">${isLit(id) ? '★' : '☆'}</span>
       <img width="680" height="480" src="./assets/previews/${id}.webp" alt="">
-      <h2>${pick(name)}</h2></a>`).join('')}</div>`
+      <h2>${pick(name)}</h2>${hall.exhibits[i].tagline ? `<p>${pick(hall.exhibits[i].tagline)}</p>` : ''}</a>`).join('')}</div>`
   for (const btn of main.querySelectorAll('[data-room]')) btn.addEventListener('click', () => {
     room = btn.dataset.room
     menu()
@@ -82,11 +86,11 @@ function answer() {
 function exhibit() {
   const {id,name,question,tryPrompt,parentNote,homeLab:lab,historyLink,controls} = current
   const i = ids.indexOf(id)
-  const link = offset => '#physics/' + ids[(i + offset + ids.length) % ids.length]
+  const link = offset => '#' + hall.id + '/' + ids[(i + offset + ids.length) % ids.length]
   // Keep the live canvas, orbit and loading indicator across language changes.
   const viewport = main.querySelector('.viewport')
   const expanded = main.querySelector('details')?.open
-  main.innerHTML = `<div class="pager"><a href="#physics">← ${t('返回物理馆','Back to Hall')}</a>
+  main.innerHTML = `<div class="pager"><a href="#${hall.id}">← ${t('返回'+pick(hall),'Back to Hall')}</a>
     <a href="${link(-1)}">‹ ${t('上一个','Prev')}</a>${number(i)} / 18<a href="${link(1)}">${t('下一个','Next')} ›</a></div>
     <h1>${pick(name)}</h1><div class="experiment">
     <section class="bench"><div class="frame"><div class="viewport"></div>
@@ -131,9 +135,9 @@ main.addEventListener('click', ({target}) => {
 
 function render() {
   renderHeader()
-  document.title = (current ? pick(current.name) : location.hash === '#physics' ? hall() : t('知识树','Knowledge Tree')) + ' · Lucca'
+  document.title = (current ? pick(current.name) : hall && location.hash === '#' + hall.id ? pick(hall) : t('知识树','Knowledge Tree')) + ' · Lucca'
   if (current) exhibit()
-  else if (location.hash === '#physics') menu()
+  else if (hall && location.hash === '#' + hall.id) menu()
   else tree()
 }
 
@@ -143,7 +147,11 @@ async function route() {
   stage?.dispose()
   stage = null
   main.replaceChildren()
-  current = PHYSICS.find(x => location.hash === '#physics/' + x.id)
+  const nextHall = active.find(h => '#' + h.id === location.hash.split('/')[0])
+  if (nextHall !== hall) room = ''
+  hall = nextHall
+  ids = hall && idsOf(hall)
+  current = hall?.exhibits.find(x => location.hash === '#' + hall.id + '/' + x.id)
   if (current) {
     state = Object.fromEntries(current.controls.map(c => [c.key,c.value]))
     revealed = isLit(current.id)
@@ -154,10 +162,14 @@ async function route() {
   window.scrollTo(0,0)
   if (!current) return
   try {
-    const {openStage} = await import('./scenes/stage.js')
+    const [{openStage}, createScene] = await Promise.all([
+      import('./scenes/stage.js'),
+      hall.id === 'chemistry' ? import('./scenes/chemistry-scenes.js').then(m => m.chemistryScene)
+        : import('./scenes/physics-scenes.js').then(m => m.physicsScene)
+    ])
     if (ticket !== revision) return
     const next = ids[(ids.indexOf(current.id)+1)%ids.length]
-    stage = openStage(main.querySelector('.viewport'), current.id, next, state, (ratio, bytes) => {
+    stage = openStage(createScene, main.querySelector('.viewport'), current.id, next, state, (ratio, bytes) => {
       if (ticket !== revision) return
       main.querySelector('progress').value = ratio
       if (bytes.loaded) main.querySelector('.status span').textContent = Math.ceil(bytes.loaded/1024) + ' KB'

@@ -118,3 +118,7 @@ details[open] { padding-bottom:18px }
   @keyframes float { to { transform:translateY(-6px) } }
   @keyframes enter { from { opacity:.3; translate:0 5px } }
 }
+
+a.hall-card.chemistry b { background:var(--chem) }
+a.hall-card.chemistry:hover { border-color:var(--chem) }
+.card p { font-size:.88rem; font-weight:400 }

@@ -2,7 +2,7 @@
 function subject(id, name, shortName, color, icon, grade1Map, hook, whatItStudies, howItChangedHistory, todayUse) {
   return {
     id, name, shortName, color, icon, grade1Map, hook, whatItStudies, howItChangedHistory, todayUse,
-    futureUrl: '/subjects/index.html#' + id, futureAvailable: id === 'physics',
+    futureUrl: '/subjects/index.html#' + id, futureAvailable: id === 'physics' || id === 'chemistry',
   }
 }
 
