@@ -1,6 +1,6 @@
 # Science Halls models
 
-All 60 GLBs in `models/` are original Blender models made for this project. Each exhibit ID below names both its Meshopt-compressed binary glTF file and its matching local WebP thumbnail in `previews/`. Preserve node names, hierarchy and pivot coordinates when re-exporting. The Knowledge Tree is an original SVG illustration.
+All 70 GLBs in `models/` are original Blender models made for this project. Each exhibit ID below names both its Meshopt-compressed binary glTF file and its matching local WebP thumbnail in `previews/`. Preserve node names, hierarchy and pivot coordinates when re-exporting. The Knowledge Tree is an original SVG illustration.
 
 ## Batch 1 · Physics
 
@@ -45,3 +45,15 @@ These 12 models bring Chemistry Hall to 30 exhibits and Science Halls to 60.
 - color — density_rainbow
 
 Keep the balloon aligned with its neck, the predicted tiles in front of their matching slots and the liquid layers centred in their containers. The scenes add particles, glow and series wiring at runtime.
+
+## Batch 5 · Physics
+
+These 10 models bring Physics Hall to 40 exhibits and Science Halls to 70.
+
+- light — mirage_desert, sundial_shadow, eye_lens_focus
+- forces — inertia_tablecloth, tightrope_balance
+- em — hand_generator
+- sound — vacuum_bell_jar, resonance_glass, echo_canyon
+- heat_fluid — siphon_water
+
+Keep the walker aligned with the rope at y = 0.98 and the crank centred on RotorAxle. Preserve the transparent surfaces and the positions of the lenses, retina, tube ends and water surfaces. The scenes add the moving pivots, light paths, wires, particles and sound waves at runtime.

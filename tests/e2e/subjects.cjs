@@ -3,6 +3,36 @@
 const assert = require('node:assert/strict');
 const { run, controls } = require('./browser.cjs');
 
+async function checkOrbit(send, evaluate, wait, hash) {
+  // Let the model settle so its own animation cannot pass the drag check.
+  const { x, y, step } = await evaluate(`(() => {
+    savedCanvas.scrollIntoView({block:'center', behavior:'instant'});
+    const rect = savedCanvas.getBoundingClientRect();
+    let previous, stable = 0;
+    window.stillFrame = null;
+    requestAnimationFrame(function settle() {
+      const frame = sample();
+      stable = frame && frame === previous ? stable + 1 : 0;
+      previous = frame;
+      if (stable >= 4) window.stillFrame = frame;
+      else requestAnimationFrame(settle);
+    });
+    return {x:rect.left+rect.width*.38, y:rect.top+rect.height/2, step:rect.width*.04};
+  })()`);
+  await wait('window.stillFrame');
+  const mouse = (type, i) => send('Input.dispatchMouseEvent', {
+    type, x:x+i*step, y, button:'left', buttons:type === 'mouseReleased' ? 0 : 1,
+    clickCount:type === 'mouseMoved' ? 0 : 1,
+  });
+  await mouse('mousePressed', 0);
+  for (let i = 1; i <= 6; i++) await mouse('mouseMoved', i);
+  await mouse('mouseReleased', 6);
+  await evaluate(`window.afterDrag = null;
+    requestAnimationFrame(() => requestAnimationFrame(() => window.afterDrag = sample()))`);
+  await wait('window.afterDrag');
+  assert.notEqual(await evaluate('afterDrag'), await evaluate('stillFrame'), 'OrbitControls drag ' + hash);
+}
+
 async function subjects(send, guwen, www, mobile) {
   const { evaluate, wait, click, navigate } = controls(send);
   const resize = (width, height) => send('Emulation.setDeviceMetricsOverride', {
@@ -15,8 +45,8 @@ async function subjects(send, guwen, www, mobile) {
   await evaluate(`window.addEventListener('securitypolicyviolation', e =>
     console.error('CSP', e.effectiveDirective, e.blockedURI))`);
   let stars = 0;
-  const totalExhibits = 60;
-  for (const [hall, room, roomCount, hallCount] of [['physics','forces',7,30], ['chemistry','matter',5,30]]) {
+  const totalExhibits = 70;
+  for (const [hall, room, roomCount, hallCount] of [['physics','forces',9,40], ['chemistry','matter',5,30]]) {
     await click('[data-hall="' + hall + '"]');
     await wait('document.querySelectorAll(".card").length === ' + hallCount);
     await click('[data-room="' + room + '"]');
@@ -41,6 +71,12 @@ async function subjects(send, guwen, www, mobile) {
         requestAnimationFrame(()=>window.beforeFrame = sample());
       })()`);
       await wait('beforeFrame && savedCanvas.getContext("webgl2")');
+      if (hash === ids[0]) {
+        await checkOrbit(send, evaluate, wait, hash);
+        await click('#reset');
+        await evaluate('window.beforeFrame = null; requestAnimationFrame(() => window.beforeFrame = sample())');
+        await wait('beforeFrame');
+      }
       const language = await evaluate('document.documentElement.lang');
       const values = await evaluate(`(() => {
         for (const el of document.querySelectorAll('fieldset input, select')) {
@@ -86,7 +122,7 @@ async function subjects(send, guwen, www, mobile) {
   }
   await send('Page.reload');
   await wait('document.querySelector(".score")?.textContent === "★ ' + totalExhibits + ' / ' + totalExhibits + '"');
-  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll("[data-hall] strong"), e=>e.textContent)'), ['★ 30 / 30','★ 30 / 30']);
+  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll("[data-hall] strong"), e=>e.textContent)'), ['★ 40 / 40','★ 30 / 30']);
   console.log('Science Halls passed', mobile ? 'phone' : 'tablet');
 }
 
