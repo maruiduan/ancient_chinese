@@ -302,3 +302,16 @@ if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
     loader.hidden = true
   }, 400)
 }
+
+// Warm the 3D stage & Meshopt decoder on intent to open a hall (0 GLB loaded).
+let stageWarmed = false
+function warmStage(event) {
+  if (stageWarmed || navigator.connection?.saveData) return
+  const link = event.target?.closest?.('a[href^="#hall"], a[href="#halls"]')
+  if (!link) return
+  stageWarmed = true
+  import('./scenes/stage.js').catch(() => { stageWarmed = false })
+}
+document.addEventListener('pointerenter', warmStage, true)
+document.addEventListener('touchstart', warmStage, { capture: true, passive: true })
+document.addEventListener('focusin', warmStage, true)

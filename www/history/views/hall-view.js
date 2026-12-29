@@ -17,7 +17,12 @@ export function mount(root, ui, hallId, exhibitId) {
           <canvas aria-label="${t("三维展品，拖动旋转，滚轮或双指缩放", "3D exhibit. Drag to rotate, scroll or pinch to zoom.")}"></canvas>
           <div id="hall-labels"></div><span id="hall-stamp"></span>
           <div id="hall-zoom"><button aria-label="${t("放大", "Zoom in")}">＋</button><button aria-label="${t("缩小", "Zoom out")}">−</button></div>
-          <div id="hall-loader" role="status"><i></i><span></span></div>
+          <div id="hall-loader" role="status">
+            <i></i>
+            <strong class="hall-load-title"></strong>
+            <div class="hall-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div></div></div>
+            <div class="hall-load-meta"><b class="hall-pct">0%</b><span></span></div>
+          </div>
         </div>
         <div class="row stage-controls"><small>${t("拖动旋转 · 滚轮或双指缩放", "Drag to turn · Scroll or pinch to zoom")}</small>
           <button class="reset">${t("重置视角", "Reset view")}</button><button class="egg" hidden></button>
@@ -57,30 +62,64 @@ export function mount(root, ui, hallId, exhibitId) {
     $('#hall-stamp').textContent = e.name
     refreshStars()
   }
+  let loadedOnce = false,
+    idleTimer = null
+  const clearIdle = () => {
+    if (idleTimer == null) return
+    if (typeof cancelIdleCallback === 'function') cancelIdleCallback(idleTimer)
+    else clearTimeout(idleTimer)
+    idleTimer = null
+  }
+  const setProgress = (pct, text) => {
+    const clamped = Math.max(0, Math.min(100, Math.round(pct)))
+    loader.style.setProperty('--pct', clamped + '%')
+    $('#hall-loader .hall-bar')?.setAttribute('aria-valuenow', String(clamped))
+    const pctEl = $('#hall-loader .hall-pct')
+    if (pctEl) pctEl.textContent = clamped + '%'
+    if (text != null) $('#hall-loader span').textContent = text
+  }
   const status = (text) => {
     $('#hall-loader span').textContent = text
   }
   async function open(id, sub) {
+    clearIdle()
     const ticket = ++version
     hall = HALLS.find((h) => h.id === id || h.id === 'hall_' + id?.replaceAll('-', '_')) ?? HALLS[0]
     exhibit = hall.exhibits.find((e) => e.id === sub) ?? hall.exhibits[0]
     info()
     loader.hidden = false
     loader.classList.remove('fallback')
+    loader.classList.toggle('is-switching', loadedOnce)
+    const titleEl = $('#hall-loader .hall-load-title')
+    if (titleEl) titleEl.textContent = exhibit.name
+    setProgress(8, t("正在打开", "Opening ") + hall.name + '…')
     egg.hidden = true
     $('.reset').disabled = true
     $('#hall-zoom').hidden = true
-    status(t("正在打开", "Opening ") + hall.name + '…')
     try {
       const [{ createMuseumStage }, module] = await Promise.all([
         import('../scenes/stage.js'),
         import(new URL('../' + hall.modulePath, import.meta.url).href),
       ])
       if (ticket !== version) return
+      setProgress(22, t("正在加载 3D 模型…", "Loading 3D model…"))
       stage ??= createMuseumStage({
         canvas: $('canvas'),
         labelLayer: $('#hall-labels'),
-        onProgress: (value) => status(value === 1 ? t("展品就绪", "Ready!") : t("正在布置展品…", "Setting up the exhibit…")),
+        onProgress: (value, detail) => {
+          if (value >= 1) {
+            setProgress(100, t("展品就绪", "Ready!"))
+            return
+          }
+          const pct = Math.max(22, Math.round(22 + value * 74))
+          if (detail?.total > 0) {
+            const lkb = Math.round(detail.loaded / 1024)
+            const tkb = Math.round(detail.total / 1024)
+            setProgress(pct, t(`正在加载模型 ${lkb}/${tkb} KB…`, `Loading model ${lkb}/${tkb} KB…`))
+          } else {
+            setProgress(pct, t("正在布置展品…", "Setting up the exhibit…"))
+          }
+        },
       })
       if (!stage.isWebGLAvailable()) {
         loader.classList.add('fallback')
@@ -89,11 +128,25 @@ export function mount(root, ui, hallId, exhibitId) {
       }
       const { hasEasterEgg, easterEggHint } = await stage.loadExhibit(module, exhibit.id)
       if (ticket !== version) return
+      loadedOnce = true
       loader.hidden = true
+      loader.classList.remove('is-switching')
       $('.reset').disabled = false
       $('#hall-zoom').hidden = false
       egg.hidden = !hasEasterEgg
       egg.textContent = '✦ ' + (exhibit.easterEggLabel ?? easterEggHint ?? t("找找小彩蛋", "Find a surprise"))
+      // Prefetch the next exhibit in this hall when idle so switching feels instant.
+      const idx = hall.exhibits.indexOf(exhibit)
+      const nextEx = hall.exhibits.length > 1 ? hall.exhibits[(idx + 1) % hall.exhibits.length] : null
+      if (nextEx && stage.prefetchExhibit) {
+        const schedule = typeof requestIdleCallback === 'function'
+          ? (fn) => requestIdleCallback(fn, { timeout: 2000 })
+          : (fn) => setTimeout(fn, 700)
+        idleTimer = schedule(() => {
+          idleTimer = null
+          if (ticket === version) stage.prefetchExhibit(module, nextEx.id)
+        })
+      }
     } catch (error) {
       if (ticket !== version) return
       console.error(error)
@@ -121,6 +174,7 @@ export function mount(root, ui, hallId, exhibitId) {
     open,
     refreshStars,
     dispose() {
+      clearIdle()
       version++
       observer.disconnect()
       stage?.dispose()

@@ -3,6 +3,9 @@ import { OrbitControls } from '../../shared/three/addons/controls/OrbitControls.
 import { MeshoptDecoder } from '/shared/three/addons/libs/meshopt_decoder.module.js'
 import { GLTFLoader } from '/shared/three/addons/loaders/GLTFLoader.js'
 
+// Start compiling Meshopt WASM as soon as the 3D stage module is imported.
+MeshoptDecoder.ready?.catch?.(() => {})
+
 export const SPACE = 0x0e1628,
   OCEAN = 0x123244,
   GALLERY = 0x151a24,
@@ -152,31 +155,45 @@ export function displayScan(model, elevation = 2.9, azimuth = 0.32) {
 // Lazy hall modules share a single active museum renderer.
 let maxAnisotropy = 1
 const models = new Map()
+let activeProgress = null
+let activeUrl = null
 export async function loadGLB(url) {
   const key = new URL(url, new URL('../', import.meta.url)).href
   if (!models.has(key)) {
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
     models.set(
       key,
-      new GLTFLoader()
-        .setMeshoptDecoder(MeshoptDecoder)
-        .loadAsync(key)
-        .then(({ scene }) => {
-          const bounds = new THREE.Box3().setFromObject(scene, true)
-          const center = bounds.getCenter(new THREE.Vector3())
-          center.y = bounds.min.y
-          const scale = 1 / Math.max(...bounds.getSize(new THREE.Vector3()).toArray())
-          const root = group()
-          const normalized = group(root)
-          normalized.position.copy(center).multiplyScalar(-scale)
-          normalized.scale.setScalar(scale)
-          normalized.add(scene)
-          return root
-        })
-        .catch((error) => {
-          models.delete(key)
-          throw error
-        }),
+      new Promise((resolve, reject) => {
+        loader.load(
+          key,
+          ({ scene }) => {
+            const bounds = new THREE.Box3().setFromObject(scene, true)
+            const center = bounds.getCenter(new THREE.Vector3())
+            center.y = bounds.min.y
+            const scale = 1 / Math.max(...bounds.getSize(new THREE.Vector3()).toArray())
+            const root = group()
+            const normalized = group(root)
+            normalized.position.copy(center).multiplyScalar(-scale)
+            normalized.scale.setScalar(scale)
+            normalized.add(scene)
+            resolve(root)
+          },
+          (event) => {
+            if (!activeProgress || (activeUrl && activeUrl !== key)) return
+            const total = event.total || 0
+            const loaded = event.loaded || 0
+            const ratio = total > 0 ? Math.min(0.92, (loaded / total) * 0.92) : Math.min(0.85, loaded / 900000)
+            activeProgress(ratio, { loaded, total })
+          },
+          (error) => {
+            models.delete(key)
+            reject(error)
+          },
+        )
+      }),
     )
+  } else if (activeProgress && (!activeUrl || activeUrl === key)) {
+    activeProgress(0.9, { cached: true })
   }
   // Exhibit animations mutate geometry and materials independently.
   const copy = (await models.get(key)).clone(true)
@@ -477,17 +494,27 @@ export function createMuseumStage({ canvas, labelLayer, onProgress }) {
   async function loadExhibit(hallModule, exhibitId, options = {}) {
     if (disposed) return { ...empty }
     const ticket = ++version
-    onProgress?.(0)
-    const item = await hallModule.buildExhibit(exhibitId, {
-      ...options,
-      camera,
-      controls,
-      focus,
-      resetView,
-      loadGLB,
-      makeMuseumPedestal,
-      playGentleChime,
-    })
+    onProgress?.(0.05)
+    const sink = (ratio, detail) => {
+      if (ticket === version && !disposed) onProgress?.(ratio, detail)
+    }
+    activeProgress = sink
+    activeUrl = null
+    let item
+    try {
+      item = await hallModule.buildExhibit(exhibitId, {
+        ...options,
+        camera,
+        controls,
+        focus,
+        resetView,
+        loadGLB,
+        makeMuseumPedestal,
+        playGentleChime,
+      })
+    } finally {
+      if (activeProgress === sink) activeProgress = null
+    }
     if (ticket !== version) {
       release(item)
       return { ...empty }
@@ -541,8 +568,30 @@ export function createMuseumStage({ canvas, labelLayer, onProgress }) {
     key.shadow.dispose()
     renderer.dispose()
   }
+  async function prefetchExhibit(hallModule, exhibitId) {
+    if (disposed || navigator.connection?.saveData) return
+    const prev = activeProgress
+    activeProgress = null
+    try {
+      const item = await hallModule.buildExhibit(exhibitId, {
+        camera,
+        controls,
+        focus,
+        resetView,
+        loadGLB,
+        makeMuseumPedestal,
+        playGentleChime,
+      })
+      release(item)
+    } catch {
+      /* Idle prefetch is best-effort. */
+    } finally {
+      if (activeProgress === null) activeProgress = prev
+    }
+  }
   return {
     loadExhibit,
+    prefetchExhibit,
     triggerEasterEgg,
     zoom,
     resetView,
