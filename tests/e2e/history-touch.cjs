@@ -101,11 +101,13 @@ async function touchPanChecks(send, evaluate, wait, click, label) {
   // A tap on a dynasty block still opens its page.
   const block = await evaluate('(() => { for (const el of document.querySelectorAll(".china-band a.period")) { const b = el.getBoundingClientRect(); if (b.width > 30 && b.left > 0 && b.right < innerWidth && b.top > 0 && b.bottom < innerHeight) return { id: el.dataset.span, x: b.left + b.width / 2, y: b.top + b.height / 2 }; } return null; })()');
   assert.ok(block, label + ': no dynasty block to tap');
+  const beforeTap = await snapshot();
   await touch('touchStart', block.x, block.y);
   await touch('touchEnd', block.x, block.y);
   await wait('location.hash === "#dynasty/' + block.id + '" && document.querySelector(".dynasty")');
-  await evaluate('location.hash = ""');
+  await evaluate('history.back()');
   await wait('document.querySelector(".stage")');
+  assert.deepEqual((await snapshot()).china, beforeTap.china, label + ': Back lost the river zoom or pan');
 
   // A vertical swipe that starts on the stage still scrolls the page.
   await click('[data-preset="dynasties"]');

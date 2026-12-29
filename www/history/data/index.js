@@ -21,6 +21,13 @@ export const ERA_MAP = byId(ALL_ERAS)
 export const CARD_MAP = byId(ALL_CARDS)
 export const HALL_MAP = byId(HALLS)
 
+export function exhibitTarget({ id, sourceId, yearsAgo }) {
+  const target = CARD_MAP[id] ?? CARD_MAP[sourceId] ?? ERA_MAP[id] ?? ERA_MAP[sourceId]
+  if (target) return target
+  const distance = card => Math.abs(card.yearsAgo - yearsAgo)
+  return ALL_CARDS.reduce((a, b) => distance(a) <= distance(b) ? a : b)
+}
+
 const pointMap = byId(TURNING_POINTS)
 
 /**

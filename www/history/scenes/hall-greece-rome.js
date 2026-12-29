@@ -1,7 +1,6 @@
 import { t } from '../i18n.js'
 import {
   exhibit,
-  loadGLB,
   group,
   box,
   ball,
@@ -14,12 +13,12 @@ import {
   displayScan,
 } from './stage.js'
 
-async function kylix() {
-  return displayScan(await loadGLB('./assets/models/greek_kylix.glb'), 4.2)
+async function kylix(ctx) {
+  return displayScan(await ctx.loadGLB('./assets/models/greek_kylix.glb'), 4.2)
 }
 
-async function bust() {
-  return displayScan(await loadGLB('./assets/models/roman_bust.glb'), 0.8, 0.12)
+async function bust(ctx) {
+  return displayScan(await ctx.loadGLB('./assets/models/roman_bust.glb'), 0.8, 0.12)
 }
 
 function caesar() {
@@ -87,8 +86,8 @@ function placeWreath(parent) {
 }
 
 export async function buildExhibit(exhibitId, ctx) {
-  if (exhibitId === 'eye_cup') return displayScan(await loadGLB('./assets/models/eye_cup.glb'), 1.3, -0.22)
-  if (exhibitId === 'parthenon') return displayScan(await loadGLB('./assets/models/parthenon.glb'), 5.0, 1.05)
-  if (exhibitId === 'colosseum') return displayScan(await loadGLB('./assets/models/colosseum.glb'), 4.8, 0.54)
+  if (exhibitId === 'eye_cup') return displayScan(await ctx.loadGLB('./assets/models/eye_cup.glb'), 1.3, -0.22)
+  if (exhibitId === 'parthenon') return displayScan(await ctx.loadGLB('./assets/models/parthenon.glb'), 5.0, 1.05)
+  if (exhibitId === 'colosseum') return displayScan(await ctx.loadGLB('./assets/models/colosseum.glb'), 4.8, 0.54)
   return { greek_kylix: kylix, roman_bust: bust, caesar_rome: caesar }[exhibitId](ctx)
 }

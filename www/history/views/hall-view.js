@@ -1,5 +1,5 @@
 import { getLang, t, localizeHall } from '../i18n.js'
-import { HALLS as halls } from '../data/index.js'
+import { HALLS as halls, exhibitTarget } from '../data/index.js'
 
 export function mount(root, ui, hallId, exhibitId) {
   const HALLS = halls.map(localizeHall)
@@ -54,7 +54,7 @@ export function mount(root, ui, hallId, exhibitId) {
     const e = exhibit
     $('.hall-info').innerHTML = `<small style="color:${hall.color}">${hall.name} · ${hall.subtitle}</small>
       <h2>${e.name}</h2><strong>${e.years}</strong>
-      <button class="locate" data-locate="${e.yearsAgo}">${t("在时间长河定位 →", "Find it on the river →")}</button>
+      <button class="locate" data-card="${exhibitTarget(e).id}">${t("在时间长河定位 →", "Find it on the river →")}</button>
       ${ui.hook(star(e), e.hook, e.answer ?? answers[e.id] ?? e.kidLine)}
       <p>${e.kidLine}</p><details><summary>${t("给家长", "For grown-ups")}</summary>${e.parentDetail}</details>
       <h3>${t("同一时间的中国与世界", "China and the world at this time")}</h3>${ui.contemporaryStrip(e.yearsAgo, true)}
@@ -106,7 +106,15 @@ export function mount(root, ui, hallId, exhibitId) {
       stage ??= createMuseumStage({
         canvas: $('canvas'),
         labelLayer: $('#hall-labels'),
+      })
+      if (!stage.isWebGLAvailable()) {
+        loader.classList.add('fallback')
+        status(t("这里需要支持 WebGL 的浏览器来显示 3D 模型。你还可以阅读展签，点亮时间星。", "3D models need WebGL. You can still explore the stories and light up stars."))
+        return
+      }
+      const { hasEasterEgg, easterEggHint } = await stage.loadExhibit(module, exhibit.id, {
         onProgress: (value, detail) => {
+          if (ticket !== version) return
           if (value >= 1) {
             setProgress(100, t("展品就绪", "Ready!"))
             return
@@ -121,12 +129,6 @@ export function mount(root, ui, hallId, exhibitId) {
           }
         },
       })
-      if (!stage.isWebGLAvailable()) {
-        loader.classList.add('fallback')
-        status(t("这里需要支持 WebGL 的浏览器来显示 3D 模型。你还可以阅读展签，点亮时间星。", "3D models need WebGL. You can still explore the stories and light up stars."))
-        return
-      }
-      const { hasEasterEgg, easterEggHint } = await stage.loadExhibit(module, exhibit.id)
       if (ticket !== version) return
       loadedOnce = true
       loader.hidden = true
@@ -149,6 +151,7 @@ export function mount(root, ui, hallId, exhibitId) {
       }
     } catch (error) {
       if (ticket !== version) return
+      version++ // Ignore late progress from any other models in this failed load.
       console.error(error)
       loader.classList.add('fallback')
       status(t("展品没有加载成功。点一下下方的展品再试试。", "The model couldn’t open. Choose an exhibit below to try again."))

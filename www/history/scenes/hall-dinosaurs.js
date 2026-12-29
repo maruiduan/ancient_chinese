@@ -17,23 +17,22 @@ import {
   glow,
   globe,
   globePoint,
-  loadGLB,
   displayScan,
   makeMuseumPedestal,
 } from './stage.js'
 
 const lengths = { trex: 12.3, triceratops: 9 }
-async function dinosaur(id, length) {
+async function dinosaur(id, length, ctx) {
   const model = id === 'trex'
-    ? await loadGLB('./assets/models/trex.glb')
-    : await loadGLB('./assets/models/triceratops.glb')
+    ? await ctx.loadGLB('./assets/models/trex.glb')
+    : await ctx.loadGLB('./assets/models/triceratops.glb')
   if (id === 'triceratops') model.rotation.y = Math.PI / 2
   model.scale.setScalar(length)
   return model
 }
-async function portrait(id) {
+async function portrait(id, ctx) {
   const s = exhibit([2.25, 2.63, 6.62], [0, 1.09, 0])
-  const animal = await dinosaur(id, 5)
+  const animal = await dinosaur(id, 5, ctx)
   s.group.add(makeMuseumPedestal(2.85, 0.31))
   animal.position.y = 0.31
   s.group.add(animal)
@@ -185,8 +184,8 @@ function person(parent, x, h, color) {
 async function compare(ctx) {
   const s = exhibit([1, 14, 19], [0, 1.8, 0])
   const [rex, triceratops] = await Promise.all([
-    dinosaur('trex', lengths.trex),
-    dinosaur('triceratops', lengths.triceratops),
+    dinosaur('trex', lengths.trex, ctx),
+    dinosaur('triceratops', lengths.triceratops, ctx),
   ])
   place(s.group, makeMuseumPedestal(8, 0.4), [0, -0.4, 0])
   place(s.group, rex, [0, 0, -2.7])
@@ -278,6 +277,6 @@ const builds = {
   dino_impact: impact,
 }
 export async function buildExhibit(exhibitId, ctx = {}) {
-  if (exhibitId === 'stegosaurus') return displayScan(await loadGLB('./assets/models/stegosaurus.glb'), 1.5, 1.55)
-  return Object.hasOwn(lengths, exhibitId) ? portrait(exhibitId) : builds[exhibitId](ctx)
+  if (exhibitId === 'stegosaurus') return displayScan(await ctx.loadGLB('./assets/models/stegosaurus.glb'), 1.5, 1.55)
+  return Object.hasOwn(lengths, exhibitId) ? portrait(exhibitId, ctx) : builds[exhibitId](ctx)
 }

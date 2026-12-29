@@ -11,13 +11,12 @@ import {
   label,
   glow,
   lit,
-  loadGLB,
   instances,
   displayScan,
 } from './stage.js'
 
-async function guardian() {
-  return displayScan(await loadGLB('./assets/models/winged_monster.glb'), 1.1)
+async function guardian(ctx) {
+  return displayScan(await ctx.loadGLB('./assets/models/winged_monster.glb'), 1.1)
 }
 
 function silkRoad() {
@@ -75,6 +74,6 @@ function silkRoad() {
   return s
 }
 export async function buildExhibit(exhibitId, ctx) {
-  if (exhibitId === 'terracotta_archer') return displayScan(await loadGLB('./assets/models/terracotta.glb'), 1.4, 0.5)
+  if (exhibitId === 'terracotta_archer') return displayScan(await ctx.loadGLB('./assets/models/terracotta.glb'), 1.4, 0.5)
   return { winged_beast: guardian, silk_road: silkRoad }[exhibitId](ctx)
 }

@@ -446,3 +446,73 @@ test('dynasty images, Commons metadata and published credits match exactly', asy
     }
   }
 });
+
+test('展厅定位先匹配展品，再匹配来源，最后按年代定位', async () => {
+  const { exhibitTarget, HALLS, CARD_MAP, ERA_MAP, ALL_CARDS } = await data;
+  const exhibits = HALLS.flatMap(h => h.exhibits);
+  for (const e of exhibits) {
+    const expected = CARD_MAP[e.id] ?? CARD_MAP[e.sourceId];
+    assert.ok(expected, e.id);
+    assert.equal(exhibitTarget(e), expected);
+  }
+  for (const [id, target] of Object.entries({
+    great_wall_scan: 'great_wall', triceratops: 'triceratops', zhaozhou_bridge: 'zhaozhou_bridge',
+  })) assert.equal(exhibitTarget(exhibits.find(e => e.id === id)).id, target);
+  assert.equal(exhibitTarget({ id: 'triceratops', sourceId: 'trex' }), CARD_MAP.triceratops);
+  assert.equal(exhibitTarget({ sourceId: 'han_w' }), ERA_MAP.han_w);
+  const age = CARD_MAP.triceratops.yearsAgo;
+  assert.equal(exhibitTarget({ yearsAgo: age }), ALL_CARDS.find(c => c.yearsAgo === age));
+});
+
+test('辽和西夏不是北宋的别名', async () => {
+  const { searchTimeline, ERA_MAP } = await data;
+  for (const name of ['辽', '西夏']) {
+    assert.ok(!ERA_MAP.song_n.aliases.includes(name));
+    assert.notEqual(searchTimeline(name)[0].id, 'song_n');
+  }
+});
+
+test('单指滑动先容忍抖动，再锁定方向，捏合后剩余手指可继续平移', async t => {
+  const { camera } = await import('../www/history/views/river-camera.js');
+  const listeners = {};
+  const noop = () => {};
+  const stage = {
+    clientWidth: 1000, children: [], classList: { toggle: noop }, style: { setProperty: noop },
+    getBoundingClientRect: () => ({ left: 0 }), removeAttribute: noop,
+    addEventListener: (name, fn) => { listeners[name] = fn; },
+  };
+  global.ResizeObserver = class { observe() {} disconnect() {} };
+  global.cancelAnimationFrame = noop;
+  t.after(() => { delete global.ResizeObserver; delete global.cancelAnimationFrame; });
+  const cam = camera(stage, noop, { center: 0.5, zoom: 2 });
+  const finger = (x, y = 100) => ({ clientX: x, clientY: y });
+  function move(...touches) {
+    let prevented = false;
+    listeners.touchmove({ touches, preventDefault() { prevented = true; } });
+    return prevented;
+  }
+  listeners.touchstart({ touches: [finger(500)] });
+  assert.equal(move(finger(497, 104)), false);
+  assert.equal(cam.snapshot().center, 0.5);
+  assert.equal(move(finger(480, 122)), true);
+  assert.equal(move(finger(460, 200)), true);
+  assert.equal(cam.snapshot().center, 0.52);
+  listeners.touchend({ touches: [] });
+  listeners.touchstart({ touches: [finger(500)] });
+  assert.equal(move(finger(496, 120)), false);
+  assert.equal(move(finger(420, 120)), false);
+  assert.equal(cam.snapshot().center, 0.52);
+  listeners.touchend({ touches: [] });
+
+  listeners.touchstart({ touches: [finger(400), finger(600), finger(800)] });
+  listeners.touchend({ touches: [finger(600), finger(800)] });
+  assert.equal(move(finger(500), finger(900)), true);
+  assert.equal(cam.snapshot().zoom, 4);
+  assert.ok(Math.abs(cam.snapshot().center - 0.57) < 1e-10);
+  listeners.touchend({ touches: [finger(900)] });
+  assert.equal(move(finger(820)), true);
+  assert.ok(Math.abs(cam.snapshot().center - 0.59) < 1e-10);
+  listeners.touchcancel();
+  assert.equal(move(finger(750)), false);
+  cam.dispose();
+});
