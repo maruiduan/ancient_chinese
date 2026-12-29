@@ -219,15 +219,30 @@ function periods(view, rows, hero) {
     const left = x(row.u0), span = x(row.u1) - left
     const available = Math.min(width, left + span) - Math.max(left, 0)
     const full = hero && !rows.some(r => r !== row && r.u0 < row.u1 && row.u0 < r.u1)
+    const blockH = full ? 110 : height
     const top = lanes.indexOf(row.lane) * height
-    const style = `left:${left}px;width:${span}px;top:${top}px;height:${full ? 110 : height}px;--color:${color}`
+    const style = `left:${left}px;width:${span}px;top:${top}px;height:${blockH}px;--color:${color}`
     const active = selected.id === id
     const compact = text.compact[id] ?? name
+    const tiny = text.tiny?.[id] ?? compact
     const prefix = id === 'xia' ? '≈' : ''
-    const size = hero && available >= 70 ? 17 : 14
-    const label = [prefix + name, prefix + compact].find(s => measure(s, size) + 6 <= available)
-    const dates = hero && measure(years, 12) + 8 <= available
-    const caption = label && !macro ? `<span style="font-size:${size}px;left:${Math.max(0,-left)}px;width:${available}px">${label}${dates ? `<small>${years}</small>` : ''}</span>` : ''
+    const size = hero && available >= 70 ? 17 : available >= 28 ? 14 : 12
+    // Prefer full → compact → tiny; only keep ≈ when the candidate still fits.
+    const label = [prefix + name, prefix + compact, name, compact, tiny]
+      .find(s => measure(s, size) + 4 <= available)
+    const dates = hero && label && !macro && measure(years, 11) + 8 <= available && available >= 64
+    const offset = `left:${Math.max(0, -left)}px;width:${Math.max(available, 12)}px`
+    let caption = ''
+    if (!macro && available >= 12) {
+      if (label) {
+        caption = `<span style="font-size:${size}px;${offset}">${label}${dates ? `<small>${years}</small>` : ''}</span>`
+      } else if (hero && blockH >= 50) {
+        // Narrow china block: upright vertical glyph so every dynasty stays named.
+        caption = `<span class="vertical" style="font-size:${Math.min(15, Math.max(11, blockH / 5))}px;${offset}">${tiny}</span>`
+      } else if (hero) {
+        caption = `<span class="tiny" style="font-size:11px;${offset}">${tiny}</span>`
+      }
+    }
     if (hero) {
       html += `<a class="period" data-span="${id}" data-id="${id}" href="#dynasty/${id}"
         aria-current="${active}" aria-label="${name} · ${years}" title="${name} · ${years}" style="${style}">${caption}</a>`

@@ -31,6 +31,16 @@ test('中国朝代顺序、年代和史料标记', async () => {
   }
 });
 
+test('朝代缩写覆盖全部中国朝代，便于窄屏显示', async () => {
+  const { CHINA_DYNASTIES } = await data;
+  const i18n = read(path.join(root, 'i18n.js'));
+  const block = i18n.slice(i18n.indexOf('compact:'), i18n.indexOf('eras:'));
+  for (const era of CHINA_DYNASTIES) {
+    assert.match(block, new RegExp('\\b' + era.id + '\\s*:'), era.id + ' missing from compact/tiny maps');
+  }
+  assert.match(block, /tiny:\s*t\(/, 'tiny label map missing');
+});
+
 test('五条时间线、展品、学科和小游戏齐全', async () => {
   const d = await data;
   assert.equal(d.TRACKS.length, 5);

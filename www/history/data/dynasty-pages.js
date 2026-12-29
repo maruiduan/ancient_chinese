@@ -108,7 +108,7 @@ export const DYNASTY_PAGES = {
     ],
     artifacts: [
       artifact("兵马俑", "Terracotta Army", "走进展厅，看看跪射俑鞋底的花纹。", "Look under the kneeling archer’s shoes in the hall.", photo("terracotta"), "hall_qin_han", "terracotta_archer"),
-      artifact("秦长城", "Qin frontier walls", "秦人连接旧城墙，展厅展示后世的砖墙。", "Qin joined older walls. The hall shows later brickwork.", illustration("wall"), "hall_qin_han", "great_wall_scan"),
+      artifact("秦长城", "Qin frontier walls", "秦人把北方旧城墙连接起来。明代砖墙在明清厅里看。", "Qin joined older northern walls. See Ming brickwork in the Ming–Qing hall.", illustration("wall")),
     ],
   },
   han_w: {
@@ -288,7 +288,7 @@ export const DYNASTY_PAGES = {
     ],
     artifacts: [
       artifact("紫禁城", "Forbidden City", "沿着中轴线可以穿过一道道宫门。", "Follow a straight line through gate after gate.", photo("forbidden_city"), "hall_ming_qing", "forbidden_city"),
-      artifact("明长城", "Ming Great Wall", "顺着山脊找一找敌楼。", "Trace the ridge to spot watchtowers.", illustration("wall"), "hall_qin_han", "great_wall_scan"),
+      artifact("明长城", "Ming Great Wall", "顺着山脊找一找敌楼。", "Trace the ridge to spot watchtowers.", illustration("wall"), "hall_ming_qing", "great_wall_scan"),
       artifact("郑和船队", "Zheng He’s fleet", "帆船跟着季风远航。", "Sailing ships followed seasonal winds.", illustration("boat")),
     ],
   },
