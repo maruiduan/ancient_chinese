@@ -87,8 +87,8 @@ test('exhibit links lead to existing history entries', async () => {
 test('Science Halls uses local modules and styles under a strict CSP', () => {
   const dir = path.join(www, 'subjects')
   const page = fs.readFileSync(path.join(dir, 'index.html'), 'utf8')
-  assert.match(page, /script-src 'self' 'wasm-unsafe-eval';/)
-  assert.doesNotMatch(page, /<script(?![^>]+src=)|<style\b|\s(?:style|on\w+)=|unsafe-inline/i)
+  assert.match(page, /script-src 'self' 'sha256-wwWbWCnBG2hOgAdmqloXLlsUMvbjubi7EebO72NN99U=' 'wasm-unsafe-eval';/)
+  assert.doesNotMatch(page, /<script(?![^>]+(?:src=|type="importmap"))|<style\b|\s(?:style|on\w+)=|unsafe-inline/i)
   for (const file of ['index.html', 'app.js', 'style.css', 'scenes/physics-scenes.js', 'data/physics.js']) {
     const source = fs.readFileSync(path.join(dir, file), 'utf8')
     assert.doesNotMatch(source, /https?:\/\/|<style\b|\sstyle=["']/i, file)

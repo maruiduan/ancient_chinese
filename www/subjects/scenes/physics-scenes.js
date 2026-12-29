@@ -513,36 +513,30 @@ const scenes = {
   },
 
   prism_rainbow(root,node) {
-    const prism=node('OpticalPrism'), base=node('LabBase')
-    // The optimized GLB batches the brass caps and screen into LabBase.
-    // Split their triangles while retaining the original palette UVs.
-    base.updateMatrix()
-    const geometry=base.geometry, indices=geometry.index
-    const bench=[], caps=[], panel=[]
-    for (let i=0;i<indices.count;i+=3) {
-      const p=vector().fromBufferAttribute(geometry.attributes.position,indices.getX(i)).applyMatrix4(base.matrix)
-      const part=p.x>1.25 && p.y>.165 ? panel :
-        p.y>.22 && Math.hypot(p.x,p.z)<.6 ? caps : bench
-      part.push(indices.getX(i),indices.getX(i+1),indices.getX(i+2))
-    }
-    function piece(indices) {
-      const mesh=base.clone()
-      mesh.geometry=geometry.clone().setIndex(indices)
-      return mesh
-    }
-    const table=new T.Group(), glass=new T.Group(), screen=new T.Group()
-    table.name='PrismTurntable'
-    screen.name='Screen'
-    root.add(table,screen)
+    const prism=node('OpticalPrism'), table=node('PrismTurntable')
+    const glass=new T.Group()
     table.add(glass)
-    glass.add(prism,piece(caps))
+    glass.add(prism,node('PrismCapBot'),node('PrismCapTop'))
     glass.rotation.y=-30*rad
-    // Bring the receiver closer and across the bench to catch the dispersed fan.
-    const frame=piece(panel)
-    frame.position.sub(vector(1.315,.7,0))
-    screen.add(frame)
-    screen.position.set(.83,.7,.46)
-    geometry.setIndex(bench)
+
+    // Only the vertices at minimum X bound the flat white face, excluding its bevel.
+    const panel=node('Screen'), frame=node('ScreenFrame'), screen=new T.Group()
+    const frontX=new T.Box3().setFromObject(panel,true).min.x
+    const surface=new T.Box3(), vertices=panel.geometry.attributes.position
+    for (let i=0;i<vertices.count;i++) {
+      const p=vector().fromBufferAttribute(vertices,i).applyMatrix4(panel.matrixWorld)
+      if (abs(p.x-frontX)<1e-6) surface.expandByPoint(p)
+    }
+    const center=surface.getCenter(vector()), size=surface.getSize(vector())
+    panel.position.sub(center)
+    frame.position.sub(center)
+    screen.name='Receiver'
+    screen.add(panel,frame)
+    root.add(screen)
+    // Center the default (-20°) red and violet hits around the face origin.
+    screen.position.set(.8,.82,.7505)
+    screen.rotation.y=10*rad
+    const plane=new T.Plane(), path=new T.Ray()
 
     prism.add(new T.LineSegments(new T.EdgesGeometry(prism.geometry),
       new T.LineBasicMaterial({color:0x99edff,transparent:true,opacity:.95,toneMapped:false})))
@@ -581,11 +575,12 @@ const scenes = {
     const lamp=node('LampLens').position, white=beam(root,0xffffff,.021)
     const colors=[0xff3242,0xff9023,0xffed23,0x24fa77,0x24dbff,0x536aff,0xc450ff]
     const rays=[1.46,1.49,1.52,1.55,1.58,1.61,1.65].map((n,i)=>{
-      const color=colors[i], band=new T.Mesh(new T.BoxGeometry(.004,.38,.055),
+      const color=colors[i], band=new T.Mesh(new T.PlaneGeometry(1,1),
         new T.MeshBasicMaterial({color,toneMapped:false}))
       const reflected=new T.Group(), outside=new T.Group()
       root.add(reflected,outside)
-      outside.add(band)
+      band.rotation.y=-PI/2
+      screen.add(band)
       return {n,band,reflected,outside,inside:beam(root,color,.009,.48),
         bounce:beam(reflected,color,.009,.48),exit:beam(outside,color,.014)}
     })
@@ -600,6 +595,10 @@ const scenes = {
       // Trace the incident axis backwards from the interior to find the entry face.
       const entry=hit(vector(0,.82,0),incoming.clone().negate())
       white(lamp,entry.point)
+      plane.setFromNormalAndCoplanarPoint(
+        vector(-1,0,0).applyQuaternion(screen.getWorldQuaternion(new T.Quaternion())),
+        screen.getWorldPosition(vector()))
+      const hits=[]
       for (const ray of rays) {
         let d=refract(incoming,entry.normal,1/ray.n)
         let out=hit(entry.point,d)
@@ -614,19 +613,27 @@ const scenes = {
           transmitted=refract(d,out.normal,ray.n)
         }
         ray.outside.visible=!!transmitted
+        ray.band.visible=false
         if (!transmitted) continue
-        // Reflected rays can leave towards the lamp and miss the screen.
-        ray.band.visible=transmitted.x>1e-6
-        if (!ray.band.visible) {
+        path.set(out.point,transmitted).applyMatrix4(root.matrixWorld)
+        const target=path.direction.dot(plane.normal)<-1e-6 && path.intersectPlane(plane,vector())
+        const local=target && screen.worldToLocal(target.clone())
+        if (!local || abs(local.y)>=size.y/2 || abs(local.z)>=size.z/2) {
+          // Misses continue in the transmitted direction without bending to the edge.
           ray.exit(out.point,out.point.clone().addScaledVector(transmitted,1))
           continue
         }
-        const x=screen.position.x-.03
-        const z=out.point.z+(x-out.point.x)*transmitted.z/transmitted.x
-        const target=vector(x,.82,T.MathUtils.clamp(z,screen.position.z-.64,screen.position.z+.64))
-        ray.exit(out.point,target)
-        ray.band.position.copy(target)
-        ray.band.position.x-=.003
+        ray.exit(out.point,root.worldToLocal(target))
+        hits.push({band:ray.band,y:local.y,z:local.z})
+      }
+      // Meet halfway between nearby hits without stretching across large gaps.
+      hits.sort((a,b)=>a.z-b.z)
+      for (const [i,{band,y,z}] of hits.entries()) {
+        const left=Math.max(-size.z/2,z-.08,i ? (hits[i-1].z+z)/2 : z-.03)
+        const right=Math.min(size.z/2,z+.08,i+1<hits.length ? (hits[i+1].z+z)/2 : z+.03)
+        band.visible=right>left
+        band.position.set(-.005,y,(left+right)/2)
+        band.scale.set(right-left,Math.min(.38,size.y-2*abs(y)),1)
       }
     }}
   },

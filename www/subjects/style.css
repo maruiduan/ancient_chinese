@@ -30,18 +30,18 @@ h3 { font-size:1.05rem; margin-bottom:6px }
 small { color:var(--physics); letter-spacing:.16em; font-weight:700 }
 .intro { text-align:center; margin:3vh auto 2vh }
 .intro h1 { font: bold clamp(2rem,5vw,3.6rem)/1.2 Georgia,serif; margin:8px auto }
-.garden { display:grid; grid-template-columns:1fr 1.5fr 1fr; align-items:center; max-width:1060px; margin:auto; gap:2vw }
-.garden img { width:100%; height:auto }
+.garden { display:grid; grid-template-columns:1fr 1.5fr 1fr; align-items:stretch; max-width:1060px; margin:auto; gap:2vw }
+.garden img { align-self:center; width:100%; height:auto }
 .hall-card,.card,.bench,aside section,details {
   display:block; background:var(--card); border:1px solid var(--line); border-radius:22px;
   box-shadow:0 5px 0 #49331909;
 }
 .hall-card,.card { text-align:center; padding:26px 12px; transition:transform .22s,box-shadow .22s }
-.hall-card { border-color:currentColor; color:var(--physics); background:linear-gradient(#ebe7fa,var(--card)) }
+.hall-card { display:flex; flex-direction:column; align-items:center; height:100%; gap:0; border-color:currentColor; color:var(--physics); background:linear-gradient(#ebe7fa,var(--card)) }
 .hall-card svg { width:88px; fill:none; stroke:currentColor; stroke-width:3; stroke-linejoin:round; stroke-linecap:round }
 .hall-card h2 { font-size:1.6rem }
 .hall-card p { font-weight:400; margin:4px 0 20px }
-.hall-card b { display:inline-block; border-radius:28px; padding:10px 20px; background:#f6e1ce }
+.hall-card b { margin-top:auto; white-space:nowrap; border-radius:28px; padding:10px 20px; background:#f6e1ce }
 .chemistry { color:var(--chem); background:linear-gradient(#fbe6d4,var(--card)) }
 a.hall-card b,[aria-pressed=true],fieldset button,#reveal { color:white; background:var(--physics) }
 a.hall-card:hover,.card:hover { transform:translateY(-4px); box-shadow:0 9px 20px #49331913; border-color:var(--physics) }
@@ -84,6 +84,7 @@ details[open] { padding-bottom:18px }
 .lab span { float:right; font:bold .82rem/2 system-ui; color:#285a42; background:#dfeddd; border-radius:14px; padding:0 10px }
 .lab .adult { color:var(--chem); background:#fbe4ce }
 @media(max-width:980px) {
+  .hall-card b { padding:10px 6px; font-size:min(.88rem,1.9vw) }
   .grid { grid-template-columns:repeat(3,1fr) }
   nav { gap:12px; margin:0 }
   .experiment { grid-template-columns:100% }
@@ -103,8 +104,8 @@ details[open] { padding-bottom:18px }
   .hall-card,.card { padding:14px 6px }
   .hall-card svg { width:54px }
   .hall-card h2,.card h2 { font-size:1.05rem }
-  .hall-card b,.hall-card p,.branches,.filters,.pager { font-size:.87rem }
-  .hall-card b { padding:10px }
+  .hall-card p,.branches,.filters,.pager { font-size:.87rem }
+  .hall-card b { font-size:min(.82rem,3.35vw) }
   .branches,.pager { gap:10px }
   .viewport { height:max(320px,43vh) }
   fieldset,aside section { padding:14px }
