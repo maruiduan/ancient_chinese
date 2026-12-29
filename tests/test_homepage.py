@@ -17,7 +17,8 @@ class HomepageTests(unittest.TestCase):
         root = ROOT / 'www'
         astro = {p.relative_to(root).as_posix() for p in (root / 'astro').rglob('*') if p.is_file()}
         history = {p.relative_to(root).as_posix() for p in (root / 'history').rglob('*') if p.is_file()}
-        self.assertEqual(set(home.validate(root)), set(home.FILES) | astro | history)
+        subjects = {p.relative_to(root).as_posix() for p in (root / 'subjects').rglob('*') if p.is_file()}
+        self.assertEqual(set(home.validate(root)), set(home.FILES) | astro | history | subjects)
 
     def test_validate_every_file_before_upload(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -46,12 +47,14 @@ class HomepageTests(unittest.TestCase):
         order = list(home.validate(ROOT / 'www'))
         self.assertEqual(order[-2:], ['history/index.html', 'index.html'])
         self.assertLess(order.index('astro/app.js'), order.index('astro/index.html'))
+        self.assertLess(order.index('subjects/data/physics.js'), order.index('subjects/index.html'))
+        self.assertLess(order.index('subjects/index.html'), order.index('history/app.js'))
         self.assertLess(order.index('astro/index.html'), order.index('history/app.js'))
         self.assertLess(order.index('history/app.js'), order.index('history/index.html'))
         self.assertEqual(calls, shared_calls + [item for name in order for item in ('PUT ' + name, 'GET ' + name)])
 
     def test_unverified_dependencies_block_entry_pages(self):
-        for failed in (home.FLUENCY_PAGE, 'astro/app.js', 'astro/index.html', 'history/app.js', 'history/index.html'):
+        for failed in (home.FLUENCY_PAGE, 'astro/app.js', 'astro/index.html', 'subjects/data/physics.js', 'subjects/index.html', 'history/app.js', 'history/index.html'):
             with self.subTest(failed=failed):
                 uploaded = []
 

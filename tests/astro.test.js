@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 
-test('首页恰有古文、英语、AI、天文、时间长河五张卡片', () => {
+test('首页恰有古文、英语、AI、天文、时间长河、学科馆六张卡片', () => {
   const html = read('www/index.html');
   const cards = [...html.matchAll(/<a class="card [^"]+" href="([^"]+)".*?class="name">([^<]+)/g)];
   assert.deepEqual(
@@ -16,6 +16,7 @@ test('首页恰有古文、英语、AI、天文、时间长河五张卡片', () 
       ['AI', 'https://ai.lucca.top/'],
       ['天文', '/astro/index.html'],
       ['时间长河', '/history/index.html'],
+      ['学科馆', '/subjects/index.html'],
     ],
   );
   assert.doesNotMatch(html, /href=["'][^"']*\/pinyin/);

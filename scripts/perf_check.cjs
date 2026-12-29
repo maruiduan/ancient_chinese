@@ -16,7 +16,7 @@ const args = process.argv.slice(2);
 const strict = args.includes('--strict');
 const jsonIdx = args.indexOf('--json');
 const jsonOut = jsonIdx !== -1 ? args[jsonIdx + 1] : null;
-const baseArg = args.find((a, i) => !a.startsWith('--') && i !== jsonIdx + 1) || 'https://lucca.top';
+const baseArg = args.find((a, i) => !a.startsWith('--') && (jsonIdx < 0 || i !== jsonIdx + 1)) || 'https://lucca.top';
 
 const PROFILES = {
   none: null,
@@ -155,6 +155,10 @@ async function measurePage({ url, viewport, profileName, readyExpr }) {
   let localRoot = null;
   if (!/^https?:\/\//.test(baseArg)) {
     localRoot = path.resolve(baseArg);
+    // stage_site builds the reader. Like browser.cjs, use the adjacent www source for these pages.
+    if (fs.existsSync(path.join(localRoot, 'js/asset-urls.js')) && !fs.existsSync(path.join(localRoot, 'astro'))) {
+      localRoot = path.resolve(__dirname, '../www');
+    }
     srv = await startStaticServer(localRoot);
     baseUrl = srv.url;
   }

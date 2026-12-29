@@ -11,6 +11,7 @@ on:
       - www/shared/**
       - www/astro/**
       - www/history/**
+      - www/subjects/**
       - www/pinyin-fluency/**
       - scripts/publish_shared.py
       - scripts/oss_headers.py
