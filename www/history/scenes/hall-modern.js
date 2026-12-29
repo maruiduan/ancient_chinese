@@ -6,7 +6,6 @@ import {
   ball,
   rod,
   box,
-  loadGLB,
   label,
   glow,
   lit,
@@ -18,18 +17,18 @@ import {
   place,
 } from './stage.js'
 
-async function motor() {
-  return displayScan(await loadGLB('./assets/models/davenport_motor.glb'))
+async function motor(ctx) {
+  return displayScan(await ctx.loadGLB('./assets/models/davenport_motor.glb'))
 }
 
-async function flyer() {
-  return displayScan(await loadGLB('./assets/models/spirit_of_st_louis.glb'), 3.6, 0.56)
+async function flyer(ctx) {
+  return displayScan(await ctx.loadGLB('./assets/models/spirit_of_st_louis.glb'), 3.6, 0.56)
 }
 
-async function apollo() {
+async function apollo(ctx) {
   const [rocket, capsule] = await Promise.all([
-    loadGLB('./assets/models/saturn_v.glb'),
-    loadGLB('./assets/models/apollo11_cm.glb'),
+    ctx.loadGLB('./assets/models/saturn_v.glb'),
+    ctx.loadGLB('./assets/models/apollo11_cm.glb'),
   ])
   const s = exhibit([1.2, 3.7, 10.6], [0, 2.8, 0])
   s.group.add(makeMuseumPedestal(2.87, 0.28))
@@ -105,7 +104,7 @@ function internet() {
 }
 
 export async function buildExhibit(exhibitId, ctx) {
-  if (exhibitId === 'steam_engine') return displayScan(await loadGLB('./assets/models/steam_engine.glb'), 2.2, 0.52)
+  if (exhibitId === 'steam_engine') return displayScan(await ctx.loadGLB('./assets/models/steam_engine.glb'), 2.2, 0.52)
   return { davenport_motor: motor, wright_flyer: flyer, apollo_space: apollo, internet_earth: internet }[
     exhibitId
   ](ctx)

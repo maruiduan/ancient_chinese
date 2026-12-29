@@ -76,7 +76,11 @@ export function camera(stage, paint, restore) {
     stage.setPointerCapture(e.pointerId)
     pan(e.clientX)
   }
-  stage.onpointerup = stage.onpointercancel = () => { if (drag) release(); drag = null }
+  stage.onpointerup = stage.onpointercancel = e => {
+    if (e.pointerType === 'touch') return
+    if (drag) release()
+    drag = null
+  }
   // A drag ends with a click on the stage; swallow it so panning never selects or opens anything.
   stage.addEventListener('click', e => {
     if (moved && e.detail) { e.stopPropagation(); e.preventDefault() }
@@ -85,13 +89,17 @@ export function camera(stage, paint, restore) {
     return { x: local((a.clientX + b.clientX) / 2),
       gap: Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)) }
   }
-  stage.ontouchstart = e => {
+  stage.addEventListener('touchstart', e => {
     stop()
     settle()
-    moved = false
-    const [a, b] = e.touches
+    moved = e.touches.length > 1
+    startTouches(e.touches)
+  }, { passive: true })
+  function startTouches(touches) {
+    pinch = drag = null
+    const [a, b] = touches
     if (b) {
-      const { x, gap } = fingers(e.touches)
+      const { x, gap } = fingers(touches)
       pinch = { anchor: center + x / zoom, ratio: zoom / gap }
     } else drag = { ...begin(a.clientX), y: a.clientY }
   }
@@ -104,16 +112,29 @@ export function camera(stage, paint, restore) {
       draw(z, pinch.anchor - x / z)
     } else if (drag) {
       const a = e.touches[0], dx = drag.x - a.clientX
-      if (!moved && Math.abs(dx) <= Math.abs(drag.y - a.clientY)) {
-        drag = null
-        return
+      if (!drag.horizontal) {
+        const dy = Math.abs(drag.y - a.clientY)
+        if (Math.hypot(dx, dy) < 9) return
+        if (dy > 1.3 * Math.abs(dx)) {
+          drag = null
+          return
+        }
+        drag.horizontal = true
       }
       e.preventDefault()
       moved = true
       pan(a.clientX)
     }
   }, { passive: false })
-  stage.ontouchend = stage.ontouchcancel = () => { if (drag || offset) release(); pinch = drag = null }
+  function endTouches() {
+    release()
+    pinch = drag = null
+  }
+  stage.addEventListener('touchend', e => {
+    if (e.touches.length) startTouches(e.touches)
+    else endTouches()
+  })
+  stage.addEventListener('touchcancel', endTouches)
 
   // A drag remembers where it began. dx is how far the finger has moved left, in px.
   function begin(x) {

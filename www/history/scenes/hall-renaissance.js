@@ -18,7 +18,6 @@ import {
   lit,
   finish,
   displayScan,
-  loadGLB,
 } from './stage.js'
 
 function telescope() {
@@ -109,8 +108,8 @@ function prism() {
   return s
 }
 
-async function press() {
-  return displayScan(await loadGLB('./assets/models/albion_press.glb'), 1.6, 0.68)
+async function press(ctx) {
+  return displayScan(await ctx.loadGLB('./assets/models/albion_press.glb'), 1.6, 0.68)
 }
 
 export async function buildExhibit(exhibitId, ctx) {

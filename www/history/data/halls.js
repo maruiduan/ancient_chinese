@@ -9,7 +9,7 @@ const sources = new Map([...COSMOS_LIFE_ENTRIES, ...CHINA_ENTRIES, ...WORLD_MODE
 
 function exhibit(id, name, hook, kidLine, parentDetail, sourceId = id, overrides = {}) {
   const { years, yearsAgo, disciplines } = sources.get(sourceId)
-  return { id, name, years, yearsAgo, hook, kidLine, parentDetail, disciplines, ...overrides }
+  return { id, sourceId, name, years, yearsAgo, hook, kidLine, parentDetail, disciplines, ...overrides }
 }
 
 function hall(key, name, subtitle, years, track, exhibits) {

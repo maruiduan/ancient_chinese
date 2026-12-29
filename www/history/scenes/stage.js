@@ -155,11 +155,10 @@ export function displayScan(model, elevation = 2.9, azimuth = 0.32) {
 // Lazy hall modules share a single active museum renderer.
 let maxAnisotropy = 1
 const models = new Map()
-let activeProgress = null
-let activeUrl = null
-export async function loadGLB(url) {
+export async function loadGLB(url, report) {
   const key = new URL(url, new URL('../', import.meta.url)).href
-  if (!models.has(key)) {
+  const cached = models.has(key)
+  if (!cached) {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
     models.set(
       key,
@@ -179,11 +178,11 @@ export async function loadGLB(url) {
             resolve(root)
           },
           (event) => {
-            if (!activeProgress || (activeUrl && activeUrl !== key)) return
+            if (!report) return
             const total = event.total || 0
             const loaded = event.loaded || 0
             const ratio = total > 0 ? Math.min(0.92, (loaded / total) * 0.92) : Math.min(0.85, loaded / 900000)
-            activeProgress(ratio, { loaded, total })
+            report(ratio, { loaded, total })
           },
           (error) => {
             models.delete(key)
@@ -192,11 +191,12 @@ export async function loadGLB(url) {
         )
       }),
     )
-  } else if (activeProgress && (!activeUrl || activeUrl === key)) {
-    activeProgress(0.9, { cached: true })
   }
+  // A cache hit can still be an in-flight prefetch.
+  const model = await models.get(key)
+  if (cached) report?.(0.9, { cached: true })
   // Exhibit animations mutate geometry and materials independently.
-  const copy = (await models.get(key)).clone(true)
+  const copy = model.clone(true)
   const materials = new Map()
   const textures = new Map()
   function cloneMaterial(source) {
@@ -491,30 +491,26 @@ export function createMuseumStage({ canvas, labelLayer, onProgress }) {
   resize()
   frame = requestAnimationFrame(draw)
 
-  async function loadExhibit(hallModule, exhibitId, options = {}) {
+  async function loadExhibit(hallModule, exhibitId, { onProgress: report = onProgress, ...options } = {}) {
     if (disposed) return { ...empty }
     const ticket = ++version
-    onProgress?.(0.05)
+    let progress = 0
     const sink = (ratio, detail) => {
-      if (ticket === version && !disposed) onProgress?.(ratio, detail)
+      if (ticket !== version || disposed || ratio <= progress) return
+      progress = ratio
+      report?.(ratio, detail)
     }
-    activeProgress = sink
-    activeUrl = null
-    let item
-    try {
-      item = await hallModule.buildExhibit(exhibitId, {
-        ...options,
-        camera,
-        controls,
-        focus,
-        resetView,
-        loadGLB,
-        makeMuseumPedestal,
-        playGentleChime,
-      })
-    } finally {
-      if (activeProgress === sink) activeProgress = null
-    }
+    sink(0.05)
+    const item = await hallModule.buildExhibit(exhibitId, {
+      ...options,
+      camera,
+      controls,
+      focus,
+      resetView,
+      loadGLB: url => loadGLB(url, sink),
+      makeMuseumPedestal,
+      playGentleChime,
+    })
     if (ticket !== version) {
       release(item)
       return { ...empty }
@@ -545,7 +541,7 @@ export function createMuseumStage({ canvas, labelLayer, onProgress }) {
       camera.position.copy(flight.eye)
       controls.target.copy(flight.end)
     }
-    onProgress?.(1)
+    sink(1)
     return { hasEasterEgg: !!item.onEasterEgg, easterEggHint: item.easterEggHint }
   }
   function triggerEasterEgg() {
@@ -570,8 +566,6 @@ export function createMuseumStage({ canvas, labelLayer, onProgress }) {
   }
   async function prefetchExhibit(hallModule, exhibitId) {
     if (disposed || navigator.connection?.saveData) return
-    const prev = activeProgress
-    activeProgress = null
     try {
       const item = await hallModule.buildExhibit(exhibitId, {
         camera,
@@ -585,8 +579,6 @@ export function createMuseumStage({ canvas, labelLayer, onProgress }) {
       release(item)
     } catch {
       /* Idle prefetch is best-effort. */
-    } finally {
-      if (activeProgress === null) activeProgress = prev
     }
   }
   return {

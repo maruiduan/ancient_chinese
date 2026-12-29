@@ -464,7 +464,7 @@ export const CHINA_DYNASTIES = [
   {
     id: 'song_n',
     name: '北宋',
-    aliases: ['宋朝', '汴京', '辽', '西夏', 'Northern Song'],
+    aliases: ['宋朝', '汴京', 'Northern Song'],
     track: 'china',
     startYear: 960,
     endYear: 1127,

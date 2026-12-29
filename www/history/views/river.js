@@ -260,8 +260,9 @@ function periods(view, rows, hero) {
     const groups = small ? text.shortGroups : text.groups
     groups.forEach((name, i) => {
       const span = edges[i+1] - edges[i]
-      if (measure(name, 14) + 4 <= span) {
-        html += `<strong style="left:${edges[i]+span/2}px">${name}</strong>`
+      const size = [14, 13, 12].find(px => measure(name, px) + 4 <= span)
+      if (size) {
+        html += `<strong style="left:${edges[i]+span/2}px;font-size:${size}px">${name}</strong>`
       }
     })
   }
@@ -422,10 +423,6 @@ export function mount(root, ui, routeId, exhibit, restore) {
   $('.more').open = !!restore?.more
   return {
     showCard,
-    flyTo(age) {
-      const distance = c => Math.abs(c.yearsAgo - age)
-      showCard(ALL_CARDS.reduce((a, b) => distance(a) <= distance(b) ? a : b).id)
-    },
     snapshot: () => ({ selected, more: $('.more').open, camera: cam.snapshot(),
       preset: $('.eras [aria-pressed=true]').dataset.preset }),
     dispose: cam.dispose,

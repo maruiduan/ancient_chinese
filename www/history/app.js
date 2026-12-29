@@ -56,13 +56,7 @@ function progress(value, status) {
 
 progress(25, t("正在整理年代与展品…", "Gathering stories and exhibits…"))
 if (isEn()) renderHeader()
-const [catalogue, translations] = await Promise.all([import('./data/index.js'), ensureEnData().catch(async error => {
-  console.error(error)
-  await setLang('zh')
-})])
-const { searchTimeline, ALL_CARDS, TRACKS, getContemporaries } = catalogue
-renderHeader(translations)
-progress(60, t("正在连接六个时代…", "Linking six eras…"))
+let searchTimeline, ALL_CARDS, TRACKS, getContemporaries
 const pages = {
   dynasty: () => import('./views/dynasty-view.js'),
   river: () => import('./views/river.js'),
@@ -86,7 +80,6 @@ badge.setAttribute('aria-live', 'polite')
 function countStars() {
   badge.textContent = t(`★ 已点亮 ${discovered.size} 颗时间星`, `★ ${discovered.size} time ${discovered.size === 1 ? "star" : "stars"}`)
 }
-countStars()
 function discover(id) {
   if (discovered.has(id)) return
   discovered.add(id)
@@ -148,19 +141,40 @@ function contemporaryStrip(age, compact = false) {
 const ui = { badge, discovered, hook, chip, contemporaryStrip, toast }
 let active, view
 let navigation = 0
+let riverEntry, savedRiver
+function markRiverEntry() {
+  riverEntry = navigation
+  history.replaceState({ ...history.state, riverEntry }, '')
+}
 async function route(restore = null) {
   const ticket = ++navigation
   clearTimeout(toastTimer)
   $('#toast').textContent = ''
+  if (location.hash === '#hall/hall_qin_han/great_wall_scan') {
+    history.replaceState(history.state, '', '#hall/hall_ming_qing/great_wall_scan')
+  }
   const [page, hall, exhibit] = location.hash.slice(1).split('/')
   const next = page === 'hall' ? 'halls' : Object.hasOwn(pages, page) ? page : 'river'
   if (!restore && active === next && next !== 'dynasty') {
     if (next === 'halls') view.open(hall, exhibit)
-    if (next === 'river' && hall) view.showCard(hall)
+    if (next === 'river') {
+      markRiverEntry()
+      if (hall) view.showCard(hall)
+    }
     return view
   }
   const pageModule = await pages[next]()
   if (ticket !== navigation) return
+  // Only restore the history entry we left. Fresh links can have the same hash.
+  if (active === 'river' && next === 'dynasty') {
+    savedRiver = { entry: riverEntry, snapshot: { ...view.snapshot(), scroll: window.scrollY } }
+  }
+  if (next === 'river') {
+    if (active === 'dynasty' && savedRiver && history.state?.riverEntry === savedRiver.entry) {
+      restore ??= savedRiver.snapshot
+    }
+    markRiverEntry()
+  }
   view?.dispose?.()
   active = next
   for (const a of document.querySelectorAll('nav a')) {
@@ -183,7 +197,7 @@ function goRiver() {
 main.addEventListener('click', async (event) => {
   const button = event.target.closest('button')
   if (!button) return
-  const { discover: id, card, subject, locate } = button.dataset
+  const { discover: id, card, subject } = button.dataset
   if (id) {
     const answer = button.nextElementSibling
     answer.hidden = !answer.hidden
@@ -194,7 +208,6 @@ main.addEventListener('click', async (event) => {
   }
   if (card) (await goRiver())?.showCard(card)
   if (subject) (await goRiver())?.showCard(ALL_CARDS.find(c => c.disciplines.includes(subject))?.id)
-  if (locate) (await goRiver())?.flyTo(Number(locate))
 })
 
 let hits = [],
@@ -257,8 +270,7 @@ results.addEventListener('click', (e) => {
 document.addEventListener('pointerdown', (e) => {
   if (!e.target.closest('.search')) closeSearch()
 })
-window.addEventListener('hashchange', () => route())
-onLangChange(async lang => {
+async function changeLanguage(lang) {
   const url = new URL(location.href)
   url.searchParams.set('lang', lang)
   history.replaceState(history.state, '', url)
@@ -277,7 +289,7 @@ onLangChange(async lang => {
   const parent = main.querySelector('.entry details, .hall-info details, .dynasty details')
   if (parent) parent.open = restore.parent
   await current?.ready
-})
+}
 toggle.onclick = async () => {
   toggle.disabled = true
   try {
@@ -289,19 +301,42 @@ toggle.onclick = async () => {
     toggle.disabled = false
   }
 }
-const initialView = await route()
-progress(82, t("正在点亮时间星…", "Lighting up the time stars…"))
-await initialView?.ready
-progress(100, t("准备好了，出发吧！", "Ready to explore!"))
-if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-  loader.classList.add('done')
-  loader.hidden = true
-} else {
-  loader.classList.add('done')
-  setTimeout(() => {
+async function start() {
+  const [catalogue, translations] = await Promise.all([import('./data/index.js'), ensureEnData().catch(async error => {
+    console.error(error)
+    await setLang('zh')
+  })])
+  ;({ searchTimeline, ALL_CARDS, TRACKS, getContemporaries } = catalogue)
+  window.addEventListener('hashchange', () => route())
+  onLangChange(changeLanguage)
+  countStars()
+  renderHeader(translations)
+  progress(60, t("正在连接六个时代…", "Linking six eras…"))
+  const initialView = await route()
+  progress(82, t("正在点亮时间星…", "Lighting up the time stars…"))
+  await initialView?.ready
+  progress(100, t("准备好了，出发吧！", "Ready to explore!"))
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    loader.classList.add('done')
     loader.hidden = true
-  }, 400)
+  } else {
+    loader.classList.add('done')
+    setTimeout(() => {
+      loader.hidden = true
+    }, 400)
+  }
 }
+
+await start().catch(error => {
+  console.error(error)
+  meter.hidden = true
+  $('#loader-pct').hidden = true
+  $('#boot-status').textContent = '加载失败，请重试。 / Couldn’t load. Please try again.'
+  const retry = document.createElement('button')
+  retry.textContent = '重试 / Retry'
+  retry.addEventListener('click', () => location.reload())
+  $('#boot-status').after(retry)
+})
 
 // Warm the 3D stage & Meshopt decoder on intent to open a hall (0 GLB loaded).
 let stageWarmed = false
