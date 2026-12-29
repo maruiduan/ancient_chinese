@@ -1,8 +1,8 @@
-// 独立数据，学科页上线前只展示文字。
+// Shared discipline catalogue. Keep the standalone history copy in sync.
 function subject(id, name, shortName, color, icon, grade1Map, hook, whatItStudies, howItChangedHistory, todayUse) {
   return {
     id, name, shortName, color, icon, grade1Map, hook, whatItStudies, howItChangedHistory, todayUse,
-    futureUrl: '/subjects/index.html#' + id, futureAvailable: false,
+    futureUrl: '/subjects/index.html#' + id, futureAvailable: id === 'physics',
   }
 }
 

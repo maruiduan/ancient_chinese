@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 430" fill="none">
+ <defs>
+  <path id="leaf" d="M0 0Q-4-36 40-46Q43-9 0 0" fill="currentColor"/>
+  <g id="sprig">
+   <path d="M0 0Q22-23 26-68" stroke="#427362" stroke-width="3"/>
+   <use href="#leaf" transform="translate(16 -24) scale(.78) rotate(32)" color="#87ac7e"/>
+   <use href="#leaf" transform="translate(20 -37) scale(-.65 .65) rotate(18)" color="#37776b"/>
+   <use href="#leaf" transform="translate(26 -62) scale(.58)" color="#abc28d"/>
+  </g>
+  <g id="spark" fill="#e7a129"><path d="M0-13Q1-1 11 0Q1 1 0 13Q-1 1-11 0Q-1-1 0-13"/></g>
+ </defs>
+ <circle cx="220" cy="200" r="173" fill="#efe8d4"/>
+ <circle cx="220" cy="200" r="189" stroke="#b8b499" stroke-dasharray="2 8"/>
+ <ellipse cx="220" cy="399" rx="112" ry="9" fill="#ddd6bc"/>
+ <path fill="#265d50" d="M139 398Q220 383 197 283Q193 260 106 229Q191 246 207 259L217 122Q224 134 228 203Q250 189 322 165Q242 207 232 234L237 290Q262 265 344 257Q243 289 239 330Q234 385 302 398Z"/>
+ <path d="M214 381Q233 353 221 251M204 373L216 332" stroke="#aabf87" stroke-width="3" stroke-linecap="round"/>
+ <g stroke="#316957" stroke-width="6" stroke-linecap="round">
+  <path d="M213 225Q153 211 136 146M170 251Q92 240 64 192M225 292Q281 269 282 214M228 227Q325 179 371 194M205 331Q164 295 103 303"/>
+ </g>
+ <use href="#sprig" transform="translate(162 192) scale(-1 1) rotate(-6)"/>
+ <use href="#sprig" transform="translate(124 232) rotate(-63)"/>
+ <use href="#sprig" transform="translate(194 321) scale(-1 1) rotate(-58)"/>
+ <use href="#sprig" transform="translate(247 296) rotate(32)"/>
+ <use href="#sprig" transform="translate(300 272) rotate(60)"/>
+ <use href="#sprig" transform="translate(271 199) rotate(22)"/>
+ <use href="#sprig" transform="translate(221 199) rotate(-2)"/>
+ <use href="#sprig" transform="translate(195 213) scale(-.74 .74)"/>
+ <use href="#leaf" transform="translate(223 168) scale(-.88 .88)" color="#dba234"/>
+ <use href="#leaf" transform="translate(291 189) rotate(-36)" color="#5e9578"/>
+ <use href="#leaf" transform="translate(125 230) rotate(-52)" color="#dda533"/>
+ <use href="#leaf" transform="translate(160 300) rotate(-65)" color="#619977"/>
+ <use href="#leaf" transform="translate(282 267) rotate(-25)" color="#e9ac42"/>
+ <use href="#leaf" transform="translate(330 190) rotate(60)" color="#407966"/>
+ <use href="#leaf" transform="translate(218 142) rotate(-55)" color="#407966"/>
+ <use href="#leaf" transform="translate(214 124) rotate(-27)" color="#659875"/>
+ <g fill="#d16a45"><circle cx="111" cy="265" r="10"/><circle cx="312" cy="215" r="8"/><circle cx="176" cy="114" r="7"/></g>
+ <use href="#spark" x="67" y="131"/><use href="#spark" x="328" y="91"/><use href="#spark" x="283" y="335"/>
+ <g transform="translate(220 70)" stroke="#99531c" stroke-width="2">
+  <circle r="37" fill="#fff8de"/><path d="M0-26L7-9 26-7 12 6 16 24 0 14-16 24-12 6-26-7-7-9Z" fill="#f4b637"/>
+ </g>
+</svg>

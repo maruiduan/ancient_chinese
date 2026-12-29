@@ -1,0 +1,181 @@
+import { ROOMS, BRANCHES } from './data/halls.js'
+import { PHYSICS } from './data/physics.js'
+import { setLang, t, pick } from './i18n.js'
+import { countStars, isLit, lightStar, playGentleChime, unlockAudio } from './stars.js'
+
+const main = document.querySelector('main')
+const header = document.querySelector('header')
+const ids = PHYSICS.map(item => item.id)
+const hall = () => t('物理馆', 'Physics Hall')
+const counter = () => '★ ' + countStars(ids) + ' / ' + ids.length
+const number = i => String(i + 1).padStart(2, '0')
+let room = '', current, stage, state, revealed, loading, failed
+
+function renderHeader() {
+  header.innerHTML = `<div class="bar">
+    <a class="brand" href="#tree">✧ Lucca · ${t('学科馆', 'Science Halls')}</a>
+    <nav><a href="/index.html">${t('首页','Home')}</a>
+    <a href="/astro/index.html">${t('天文馆','Planetarium')}</a>
+    <a href="/history/index.html">${t('时间长河','River of Time')}</a></nav>
+    <strong class="score" aria-live="polite">${counter()}</strong>
+    <button id="lang">${t('EN','中文')}</button></div>`
+  header.querySelector('button').addEventListener('click', () => {
+    setLang(t('en','zh'))
+    render()
+  })
+}
+
+function tree() {
+  main.innerHTML = `<section class="intro"><small>LUCCA · SCIENCE HALLS</small>
+    <h1>${t('知识树','Knowledge Tree')}</h1>
+    <p>${t('选一座馆，动手做实验，点亮你的星星。','Pick a hall, try an experiment and light up a star.')}</p></section>
+    <div class="garden">
+    <a class="hall-card" data-hall="physics" href="#physics">
+      <svg viewBox="-50 -50 100 100" aria-hidden="true">
+      ${[0,60,120].map(a => `<ellipse rx="44" ry="17" transform="rotate(${a})"/>`).join('')}
+      <circle r="8" fill="currentColor"/><circle cx="32" cy="-12" r="5" fill="#efb449"/></svg>
+      <h2>${hall()}</h2><p>${t('18 件 3D 展品','18 interactive exhibits')}</p>
+      <b>${t('进入物理馆','Explore physics')} →</b></a>
+    <img src="./assets/tree.svg" width="440" height="430" alt="">
+    <section class="hall-card chemistry">
+      <svg viewBox="-50 -50 100 100" aria-hidden="true"><path d="M-16-39H16M-11-39V-9L-36 28Q-42 39-28 39H28Q42 39 36 28L11-9V-39"/>
+      <path d="M-23 9Q-11 4 0 9T23 9L36 28Q42 39 28 39H-28Q-42 39-36 28Z" fill="#efb449"/>
+      <circle cy="-5" r="4"/><circle cx="22" cy="-22" r="6"/></svg>
+      <h2>${t('化学馆','Chemistry Hall')}</h2><p>${t('18 件 3D 化学魔术','18 chemistry tricks')}</p>
+      <b>${t('即将开放','Opening soon')}</b></section></div>
+    <div class="branches">${BRANCHES.map(b => `<span>${b.icon} ${pick(b)}</span>`).join('')}</div>`
+}
+
+function menu() {
+  main.innerHTML = `<a href="#tree">← ${t('知识树','Knowledge Tree')}</a>
+    <h1>⚛ ${hall()}</h1><div class="filters">
+    ${[{id:'',zh:'全部',en:'All'}, ...ROOMS].map(r =>
+      `<button data-room="${r.id}" aria-pressed="${room === r.id}">${pick(r)}</button>`).join('')}</div>
+    <div class="grid">${PHYSICS.map(({id,name,room:r},i) => room && r !== room ? '' :
+      `<a class="card" href="#physics/${id}"><small>${number(i)}</small>
+      <span class="star">${isLit(id) ? '★' : '☆'}</span>
+      <img width="680" height="480" src="./assets/previews/${id}.webp" alt="">
+      <h2>${pick(name)}</h2></a>`).join('')}</div>`
+  for (const btn of main.querySelectorAll('[data-room]')) btn.addEventListener('click', () => {
+    room = btn.dataset.room
+    menu()
+    main.querySelector('[aria-pressed=true]').focus({preventScroll:true})
+  })
+}
+
+function control(c) {
+  const {key,type} = c, value = state[key], label = pick(c.label)
+  if (type === 'button') return `<button name="${key}">${label}</button>`
+  if (type === 'toggle') return `<label><input name="${key}" type="checkbox" ${value?'checked':''}>${label}</label>`
+  if (type === 'select') return `<label>${label}<select name="${key}">${Object.entries(c.options).map(([id,opt]) =>
+    `<option value="${id}" ${value===id?'selected':''}>${pick(opt)}</option>`).join('')}</select></label>`
+  return `<label class="slider">${label}<input name="${key}" type="range" min="${c.min}" max="${c.max}" value="${value}">
+    <output>${value}${c.unit}</output></label>`
+}
+
+function answer() {
+  main.querySelector('.answer').innerHTML = revealed ?
+    `<h3>★ ${t('答案','Answer')}</h3>${pick(current.answer)}` :
+    `<button id="reveal">${t('揭晓答案并点亮星星 ★','Reveal the answer & light a star ★')}</button>`
+}
+
+function exhibit() {
+  const {id,name,question,tryPrompt,parentNote,homeLab:lab,historyLink,controls} = current
+  const i = ids.indexOf(id)
+  const link = offset => '#physics/' + ids[(i + offset + ids.length) % ids.length]
+  // Keep the live canvas, orbit and loading indicator across language changes.
+  const viewport = main.querySelector('.viewport')
+  const expanded = main.querySelector('details')?.open
+  main.innerHTML = `<div class="pager"><a href="#physics">← ${t('返回物理馆','Back to Hall')}</a>
+    <a href="${link(-1)}">‹ ${t('上一个','Prev')}</a>${number(i)} / 18<a href="${link(1)}">${t('下一个','Next')} ›</a></div>
+    <h1>${pick(name)}</h1><div class="experiment">
+    <section class="bench"><div class="frame"><div class="viewport"></div>
+      <button id="reset">↺ ${t('重置视角','Reset view')}</button>
+      <div class="status" ${loading || failed ? '' : 'hidden'}>${failed ?
+        t('无法打开模型，请检查 WebGL 并刷新。','Check WebGL and reload to try again.') :
+        '<progress max="1"></progress> <span></span>'}</div></div>
+      <p>${pick(tryPrompt)}</p><fieldset ${!loading ? '' : 'disabled'}>${controls.map(control).join('')}</fieldset>
+    </section>
+    <aside><section class="why"><h3>${t('为什么？','Why?')}</h3><h2>${pick(question)}</h2>
+      <div class="answer" aria-live="polite"></div></section>
+      <details ${expanded?'open':''}><summary>${t('讲给孩子听','Explain it to a child')}</summary>${pick(parentNote)}</details>
+      <section class="lab"><span class="${lab.adultNeeded?'adult':''}">${lab.adultNeeded?t('大人陪同','With an adult'):t('可独立尝试','Try solo')}</span>
+      <h3>${t('在家也能做','Home lab')}</h3><b>${pick(lab.title)}</b><br>${pick(lab.steps)}</section>
+      ${historyLink ? `<a href="/history/index.html#river/${historyLink.id}">${t('去时间长河看看','Visit the River of Time')} →</a>` : ''}
+    </aside></div>`
+  if (viewport) main.querySelector('.viewport').replaceWith(viewport)
+  answer()
+}
+
+main.addEventListener('input', ({target}) => {
+  const c = current?.controls.find(c => c.key === target.name)
+  if (!c) return
+  state[c.key] = c.type === 'toggle' ? target.checked : c.type === 'range' ? target.valueAsNumber : target.value
+  if (c.type === 'range') target.nextElementSibling.value = target.value + c.unit
+  if (c.key === 'siren') unlockAudio()
+  stage?.action(c.key)
+})
+main.addEventListener('click', ({target}) => {
+  if (target.id === 'reset') stage?.resetCamera()
+  if (target.matches('fieldset button')) {
+    unlockAudio()
+    stage?.action(target.name)
+  }
+  if (target.id === 'reveal') {
+    if (lightStar(current.id)) playGentleChime()
+    revealed = true
+    answer()
+    header.querySelector('.score').textContent = counter()
+  }
+})
+
+function render() {
+  renderHeader()
+  document.title = (current ? pick(current.name) : location.hash === '#physics' ? hall() : t('知识树','Knowledge Tree')) + ' · Lucca'
+  if (current) exhibit()
+  else if (location.hash === '#physics') menu()
+  else tree()
+}
+
+let revision = 0
+async function route() {
+  const ticket = ++revision
+  stage?.dispose()
+  stage = null
+  main.replaceChildren()
+  current = PHYSICS.find(x => location.hash === '#physics/' + x.id)
+  if (current) {
+    state = Object.fromEntries(current.controls.map(c => [c.key,c.value]))
+    revealed = isLit(current.id)
+    loading = true
+    failed = false
+  }
+  render()
+  window.scrollTo(0,0)
+  if (!current) return
+  try {
+    const {openStage} = await import('./scenes/stage.js')
+    if (ticket !== revision) return
+    const next = ids[(ids.indexOf(current.id)+1)%ids.length]
+    stage = openStage(main.querySelector('.viewport'), current.id, next, state, (ratio, bytes) => {
+      if (ticket !== revision) return
+      main.querySelector('progress').value = ratio
+      if (bytes.loaded) main.querySelector('.status span').textContent = Math.ceil(bytes.loaded/1024) + ' KB'
+    })
+    await stage.ready
+    if (ticket !== revision) return
+    loading = false
+    main.querySelector('.status').hidden = true
+    main.querySelector('fieldset').disabled = false
+  } catch (error) {
+    if (ticket !== revision) return
+    console.error(error)
+    stage?.dispose()
+    stage = null
+    failed = true
+    exhibit()
+  }
+}
+
+window.addEventListener('hashchange', route)
+route()
