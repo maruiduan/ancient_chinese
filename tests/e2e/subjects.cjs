@@ -15,11 +15,12 @@ async function subjects(send, guwen, www, mobile) {
   await evaluate(`window.addEventListener('securitypolicyviolation', e =>
     console.error('CSP', e.effectiveDirective, e.blockedURI))`);
   let stars = 0;
-  for (const [hall, room, count] of [['physics','forces',4], ['chemistry','matter',3]]) {
+  const totalExhibits = 48;
+  for (const [hall, room, roomCount, hallCount] of [['physics','forces',7,30], ['chemistry','matter',3,18]]) {
     await click('[data-hall="' + hall + '"]');
-    await wait('document.querySelectorAll(".card").length === 18');
+    await wait('document.querySelectorAll(".card").length === ' + hallCount);
     await click('[data-room="' + room + '"]');
-    assert.equal(await evaluate('document.querySelectorAll(".card").length'), count);
+    assert.equal(await evaluate('document.querySelectorAll(".card").length'), roomCount);
     await click('[data-room=""]');
     if (!stars) assert.deepEqual(await evaluate(`performance.getEntriesByType('resource')
       .filter(r => /[.]glb|stage[.]js|three[.]module/.test(r.name)).map(r => r.name)`), []);
@@ -28,7 +29,6 @@ async function subjects(send, guwen, www, mobile) {
     for (const hash of ids) {
       await click('a[href="' + hash + '"]');
       await wait('document.querySelector("fieldset:enabled") && document.querySelector("canvas")');
-      // Sample inside the render frame, before WebGL discards its drawing buffer.
       await evaluate(`(() => {
         window.savedCanvas = document.querySelector('canvas');
         const ctx = document.createElement('canvas').getContext('2d', {willReadFrequently:true});
@@ -67,7 +67,7 @@ async function subjects(send, guwen, www, mobile) {
       assert.deepEqual(await evaluate(`Array.from(document.querySelectorAll('fieldset input, select'),
         el => [el.value, el.checked])`), values, hash);
       await click('#reveal');
-      assert.equal(await evaluate('document.querySelector(".score").textContent'), '★ ' + (++stars) + ' / 36');
+      assert.equal(await evaluate('document.querySelector(".score").textContent'), '★ ' + (++stars) + ' / ' + totalExhibits);
       await click('summary');
       await click('#reset');
       const fits = 'document.documentElement.scrollWidth <= innerWidth && document.querySelector(".viewport").offsetHeight >= ';
@@ -82,11 +82,11 @@ async function subjects(send, guwen, www, mobile) {
     }
     await click('main a[href="#tree"]');
     await wait('document.querySelector("[data-hall]")');
-    assert.equal(await evaluate(`document.querySelector("[data-hall=${hall}] strong").textContent`), "★ 18 / 18");
+    assert.equal(await evaluate(`document.querySelector("[data-hall=${hall}] strong").textContent`), `★ ${hallCount} / ${hallCount}`);
   }
   await send('Page.reload');
-  await wait('document.querySelector(".score")?.textContent === "★ 36 / 36"');
-  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll("[data-hall] strong"), e=>e.textContent)'), ['★ 18 / 18','★ 18 / 18']);
+  await wait('document.querySelector(".score")?.textContent === "★ ' + totalExhibits + ' / ' + totalExhibits + '"');
+  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll("[data-hall] strong"), e=>e.textContent)'), ['★ 30 / 30','★ 18 / 18']);
   console.log('Science Halls passed', mobile ? 'phone' : 'tablet');
 }
 

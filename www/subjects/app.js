@@ -173,6 +173,10 @@ async function route() {
       if (ticket !== revision) return
       main.querySelector('progress').value = ratio
       if (bytes.loaded) main.querySelector('.status span').textContent = Math.ceil(bytes.loaded/1024) + ' KB'
+    }, key => {
+      const input = main.querySelector(`fieldset input[name="${key}"]`)
+      input.value = state[key]
+      input.nextElementSibling.value = input.value + current.controls.find(c => c.key === key).unit
     })
     await stage.ready
     if (ticket !== revision) return
