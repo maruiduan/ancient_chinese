@@ -213,5 +213,137 @@ export const CHEMISTRY_EXHIBITS = [
     parentNote:text('居里夫妇发现了镭。模型用夸张的蓝绿色表现辐射发光。不能靠亮光判断放射性，切勿接触放射源。','Marie and Pierre Curie discovered radium. The blue-green glow exaggerates radioluminescence. Light cannot tell us whether something is radioactive. Stay away from radioactive sources.'),
     homeLab:lab(true,text('明暗对比','Contrast test'),text('和大人观察屏幕上的同一个亮点，调暗台灯再看。只改变背景光。','With an adult, observe one bright dot on a screen. Dim the desk lamp and look again. Change only the room lighting.')),
     controls:[range('roomDarkness',text('房间暗度','Darkness'),0,100,30,'%')]
+  },
+  {
+    id:'fire_extinguisher', room:'fire', icon:'🧯', historyLink:{id:'fire_cooking',zh:'人类用火',en:'Taming fire'},
+    name:text('灭火大作战','Putting out fire'),
+    tagline:text('火苗少了谁都不行','Three things a flame needs'),
+    question:text('只拿走一样东西，火就会灭吗？','Can you put out a fire by taking just one thing away?'),
+    tryPrompt:text('在屏幕上试三种办法。每次先把力度拉回零。','Try all three ways on screen. Start at zero each time.'),
+    answer:text('木柴是燃料，火还需要热和氧气。移走木柴、用水降温，或用二氧化碳挤开氧气，少了其中一样，火苗就灭了。','Wood is fuel. A fire also needs heat and oxygen. Take away the wood, cool it with water or push oxygen away with CO₂. Lose any one and the flame goes out.'),
+    parentNote:text('只在模型里尝试。电器起火或油锅起火绝不能泼水。遇到火灾，孩子要赶快撤离，到安全处求助。','Keep this on screen. Never use water on electrical or grease fires. Children should get out and call for help from a safe place.'),
+    homeLab:lab(false,text('火苗三角形','Fire triangle'),text('用三支彩笔摆个三角形。拿掉任意一支，三角形还在吗？','Make a triangle with three crayons. Take any one away. Is it still a triangle?')),
+    controls:[select('method',text('灭火方法','Method'),{co2:text('二氧化碳毯','CO₂ blanket'),water:text('泼水降温','Cool with water'),fuel:text('移走木柴','Remove wood')}),range('spray',text('灭火力度','Action'),0,100,0,'%')]
+  },
+  {
+    id:'apple_browning', room:'daily', icon:'🍎',
+    name:text('切开的苹果为什么变黄','Why cut apples turn brown'),
+    tagline:text('半个苹果穿上柠檬外衣','A lemon coat for half an apple'),
+    question:text('同一个苹果，哪一半先变色？','Which half of the same apple will change colour first?'),
+    tryPrompt:text('把时间拨到一小时，再关掉右边的柠檬保护。','Skip ahead an hour. Then turn off the lemon shield on the right.'),
+    answer:text('苹果切开后，空气里的氧气碰到了果肉。果肉里的酶帮氧气和一些物质发生反应，慢慢生出棕色。柠檬汁能让变色慢下来。','Cutting lets oxygen in the air reach the apple flesh. Tiny helpers called enzymes help oxygen react with things in the apple. Brown colours form. Lemon juice slows the change.'),
+    parentNote:text('这种变化叫酶促褐变。酸性环境降低酶的活性，维生素 C 也能延缓氧化变色。模型放大了保护效果。','Acidity slows the browning enzyme. Vitamin C also delays browning by reversing early oxidation steps. The model exaggerates the protection.'),
+    homeLab:lab(true,text('苹果计时赛','Apple race'),text('请大人切两片苹果，给一片抹上柠檬汁。半小时后比较颜色。','Ask an adult to cut two apple slices. Dab lemon juice on one. Compare them after half an hour.')),
+    controls:[range('minutes',text('放置时间','Time'),0,60,0,'min'),toggle('lemon',text('涂柠檬汁保护','Lemon juice shield'),true)]
+  },
+  {
+    id:'yeast_balloon', room:'bubbles', icon:'🎈',
+    name:text('面包发酵：酵母吹气球','Yeast blows up a balloon'),
+    tagline:text('面包里的小气孔从哪来','The secret of holes in bread'),
+    question:text('谁在瓶子里吹气球？','Who is blowing up the balloon inside the bottle?'),
+    tryPrompt:text('糖量不变，试试 5°C、35°C 和 60°C。哪次气泡最多？','Keep the sugar the same. Try 5°C, 35°C and 60°C. When do you see the most bubbles?'),
+    answer:text('酵母是活的小生物。它吃糖，放出二氧化碳。气体撑起气球，也能在面团里鼓起小泡，让面包又松又软。','Yeast is alive! It feeds on sugar and releases carbon dioxide. The gas fills the balloon. In dough it makes little pockets that give bread its fluff.'),
+    parentNote:text('模型比较不同瓶子。约 30–40°C 时面包酵母很活跃，冷时变慢，超过 55°C 持续受热会失活。糖量只示意适量加糖的范围。','Compare separate bottles. Baker’s yeast works well around 30–40°C. Cold slows it down and sustained heat above 55°C can kill it. The slider covers modest sugar amounts.'),
+    homeLab:lab(false,text('面包找洞洞','Bubble hunt'),text('看看一片面包的切面，找出最大的气孔，画下它的形状。','Look at a slice of bread. Find the biggest air pocket and draw its shape.')),
+    controls:[range('sugar',text('加糖量','Sugar'),0,100,60,'%'),range('warmth',text('水温','Water warmth'),5,65,35,'°C')]
+  },
+  {
+    id:'firefly_glow', room:'glow', icon:'✨',
+    name:text('萤火虫的冷光魔法','Firefly cold light'),
+    tagline:text('一盏会眨眼的小灯','A tiny blinking lantern'),
+    question:text('萤火虫的肚子会烫吗？','Does a firefly get a hot tummy?'),
+    tryPrompt:text('先让小灯闪得快一些，再把氧气调到零。','Speed up the flashes. Then turn the oxygen down to zero.'),
+    answer:text('萤火虫肚子里的荧光素，在荧光素酶的帮助下和氧气反应，发出黄绿色的光。发光时产生的热很少，所以叫冷光。','Inside the firefly, a helper called luciferase helps luciferin react with oxygen. Out comes yellow-green light with very little heat. We call it cold light.'),
+    parentNote:text('这种生物发光还需要细胞提供 ATP。两个滑块把亮度和节奏分开演示，真实的闪光由神经等调节。','This bioluminescence also needs ATP from cells. The model separates brightness and rhythm. Nerves help control real flashes.'),
+    homeLab:lab(false,text('闪光暗号','Flash code'),text('张开手表示亮，握拳表示暗。试着跟上屏幕里的闪光。','Open your hand for light and close it for dark. Can you match the flashes on screen?')),
+    controls:[range('oxygen',text('氧气开关','Oxygen pulse'),0,100,75,'%'),range('tempo',text('闪烁节奏','Flash rhythm'),20,100,55,'%')]
+  },
+  {
+    id:'black_powder', room:'glow', icon:'🎆', historyLink:{id:'gunpowder',zh:'中国火药',en:'Chinese gunpowder'},
+    name:text('中国火药：炼丹房的发现','Chinese black powder'),
+    tagline:text('古代炼丹房里的意外发现','A surprise for ancient alchemists'),
+    question:text('烟花为什么能冲上天？','What pushes a firework rocket into the sky?'),
+    tryPrompt:text('点一下屏幕上的火花键，看金色亮点怎样散开。','Tap Spark on screen. Watch the golden dots fan out.'),
+    answer:text('中国古代的炼丹家发现了火药的奥秘。火药燃烧时会冒出明亮的火花，热气飞快地膨胀。气体向下喷，就能把烟花火箭往上推。','Alchemists in ancient China discovered black powder. As it burns, sparks shine and hot gases expand fast. Gas rushing down pushes a firework rocket up.'),
+    parentNote:text('黑火药中，木炭是燃料，硫黄有助于点燃，硝石（硝酸钾）提供氧。动画只示意现象，滑块不表示配方。切勿尝试制作或点燃。','Charcoal is a fuel, sulfur helps ignition and saltpeter (potassium nitrate) supplies oxygen. The slider illustrates the effect only. Never try to make or ignite black powder.'),
+    homeLab:lab(false,text('纸上烟花','Paper fireworks'),text('用彩笔画出屏幕上火花走过的弧线。绝不要混合粉末或玩火！','Draw the paths of the sparks on paper with crayons. Never mix powders or play with fire!')),
+    controls:[range('mix',text('三种原料混合','Mix ingredients'),0,100,70,'%'),button('spark',text('点亮火花','Spark!'))]
+  },
+  {
+    id:'lavoisier_oxygen', room:'glow', icon:'⚖️', historyLink:{id:'lavoisier',zh:'拉瓦锡与近代化学',en:'Lavoisier & modern chemistry'},
+    name:text('拉瓦锡：燃烧抓住了氧气','Lavoisier & oxygen'),
+    tagline:text('水面升高，天平呢','The water rises. What about the scales?'),
+    question:text('氧气小点去哪儿了？','Where did the oxygen dots go?'),
+    tryPrompt:text('慢慢加热，跟着亮点看。拉到头，等天平停稳。','Turn up the heat slowly. Follow the dots. At the end, wait for the scales to settle.'),
+    answer:text('热金属抓住了空气里的氧气，变成金属氧化物。罩里的气体少了，冷却后水面升高。把密闭容器里的一切一起称，还是一样重！','Hot metal catches oxygen from the air and forms a metal oxide. With less gas inside, water rises as the jar cools. Weigh everything in the sealed container together and it weighs just as much!'),
+    parentNote:text('左边是水封罩，氧气约占空气体积的五分之一，水位示意冷却后的变化。右边另演示密闭系统的质量守恒。天平晃动只为提示反应。','The water seal on the left shows the result after cooling. Oxygen makes up about a fifth of air by volume. The separate sealed system on the right shows conservation of mass. The wobble just signals a reaction.'),
+    homeLab:lab(false,text('书包里的搬家','Bag shuffle'),text('在拉好拉链的笔袋里摇动铅笔。铅笔换了位置，笔袋会变轻吗？','Gently shake a zipped pencil case. The pencils move. Does the whole case get lighter?')),
+    controls:[range('heat',text('加热反应','Heat reaction'),0,100,0,'%')]
+  },
+  {
+    id:'mendeleev_table', room:'matter', icon:'🧩', historyLink:{id:'mendeleev',zh:'门捷列夫与元素周期表',en:'Mendeleev’s periodic table'},
+    name:text('门捷列夫的神奇预言','Mendeleev’s missing tiles'),
+    tagline:text('空格里藏着线索','A gap can be a clue'),
+    question:text('没见过的元素，也能猜出它的样子吗？','Can you describe an element nobody has found yet?'),
+    tryPrompt:text('找找发光的空格。把镓送进去，再退回起点，换锗试试。','Spot the glowing gap. Slide gallium in, slide it back out and try germanium.'),
+    answer:text('门捷列夫给元素排队，发现相似的性质会一再出现。他给还没找到的元素留了空格，连原子有多重、元素有什么本领都猜得很准！','Mendeleev lined up elements and saw their traits repeat. He left gaps for missing elements. He even predicted how heavy their atoms would be and what the elements could do!'),
+    parentNote:text('镓的熔点约为 30°C，掌心的温度就可能让它熔化。锗是半导体。小拼图只演示找规律，格子位置经过简化。','Gallium melts near 30°C, so a warm palm could melt it. Germanium is a semiconductor. The puzzle simplifies the layout to show how patterns help.'),
+    homeLab:lab(false,text('藏起一种颜色','Hide a colour'),text('画两排红、黄、蓝圆点。遮住一个，请家人猜它的颜色。','Draw two rows of red, yellow and blue dots. Cover one and ask someone to guess its colour.')),
+    controls:[select('element',text('预言元素','Predicted tile'),{ga:text('镓 (Ga) · 掌心融化','Gallium (Ga)'),ge:text('锗 (Ge) · 半导体','Germanium (Ge)')}),range('snap',text('放入空位','Snap into place'),0,100,0,'%')]
+  },
+  {
+    id:'sugar_dissolve', room:'matter', icon:'🍬',
+    name:text('糖去哪了？溶解的秘密','Where did the sugar go?'),
+    tagline:text('看不见的甜','Invisible sweetness'),
+    question:text('方糖看不见了，杯子变轻了吗？','When the cube disappears, does the cup get lighter?'),
+    tryPrompt:text('把搅拌拉到头，再慢慢升高水温。白点跑到了哪里？','Stir all the way, then warm the water slowly. Where do the white dots go?'),
+    answer:text('水分子围住糖分子，把它们带到水里各个角落。糖分子小得看不见，可水还是甜的。只要没有洒掉或蒸发，总重量就不变。','Water molecules surround tiny sugar molecules and carry them all through the water. They are too small to see, but the water tastes sweet. If nothing spills or evaporates, the total weight stays the same.'),
+    parentNote:text('白点把分子放大了。模型比较相同时间内溶解的快慢，冷水里剩下的糖也能继续溶解。','Dots magnify molecules. We compare how much dissolves in the same time. The sugar left in cold water can keep dissolving.'),
+    homeLab:lab(true,text('追踪糖粒','Track the grains'),text('和大人往一杯常温水里放一小勺糖，轻轻搅拌，看杯底的糖粒变小。','With an adult, add a teaspoon of sugar to room-temperature water. Stir gently and watch the grains shrink.')),
+    controls:[range('stir',text('搅拌溶解','Stir'),0,100,0,'%'),range('temp',text('水温','Water temp'),10,80,40,'°C')]
+  },
+  {
+    id:'density_rainbow', room:'color', icon:'🌈',
+    name:text('密度彩虹塔','Density rainbow tower'),
+    tagline:text('一座有五层的彩色小楼','Five colourful floors'),
+    question:text('葡萄和软木塞会停在同一层吗？','Will a grape and a cork stop on the same floor?'),
+    tryPrompt:text('等颜色分清，一件件换小物。谁能一路沉到底？','Let the colours clear. Try each object. Which one goes all the way down?'),
+    answer:text('同样满的一杯，越重，密度就越大。这里从下往上是蜂蜜、洗洁精、水、油和酒精。小物遇到比自己密度大的液体就能浮住，螺母却一路沉到底。','For equal cups, the heavier liquid is denser. From bottom to top we have honey, dish soap, water, oil and alcohol. A denser liquid can hold an object up. The metal nut sinks through them all.'),
+    parentNote:text('模型选定了各物体的平均密度。空心积木里的空气会影响浮沉。有些液体会互溶，轻放形成的分层只能维持一段时间。','The model assumes particular average densities. Air trapped in a brick affects floating. Some liquids mix over time, so carefully poured layers can be temporary.'),
+    homeLab:lab(true,text('两层小塔','Two floors'),text('和大人往一杯水里滴几滴食用油，看看哪一层在上面。只用水和食用油。','With an adult, add a few drops of cooking oil to water. Which layer is on top? Use only water and cooking oil.')),
+    controls:[select('object',text('投入小物','Drop object'),{grape:text('葡萄','Grape'),lego:text('乐高积木','Plastic brick'),cork:text('软木塞','Cork'),bolt:text('小螺母','Metal nut')}),range('settle',text('静置分层','Layer clarity'),0,100,100,'%')]
+  },
+  {
+    id:'lemon_battery', room:'daily', icon:'🍋',
+    name:text('柠檬发电站','Lemon battery'),
+    tagline:text('酸酸的果汁，亮亮的小灯','Sour juice, bright light'),
+    question:text('多接几个柠檬，小灯会怎样？','What happens to the light when you add more lemons?'),
+    tryPrompt:text('从一个加到四个。沿着铜线追一追黄色小点。','Go from one lemon to four. Follow the yellow dots along the wires.'),
+    answer:text('锌片放出电子，电子沿着导线跑向铜片。酸酸的柠檬汁里有会移动的带电小粒子，帮电流绕一圈。柠檬电池串起来，电压加起来，模型里的灯更亮了！','Zinc gives up electrons. They travel through the wire towards copper. Charged bits move in the sour juice to complete the circuit. Link the lemon cells in a row and their voltages add up. Our model light gets brighter!'),
+    parentNote:text('含柠檬酸的果汁是电解质。锌被氧化，铜表面发生还原反应。真实电池的内阻和 LED 的开启电压会影响能否点亮。','Juice containing citric acid is the electrolyte. Zinc oxidises and reduction occurs at the copper surface. Internal resistance and the LED voltage threshold can keep a real LED dark.'),
+    homeLab:lab(false,text('手指走电路','Trace the circuit'),text('在纸上画两个柠檬和一盏灯，用线连成圈。用手指沿线走一圈。','Draw two lemons and a light. Join them in a loop and trace it with your finger.')),
+    controls:[range('lemons',text('串联柠檬数','Lemons in series'),1,4,2,'')]
+  },
+  {
+    id:'photosynthesis_leaf', room:'daily', icon:'🌿',
+    name:text('光合作用：叶子做食物','Leaf food factory'),
+    tagline:text('阳光照进绿色小厨房','Sunshine in a green kitchen'),
+    question:text('叶子做糖，光有阳光够吗？','Is sunshine alone enough for a leaf to make sugar?'),
+    tryPrompt:text('把太阳调亮，关掉根部供水，再打开。找找糖块和氧气泡。','Brighten the sun. Turn the root water off and on. Look for sugar and oxygen bubbles.'),
+    answer:text('绿叶借阳光的能量，把空气里的二氧化碳和根吸来的水变成糖，给植物当食物。它还放出我们呼吸需要的氧气。这就是光合作用！','Green leaves use energy from sunlight to turn carbon dioxide from the air and water from the roots into sugar for the plant. They also release oxygen we breathe. That’s photosynthesis!'),
+    parentNote:text('气泡和糖块用来表示产物。陆生植物的氧气通常从气孔扩散出去。模型省略了储水和反应所需的时间。','Bubbles and the cube stand for products. Oxygen usually diffuses out through tiny pores in land plants. The model skips water reserves and time delays.'),
+    homeLab:lab(false,text('画一片忙碌的叶子','Draw a busy leaf'),text('画一片叶子。用金箭头画阳光，用蓝箭头画水从根走到叶子的路。','Draw a leaf. Add gold arrows for sunshine and blue arrows for water travelling from roots to leaf.')),
+    controls:[range('sunlight',text('阳光强度','Sunlight'),0,100,70,'%'),toggle('water',text('根部供水','Root water'),true)]
+  },
+  {
+    id:'oil_water_emulsion', room:'daily', icon:'🥗',
+    name:text('油和水怎么做好朋友','Oil, water & emulsion'),
+    tagline:text('给小油滴穿外套','Little coats for oil drops'),
+    question:text('停下摇晃，油滴还会聚在一起吗？','Will oil drops join up again when you stop shaking?'),
+    tryPrompt:text('摇一摇，再把滑块拉回零。加上蛋黄乳化剂，重复一次。','Shake the jar and slide back to zero. Add the egg-yolk emulsifier and try again.'),
+    answer:text('油和水容易分层。摇一摇，油散成小滴。蛋黄里的卵磷脂一头喜欢水，一头喜欢油，围着油滴排成一圈，让它们不容易合在一起。','Oil and water form layers. Shaking breaks oil into drops. Lecithin in egg yolk has a water-loving end and an oil-loving end. It coats the drops and helps keep them apart.'),
+    parentNote:text('小液滴分散在另一种液体里就形成了乳浊液。乳化剂能延缓分离，模型只展示短时间的变化。','Tiny drops of one liquid spread through another form an emulsion. Emulsifiers slow separation. The model shows a short observation period.'),
+    homeLab:lab(true,text('追小油滴','Watch the drops'),text('请大人把水和少量食用油装进透明塑料瓶，拧紧盖子。轻摇后放稳，看看油滴往哪儿跑。','Ask an adult to seal water and a little cooking oil in a clear plastic bottle. Shake gently, set it down and watch where the drops go.')),
+    controls:[toggle('emulsifier',text('加入蛋黄乳化剂','Add egg-yolk emulsifier'),false),range('shake',text('摇一摇','Shake jar'),0,100,0,'%')]
   }
 ]

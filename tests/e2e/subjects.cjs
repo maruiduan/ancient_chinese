@@ -15,8 +15,8 @@ async function subjects(send, guwen, www, mobile) {
   await evaluate(`window.addEventListener('securitypolicyviolation', e =>
     console.error('CSP', e.effectiveDirective, e.blockedURI))`);
   let stars = 0;
-  const totalExhibits = 48;
-  for (const [hall, room, roomCount, hallCount] of [['physics','forces',7,30], ['chemistry','matter',3,18]]) {
+  const totalExhibits = 60;
+  for (const [hall, room, roomCount, hallCount] of [['physics','forces',7,30], ['chemistry','matter',5,30]]) {
     await click('[data-hall="' + hall + '"]');
     await wait('document.querySelectorAll(".card").length === ' + hallCount);
     await click('[data-room="' + room + '"]');
@@ -86,7 +86,7 @@ async function subjects(send, guwen, www, mobile) {
   }
   await send('Page.reload');
   await wait('document.querySelector(".score")?.textContent === "★ ' + totalExhibits + ' / ' + totalExhibits + '"');
-  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll("[data-hall] strong"), e=>e.textContent)'), ['★ 30 / 30','★ 18 / 18']);
+  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll("[data-hall] strong"), e=>e.textContent)'), ['★ 30 / 30','★ 30 / 30']);
   console.log('Science Halls passed', mobile ? 'phone' : 'tablet');
 }
 

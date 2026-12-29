@@ -14,16 +14,16 @@ test('Science Halls follows River of Time on the homepage', () => {
   assert.match(page, /href="\/history\/index.html"[^]*?<\/a>\s*<a class="card live" href="\/subjects\/index.html">/)
 })
 
-test('48 interactive exhibits have bilingual copy, safe lab labels and controls', async () => {
+test('60 interactive exhibits have bilingual copy, safe lab labels and controls', async () => {
   const { HALLS } = await catalogue
   const all = await exhibits
   assert.deepEqual(HALLS.map(h => h.id), ['physics', 'chemistry'])
-  assert.equal(new Set(all.map(x => x.id)).size, 48)
+  assert.equal(new Set(all.map(x => x.id)).size, 60)
   for (const hall of HALLS) {
     assert.equal(hall.available, true)
-    assert.equal(hall.exhibits.length, hall.id === 'physics' ? 30 : 18)
+    assert.equal(hall.exhibits.length, 30)
     assert.deepEqual(hall.rooms.map(room => hall.exhibits.filter(x => x.room === room.id).length),
-      hall.id === 'physics' ? [7,6,3,5,6,3] : [3,3,3,2,3,2,2])
+      hall.id === 'physics' ? [7,6,3,5,6,3] : [5,4,4,3,3,6,5])
   }
   const cola = all.find(x => x.id === 'coke_mentos')
   assert.match(cola.answer.zh, /物理成核.*不是化学反应/)
@@ -35,6 +35,7 @@ test('48 interactive exhibits have bilingual copy, safe lab labels and controls'
     assert.equal(new Set(controls.map(c => c.key)).size, controls.length)
     const copy = [name, question, tryPrompt, answer, parentNote, homeLab.title, homeLab.steps]
     if (HALLS[1].exhibits.includes(exhibit)) copy.push(exhibit.tagline)
+    if (exhibit.historyLink?.zh || exhibit.historyLink?.en) copy.push(exhibit.historyLink)
     for (const c of controls) {
       assert.ok(c.key.trim() && ['range', 'toggle', 'button', 'select'].includes(c.type), id)
       if (c.type === 'range') assert.ok(c.min < c.max && c.min <= c.value && c.value <= c.max, id)
@@ -80,7 +81,7 @@ test('every exhibit GLB is a compact binary glTF 2 model', async () => {
 test('exhibit links lead to existing history entries', async () => {
   const { CARD_MAP } = await import('../www/history/data/index.js')
   const linked = (await exhibits).filter(x => x.historyLink)
-  assert.equal(linked.length, 16)
+  assert.equal(linked.length, 20)
   for (const { historyLink } of linked) assert.ok(Object.hasOwn(CARD_MAP, historyLink.id), historyLink.id)
 })
 
@@ -89,23 +90,29 @@ test('Science Halls uses local modules and styles under a strict CSP', () => {
   const page = fs.readFileSync(path.join(dir, 'index.html'), 'utf8')
   assert.match(page, /script-src 'self' 'sha256-wwWbWCnBG2hOgAdmqloXLlsUMvbjubi7EebO72NN99U=' 'wasm-unsafe-eval';/)
   assert.doesNotMatch(page, /<script(?![^>]+(?:src=|type="importmap"))|<style\b|\s(?:style|on\w+)=|unsafe-inline/i)
-  for (const file of ['index.html', 'app.js', 'style.css', 'scenes/physics-scenes.js', 'data/physics.js']) {
+  for (const file of ['index.html', 'app.js', 'style.css', 'scenes/physics-scenes.js', 'data/physics.js', 'scenes/chemistry-scenes.js', 'data/chemistry.js']) {
     const source = fs.readFileSync(path.join(dir, file), 'utf8')
     assert.doesNotMatch(source, /https?:\/\/|<style\b|\sstyle=["']/i, file)
   }
 })
 
-async function loadPhysics(id) {
+const loadPhysics = id => loadScene(id, 'physics')
+const loadChemistry = id => loadScene(id, 'chemistry')
+
+async function loadScene(id, hall) {
   const { GLTFLoader } = await import('../www/shared/three/addons/loaders/GLTFLoader.js')
   const { MeshoptDecoder } = await import('../www/shared/three/addons/libs/meshopt_decoder.module.js')
-  const { physicsScene } = await import('../www/subjects/scenes/physics-scenes.js')
+  const create = hall === 'physics' ? (await import('../www/subjects/scenes/physics-scenes.js')).physicsScene
+    : (await import('../www/subjects/scenes/chemistry-scenes.js')).chemistryScene
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+  // Node has no browser image decoder. Keep the actual meshes and transforms.
+  if (hall === 'chemistry') loader.register(() => ({ name:'EXT_texture_webp', loadTexture:() => Promise.resolve(null) }))
   const data = fs.readFileSync(path.join(models, id + '.glb'))
   const { scene } = await loader.parseAsync(Uint8Array.from(data).buffer, '')
   const { controls } = (await exhibits).find(e => e.id === id)
   const state = Object.fromEntries(controls.map(c => [c.key, c.value]))
   const changes = []
-  const sim = physicsScene(id, scene, state, key => changes.push(key))
+  const sim = create(id, scene, state, key => changes.push(key))
   let frame = 0
   function advance(frames) {
     for (let i = 0; i < frames; i++) sim.update(1/60, ++frame/60, state)
@@ -181,4 +188,118 @@ test('metal melts ice faster and rewinding restores both cubes', async () => {
   advance(1)
   assert.equal(node('IceMetal').scale.y, node('IceWood').scale.y)
   assert.equal(node('PuddleMetal').visible, false)
+})
+
+test('each method puts out the flame and lemon protects only the right apple', async () => {
+  const fire = await loadChemistry('fire_extinguisher')
+  for (const method of ['co2','water','fuel']) {
+    fire.state.method = method
+    fire.state.spray = 0
+    fire.advance(60)
+    assert.ok(fire.node('FlameOuter').visible)
+    fire.state.spray = 100
+    fire.advance(60)
+    assert.equal(fire.node('FlameOuter').visible, false)
+    assert.equal(fire.node('Lever').rotation.z > 0, method !== 'fuel')
+  }
+  const { state, node, advance } = await loadChemistry('apple_browning')
+  state.minutes = 60
+  advance(60)
+  assert.equal(node('AppleLeftFlesh').material.color.getHex(), 0x8f5928)
+  assert.equal(node('AppleRightFlesh').material.color.getHex(), 0xf7edd0)
+  state.lemon = false
+  advance(60)
+  assert.equal(node('AppleRightFlesh').material.color.getHex(), 0x8f5928)
+})
+
+test('yeast inflates the balloon in warm water with sugar', async () => {
+  const { state, node, advance } = await loadChemistry('yeast_balloon')
+  advance(120)
+  const full = node('Balloon').scale.y
+  for (const [warmth,sugar] of [[5,60],[60,60],[35,0]]) {
+    Object.assign(state,{warmth,sugar})
+    advance(120)
+    const balloon = node('Balloon')
+    assert.ok(balloon.scale.y < full/2)
+    assert.ok(Math.abs(balloon.position.y-balloon.scale.y-node('BalloonNeck').position.y) < .025)
+  }
+})
+
+test('firefly needs oxygen and the spark burst ends after 2.2 seconds', async () => {
+  const fly = await loadChemistry('firefly_glow')
+  fly.advance(30)
+  assert.ok(fly.node('Lantern').material.emissiveIntensity > 0)
+  fly.state.oxygen = 0
+  fly.advance(60)
+  assert.equal(fly.node('Lantern').material.emissiveIntensity, 0)
+  const powder = await loadChemistry('black_powder')
+  powder.action('spark')
+  powder.advance(10)
+  assert.ok(powder.node('SparkOrb').visible)
+  powder.advance(123)
+  assert.equal(powder.node('SparkOrb').visible, false)
+})
+
+test('water rises while the balance settles level and both predictions fit their slots', async () => {
+  const jar = await loadChemistry('lavoisier_oxygen')
+  const surface = () => jar.node('WaterLevel').position.y + jar.node('WaterLevel').scale.y/6
+  const before = surface()
+  jar.state.heat = 100
+  jar.advance(100)
+  assert.ok(Math.abs(surface()-before-.172) < .001)
+  assert.ok(jar.node('ScaleBeam').rotation.z === 0)
+  const { state, node, advance } = await loadChemistry('mendeleev_table')
+  for (const [element,tile,slot] of [['ga','Pred_Ga','Slot_1_2'],['ge','Pred_Ge','Slot_2_4']]) {
+    Object.assign(state,{element,snap:100})
+    advance(60)
+    assert.ok(node(tile).visible)
+    assert.ok(node(tile).position.distanceTo(node(slot).position) < 1e-6)
+  }
+})
+
+test('hot water speeds dissolution and each object settles at its density boundary', async () => {
+  const sugar = await loadChemistry('sugar_dissolve')
+  Object.assign(sugar.state,{stir:100,temp:10})
+  sugar.advance(60)
+  assert.ok(sugar.node('SugarCube').visible)
+  sugar.state.temp = 80
+  sugar.advance(60)
+  assert.equal(sugar.node('SugarCube').visible, false)
+  const tower = await loadChemistry('density_rainbow')
+  for (const [object,height] of [['grape',.69],['lego',.97],['bolt',.25],['cork',1.57]]) {
+    tower.state.object = object
+    tower.advance(140)
+    assert.equal(tower.node('DropObject').position.y, height)
+  }
+})
+
+test('series cells brighten the LED and sugar production needs both light and water', async () => {
+  const battery = await loadChemistry('lemon_battery')
+  let previous = 0
+  for (let i = 1; i <= 4; i++) {
+    battery.state.lemons = i
+    battery.advance(60)
+    const brightness = battery.node('LEDBulb').material.emissiveIntensity
+    assert.ok(brightness > previous)
+    assert.equal(battery.node('Lemon_4').visible,i === 4)
+    previous = brightness
+  }
+  const { state, node, advance } = await loadChemistry('photosynthesis_leaf')
+  for (const [sunlight,water] of [[70,true],[70,false],[10,true]]) {
+    Object.assign(state,{sunlight,water})
+    advance(120)
+    assert.equal(node('SugarOutput').visible,water && sunlight > 10)
+  }
+})
+
+test('only emulsified oil stays dispersed after shaking stops', async () => {
+  const { state, node, advance } = await loadChemistry('oil_water_emulsion')
+  for (const emulsifier of [false,true]) {
+    Object.assign(state,{emulsifier,shake:100})
+    advance(90)
+    assert.equal(node('OilLayer').visible,false)
+    state.shake = 0
+    advance(300)
+    assert.equal(node('OilLayer').visible,!emulsifier)
+  }
 })

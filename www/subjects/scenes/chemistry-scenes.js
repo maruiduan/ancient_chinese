@@ -1,4 +1,4 @@
-import * as T from '/shared/three/three.module.js'
+import * as T from '../../shared/three/three.module.js'
 import { findNode } from './nodes.js'
 
 const {sin,cos,PI,sqrt} = Math
@@ -65,7 +65,423 @@ function sparks(parent,count,y,height,spread) {
   }
 }
 
+// Snap the final fraction so a stopped control reaches its exact endpoint.
+function approach(value,target,dt,rate=9) {
+  const next = damp(value,target,rate,dt)
+  return Math.abs(next-target)<.001 ? target : next
+}
+
 const scenes = {
+  fire_extinguisher(root,node) {
+    const lever = node('Lever'), horn = node('NozzleHorn')
+    const elbow = add(root,new T.Mesh(new T.CylinderGeometry(.033,.033,.2,12)),-.18,.97,0)
+    elbow.rotation.z = .42
+    paint(elbow,0x423b39)
+    const origin = horn.position.clone().add(vec(0,.11,0).applyQuaternion(horn.quaternion))
+    const logs = series(3,i=>node('Log_'+(i+1)))
+    const flames = ['FlameOuter','FlameInner'].map((name,i)=>{
+      const mesh = node(name), hex = i ? 0xffdd45 : 0xff5412
+      paint(mesh,hex,i ? 1 : .68).emissive.set(hex)
+      return {mesh,size:mesh.scale.clone()}
+    })
+    const jet = cloud(root,80,0xffffff)
+    jet.material.transparent = true
+    jet.material.depthWrite = false
+    const glow = lamp(root,.38,.55,.22,0xff7624)
+    let k = 0, gap = 0
+    return {view:[2.85,2.1,.62],update(dt,t,s) {
+      k = approach(k,s.spray/100,dt)
+      gap = approach(gap,s.method==='fuel' ? k : 0,dt)
+      const spray = s.method==='fuel' ? 0 : k, water = s.method==='water'
+      lever.rotation.z = .32*spray
+      lever.position.y = 1.17-.04*spray
+      logs.forEach((log,i)=>log.position.set(.38+gap*(i===1 ? .5 : -.18),.25+i*.03,(i-1)*gap*.55))
+      const fire = (1-k)*(1+.065*sin(18*t)+.04*cos(27*t))
+      glow.intensity = .42*fire
+      for (const {mesh,size} of flames) {
+        mesh.visible = fire>0
+        mesh.scale.copy(size).multiplyScalar(fire)
+        mesh.position.y = .28+mesh.scale.y*.9
+        mesh.rotation.z = .09*sin(10*t)
+      }
+      jet.material.color.set(water ? 0x258aff : 0xeaf9ff)
+      jet.material.opacity = water ? .88 : .32
+      jet.draw((dot,i)=>{
+        const f = (2*t+i*.618)%1, r = f*(.04+.15*(i%9)/8)
+        dot.position.copy(origin)
+        dot.position.x += .51*f+r*cos(i*5)
+        dot.position.y -= .16*f+.39*f*f
+        dot.position.z += r*sin(i*5)
+        dot.scale.setScalar(sqrt(spray)*(water ? .025 : .042+.09*f)*sin(PI*f))
+      })
+    }}
+  },
+
+  apple_browning(root,node) {
+    const cream = color(0xf7edd0), brown = color(0x8f5928)
+    const left = paint(node('AppleLeftFlesh'),cream), right = paint(node('AppleRightFlesh'),cream)
+    const shield = cloud(root,24,0xffc319,true)
+    let a = 0, b = 0
+    return {view:[2.85,1.95,.57,.09,.24],update(dt,t,s) {
+      a = approach(a,s.minutes/60,dt)
+      b = approach(b,s.lemon ? 0 : s.minutes/60,dt)
+      left.color.lerpColors(cream,brown,a)
+      right.color.lerpColors(cream,brown,b)
+      shield.mesh.visible = s.lemon
+      shield.draw((dot,i)=>{
+        const angle = i*2.4+t*.12, r = .15+.24*(i%7)/6
+        dot.position.set(.56+r*cos(angle),.56+r*sin(angle),.235)
+        dot.scale.setScalar(.012+.009*sin(4*t+i))
+      })
+    }}
+  },
+
+  yeast_balloon(root,node) {
+    const balloon = node('Balloon'), size = balloon.scale.clone(), foam = node('FoamLayer')
+    const neck = node('BalloonNeck')
+    paint(node('BottleBody'),0xb7e9ff,.18)
+    paint(node('Liquid'),0xd79843,.45)
+    const bubbles = cloud(root,60,0xfff8dc,true)
+    let activity = 0, phase = 0
+    return {view:[2.6,3.18,1.31,.15,.14],update(dt,t,s) {
+      const offset = (s.warmth-35)/(s.warmth<35 ? 30 : 20)
+      activity = approach(activity,s.sugar/100*clamp(1-offset*offset)**2,dt,4)
+      balloon.scale.copy(size).multiplyScalar(.33+1.14*activity)
+      balloon.position.y = neck.position.y+balloon.scale.y*.97
+      foam.scale.y = .09+activity*.61
+      foam.position.y = .61+foam.scale.y*.13
+      phase += dt*(.28+activity)
+      bubbles.draw((dot,i)=>{
+        const f = (phase*(1+.05*(i%5))+i*.754877)%1, a = i*2.4+.13*sin(t+i), r = .33*sqrt(i/60)
+        dot.position.set(r*cos(a),.17+.46*f,r*sin(a))
+        dot.scale.setScalar(.033*sqrt(activity)*sin(PI*f))
+      })
+    }}
+  },
+
+  firefly_glow(root,node) {
+    const fly = add(root,new T.Group())
+    for (const name of ['Head','EyeL','EyeR','Thorax','Abdomen','Lantern','WingL','WingR']) fly.add(node(name))
+    const wings = ['WingL','WingR'].map(name=>node(name))
+    const angles = wings.map(w=>w.rotation.x)
+    const lantern = paint(node('Lantern'),0x526321), lime = 0xd6ff49
+    lantern.emissive.set(lime)
+    const light = lamp(fly,-.54,.78,.22,lime), motes = cloud(fly,45,lime,true)
+    motes.material.transparent = true
+    motes.material.depthWrite = false
+    motes.material.blending = T.AdditiveBlending
+    let phase = 0, oxygen = .75
+    return {view:[3.25,2.28,.76,.32,.48],darkStage:true,update(dt,t,s) {
+      phase += dt*s.tempo*.093
+      oxygen = approach(oxygen,s.oxygen/100,dt)
+      const flash = oxygen*(.04+.96*(.5+.5*sin(phase))**3)
+      fly.position.y = .065*sin(t*2.3)
+      wings.forEach((wing,i)=>{
+        const flap = .16*sin(t*16)
+        wing.rotation.x = angles[i]+(i ? -flap : flap)
+        wing.position.y = 1.12+.32*flap
+      })
+      lantern.emissiveIntensity = 3*flash
+      light.intensity = 1.28*flash
+      motes.material.opacity = .7*sqrt(flash)
+      motes.draw((dot,i)=>{
+        const a = i*2.4+t*.43, r = .31+.15*(i%6)/5
+        dot.position.set(-.54+r*cos(a),.84+.32*sin(i+t),r*sin(a))
+        dot.scale.setScalar(.018*flash*(1+.6*sin(i+4*t)))
+      })
+    }}
+  },
+
+  black_powder(root,node) {
+    const pile = node('MixPile'), size = pile.scale.clone(), orb = node('SparkOrb')
+    paint(orb,0xffcf57).emissive.set(0xffae27)
+    const glow = lamp(root,0,.86,.35,0xff9c27)
+    const fountain = add(root,new T.Group(),0,.62,.35)
+    const gold = sparks(fountain,130,0,1.55,.88), amber = sparks(fountain,94,0,1.15,1.18)
+    let age = 3, mix = .7
+    return {view:[3.1,2.88,.94,.22,.49],darkStage:true,
+      action(key){if (key==='spark') age=0},
+      update(dt,t,s) {
+        mix = approach(mix,s.mix/100,dt)
+        pile.scale.copy(size).multiplyScalar(sqrt(mix))
+        age += dt
+        const burst = age>=2.2 ? 0 : mix*clamp(age*12)*clamp((2.2-age)*1.7)
+        orb.visible = burst>0
+        orb.scale.setScalar(.14*burst*(1+.22*sin(age*29)))
+        orb.material.emissiveIntensity = 6*burst
+        glow.intensity = burst*(3+cos(age*29))
+        gold(age*1.45,0xffdc52,burst)
+        amber(age*1.82,0xff7715,burst)
+      }}
+  },
+
+  lavoisier_oxygen(root,node) {
+    const sample = node('MetalSample'), metal = paint(sample,0x9ea8b4)
+    const grey = metal.color.clone(), oxide = color(0x852818)
+    metal.emissive.set(0xff410d)
+    const beam = node('ScaleBeam'), water = node('WaterLevel')
+    // Keep the trough surface fixed and confine the rise to the jar bore.
+    const pool = water.clone()
+    root.add(pool)
+    paint(pool,0x39abef,.45)
+    paint(water,0x279cff,.48)
+    water.scale.x = water.scale.z = .36
+    paint(node('BellJar'),0xb5ecff,.16)
+    paint(node('BellDome'),0xb5ecff,.16)
+    const pans = ['Left','Right'].map((side,i)=>{
+      const pan = node('Pan'+side), weight = node(i ? 'WeightBlock' : 'WeightSealed')
+      const wire = add(root,new T.Mesh(new T.CylinderGeometry(.009,.009,.4,8)),pan.position.x,.87,-.07)
+      wire.rotation.x = .38
+      paint(wire,0xb99142)
+      return [pan,weight,wire].map(part=>[part,part.position.y])
+    })
+    const oxygen = cloud(root,42,0x22cafa)
+    let heat = 0
+    return {view:[3,2.16,.67,.12,.24],update(dt,t,s) {
+      heat = approach(heat,s.heat/100,dt,5)
+      metal.color.lerpColors(grey,oxide,heat)
+      metal.emissiveIntensity = 5*heat*(1-heat)
+      water.position.y = .26+.086*heat
+      water.scale.y = .48+.516*heat
+      beam.rotation.z = .055*sin(12*t)*Math.abs(s.heat/100-heat)
+      oxygen.draw((dot,i)=>{
+        const f = (i*.754877+t*.19)%1, a = i*2.4+t*.45, r = .17+.14*(i%7)/6
+        const caught = clamp(heat*5-i/42*4)
+        dot.position.set(-.54+r*cos(a),.53+.59*f,r*sin(a)).lerp(sample.position,caught)
+        dot.scale.setScalar(.025*(1-caught))
+      })
+    }}
+  },
+
+  mendeleev_table(root,node) {
+    const tiles = ['Pred_Ga','Pred_Ge'].map((name,i)=>{
+      const tile = node(name), slot = node(i ? 'Slot_2_4' : 'Slot_1_2')
+      paint(slot,0x66401e).emissive.set(0xffbd26)
+      return {tile,slot,start:tile.position.clone()}
+    })
+    const glitter = cloud(root,36,0xffc42d,true)
+    let progress = 0, selected, age = 1
+    return {view:[3.08,2.34,.86,.38,.23],update(dt,t,s) {
+      const index = +(s.element==='ge')
+      if (selected!==index) {
+        selected = index
+        progress = 0
+        age = 1
+      }
+      const previous = progress
+      progress = approach(progress,s.snap/100,dt)
+      if (previous<1 && progress===1) age=0
+      age += dt
+      tiles.forEach(({tile,slot,start},i)=>{
+        tile.visible = i===index
+        slot.material.emissiveIntensity = tile.visible ? 1+.5*sin(t*4) : 0
+        tile.position.lerpVectors(start,slot.position,progress)
+        tile.position.y += .06*sin(2*t)*(1-progress)
+      })
+      glitter.draw((dot,i)=>{
+        const r = .16+age*.4
+        dot.position.copy(tiles[index].slot.position)
+        dot.position.x += r*cos(i*2.4)
+        dot.position.y += r*sin(i*2.4)
+        dot.position.z += .12
+        dot.scale.setScalar(.032*clamp(1-age))
+      })
+    }}
+  },
+
+  sugar_dissolve(root,node) {
+    const cube = node('SugarCube'), size = cube.scale.clone(), start = cube.position.clone()
+    const spoon = add(root,new T.Group())
+    const handle = node('SpoonHandle'), bowl = node('SpoonBowl')
+    spoon.add(handle,bowl)
+    // Aim the lower end at the bowl and keep both clear of the glass.
+    bowl.position.x = .29
+    handle.position.x = .36
+    handle.rotation.z = -Math.atan2(handle.position.x-bowl.position.x,handle.position.y-bowl.position.y)
+    paint(node('Beaker'),0xc6edff,.14)
+    paint(node('WaterVol'),0x41b4fd,.34)
+    const sugar = cloud(root,120,0xffffff,true)
+    let stir = 0, dissolved = 0, jiggle = 0
+    return {view:[2.46,2.27,.76,.26,.42],update(dt,t,s) {
+      stir = approach(stir,s.stir/100,dt)
+      const warmth = (s.temp-10)/70
+      dissolved = approach(dissolved,clamp(s.stir/100*(.45+.55*warmth)),dt)
+      spoon.rotation.y += dt*stir*5
+      cube.scale.copy(size).multiplyScalar(Math.cbrt(1-dissolved))
+      cube.position.y = .15+cube.scale.y
+      cube.visible = dissolved<1
+      jiggle += dt*(2+warmth*10)
+      sugar.draw((dot,i)=>{
+        const f = clamp((dissolved-i/120)*12), a = i*2.4-spoon.rotation.y*.63
+        const r = .46*sqrt((i*.7549)%1)+.014*cos(i+jiggle)
+        dot.position.set(r*cos(a),.19+.72*((i*.56984)%1)+.016*sin(jiggle+i),r*sin(a))
+        dot.position.lerpVectors(start,dot.position,f)
+        dot.scale.setScalar(.015*f)
+      })
+    }}
+  },
+
+  density_rainbow(root,node) {
+    paint(node('TallCylinder'),0xd8f3ff,.13)
+    const layers = ['Honey','Soap','Water','Oil','Alcohol'].map((name,i)=>{
+      const layer = node('Layer_'+name)
+      paint(layer,[0xdd6908,0x00b96c,0x108cff,0xffcf02,0xfa477d][i],.51)
+      return layer
+    })
+    const drop = node('DropObject')
+    paint(drop,0x6820a1)
+    // Keep the GLB drop as the moving pivot for all four shapes.
+    const shapes = add(drop,new T.Group())
+    shapes.scale.setScalar(1/drop.scale.x)
+    const brick = add(shapes,new T.Mesh(new T.BoxGeometry(.23,.14,.16)))
+    paint(brick,0xf6381e)
+    for (const x of [-.055,.055]) {
+      const stud = ball(brick,.033,0xf6381e)
+      stud.position.set(x,.07,0)
+    }
+    const cork = add(shapes,new T.Mesh(new T.CylinderGeometry(.09,.08,.2,16)))
+    paint(cork,0xba7438)
+    const nut = add(shapes,new T.Mesh(new T.TorusGeometry(.08,.04,10,6)))
+    paint(nut,0x364054).metalness = .55
+    const objects = {grape:[drop,.69],lego:[brick,.97],cork:[cork,1.57],bolt:[nut,.25]}
+    let selected, height, swirl = 0
+    return {view:[2.3,2.55,.89,.2,.21],update(dt,t,s) {
+      const [object,target] = objects[s.object]
+      if (selected!==object) {
+        selected = object
+        height = 1.91
+        drop.material.visible = object===drop
+        for (const part of shapes.children) part.visible = part===object
+      }
+      swirl = approach(swirl,1-s.settle/100,dt)
+      height = approach(height,target,dt,3.8)
+      drop.position.set(.08*swirl*cos(3*t),height+.04*swirl*sin(t*3),.12)
+      layers.forEach((layer,i)=>{
+        layer.rotation.z = .11*swirl*sin(t*3+i)
+        layer.rotation.x = .09*swirl*cos(t*3+i)
+        layer.scale.y = .38+.13*swirl
+        layer.material.opacity = .51-.22*swirl
+      })
+    }}
+  },
+
+  lemon_battery(root,node) {
+    const cells = series(4,i=>['Lemon_','Copper_','Zinc_'].map(prefix=>node(prefix+(i+1))))
+    const socket = node('BulbSocket'), bulb = paint(node('LEDBulb'),0xe4bc59)
+    bulb.emissive.set(0xffdc39)
+    const light = lamp(root,0,.69,-.29,0xffda37)
+    const copper = new T.MeshStandardMaterial({color:0xcd6326,roughness:.3,metalness:.32})
+    const terminal = (part,x,y)=>part.position.clone().add(vec(x,y,0))
+    function wire(a,b,rise) {
+      const mid = vec().lerpVectors(a,b,.5)
+      mid.y = Math.max(a.y,b.y)+rise
+      const path = new T.QuadraticBezierCurve3(a,mid,b)
+      const tube = add(root,new T.Mesh(new T.TubeGeometry(path,32,.014,8,false),copper))
+      const electrons = cloud(tube,5,0xffff51,true)
+      return (active,phase)=>{
+        tube.visible = active
+        if (active) electrons.draw((dot,i)=>{
+          path.getPointAt((phase+i/5)%1,dot.position)
+          dot.scale.setScalar(.025)
+        })
+      }
+    }
+    // Electrons travel from zinc to copper through each external connection.
+    const first = wire(terminal(socket,-.13,.04),terminal(cells[0][1],0,.07),.51)
+    const links = cells.map(([,cu,zinc],i)=>({
+      input:i && wire(terminal(cells[i-1][2],0,.11),terminal(cu,0,.07),.22),
+      output:wire(terminal(zinc,0,.11),terminal(socket,.13,.04),.56)
+    }))
+    let brightness = .2, phase = 0
+    return {view:[3.12,2.38,.42,.16,.94],update(dt,t,s) {
+      brightness = approach(brightness,[0,.025,.23,.64,1][s.lemons],dt)
+      phase += dt*(.23+.34*brightness)
+      first(true,phase)
+      cells.forEach((parts,i)=>{
+        parts.forEach(part=>part.visible=i<s.lemons)
+        if (i) links[i].input(i<s.lemons,phase)
+        links[i].output(i===s.lemons-1,phase)
+      })
+      bulb.emissiveIntensity = brightness*4
+      light.intensity = brightness**2*1.8
+    }}
+  },
+
+  photosynthesis_leaf(root,node) {
+    const sun = node('SunOrb'), leaf = node('MainLeaf'), pool = node('WaterPool')
+    const sugar = node('SugarOutput'), size = sugar.scale.clone()
+    paint(sun,0xd49518).emissive.set(0xffb80e)
+    const glow = lamp(root,-.59,1.44,-.18,0xffd04a)
+    const rays = cloud(root,42,0xffc518,true), drops = cloud(root,10,0x008eff)
+    const bubbles = cloud(root,34,0x90faff)
+    bubbles.material.emissive.set(0x32bacd)
+    let light = .7, food = 0
+    return {view:[3,2.65,.9,.19,.36],update(dt,t,s) {
+      light = approach(light,s.sunlight/100,dt)
+      food = approach(food,s.water && s.sunlight>10 ? light : 0,dt,4)
+      sun.material.emissiveIntensity = light*3
+      glow.intensity = light*.81
+      pool.visible = drops.mesh.visible = s.water
+      sugar.visible = food>0
+      sugar.scale.copy(size).multiplyScalar(sqrt(food)*(1.42+.12*sin(5*t)))
+      rays.draw((dot,i)=>{
+        const f = (t*.76+i*.618)%1
+        dot.position.lerpVectors(sun.position,leaf.position,f)
+        dot.position.x += .49*f*cos(i)
+        dot.position.z += .24*f*sin(i)
+        dot.scale.setScalar(.028*light*sin(PI*f))
+      })
+      drops.draw((dot,i)=>{
+        const f = (t*.6+i/10)%1
+        dot.position.set(-.55+.06*cos(i),.5+.46*f,.055)
+        dot.scale.set(.024,.037,.024)
+      })
+      bubbles.draw((dot,i)=>{
+        const f = (t*.54+i*.618)%1
+        dot.position.set(.47+.46*cos(i)+.035*sin(t*5+i),1.04+.81*f,.22*sin(i))
+        dot.scale.setScalar(.043*sqrt(food)*sin(PI*f))
+      })
+    }}
+  },
+
+  oil_water_emulsion(root,node) {
+    const jar = add(root,new T.Group())
+    const water = node('WaterLayer'), oil = node('OilLayer'), yolk = node('YolkDrop')
+    const size = yolk.scale.clone()
+    paint(node('JarBody'),0xc3ecff,.15)
+    jar.add(node('JarBody'),node('JarLid'),water,oil,yolk)
+    const blue = color(0x389ee8), cream = color(0xffdc89)
+    paint(water,blue,.38)
+    paint(oil,0xffb600,.64)
+    const drops = cloud(jar,135,0xffb317)
+    let shake = 0, mixed = 0, phase = 0
+    return {view:[2.52,2.16,.66,.24,.31],update(dt,t,s) {
+      shake = approach(shake,s.shake/100,dt)
+      // Keep the dispersed fraction after shaking only with an emulsifier.
+      const target = s.emulsifier ? Math.max(mixed,shake) : shake
+      mixed = approach(mixed,target,dt,target<mixed ? 1.6 : 7)
+      phase += dt*(.12+shake*4)
+      jar.rotation.z = .055*shake*sin(t*17)
+      jar.position.x = .058*shake*cos(t*17)
+      yolk.visible = s.emulsifier && mixed<1
+      yolk.scale.copy(size).multiplyScalar(1-mixed)
+      oil.visible = mixed<1
+      oil.scale.y = .42*(1-mixed)
+      oil.position.y = .83+.21*mixed
+      water.scale.y = .42*(1+.42/.46*mixed)
+      water.position.y = .38+.21*mixed
+      water.material.color.lerpColors(blue,cream,s.emulsifier ? mixed : 0)
+      drops.draw((dot,i)=>{
+        const a = i*2.4+phase*(1+.08*(i%7)), r = .37*sqrt(i/135)
+        const f = clamp(mixed*1.25-(i%9)*.03)
+        const surface = .61+.42*mixed
+        const depth = .08+.69*((i*.754877)%1)+.028*sin(phase+i)
+        dot.position.set(r*cos(a),surface-mixed*depth,r*sin(a))
+        dot.scale.setScalar(f*(s.emulsifier ? .024 : .038))
+      })
+    }}
+  },
+
   water_lego(root,node) {
     const centre = node('Atom_O')
     const sides = [node('Atom_H1'),node('Atom_H2')]
