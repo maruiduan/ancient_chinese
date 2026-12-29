@@ -72,7 +72,7 @@ export const PHYSICS = [
     room: "light",
     icon: "🌈",
     controls: [
-      {"key": "angle", "label": {"zh": "棱镜角度", "en": "Prism angle"}, "type": "range", "min": -30, "max": 30, "value": 0, "unit": "°"},
+      {"key": "angle", "label": {"zh": "棱镜角度", "en": "Prism angle"}, "type": "range", "min": -30, "max": 30, "value": -20, "unit": "°"},
     ],
     historyLink: {"id": "newton"},
   },
@@ -131,7 +131,7 @@ export const PHYSICS = [
     room: "sound",
     icon: "✨",
     controls: [
-      {"key": "mode", "label": {"zh": "振动模式", "en": "Vibration mode"}, "type": "range", "min": 1, "max": 5, "value": 1, "unit": ""},
+      {"key": "mode", "label": {"zh": "振动模式", "en": "Vibration mode"}, "type": "range", "min": 1, "max": 5, "value": 3, "unit": ""},
     ],
   },
   {
