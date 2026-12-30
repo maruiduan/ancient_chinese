@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="zh-CN" class="print">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#fbf8f0">
+  <meta name="color-scheme" content="light">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:">
+  <title data-en="Engineering Workshop · lucca">3D 机械工程工坊 · lucca</title>
+  <meta name="description" content="转动齿轮、给桥梁加重、看活塞运动，再试试投石机能打多远。" data-en="Mesh gears, test bridges, crank a piston engine and launch a catapult.">
+  <link rel="canonical" href="https://www.lucca.top/engineering/index.html">
+  <link rel="icon" href="../favicon.ico">
+  <link rel="stylesheet" href="../shared/print.css?v=4dca22df64df">
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="modulepreload" href="../shared/three/three.module.js">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <svg aria-hidden="true" class="symbols">
+    <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6m3-9q6 6 0 12"/></symbol>
+    <symbol id="quiet" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6m0-6-6 6"/></symbol>
+    <symbol id="restart" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></symbol>
+    <symbol id="rotate" viewBox="0 0 24 24"><path d="M21 11A9 9 0 1 1 18.4 5.6L21 9m0-7v7h-7" stroke-width="2.6"/></symbol>
+    <symbol id="touch" viewBox="0 0 24 24"><path d="M7 10a5 5 0 1 1 9-2M9 14V7a1.7 1.7 0 0 1 3.4 0v4q1-2 3-.5 1-1 3 .6 2 0 2 2.5 0 5-3 8.4H10l-6-7q-1-3 2-2z"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" d="M6 4v16l14-8z"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4" d="M7 5v14M17 5v14"/></symbol>
+    <symbol id="launch" viewBox="0 0 24 24"><path d="M2 19Q7 3 21 5m-5-3 6 3-4 6"/><circle cx="12" cy="16" r="3.3" fill="currentColor"/></symbol>
+    <symbol id="cog" viewBox="0 0 32 32">
+      <path d="M13 1h6l.6 4.1 2.8 1.2 3.4-2.4 4.3 4.3-2.4 3.4 1.2 2.8L32 15v5l-4 .6-1.4 2.7 1.6 3.3-4 3.4-3.4-2.7-2.8.8-.9 3.4h-5.2L11 27.7 8.5 26 5 28.2l-3.5-4.6 2.8-3.3-.8-2.7-3.2-1V11l4.3-.4 1.6-2.4-1.9-3.6L9.5 1.8 12 5l1-.5Z" transform="translate(1.6 1.6) scale(.9)"/>
+      <circle fill="#fff4cd" cx="16" cy="16" r="6"/>
+    </symbol>
+    <symbol id="gear-pair" viewBox="0 0 48 40">
+      <use href="#cog" x="0" y="7" width="31" height="31" fill="#ec8053"/>
+      <use href="#cog" x="25" y="0" width="22" height="22" fill="#70b5a9"/>
+      <circle cx="15.5" cy="22.5" r="2.1" fill="#e3aa49"/>
+    </symbol>
+    <symbol id="span" viewBox="0 0 48 40">
+      <path fill="#e99a5a" d="M2 21h44v5H2zM5 26h6v8H5zm32 0h6v8h-6z"/>
+      <path fill="#ffe8ae" d="M4 21 14 7h20l10 14z"/>
+      <path stroke="#a6452b" stroke-width="2.4" d="m4 21 10-14 10 14L34 7l10 14"/>
+      <path stroke="#2f8d87" d="M1 35q5-3 10 0t10 0 10 0 10 0 6 0"/>
+    </symbol>
+    <symbol id="piston" viewBox="0 0 48 40">
+      <circle cx="30" cy="28" r="10" fill="#e47c4e"/><circle cx="30" cy="28" r="6.5" fill="#fff3d0"/>
+      <path fill="#f5c463" d="m12 12 5-4 16 19-5 4z"/>
+      <g transform="rotate(-23 16 12)">
+        <rect x="6" y="3" width="20" height="16" rx="2" fill="#99c2c2"/>
+        <path d="M6 7h20M6 10h20"/><circle cx="16" cy="14.5" r="2.5" fill="#fff3d0"/>
+      </g><circle cx="30" cy="28" r="3" fill="#d4a34c"/>
+    </symbol>
+    <symbol id="sling" viewBox="0 0 48 40">
+      <path fill="#edb467" d="M9 31 19 14h5l11 17h-6L22 19l-7 12zM3 29h39v5H3z"/>
+      <path fill="#b87b4b" d="m6 8 2-4 29 18-2 4z"/>
+      <path fill="#ed865e" d="M1 5h14A7 7 0 0 1 1 5Z"/>
+      <circle cx="22" cy="16" r="3.5" fill="#ffc969"/>
+      <circle cx="10" cy="34" r="4.5" fill="#62ada0"/><circle cx="35" cy="34" r="4.5" fill="#62ada0"/>
+      <path stroke-dasharray="2 4" d="M20 5Q27-1 37 6"/><circle cx="41" cy="8" r="3" fill="#df6a46"/>
+    </symbol>
+  </svg>
+  <header>
+    <a href="/" id="home" aria-label="返回首页" data-label="Home"><span class="seal">L</span><span>lucca</span></a>
+    <h1 data-en="Engineering Workshop">3D 机械工程工坊</h1>
+    <div class="language" role="group" aria-label="语言" data-label="Language">
+      <button data-lang="zh" lang="zh-CN">中文</button><button data-lang="en" lang="en">EN</button>
+    </div>
+    <button id="mute" class="round" aria-pressed="false" aria-label="静音" data-label="Mute"><svg><use href="#sound"/></svg></button>
+  </header>
+  <main>
+    <nav aria-label="实验台" data-label="Stations">
+      <button data-station="gears" aria-pressed="true"><svg><use href="#gear-pair"/></svg><span data-en="Gear Train">齿轮变速箱</span></button>
+      <button data-station="bridges"><svg><use href="#span"/></svg><span data-en="Bridges">桥梁承重</span></button>
+      <button data-station="engine"><svg><use href="#piston"/></svg><span data-en="Engine">活塞引擎</span></button>
+      <button data-station="catapult"><svg><use href="#sling"/></svg><span data-en="Catapult">投石机靶场</span></button>
+    </nav>
+    <article id="lab" data-active="gears">
+      <div id="stage">
+        <canvas aria-label="齿轮变速箱"></canvas>
+        <div id="instruments">
+          <div class="hud" data-for="gears">
+            <div class="gearing">
+              <div><span data-en="Gear ratio">传动比</span><strong id="ratio">2:1</strong></div>
+              <div id="direction"><svg class="driver"><use href="#rotate"/></svg><svg class="driven reverse"><use href="#rotate"/></svg></div>
+            </div>
+            <div class="bars">
+              <span data-en="Speed">转速</span><progress id="speed" max="3"></progress><b></b>
+              <span data-en="Torque">扭矩</span><progress id="torque" max="3"></progress><b></b>
+            </div>
+          </div>
+          <div class="hud" data-for="bridges" hidden>
+            <div><span data-en="Trucks">载重</span> <strong id="load"></strong><progress id="capacity"></progress></div>
+            <div class="forces"><span data-en="Compression">压力</span><span data-en="Tension">拉力</span></div>
+          </div>
+          <div class="hud" data-for="engine" hidden>
+            <div><strong id="rpm">0</strong> RPM</div><div id="degrees"></div>
+          </div>
+          <div class="hud" data-for="catapult" hidden>
+            <div><span data-en="Range">射程</span> <strong id="distance">0.0</strong> m</div>
+            <div id="targets"><span data-en="Near">近</span><span data-en="Mid">中</span><span data-en="Far">远</span></div>
+          </div>
+          <button class="round" id="reset" aria-label="重新开始" data-label="Reset"><svg><use href="#restart"/></svg></button>
+        </div>
+        <div id="strokes" data-for="engine" hidden>
+          <span data-en="Intake">吸气</span><span data-en="Compression">压缩</span><span data-en="Power">做功</span><span data-en="Exhaust">排气</span>
+        </div>
+        <div id="hint"><svg><use href="#touch"/></svg><span></span></div>
+        <output id="badge" aria-live="polite" hidden></output>
+        <p id="unavailable" hidden data-en="Turn on WebGL to use the workshop.">请开启 WebGL，来工坊动手试一试。</p>
+      </div>
+      <div id="controls">
+        <section data-for="gears">
+          <div class="setting driver"><span><svg><use href="#cog"/></svg><span data-en="Driver">主动轮</span></span>
+            <div class="options" id="driver"><button>8</button><button>12</button><button>16</button><button>24</button></div>
+          </div>
+          <div class="setting driven"><span><svg><use href="#cog"/></svg><span data-en="Driven">从动轮</span></span>
+            <div class="options" id="driven"><button>8</button><button>12</button><button>16</button><button>24</button></div>
+          </div>
+          <div class="actions">
+            <button class="switch" id="idler"><span data-en="Idler gear">中间惰轮</span></button>
+            <button class="primary" id="motor"><svg><use href="#play"/></svg><span></span></button>
+          </div>
+        </section>
+        <section data-for="bridges" hidden>
+          <div class="options" id="structure">
+            <button><svg viewBox="0 0 32 22"><path d="M2 8h28M6 8v10M26 8v10"/></svg><span data-en="Beam">平梁桥</span></button>
+            <button><svg viewBox="0 0 32 22"><path d="M2 7h28M3 18Q16-3 29 18M8 7v5m16-5v5"/></svg><span data-en="Arch">拱桥</span></button>
+            <button><svg viewBox="0 0 32 22"><path d="M1 16h30L24 5H8L1 16M8 5l8 11 8-11"/></svg><span data-en="Truss">桁架桥</span></button>
+          </div>
+          <button class="switch" id="arrows"><span data-en="Forces">受力箭头</span></button>
+          <div class="actions">
+            <button id="clear" data-en="Clear">清空</button>
+            <button id="remove" data-en="− Remove">− 移走</button>
+            <button id="add" class="primary" data-en="+ Add Truck">+ 放卡车</button>
+            <button id="repair" class="primary" hidden><svg><use href="#restart"/></svg><span data-en="Repair">修好桥梁</span></button>
+          </div>
+        </section>
+        <section data-for="engine" hidden>
+          <label><span data-en="Throttle">油门</span><input id="throttle" type="range" min="0" max="100" value="0"><output for="throttle"></output></label>
+          <button class="primary" id="run"><svg><use href="#play"/></svg><span></span></button>
+        </section>
+        <section data-for="catapult" hidden>
+          <label><span data-en="Launch angle">发射角度</span><input id="angle" type="range" min="25" max="65" value="45"><output for="angle"></output></label>
+          <div class="setting"><span data-en="Brass weights">黄铜配重</span>
+            <div class="options" id="mass"><button>1</button><button>2</button><button>3</button><button>4</button><button>5</button></div>
+          </div>
+          <button class="primary" id="fire"><svg><use href="#launch"/></svg><span data-en="Pull &amp; Launch">蓄力并发射</span></button>
+        </section>
+      </div>
+    </article>
+    <details id="guide">
+      <summary><svg viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg><span data-en="Parent Guide">家长共读</span></summary>
+      <div>
+        <section>
+          <h2 data-en="Which gear can lift more?">谁能吊起更重的箱子？</h2>
+          <p data-en="Turn a 12-tooth driver twice. The 24-tooth gear turns once. Swap them and count again. For the same input torque, a bigger driven gear lifts more weight at a lower speed. The crate shows a sample load, with friction left out.">让 12 齿的主动轮转两圈，24 齿的从动轮刚好转一圈。交换两个齿轮再数数。用同样的扭矩转动主动轮，从动轮越大，吊得越慢，能吊起的箱子越重。箱子标出的是忽略摩擦时的示例重量。</p>
+          <p data-en="The ratio is driven teeth divided by driver teeth. Each pair reverses direction. Add an idler and follow the arrows. Does the ratio change?">传动比等于从动轮齿数除以主动轮齿数。齿轮每啮合一次就反向一次。加一个惰轮，看看箭头和传动比，哪个变了？</p>
+        </section>
+        <section>
+          <h2 data-en="Where does the load go?">卡车的重量传到哪里？</h2>
+          <p data-en="Add trucks one at a time. A bending beam squeezes at the top and stretches underneath. The arch pushes down and out into the cliffs. In the triangular truss, look for the top chord in compression and the bottom chord in tension.">一辆一辆加卡车。平梁桥弯下来，上面挤紧，下面拉长。拱桥把压力向下、向两边传给桥台。找找三角桁架桥的上弦和下弦，哪个受压，哪个受拉？</p>
+          <p data-en="The arrows show representative forces. These three models carry 2, 4 and 5 trucks. Real bridge capacity also depends on the span, materials, joints and where the trucks sit.">箭头表示典型的受力方向。这三座模型桥分别能承受 2、4、5 辆车。真实桥梁能承受多大的重量还取决于跨度、材料、连接方式和卡车的位置。</p>
+        </section>
+        <section>
+          <h2 data-en="Two turns, four strokes">两圈，四个冲程</h2>
+          <p data-en="Turn the flywheel slowly clockwise. The piston descends to draw in the mixture, then rises to compress it. A spark at 360° starts expansion and pushes it down. On the way back up it sweeps out exhaust gas. Watch which valve opens.">顺时针慢慢转飞轮。活塞向下吸入混合气，再向上压缩。转到 360° 时，火花点燃混合气，气体膨胀把活塞推下。活塞再向上排出废气。猜猜这时哪扇气门打开？</p>
+          <p data-en="The rod links straight-line motion to rotation. One full cycle takes 720°. RPM counts crankshaft turns per minute. Our model runs slowly to make the motion easy to see.">连杆把直线运动和转动连起来。一个循环转过 720°。RPM 表示曲轴每分钟转几圈。模型特意转得很慢，方便观察。</p>
+        </section>
+        <section>
+          <h2 data-en="Can you hit all three castles?">能打中三座城堡吗？</h2>
+          <p data-en="Pull the arm back until it clicks, then let go. Keep the angle fixed and add one brass block. Compare the dotted paths. A heavier counterweight gives the ball more energy for the same pull.">把长臂向后拉到底，听到咔嗒声就松手。角度不变，增加一块黄铜，再比比两条虚线。同样拉到底，配重越大，小球得到的能量就越多。</p>
+          <p data-en="Gravity pulls the ball down while it travels forward. With no air resistance its path is a parabola. Try 30° and 60° with the same weights. The ball starts above the ground, so the ranges need not match.">小球向前飞的同时，重力把它往下拉。忽略空气阻力，轨迹就是抛物线。用相同的配重试试 30° 和 60°。小球从高处出发，落地时的射程不一定相同。</p>
+        </section>
+      </div>
+    </details>
+  </main>
+</body>
+</html>
