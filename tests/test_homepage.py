@@ -1,4 +1,7 @@
+from datetime import datetime, timezone
 import io
+import json
+import os
 from pathlib import Path
 import sys
 from urllib.parse import urlsplit
@@ -10,8 +13,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 import publish_homepage as home
 from publish_shared import shared_names
+from put_oss_object import request_headers
 
 
+@patch.dict(os.environ, GITHUB_SHA='a' * 40)
 class HomepageTests(unittest.TestCase):
     def test_all_modules_are_real_links_without_javascript(self):
         root = ROOT / 'www'
@@ -35,13 +40,22 @@ class HomepageTests(unittest.TestCase):
         first = shared_names(ROOT / 'www')[0]
         self.assertEqual(calls, ['oss://lucca-www/' + first])
 
-    def test_entry_last_and_all_public_bytes_verified(self):
+    def test_all_public_bytes_verified_and_stamp_last(self):
         calls = []
+        uploaded = {}
+
+        def upload(path, dest):
+            name = dest.removeprefix('oss://lucca-www/')
+            calls.append('PUT ' + name)
+            uploaded[name] = path.read_bytes()
+
         def read(request, **kwargs):
             name = urlsplit(request.full_url).path.lstrip('/')
             calls.append('GET ' + name)
-            return io.BytesIO((ROOT / 'www' / name).read_bytes())
-        home.publish(ROOT / 'www', uploader=lambda path, dest: calls.append('PUT ' + dest.removeprefix('oss://lucca-www/')), opener=read)
+            return io.BytesIO(uploaded[name])
+
+        start = datetime.now(timezone.utc).replace(microsecond=0)
+        home.publish(ROOT / 'www', uploader=upload, opener=read)
         shared = shared_names(ROOT / 'www')
         shared_calls = [item for name in shared for item in ('PUT ' + name, 'GET ' + name)]
         order = list(home.validate(ROOT / 'www'))
@@ -51,7 +65,28 @@ class HomepageTests(unittest.TestCase):
         self.assertLess(order.index('subjects/index.html'), order.index('history/app.js'))
         self.assertLess(order.index('astro/index.html'), order.index('history/app.js'))
         self.assertLess(order.index('history/app.js'), order.index('history/index.html'))
-        self.assertEqual(calls, shared_calls + [item for name in order for item in ('PUT ' + name, 'GET ' + name)])
+        self.assertEqual(calls, shared_calls + [item for name in order + ['version.json']
+                                                for item in ('PUT ' + name, 'GET ' + name)])
+        stamp = json.loads(uploaded['version.json'])
+        self.assertEqual(stamp['sha'], 'a' * 40)
+        published = datetime.strptime(stamp['published_at'], '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=timezone.utc)
+        self.assertLessEqual(start, published)
+        self.assertLessEqual(published, datetime.now(timezone.utc))
+        headers = request_headers('lucca-www', 'version.json', uploaded['version.json'])
+        self.assertEqual(headers['Content-Type'], 'application/json; charset=utf-8')
+        self.assertEqual(headers['Cache-Control'], 'no-cache, must-revalidate')
+
+    def test_failed_homepage_verification_does_not_advance_stamp(self):
+        uploaded = []
+
+        def read(request, **kwargs):
+            name = urlsplit(request.full_url).path.lstrip('/')
+            return io.BytesIO(b'stale' if name == 'index.html' else (ROOT / 'www' / name).read_bytes())
+
+        with self.assertRaisesRegex(RuntimeError, 'index.html'):
+            home.publish(ROOT / 'www', uploader=lambda _, dest: uploaded.append(dest), opener=read)
+        self.assertEqual(uploaded[-1], 'oss://lucca-www/index.html')
+        self.assertNotIn('oss://lucca-www/version.json', uploaded)
 
     def test_unverified_dependencies_block_entry_pages(self):
         for failed in (home.FLUENCY_PAGE, 'astro/app.js', 'astro/index.html', 'subjects/data/physics.js', 'subjects/index.html', 'history/app.js', 'history/index.html'):

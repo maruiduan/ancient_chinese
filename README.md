@@ -102,6 +102,10 @@ python3 scripts/stage_site.py /tmp/site-next --previous-site /tmp/site-previous
 
 ### Homepage publication checks
 
+`Publish lucca homepage`, `Publish pinyin game` and the audited OSS deploy job share the `lucca-www-publish` concurrency group. Each checks the current `master` SHA before uploading. Stale runs log both SHAs and skip publication. GitHub lets a running upload finish and keeps only one pending job across the group. If a pinyin update was skipped or replaced in the queue, run `Publish pinyin game` on the latest `master`.
+
+After verifying the homepage, the publisher writes and verifies [version.json](https://lucca.top/version.json) with the commit `sha` and UTC `published_at` time. The reader at `guwen.lucca.top` keeps its own `build` identifier.
+
 `www/index.html` keeps the module links in HTML, so navigation does not depend on JavaScript. 拼音闯关 (`/pinyin/index.html`) and 拼音快读 (`/pinyin-fluency/index.html`) are separate games. The homepage publisher checks the new game’s public bytes before uploading the homepage that links to it. The cross-origin statistics widget is a normal link: the existing CSP and frame restrictions remain unchanged.
 
 Both OSS workflows use `python3 scripts/publish_homepage.py www`: it validates all homepage inputs before uploading, writes `robots.txt` and `sitemap.xml` before the entry page, then compares the public OSS bytes to the local files. Upload denial or verification failure now fails the workflow instead of reporting success. A homepage failure does not mean the earlier, separately verified guwen deployment failed; inspect each step before retrying. Do not expand bucket permissions automatically.

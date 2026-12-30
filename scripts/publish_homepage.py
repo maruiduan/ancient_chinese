@@ -2,11 +2,16 @@
 """Validate, publish, and verify the homepage; never disguise a failed PUT as success."""
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import quote
 import hashlib
+import json
+import os
+import subprocess
 import sys
+import tempfile
 import urllib.request
 import xml.etree.ElementTree as ET
 
@@ -73,10 +78,13 @@ def validate(root: Path):
 
 def publish(root: Path, uploader=put_object, opener=urllib.request.urlopen):
     bodies = validate(root)  # Validate all files before making any changes.
+    sha = os.environ.get('GITHUB_SHA') or subprocess.check_output(
+        ['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip()
     # Shared assets (sprites, audio map, Three.js) must be public before the fluency page.
     publish_shared(root, uploader=uploader, opener=opener)
-    def verify(name):
-        expected = bodies[name]
+
+    def upload_and_verify(path, name, expected):
+        uploader(path, 'oss://lucca-www/' + name)
         digest = hashlib.sha256(expected).hexdigest()
         request = urllib.request.Request(ORIGIN + quote(name) + '?release=' + digest,
                                          headers={'Cache-Control': 'no-cache'})
@@ -86,15 +94,22 @@ def publish(root: Path, uploader=put_object, opener=urllib.request.urlopen):
             raise RuntimeError('Homepage public bytes differ from published file: ' + name)
         print('Verified homepage ' + name)
 
-    for name in bodies:
-        uploader(root / name, 'oss://lucca-www/' + name)
-        verify(name)  # Each dependency must be public before uploading its entry page.
+    for name, body in bodies.items():
+        upload_and_verify(root / name, name, body)
+
+    # Mark the release only after the public homepage and all its dependencies match.
+    with tempfile.TemporaryDirectory() as tmp:
+        stamp = Path(tmp) / 'version.json'
+        now = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+        body = (json.dumps({'sha': sha, 'published_at': now}) + '\n').encode('utf-8')
+        stamp.write_bytes(body)
+        upload_and_verify(stamp, stamp.name, body)
 
 
 def main():
     try:
         publish(Path(sys.argv[1]) if len(sys.argv) > 1 else Path('www'))
-    except (OSError, ValueError, RuntimeError, ET.ParseError) as exc:
+    except (OSError, ValueError, RuntimeError, ET.ParseError, subprocess.CalledProcessError) as exc:
         print('Homepage publication failed: ' + str(exc), file=sys.stderr)
         return 1
     return 0
