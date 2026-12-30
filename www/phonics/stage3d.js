@@ -1,402 +1,336 @@
-import * as THREE from '../shared/three/three.module.js';
-import { isVowel } from './data.js';
+import * as T from '../shared/three/three.module.js';
+import { releaseSteps } from './data.js';
+import { unlock, effect } from './audio.js';
+import { group, release, star, brass } from './parts.js';
+import { buildBench, lightStudio } from './bench.js';
+import { mechanism } from './mechanisms.js';
+import { miniature } from './miniatures.js';
 
-const ink = '#24221e', seal = '#9b3325', jade = '#245e52', ochre = '#835118';
-const mix = THREE.MathUtils.lerp;
-const clamp = n => Math.max(0, Math.min(n, 1));
-const smooth = t => t * t * (3 - 2 * t);
+const { clamp, lerp, smoothstep } = T.MathUtils;
+const locationOf = view => view.machine === 'tumbler' ? view.turn : Number(view.active);
 
-function texture(width, paint, height = width) {
-  const source = document.createElement('canvas');
-  source.width = width;
-  source.height = height;
-  paint(source.getContext('2d'));
-  const map = new THREE.CanvasTexture(source);
-  map.colorSpace = THREE.SRGBColorSpace;
-  return map;
-}
-
-function face(text, look) {
-  const color = { vowel: seal, silent: seal, glide: jade, long: ochre, passed: jade }[look] || ink;
-  const edge = { slot: ochre, plain: '#cbb896', passed: '#6e9e8c' }[look] || color;
-  const map = texture(512, ctx => {
-    const fill = ctx.createLinearGradient(70, 0, 420, 500);
-    fill.addColorStop(0, '#fffff9');
-    fill.addColorStop(1, { glide: '#bfdfc8', long: '#ffda85', slot: '#ffe4b6',
-      silent: '#ffcdb5', passed: '#ebf4e6' }[look] || '#f9f0df');
-    ctx.fillStyle = fill;
-    ctx.fillRect(0, 0, 512, 512);
-    function rim(inset, stroke, line, offset = 0) {
-      ctx.beginPath();
-      ctx.roundRect(inset, inset + offset, 512 - inset * 2, 512 - inset * 2, 32);
-      ctx.lineWidth = line;
-      ctx.strokeStyle = stroke;
-      ctx.stroke();
-    }
-    rim(30, '#fffef6', 10, 5);
-    rim(30, edge, ['glide', 'silent', 'long', 'slot'].includes(look) ? 13 : 6);
-    if (look === 'slot') rim(44, ochre, 3);
-    // Center the ink bounds, preserving a shared x-height for ascenders and tails.
-    ctx.font = '700 350px "Lucca Pinyin", sans-serif';
-    const metrics = ctx.measureText(text);
-    const width = metrics.actualBoundingBoxLeft + metrics.actualBoundingBoxRight;
-    const height = metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent;
-    const scale = Math.min(1.19, 378 / width, 330 / height);
-    ctx.translate(256, 249);
-    ctx.scale(scale, scale);
-    const x = metrics.actualBoundingBoxLeft - width / 2;
-    const y = metrics.actualBoundingBoxAscent - height / 2;
-    ctx.fillStyle = '#fffff7';
-    ctx.fillText(text, x, y + 5);
-    ctx.fillStyle = color;
-    ctx.fillText(text, x, y);
-    if (look === 'silent') {
-      ctx.strokeStyle = seal;
-      ctx.lineWidth = 9;
-      ctx.beginPath();
-      ctx.moveTo(-53, 143);
-      ctx.lineTo(53, 143);
-      ctx.stroke();
-    }
-  });
-  map.generateMipmaps = false;
-  map.minFilter = THREE.LinearFilter;
-  return map;
-}
-
-// Concentric, wavy growth rings cut across the board. A repeatable pattern
-// keeps the grain still through every move and resize.
-function wood() {
-  return texture(1024, ctx => {
-    const pixels = ctx.createImageData(1024, 256);
-    let seed = 203;
-    const noise = () => (seed = seed * 16807 % 2147483647) / 2147483647 - .5;
-    const { sin, cos, abs, exp } = Math;
-    for (let row = 0; row < pixels.height; row++) {
-      const y = row * 4;
-      const strip = 5 * noise();
-      for (let x = 0; x < 1024; x++) {
-        const i = 4 * (row * 1024 + x);
-        const knot = exp(-(((x - 770) / 185) ** 2 + ((y - 470) / 126) ** 2));
-        const v = y + 5 * sin(x / 180 + y / 80) + 1.5 * sin(x / 98 - y / 60) + 36 * knot;
-        const ring = v * .138 + cos(v * .051) + .25 * sin(x / 228) + .08 * noise();
-        const grain = strip + 12 * noise() + 3 * sin(v * .84) + 5 * sin(ring)
-          - 14 * abs(sin(ring)) ** 18 - 4 * cos(v * 2.4) - 3 * knot;
-        pixels.data.set([216 + grain, 172 + grain, 124 + grain, 255], i);
+// Substep the springs so slow mobile frames and high refresh rates settle on
+// the same stops. Use a softer spring on the block than on its brass carriage.
+function spring() {
+  return {
+    x: 0, v: 0,
+    reset(x) { this.x = x; this.v = 0; },
+    advance(target, dt, stiffness, damping) {
+      for (let left = dt; left > 0; left -= 1 / 120) {
+        const h = Math.min(1 / 120, left);
+        this.v += h * ((target - this.x) * stiffness - damping * this.v);
+        this.x += h * this.v;
       }
-    }
-    ctx.putImageData(pixels, 0, 0);
-  }, 256);
+      if (Math.abs(this.x - target) + Math.abs(this.v) < .001) this.reset(target);
+    },
+  };
 }
 
-// Round a subdivided box by projecting its edge vertices onto the bevel.
-// Keep the flat middle as a single quad, even on the very long tray rails.
-function rounded(w, h, d, r) {
-  const shape = new THREE.BoxGeometry(w, h, d, 9, 9, 9);
-  const { position, normal, uv } = shape.attributes;
-  const half = new THREE.Vector3(w, h, d).multiplyScalar(.5);
-  const core = half.clone().addScalar(-r);
-  const minimum = core.clone().negate();
-  const p = new THREE.Vector3(), q = new THREE.Vector3();
-  for (let i = 0; i < position.count; i++) {
-    p.fromBufferAttribute(position, i);
-    for (const k of ['x', 'y', 'z']) {
-      const distance = (1 - Math.abs(p[k]) / half[k]) * 4.5;
-      p[k] = Math.sign(p[k]) * (half[k] - r * distance / 4);
-    }
-    q.copy(p).clamp(minimum, core);
-    p.sub(q).normalize();
-    normal.setXYZ(i, p.x, p.y, p.z);
-    p.multiplyScalar(r).add(q);
-    position.setXYZ(i, p.x, p.y, p.z);
-    const side = Math.floor(i / 100);
-    const u = [ -p.z / d, p.z / d, p.x / w, p.x / w, p.x / w, -p.x / w ][side];
-    const v = side === 2 ? -p.z / d : side === 3 ? p.z / d : p.y / h;
-    uv.setXY(i, u + .5, v + .5);
-  }
-  // The four edges share a material, the two broad faces can flip independently.
-  shape.groups.splice(0, 4, { start: 0, count: shape.groups[4].start, materialIndex: 0 });
-  shape.groups[1].materialIndex = 1;
-  shape.groups[2].materialIndex = 2;
-  return shape;
-}
-
-function layout(state) {
-  const { parts, active, joined, magic, slot, chain } = state;
-  const tiles = [...parts];
-  if (slot === parts.length) tiles.push('+');
-  const wide = tiles.length === 2;
-  const widths = tiles.map(t => (t.length > 1 ? 1.3 : 1.04) * (wide ? 1.47 : 1));
-  const gap = chain ? .165 : .32;
-  const spread = widths.reduce((a, b) => a + b) + gap * (tiles.length - 1);
-  const gaps = tiles.map((_, i) => i === 0 ? 0 : joined || i <= active ? .048 : gap);
-  const total = gaps.reduce((a, b) => a + b) + spread - gap * (tiles.length - 1);
-  let left = -total / 2;
-  const poses = tiles.map((tile, i) => {
-    const selected = i === active;
-    const long = magic && i === 1;
-    const look = i === slot ? 'slot' : magic && i === 3 ? 'silent' : selected ? 'glide'
-      : long ? 'long' : joined || i < active ? 'passed' : isVowel(tile) ? 'vowel' : 'plain';
-    const w = widths[i];
-    const x = left + gaps[i] + w / 2;
-    left = x + w / 2;
-    const lift = selected ? .155 : long ? .105 : i === slot ? .085 : 0;
-    return { x, y: .558 + lift, z: selected ? .07 : 0, w, tilt: selected ? -.095 : 0,
-      turn: selected ? -.07 : 0, tile, look };
-  });
-  return { poses, spread, magic: !!magic };
-}
-
-export async function createStage(canvas, onLost) {
-  await document.fonts.load('700 350px "Lucca Pinyin"', 'ag');
+export async function createStage(canvas, { move, replay, failed }) {
+  await document.fonts.load('700 390px "Lucca Pinyin"', 'ag');
   await document.fonts.ready;
-  // Probe first. Three reports an error to the console if it creates a context
-  // itself on a browser with hardware acceleration turned off.
   const context = canvas.getContext('webgl2', { antialias: true, alpha: true, preserveDrawingBuffer: true });
-  if (!context) return null;
+  if (!context || context.isContextLost()) return null;
+  const renderer = new T.WebGLRenderer({ canvas, context, alpha: true, antialias: true });
+  const host = canvas.parentElement;
+  const camera = new T.PerspectiveCamera(24, 1, .1, 80);
+  const scene = new T.Scene();
+  const events = new AbortController();
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  let bench, stand, sparkles, observer;
+  const slide = spring(), energy = spring();
+  const ray = new T.Raycaster(), ndc = new T.Vector2(), pointerPlane = new T.Plane();
+  const world = new T.Vector3();
+  let width, height, portrait, current, machine, toy, held, last, frame, disposed = false;
+  let time = 0, sinceMove = 0, pop = 0, detent = 0, boing = false;
 
-  const renderer = new THREE.WebGLRenderer({ canvas, context, alpha: true, antialias: true });
-  const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(15, 1, .1, 40);
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-  scene.add(new THREE.HemisphereLight(0xfffdf9, 0xffe9cf, 1.63));
-  const sun = new THREE.DirectionalLight(0xfffdf8, 2.31);
-  sun.position.set(-5, 6, 7);
-  scene.add(sun);
-
-  const resources = new Set();
-  function keep(value) { resources.add(value); return value; }
-  const matte = (color, map = null) => keep(new THREE.MeshLambertMaterial({ color, map }));
-  function mesh(parent, shape, material, x = 0, y = 0, z = 0) {
-    const item = new THREE.Mesh(shape, material);
-    item.position.set(x, y, z);
-    parent.add(item);
-    return item;
-  }
-
-  const grain = keep(wood());
-  grain.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
-  const oak = matte(0xfffcf7, grain);
-  const honey = matte(0xffebce, grain);
-  const plane = keep(new THREE.PlaneGeometry());
-  const shade = keep(texture(256, ctx => {
-    ctx.shadowColor = '#422208';
-    ctx.shadowBlur = 31;
-    ctx.shadowOffsetX = 256;
-    ctx.fillStyle = '#422208';
-    ctx.beginPath();
-    ctx.roundRect(35 - 256, 35, 186, 186, 18);
-    ctx.fill();
-  }));
-  function shadow(parent, w, d, x, y, z, opacity) {
-    const material = keep(new THREE.MeshBasicMaterial({ map: shade, opacity, transparent: true, depthWrite: false }));
-    const item = mesh(parent, plane, material, x, y, z);
-    item.rotation.x = -Math.PI / 2;
-    item.scale.set(w, d, 1);
-    return item;
-  }
-
-  const tray = new THREE.Group();
-  scene.add(tray);
-  shadow(tray, 1.34, 2.4, .022, -.258, .08, .13);
-  shadow(tray, 1.22, 1.92, 0, -.253, .035, .31);
-  // A recessed bed, two rounded rails, and small end stops.
-  mesh(tray, keep(rounded(4, .24, 1.48, .09)), oak, 0, -.13).scale.x = .25;
-  mesh(tray, keep(rounded(4, .028, 1.07, .013)), matte(0xc08c56), 0, -.013).scale.x = .24;
-  const rail = keep(rounded(4, .16, .21, .055));
-  for (const sign of [-1, 1]) {
-    mesh(tray, rail, oak, 0, .017, sign * .628).scale.x = .249;
-    mesh(tray, keep(rounded(.22, .13, 1.22, .042)), oak, sign * .472, .02).scale.x = .25;
-  }
-  mesh(tray, keep(rounded(4, .012, .008, .003)), honey, 0, -.09, .741).scale.x = .243;
-  const pin = keep(new THREE.CylinderGeometry(.037, .037, .01, 20));
-  const brass = matte(0x985b27);
-  for (const sign of [-1, 1]) {
-    const peg = mesh(tray, pin, brass, sign * .454, .02, .736);
-    peg.rotation.x = Math.PI / 2;
-    peg.scale.x = .24;
-  }
-
-  const block = keep(rounded(1, 1.11, .79, .083));
-  const ceramic = matte(0xfff7e8);
-  const faces = new Map();
-  function front({ tile, look }) {
-    const key = tile + '/' + look;
-    if (!faces.has(key)) faces.set(key, new THREE.MeshLambertMaterial({ map: face(tile, look) }));
-    return faces.get(key);
-  }
-  function release(material) {
-    material.map.dispose();
-    material.dispose();
-  }
-  const cubes = Array.from({ length: 5 }, () => ({
-    body: mesh(scene, block, [ceramic, ceramic, ceramic]),
-    contact: shadow(scene, 1.5, 1.4, 0, .005, .02, .4),
-    cast: shadow(scene, 1.65, 1.44, 0, .008, .06, .26),
-  }));
-  const wire = new THREE.Group();
-  scene.add(wire);
-  const copper = matte(0xbf5a28);
-  const cap = keep(new THREE.SphereGeometry(.047, 16, 10));
-  const start = mesh(wire, cap, copper);
-  const end = mesh(wire, cap, copper);
-  let bridge;
-  function connect(a, e) {
-    if (bridge) {
-      wire.remove(bridge);
-      bridge.geometry.dispose();
-    }
-    start.position.set(e.x, 1.22, .1);
-    end.position.set(a.x, 1.33, .1);
-    const path = new THREE.QuadraticBezierCurve3(start.position,
-      new THREE.Vector3((e.x + a.x) / 2, 2.22, .1), end.position);
-    bridge = mesh(wire, new THREE.TubeGeometry(path, 48, .022, 8, false), copper);
-  }
-
-  let current, previous, action, began, duration, frame, paused = true, disposed = false;
-  let width, height, viewWidth;
-  function viewWidthFor(spread, focus) {
-    if (!width || !height) return 0;
-    return Math.max(spread / .69, (2.17 + .5 * focus) * width / height);
-  }
-  function paint(now) {
-    frame = 0;
-    if (paused || !current || !width || !height || disposed) return;
-    const t = duration ? clamp((now - began) / duration) : 1;
-    const travel = smooth(t);
-    const arc = Math.sin(Math.PI * t);
-    const addingE = action === 'magic' && current.magic;
-    const position = addingE ? smooth(clamp(t * 1.4)) : travel;
-    const spread = mix(previous.spread, current.spread, position);
-    const aspect = width / height;
-    const focus = mix(+previous.magic, +current.magic, position);
-    const center = .41 + .22 * focus;
-    viewWidth = viewWidthFor(spread, focus);
-    camera.aspect = aspect;
-    camera.position.set(0, center + 2.85, 8.8);
-    camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(viewWidth / (2 * aspect * Math.hypot(2.85, 8.8))));
-    camera.lookAt(0, center, 0);
+  function resize() {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    const ratio = Math.min(devicePixelRatio, 2);
+    if (disposed || width === w && height === h && renderer.getPixelRatio() === ratio) return;
+    drop();
+    width = w;
+    height = h;
+    if (!w || !h) return;
+    if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    portrait = 1 - smoothstep(camera.aspect, .75, 1.42);
+    const center = lerp(2.81, 3.92, portrait);
+    const target = new T.Vector3(0, center, 0);
+    const distance = 18.8;
+    camera.position.set(.072, .243, 1).setLength(distance).add(target);
+    camera.lookAt(target);
+    const viewHeight = Math.max(lerp(7.12, 9.4, portrait), 8.72 / camera.aspect);
+    camera.fov = T.MathUtils.radToDeg(2 * Math.atan(viewHeight / (2 * distance)));
     camera.updateProjectionMatrix();
-    tray.scale.x = spread + .73;
-    cubes.forEach(({ body, contact, cast }, i) => {
-      const before = previous.poses[i], after = current.poses[i];
-      const visible = !!after || !!before && t < 1;
-      body.visible = contact.visible = cast.visible = visible;
-      if (!visible) return;
-      const plus = before?.tile === '+' || after?.tile === '+';
-      const entering = !before || before.tile === '+';
-      const leaving = !after || after.tile === '+';
-      const flying = action === 'magic' && i === 3;
-      const flip = action === 'swap' && before && after && !plus && before.tile !== after.tile && t < 1;
-      const a = before || after, b = after || before;
-      let x = mix(a.x, b.x, position), y = mix(a.y, b.y, position);
-      const w = mix(a.w, b.w, position);
-      let turn = mix(a.turn, b.turn, travel), tilt = mix(a.tilt, b.tilt, travel);
-      let scale = 1;
-      if (flying) {
-        const s = addingE ? position : 1 - position;
-        x += .76 * (1 - s);
-        y += .72 * Math.sin(s * Math.PI);
-        scale = s;
-        tilt = -.46 * (1 - s);
-        turn = .7 * (1 - s);
-      } else if (action === 'swap' && (entering || leaving) && t < 1) {
-        const s = entering ? travel : 1 - travel;
-        x += .62 * (1 - s);
-        scale = s;
-        y += arc * .1;
-      } else if (flip) {
-        turn = Math.PI * travel;
-        y += arc * .25;
-      }
-      if (addingE && i === 1) y += .14 * Math.sin(Math.PI * clamp((t - .74) / .26));
-      body.material[1] = front(flip ? a : b);
-      body.material[2] = flip ? front(b) : ceramic;
-      body.position.set(x, y, mix(a.z, b.z, travel));
-      body.scale.set(w * scale, scale, scale);
-      body.rotation.set(-tilt, turn, tilt);
-      const lift = clamp((y - .55) * 2);
-      contact.position.x = x;
-      contact.scale.x = w * 1.43 * scale;
-      contact.material.opacity = .42 * (1 - lift);
-      cast.position.x = x + .096 + lift * .2;
-      cast.scale.x = w * 1.63 * scale;
-      cast.material.opacity = .27 - lift * .14;
+    camera.updateMatrixWorld();
+    bench.lift(lerp(3.72, 5.29, portrait));
+    if (current) syncHandles();
+    schedule();
+  }
+
+  function replaceToy() {
+    release(toy?.root);
+    toy = miniature(stand, current.word);
+    toy.word = current.word;
+    pop = reduced.matches ? 2 : 0;
+    host.dataset.prop = current.word;
+  }
+
+  function drop() {
+    const id = held?.id;
+    held = null;
+    host.dataset.dragging = 'false';
+    canvas.style.cursor = '';
+    if (id != null && canvas.hasPointerCapture(id)) {
+      try { canvas.releasePointerCapture(id); } catch { /* The OS already ended the pointer. */ }
+    }
+  }
+
+  function cancelDrag() {
+    if (!held) return;
+    drop();
+    schedule();
+  }
+
+  function update(view, reset) {
+    const changed = current?.active !== view.active || current?.turn !== view.turn;
+    current = view;
+    if (changed || reset) {
+      drop();
+      host.dataset.settled = 'false';
+    }
+    if (reset) {
+      release(machine?.root);
+      machine = mechanism(scene, view);
+      bench.configure(view.machine);
+      detent = view.turn;
+      slide.reset(locationOf(view));
+      energy.reset(+view.active);
+      replaceToy();
+      sinceMove = 2;
+      boing = false;
+    } else if (changed) {
+      sinceMove = 0;
+      boing = view.active;
+    }
+    // Update hit positions synchronously, including switches between frames.
+    if (reset && width && height) syncHandles();
+    schedule();
+  }
+
+  function syncHandles() {
+    pose();
+    scene.updateMatrixWorld();
+    projectHandles();
+  }
+
+  function pose() {
+    const magic = current.machine === 'magic-e';
+    const on = current.active;
+    const arcProgress = magic && on ? smoothstep(sinceMove, .075, .427) : 0;
+    machine.pose({ position: slide.x, energy: energy.x, time, arcProgress, held });
+    bench.turn(slide.x);
+    const life = on || current.machine === 'tumbler';
+    const bounce = Math.sin(pop * 13) * Math.exp(-pop * 5.7);
+    const s = Math.min(lerp(3.31, 3.99, portrait) / toy.size.x,
+      lerp(1.98, 3.03, portrait) / toy.size.y, lerp(3.13, 3.97, portrait) / toy.size.z);
+    const intro = .62 + .38 * smoothstep(pop, 0, .15);
+    stand.scale.setScalar(s * intro * (1 + .154 * bounce));
+    stand.position.y = .012 + .177 * Math.abs(bounce);
+    toy.animate?.(time, life && !reduced.matches, pop);
+    sparkles.forEach((spark, i) => {
+      spark.scale.setScalar(.86 + .17 * Math.sin(2.91 * time + i));
+      spark.rotation.z = Math.cos(time * 1.44 + i) * .18;
     });
-    wire.visible = current.magic && (!addingE || t > .48);
-    if (wire.visible) {
-      const p = addingE ? smooth(clamp((t - .48) * 2.4)) : 1;
-      bridge.geometry.setDrawRange(0, Math.floor(p * 48) * 8 * 6);
-      end.visible = p === 1;
-    }
-    renderer.render(scene, camera);
-    if (t < 1) frame = requestAnimationFrame(paint);
-    else if (faces.size > 18) {
-      const live = new Set(cubes.filter(c => c.body.visible).map(c => c.body.material[1]));
-      for (const [key, material] of faces) {
-        if (!live.has(material)) {
-          release(material);
-          faces.delete(key);
-        }
-      }
-    }
   }
 
   function schedule() {
-    if (!paused && !frame && !disposed) frame = requestAnimationFrame(paint);
+    if (!frame && !disposed && !document.hidden && current && width && height) frame = requestAnimationFrame(draw);
   }
-  function resize() {
-    if (paused || disposed) return;
-    width = canvas.clientWidth;
-    height = canvas.clientHeight;
-    viewWidth = viewWidthFor(current.spread, current.magic);
-    if (width && height) {
-      const ratio = Math.min(2, 1450 / width);
-      renderer.setSize(Math.round(width * ratio), Math.round(height * ratio), false);
-      schedule();
+
+  function draw(now) {
+    frame = 0;
+    if (disposed || !current || !width || !height || document.hidden || context.isContextLost()) return;
+    try { paint(now); } catch { failed(); }
+  }
+
+  function paint(now) {
+    const dt = last ? clamp((now - last) / 1000, 0, .28) : 0;
+    last = now;
+    const still = reduced.matches;
+    if (!still) time += dt;
+    sinceMove = still ? 2 : sinceMove + dt;
+    pop = still ? 2 : pop + dt;
+    const drum = current.machine === 'tumbler';
+    const magic = current.machine === 'magic-e';
+    const target = locationOf(current);
+    if (!held) {
+      if (still) slide.reset(target);
+      else slide.advance(target, dt, drum ? 217 : 390, drum ? 20 : 30);
     }
+    if (drum) {
+      const face = Math.round(slide.x);
+      // A fast drag can cross several stops between frames. Sound one impact.
+      if (face !== detent) {
+        detent = face;
+        effect('click');
+      }
+    }
+    const struck = !magic || !current.active || sinceMove > .36;
+    const energized = struck && current.active ? 1 : 0;
+    if (still) energy.reset(energized);
+    else energy.advance(energized, dt, 284, 15);
+    if (boing && struck && sinceMove > .105) {
+      boing = false;
+      effect('spring');
+      if (!magic && !drum && !still) pop = 0;
+    }
+    if (toy.word !== current.word && (struck || sinceMove > .274)) replaceToy();
+    pose();
+    renderer.render(scene, camera);
+    projectHandles();
+    const moving = held || slide.x !== target || energy.x !== energized || sinceMove < .55 || pop < .68;
+    if (host.dataset.settled !== String(!moving)) host.dataset.settled = String(!moving);
+    // Let idle machines rest. An engaged magnet, arc or animated miniature
+    // stays alive, and a new gesture wakes a stationary bench.
+    const playing = current.machine === 'bossy-r' || (magic && current.active) ||
+      (toy.animate && (drum || magic || current.active));
+    if (moving || !still && (playing || pop < 2.4)) schedule();
+    else last = 0;
   }
-  const observer = new ResizeObserver(resize);
-  observer.observe(canvas);
-  canvas.addEventListener('webglcontextlost', onLost, { once: true });
-  return {
-    update(state, motion) {
-      previous = current;
-      current = layout(state);
-      action = !previous || paused || reduce.matches ? 'cut' : motion;
-      if (action === 'cut') previous = current;
-      began = performance.now();
-      duration = { magic: 970, swap: 590, blend: 245, join: 340 }[action] || 0;
-      if (current.magic) connect(current.poses[1], current.poses[3]);
-      if (paused) {
-        paused = false;
-        resize();
-      } else viewWidth = viewWidthFor(current.spread, current.magic);
-      schedule();
-    },
-    slotAt(fraction, len = current?.poses.length ?? 1) {
-      if (!current || !viewWidth) return Math.min(len - 1, Math.max(0, Math.floor(fraction * len)));
-      const x = (fraction - .5) * viewWidth;
-      const index = current.poses.findIndex((pose, i) => {
-        const next = current.poses[i + 1];
-        return !next || x < (pose.x + next.x) / 2;
-      });
-      return index;
-    },
-    pause() {
-      paused = true;
-      cancelAnimationFrame(frame);
-      frame = 0;
-    },
-    dispose() {
-      disposed = true;
-      this.pause();
-      observer.disconnect();
-      canvas.removeEventListener('webglcontextlost', onLost);
-      bridge?.geometry.dispose();
-      faces.forEach(release);
-      resources.forEach(item => item.dispose());
-      renderer.dispose();
-    },
-  };
+
+  // Expose projected grip centres in canvas CSS pixels. Tests and assistive
+  // overlays can point at real parts without assuming any particular camera.
+  function projectHandles() {
+    const points = {};
+    for (const handle of machine.handles) {
+      handle.getWorldPosition(world).project(camera);
+      points[handle.name] = [Math.round((1 + world.x) * width / 2), Math.round((1 - world.y) * height / 2)];
+    }
+    const json = JSON.stringify(points);
+    if (host.dataset.handles !== json) host.dataset.handles = json;
+  }
+
+  function aim(event) {
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return false;
+    ndc.set(2 * (event.clientX - rect.left) / rect.width - 1, 1 - 2 * (event.clientY - rect.top) / rect.height);
+    ray.setFromCamera(ndc, camera);
+    return true;
+  }
+
+  function hit(event) {
+    if (!aim(event)) return;
+    const result = ray.intersectObjects(machine.handles, false)[0];
+    if (result) return result;
+    if (toy) return ray.intersectObject(toy.root)[0];
+  }
+
+  function down(event) {
+    if (held || !machine || !event.isPrimary || event.button !== 0) return;
+    const found = hit(event);
+    if (!found) return;
+    try { canvas.setPointerCapture(event.pointerId); } catch { return; }
+    if (event.cancelable) event.preventDefault();
+    // Some touch browsers only grant activation on release, in move/replay.
+    if (event.pointerType === 'mouse' || navigator.userActivation?.isActive) unlock();
+    const part = machine.handles.includes(found.object) ? found.object.name : 'toy';
+    const start = found.point;
+    pointerPlane.setFromNormalAndCoplanarPoint(new T.Vector3(0, 0, 1), start);
+    held = {
+      id: event.pointerId, part, start, x: event.clientX, y: event.clientY,
+      position: locationOf(current), dragged: false, speed: 0, at: event.timeStamp,
+      step: part === 'drum' && start.y > found.object.position.y + .19 ? -1 : 1,
+    };
+    host.dataset.settled = 'false';
+    host.dataset.dragging = 'true';
+    schedule();
+  }
+
+  function drag(event) {
+    if (!held) {
+      if (machine && event.pointerType === 'mouse' && !event.buttons) canvas.style.cursor = hit(event) ? 'grab' : '';
+      return;
+    }
+    if (event.pointerId !== held.id) return;
+    if (event.cancelable) event.preventDefault();
+    if (Math.hypot(event.clientX - held.x, event.clientY - held.y) > 6) held.dragged = true;
+    if (!held.dragged || held.part === 'toy') return;
+    if (!aim(event) || !ray.ray.intersectPlane(pointerPlane, world)) return;
+    const delta = world.sub(held.start);
+    const drum = held.part === 'drum';
+    const along = drum ? delta.y : held.part === 'first' ? delta.x : -delta.x;
+    const value = held.position + along / machine.travel;
+    if (!Number.isFinite(value)) return;
+    const next = drum ? value : clamp(value, 0, 1);
+    const elapsed = event.timeStamp - held.at;
+    if (elapsed > 0 && slide.x !== next) {
+      held.speed = (next - slide.x) * 1000 / elapsed;
+      held.at = event.timeStamp;
+    }
+    slide.reset(next);
+    schedule();
+  }
+
+  function end(event) {
+    if (event.pointerId !== held?.id) return;
+    const commit = event.type === 'pointerup';
+    // A short flick can finish before the browser delivers a pointermove.
+    if (commit) drag(event);
+    const { part, step, speed, at, dragged } = held;
+    drop();
+    if (commit && !dragged && part === 'toy') replay();
+    else if (commit && part !== 'toy') {
+      const steps = dragged ? releaseSteps(current, slide.x, event.timeStamp - at < 96 ? speed : 0) : step;
+      if (steps) move(steps);
+    }
+    schedule();
+  }
+
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    cancelAnimationFrame(frame);
+    observer?.disconnect();
+    events.abort();
+    drop();
+    delete host.dataset.handles;
+    delete host.dataset.prop;
+    delete host.dataset.settled;
+    scene.environment?.dispose();
+    release(scene);
+    renderer.dispose();
+  }
+
+  try {
+    lightStudio(scene, renderer);
+    bench = buildBench(scene);
+    stand = group(bench.head, 0, .012);
+    sparkles = [[-1.91, 1.35, .17], [-1.63, 1.77, .08], [1.83, 1.55, .124]].map(
+      ([x, y, radius]) => star(bench.head, brass(), x, y, -.21, radius, 4));
+    observer = new ResizeObserver(() => {
+      try { resize(); } catch { failed(); }
+    });
+    observer.observe(canvas);
+    const options = { signal: events.signal };
+    for (const [name, listener] of Object.entries({
+      pointerdown: down, pointermove: drag, pointerup: end, pointercancel: end, lostpointercapture: end,
+    })) canvas.addEventListener(name, listener, options);
+    window.addEventListener('blur', cancelDrag, options);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        drop();
+        cancelAnimationFrame(frame);
+        frame = last = 0;
+      } else schedule();
+    }, options);
+    reduced.addEventListener('change', schedule, options);
+    resize();
+    return { update, cancelDrag, dispose };
+  } catch (error) {
+    dispose();
+    throw error;
+  }
 }
