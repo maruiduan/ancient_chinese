@@ -27,13 +27,14 @@ class SharedAssetsTests(unittest.TestCase):
             missing = set(build_www_fonts.characters(role)) - glyphs
             self.assertFalse(missing, f'{role} is missing {missing}')
             covered.update(glyphs)
-        self.assertLessEqual(set('计算机启蒙馆Computing Hall自然拼读Phonics'), covered)
+        self.assertLessEqual(set('计算机启蒙馆Computing Hall自然拼读Phonics数学启蒙Math Ideas'), covered)
 
-    def test_home_cs_and_phonics_use_current_print_css(self):
+    def test_pages_use_current_print_css(self):
         version = build_www_fonts.digest(ROOT / 'www/shared/print.css')[:12]
-        for name in ('index.html', 'cs/index.html', 'phonics/index.html'):
-            page = (ROOT / 'www' / name).read_text(encoding='utf-8')
-            self.assertIn(f'href="/shared/print.css?v={version}"', page, name)
+        for path in [*build_www_fonts.PAGES, ROOT / 'www/pinyin/index.html']:
+            page = path.read_text(encoding='utf-8')
+            prefix = '..' if path == ROOT / 'www/math/index.html' else ''
+            self.assertIn(f'href="{prefix}/shared/print.css?v={version}"', page, path)
 
     def test_required_shared_files_exist(self):
         names = shared_names(ROOT / 'www')

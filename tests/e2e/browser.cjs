@@ -51,13 +51,13 @@ async function serve(root, headersByKey = {}) {
 }
 
 // Chrome's DevTools pipe carries NUL-delimited JSON on descriptors 3 and 4.
-function devtools(child) {
+function devtools(child, commandTimeout) {
   const pending = new Map(), urls = new Map();
   let seq = 0, buffer = '', sessionId;
   function send(method, params = {}) {
     const id = ++seq;
     return new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => reject(new Error('Chrome timed out: ' + method)), 15000);
+      const timeout = setTimeout(() => reject(new Error('Chrome timed out: ' + method)), commandTimeout);
       pending.set(id, msg => {
         clearTimeout(timeout);
         if (msg.error) reject(new Error(method + ': ' + msg.error.message));
@@ -672,7 +672,7 @@ async function exercise(send, guwen, www, mobile) {
   assert.deepEqual(errors, []);
 }
 
-async function run(scenario = exercise) {
+async function run(scenario = exercise, commandTimeout = 15000) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'reader-chrome-'));
   const child = spawn(chrome, ['--headless', '--touch-events=enabled', '--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--disable-dev-shm-usage', '--disable-background-networking',
     '--no-first-run', '--remote-debugging-pipe', '--user-data-dir=' + profile],
@@ -683,7 +683,7 @@ async function run(scenario = exercise) {
   try {
     const guwen = await serve(site);
     const www = await serve(path.resolve(__dirname, '../../www'), { [historyKey]: historyHeaders });
-    const driver = devtools(child);
+    const driver = devtools(child, commandTimeout);
     await driver.attach();
     for (const mobile of [false, true]) await scenario(driver.send, guwen, www, mobile);
   } catch (error) {

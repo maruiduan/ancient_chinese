@@ -16,6 +16,7 @@ on:
       - www/subjects/**
       - www/cs/**
       - www/phonics/**
+      - www/math/**
       - www/pinyin-fluency/**
       - scripts/publish_shared.py
       - scripts/oss_headers.py

@@ -10,7 +10,7 @@ WWW = ROOT / "www"
 SHARED = WWW / "shared"
 PAGES = [WWW / name for name in ("index.html", "pinyin-fluency/index.html",
          "pinyin/reflex/index.html", "astro/index.html", "history/index.html", "subjects/index.html",
-         "cs/index.html", "phonics/index.html")]
+         "cs/index.html", "phonics/index.html", "math/index.html")]
 PAGES.append(ROOT / "tools/pinyin/src/index.html")
 SOURCES = {
     "title": "050080d9255a86808f2945bffac582b31ef32bc36411ce29563b4961670c66f9",
@@ -26,9 +26,9 @@ def characters(role):
     if role in ("title", "title-extra"):
         html = PAGES[0].read_text(encoding="utf-8")
         labels = re.findall(r'<span data-en="([^"]+)" class="name( cs-title)?">([^<]+)', html)
-        if len(labels) != 8:
-            raise ValueError("Expected eight bilingual module titles")
-        # Keep the shared stylesheet stable by serving the new glyphs only on the homepage.
+        if len(labels) != 9:
+            raise ValueError("Expected nine bilingual module titles")
+        # Only the homepage needs the Computing Hall glyphs absent from the shared titles.
         shared = "Llucca" + "".join(en + zh for en, cs, zh in labels if not cs)
         if role == "title":
             return shared
