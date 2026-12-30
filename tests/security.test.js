@@ -245,9 +245,10 @@ test('lucca homepage lists live modules without 已上线 badges', () => {
   for (const domain of ['guwen', 'en', 'ai']) {
     assert.ok(withoutScripts.includes(`href="https://${domain}.lucca.top/"`));
   }
-  for (const hall of ['civics', 'hanzi']) {
+  for (const hall of ['civics', 'hanzi', 'engineering']) {
     assert.ok(withoutScripts.includes(`href="/${hall}/index.html"`));
   }
+  assert.ok(withoutScripts.includes('href="./flight/index.html"'));
   assert.doesNotMatch(html, /<iframe/);
   assert.equal(withoutScripts.includes('stats.html'), false);
   assert.equal(withoutScripts.includes('详细统计'), false);

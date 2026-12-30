@@ -38,6 +38,7 @@ class SharedAssetsTests(unittest.TestCase):
         self.assertLessEqual(set('社会与政治沙盘Civics Sandbox'), covered)
         self.assertLessEqual(set('汉字与拼音工坊Hanzi and Pinyin Workshop'), covered)
         self.assertLessEqual(set('3D 机械工程工坊Engineering Workshop'), covered)
+        self.assertLessEqual(set('飞行与航海工坊Flight & Sailing Workshop'), covered)
         previous = {shared / 'fonts' / name for name in build_www_fonts.PREVIOUS_TITLE_EXTRAS}
         for subset in previous:
             self.assertIn(build_www_fonts.digest(subset)[:12], subset.name)
@@ -56,7 +57,7 @@ class SharedAssetsTests(unittest.TestCase):
             headers = dict(oss_headers.persistent_pairs(oss_headers.WWW_BUCKET, path))
             return headers['content-security-policy']
 
-        for key in ('geometry/index.html', 'biology/index.html', 'civics/index.html', 'engineering/index.html'):
+        for key in ('geometry/index.html', 'biology/index.html', 'civics/index.html', 'engineering/index.html', 'flight/index.html'):
             page = (ROOT / 'www' / key).read_text(encoding='utf-8')
             meta = re.search(r'http-equiv="Content-Security-Policy" content="([^"]+)"', page).group(1)
             self.assertNotRegex(page, r'<style\b|\sstyle=|<script(?![^>]*\bsrc=)')
@@ -66,7 +67,7 @@ class SharedAssetsTests(unittest.TestCase):
                 self.assertNotIn("'wasm-unsafe-eval'", active)
                 self.assertNotIn("'unsafe-inline'", active)
                 self.assertNotIn('https:', active)
-        for path in ('engineering/other.html', 'hanzi/other.html', 'civics/other.html', 'biology/other.html', 'geometry/other.html',
+        for path in ('flight/other.html', 'engineering/other.html', 'hanzi/other.html', 'civics/other.html', 'biology/other.html', 'geometry/other.html',
                      'astrophysics/index.html', 'math/index.html', 'music/index.html', 'index.html'):
             self.assertEqual(policy(path), oss_headers.WWW_CSP)
 
@@ -109,7 +110,7 @@ class SharedAssetsTests(unittest.TestCase):
         self.assertEqual(re.findall(r"""href=["'](/pinyin[^"']*)["']""", page),
                          [])
         for hall in ('astro', 'astrophysics', 'history', 'subjects', 'cs', 'phonics', 'math', 'music',
-                     'geometry', 'biology', 'civics', 'hanzi', 'engineering'):
+                     'geometry', 'biology', 'civics', 'hanzi', 'engineering', 'flight'):
             self.assertEqual(page.count(f'/{hall}/index.html'), 1, hall)
         self.assertNotIn('气球闯关', page)
 
