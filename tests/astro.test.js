@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 
-test('首页恰有古文、英语、AI、天文、时间长河、学科馆、计算机启蒙馆、自然拼读、数学启蒙、音乐与节拍数学馆、几何图形馆、生命与生物馆十二张卡片', () => {
+test('首页恰有十三张卡片，包含天体物理实验室、音乐与节拍数学馆、几何图形馆和生命与生物馆', () => {
   const html = read('www/index.html');
   const cards = [...html.matchAll(/<a class="card [^"]+" href="([^"]+)".*?class="name(?: [^"]+)?">([^<]+)/g)];
   assert.deepEqual(
@@ -15,6 +15,7 @@ test('首页恰有古文、英语、AI、天文、时间长河、学科馆、计
       ['英语', 'https://en.lucca.top/'],
       ['AI', 'https://ai.lucca.top/'],
       ['天文', '/astro/index.html'],
+      ['天体物理实验室', '/astrophysics/index.html'],
       ['时间长河', '/history/index.html'],
       ['学科馆', '/subjects/index.html'],
       ['计算机启蒙馆', '/cs/index.html'],
@@ -25,6 +26,11 @@ test('首页恰有古文、英语、AI、天文、时间长河、学科馆、计
       ['生命与生物馆', '/biology/index.html'],
     ],
   );
+  const labels = cards.map(m => m[2]).join('、');
+  assert.ok(html.includes('lucca · ' + labels + '</title>'));
+  for (const field of ['og:title', 'twitter:title']) {
+    assert.ok(html.includes(`${field}" content="lucca · ${labels}"`), field);
+  }
   assert.doesNotMatch(html, /href=["'][^"']*\/pinyin/);
 });
 

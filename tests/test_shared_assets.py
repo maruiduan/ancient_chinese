@@ -26,7 +26,11 @@ class SharedAssetsTests(unittest.TestCase):
                 glyphs = set(map(chr, font.getBestCmap()))
             missing = set(build_www_fonts.characters(role)) - glyphs
             self.assertFalse(missing, f'{role} is missing {missing}')
+            if role == 'title-extra':
+                self.assertEqual(glyphs, set(build_www_fonts.characters(role)))
+                self.assertTrue(covered.isdisjoint(glyphs))
             covered.update(glyphs)
+        self.assertLessEqual(set('天体物理实验室Astrophysics Lab'), covered)
         self.assertLessEqual(set('计算机启蒙馆Computing Hall自然拼读Phonics数学启蒙Math Ideas'), covered)
         self.assertLessEqual(set('音乐与节拍数学馆Music and Rhythm Math'), covered)
         self.assertLessEqual(set('几何图形馆Geometry Hall生命与生物馆Life & Biology'), covered)
@@ -36,7 +40,7 @@ class SharedAssetsTests(unittest.TestCase):
         version = build_www_fonts.digest(ROOT / 'www/shared/print.css')[:12]
         for path in [*build_www_fonts.PAGES, ROOT / 'www/pinyin/index.html']:
             page = path.read_text(encoding='utf-8')
-            prefix = '..' if path.parent.name in ('math', 'geometry', 'biology') else ''
+            prefix = '..' if path.parent.name in ('math', 'astrophysics', 'geometry', 'biology') else ''
             self.assertIn(f'href="{prefix}/shared/print.css?v={version}"', page, path)
 
     def test_hall_policy_is_local_and_route_specific(self):
@@ -54,7 +58,8 @@ class SharedAssetsTests(unittest.TestCase):
                 self.assertNotIn("'wasm-unsafe-eval'", active)
                 self.assertNotIn("'unsafe-inline'", active)
                 self.assertNotIn('https:', active)
-        for path in ('biology/other.html', 'geometry/other.html', 'math/index.html', 'music/index.html', 'index.html'):
+        for path in ('biology/other.html', 'geometry/other.html', 'astrophysics/index.html',
+                     'math/index.html', 'music/index.html', 'index.html'):
             self.assertEqual(policy(path), oss_headers.WWW_CSP)
 
     def test_required_shared_files_exist(self):
@@ -75,11 +80,12 @@ class SharedAssetsTests(unittest.TestCase):
         self.assertIn('LuccaPinyinAudio', (ROOT / 'www/shared/pinyin-audio.js').read_text(encoding='utf-8'))
         self.assertIn('整体认读', (ROOT / 'www/shared/pinyin-rules.js').read_text(encoding='utf-8'))
 
-    def test_homepage_has_one_astro_entry(self):
+    def test_homepage_has_one_entry_for_each_hall(self):
         page = (ROOT / 'www/index.html').read_text(encoding='utf-8')
         self.assertEqual(re.findall(r"""href=["'](/pinyin[^"']*)["']""", page),
                          [])
-        self.assertEqual(page.count('/astro/index.html'), 1)
+        for hall in ('astro', 'astrophysics', 'history', 'subjects', 'cs', 'phonics', 'math', 'music', 'geometry', 'biology'):
+            self.assertEqual(page.count(f'/{hall}/index.html'), 1, hall)
         self.assertNotIn('气球闯关', page)
 
     def test_shared_js_is_revalidated(self):

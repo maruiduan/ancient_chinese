@@ -9,7 +9,8 @@ async function english(send, guwen, www, mobile) {
   const { evaluate, wait, click, navigate } = controls(send);
   const width = mobile ? 390 : 1280;
   const height = mobile ? 844 : 960;
-  await send('Emulation.setDeviceMetricsOverride', { width, height, mobile, deviceScaleFactor: 1 });
+  const viewport = { width, height, mobile, deviceScaleFactor: 1 };
+  await send('Emulation.setDeviceMetricsOverride', viewport);
   await send('Storage.clearDataForOrigin', { origin: www, storageTypes: 'all' });
   const ready = 'window.__astro?.ready() && document.querySelector("#loader").hidden';
   async function check(id) {
@@ -70,20 +71,35 @@ async function english(send, guwen, www, mobile) {
   await wait(ready + ' && document.documentElement.lang === "zh-CN" && document.querySelector("aside").innerText.includes("木星")');
   assert.equal(await evaluate('localStorage.getItem("lucca-lang")'), 'zh');
   assert.ok(await evaluate('location.search.includes("keep=1") && location.hash === "#sky"'));
+  // Check the narrowest phone and the first desktop width with a separate title column.
+  await send('Emulation.setDeviceMetricsOverride', { ...viewport, width: mobile ? 320 : 1040 });
   await navigate(www + '/');
   await wait('document.querySelector("[data-lang=zh]")?.ariaPressed === "true" && document.querySelector(".name")?.textContent === "古文"');
+  await wait('document.readyState === "complete" && document.fonts.status === "loaded"');
+  assert.deepEqual(await evaluate(`[...document.querySelectorAll(".card .name")].filter(el =>
+    el.offsetHeight > Math.ceil(parseFloat(getComputedStyle(el).lineHeight)) || el.scrollWidth > el.clientWidth
+  ).map(el => el.innerText)`), [], 'Chinese titles should fit on one line');
+  await send('Emulation.setDeviceMetricsOverride', viewport);
   await click('[data-lang=en]');
   await wait('document.querySelector(".name")?.textContent === "Classical Chinese"');
   assert.deepEqual(await evaluate('[...document.querySelectorAll(".name")].map(el => el.innerText)'),
-    ['Classical Chinese', 'English', 'AI', 'Astronomy', 'River of Time', 'Science Halls', 'Computing Hall', 'Phonics',
-      'Math Ideas', 'Music and Rhythm Math', 'Geometry Hall', 'Life & Biology']);
-  for (const hall of ['astro', 'history', 'phonics', 'math', 'music', 'geometry', 'biology'])
+    ['Classical Chinese', 'English', 'AI', 'Astronomy', 'Astrophysics Lab', 'River of Time', 'Science Halls',
+      'Computing Hall', 'Phonics', 'Math Ideas', 'Music and Rhythm Math', 'Geometry Hall', 'Life & Biology']);
+  for (const hall of ['astro', 'astrophysics', 'history', 'phonics', 'math', 'music', 'geometry', 'biology'])
     assert.ok(await evaluate(`document.querySelector('a[href="/${hall}/index.html?lang=en"]')`));
   assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'));
   assert.doesNotMatch(await evaluate('document.querySelector("main").innerText'), /[一-鿿]/);
   if (!mobile) await shot('home');
+  await click('a.card[href="/astrophysics/index.html?lang=en"] .lab-title');
+  await wait('document.documentElement?.lang === "en" && document.querySelector("#title")?.textContent === "Orbits & Mars"');
+  await click('#home');
+  await wait('document.querySelector(\'a.card[href="/music/index.html?lang=en"]\')');
   await click('a.card[href="/music/index.html?lang=en"]');
-  await wait('document.documentElement.lang === "en" && document.querySelector("#keys .key")');
+  await wait('document.documentElement?.lang === "en" && document.querySelector("#keys .key")');
+  await click('#home');
+  await wait('document.querySelector(\'a.card[href="/geometry/index.html?lang=en"]\')');
+  await click('a.card[href="/geometry/index.html?lang=en"]');
+  await wait('document.documentElement?.lang === "en" && document.querySelector("#title")?.textContent === "Shapes & Mirrors"');
   await navigate(www + '/astro/index.html');
   await wait(ready + ' && document.documentElement.lang === "en"');
   await scene('tab-quiz');
