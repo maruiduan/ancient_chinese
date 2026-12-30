@@ -227,7 +227,7 @@ export function tradeStation(root, s) {
         const dir = Math.sin(phase)<0 ? -1 : 1
         const x = -Math.cos(phase)
         ship.visible = s.mode === 'boats'
-        ship.scale.setScalar(.848*(1-wallHeight))
+        ship.scale.setScalar(Math.max(.001, .848 * (1 - wallHeight)))
         ship.position.set(x*1.185, -.391+.054*Math.sin(t*3+i), i ? 1.349 : -1.349)
         ship.rotation.y = dir<0 ? Math.PI : 0
         ship.rotation.z = .062*Math.sin(t*3+i)

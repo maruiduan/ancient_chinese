@@ -73,6 +73,13 @@ async function civics(send, site, www, mobile) {
   await wait(field('hospital')+'.value==="3"', 10)
   await set('park', 5)
   assert.equal(await evaluate(field('park')+'.value'), '3')
+  await set('roads', 0)
+  await set('hospital', 5)
+  assert.equal(await evaluate(field('coins')+'.textContent'), '0')
+  await painted()
+  await press(.433, mobile ? .635 : .767) // Empty tray at the front of the island.
+  await wait(field('coins')+'.textContent==="1"', 10)
+  assert.equal(await evaluate(field('hospital')+'.value'), '4')
   await click('#test-event')
   await wait(field('reading')+'.textContent.includes("小火警")')
   await click('#test-event')

@@ -1,0 +1,38 @@
+"""Check the homepage title and its small extension to the shared font."""
+import hashlib
+from pathlib import Path
+import re
+import unittest
+from xml.etree import ElementTree
+
+from fontTools.ttLib import TTFont
+
+WWW = Path(__file__).resolve().parents[1] / 'www'
+
+
+class AstrophysicsEntry(unittest.TestCase):
+    def test_homepage_title_and_font_coverage(self):
+        home = (WWW / 'index.html').read_text(encoding='utf-8')
+        shared = (WWW / 'shared/print.css').read_text(encoding='utf-8')
+        titles = re.findall(r'<span data-en="([^"]+)" class="name lab-title">([^<]+)</span>', home)
+        self.assertEqual(titles, [('Astrophysics Lab', '天体物理实验室')])
+        needed = set(map(ord, ''.join(titles[0])))
+        primary, = re.findall(r'url\((fonts/title\.[0-9a-f]+\.woff2)\)', shared)
+        extra, = re.findall(r'url\(/(shared/fonts/title-extra\.[0-9a-f]+\.woff2)\)', home)
+        for path in [WWW / 'shared' / primary, WWW / extra]:
+            with TTFont(path) as font:
+                needed.difference_update(font.getBestCmap())
+        self.assertFalse(needed, f'Missing Astrophysics Lab characters: {needed}')
+        self.assertNotIn('url(/astrophysics/title.', home)
+
+    def test_canonical_lab_and_no_inline_code(self):
+        html = (WWW / 'astrophysics/index.html').read_text(encoding='utf-8')
+        canonical = 'https://www.lucca.top/astrophysics/index.html'
+        self.assertIn(f'<link rel="canonical" href="{canonical}">', html)
+        locations = ElementTree.parse(WWW / 'sitemap.xml').findall('.//{*}loc')
+        self.assertEqual(sum(loc.text == canonical for loc in locations), 1)
+        version = hashlib.sha256((WWW / 'shared/print.css').read_bytes()).hexdigest()[:12]
+        self.assertIn(f'href="../shared/print.css?v={version}"', html)
+        self.assertIn("default-src 'self'; base-uri 'none'; object-src 'none'; "
+                      "script-src 'self'; style-src 'self'; img-src 'self' data:", html)
+        self.assertNotRegex(html, r'<style|\s(?:style|on\w+)=|<script(?![^>]*\bsrc=)')

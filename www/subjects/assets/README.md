@@ -1,10 +1,25 @@
 # Science Halls models
 
-The current gallery uses eleven Blender models. Preserve their names, pivots and Y-up transforms. Each active exhibit has a 560 × 396 WebP preview captured from its live WebGL canvas in Chrome. Capture the experiment in action so the ropes, water, light and reactions appear as they do on the bench. Both languages share one thumbnail. Hide translated label sprites during capture and exclude the HTML readout and camera controls. Update the exhibit revision in `../assets.js` when replacing a preview or model.
+The current gallery uses fourteen Blender models. Preserve their names, pivots and Y-up transforms. Each active exhibit has a 560 × 396 WebP preview captured from its live WebGL canvas in Chrome. Capture the experiment in action so the ropes, water, light and reactions appear as they do on the bench. Both languages share one thumbnail. Hide translated label sprites during capture and exclude the HTML readout and camera controls. Update the exhibit revision in `../assets.js` when replacing a preview or model.
 
 - [Studio Small 09](https://polyhaven.com/a/studio_small_09) by Poly Haven, CC0. The local `env/studio_small_09_256.hdr` is a reduced copy of `studio_small_09_1k.hdr`.
 - [cannon-es](https://github.com/pmndrs/cannon-es), MIT. The coaster imports `/shared/physics/cannon-es.js`. The license is in `www/shared/physics/LICENSE`.
 - The Knowledge Tree is an original SVG illustration.
+
+## Wave 4 · Pulleys, sound and plant growth
+
+Run these commands from the repository root with Blender 4.2.9 and glTF Transform 4.5.1 on `PATH`.
+
+```sh
+blender -b -t 4 --python-exit-code 1 -P scripts/wave4_workshops.py
+node scripts/wave4_previews.cjs www
+```
+
+The builder reuses the walnut and brass bench, exports each GLB and compresses it with Meshopt. To capture one preview, append its exhibit ID to the second command.
+
+* `pulley_system` has two pairs of sheaves in the plane z = 0.12. The rope follows the 0.38 radius grooves. Keep the spring and indicator on separate pivots. The preview shows four supporting strands and the 12 N crate.
+* `sound_waves` has a maple soundboard, slanted bridge, four tuning pegs and two fork tines. The viewer adds the vibrating strings and air particles. The preview catches the 440 Hz fork in motion with audio muted.
+* `seed_sprout` opens Biology Hall. Preserve the `BorosilicateGlass` material and the pivots of the seed halves and watering can. The scene grows the roots and leaves in front of the soil and emits drops from the shower head. The preview shows day 14.
 
 ## Magnets, gears and shadow theatre
 

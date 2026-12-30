@@ -81,8 +81,8 @@ function webglRenderer(canvas, context) {
 
   return { render, software, size: (w, h) => gl.setSize(w, h, false), dispose: () => {
     for (const { instances } of batches.values()) {
-      instances.dispose()
-      instances.material.dispose()
+      instances?.dispose()
+      instances?.material?.dispose()
     }
     key.shadow.dispose()
     gl.dispose()
@@ -181,7 +181,7 @@ export function studio(host, onTap) {
     if (target) {
       controls.target.copy(target)
       controls.update()
-      renderer.size(width, height)
+      if (width && height) renderer.size(width, height)
     } else resize()
   }
   function fallback() {

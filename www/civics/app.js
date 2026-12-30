@@ -231,10 +231,13 @@ function route(mode) {
 
 function tap(key) {
   if (active === 'budget') {
-    if (key === 'coin') key = services.find(k => state.levels[k]<5)
+    const emptyTray = remaining(state.levels) === 0
+    if (key === 'coin') {
+      key = emptyTray ? services.find(k => state.levels[k] > 0) : services.find(k => state.levels[k] < 5)
+    }
     if (key) {
       const level = state.levels[key]
-      fund(key, level+(!remaining(state.levels) || level === 5 ? -1 : 1))
+      fund(key, level+(emptyTray || level === 5 ? -1 : 1))
     }
   } else if (active === 'decision') {
     if (key === 'vote') choose('vote')

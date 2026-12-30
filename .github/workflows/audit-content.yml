@@ -77,6 +77,8 @@ jobs:
         run: node tests/e2e/subjects.cjs www
       - name: Test Computing Hall interactions and responsive layouts in Chrome
         run: node tests/e2e/cs.cjs
+      - name: Test Astrophysics Lab interactions and responsive layouts in Chrome
+        run: node tests/e2e/astrophysics.cjs
       - name: Test Phonics practice, WebGL and fallback controls in Chrome
         run: node tests/e2e/phonics.cjs
       - name: Test Geometry Hall labs, folding nets and touch controls in Chrome
