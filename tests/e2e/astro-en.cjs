@@ -75,12 +75,15 @@ async function english(send, guwen, www, mobile) {
   await click('[data-lang=en]');
   await wait('document.querySelector(".name")?.textContent === "Classical Chinese"');
   assert.deepEqual(await evaluate('[...document.querySelectorAll(".name")].map(el => el.innerText)'),
-    ['Classical Chinese', 'English', 'AI', 'Astronomy', 'River of Time', 'Science Halls', 'Computing Hall', 'Phonics', 'Math Ideas']);
-  for (const hall of ['astro', 'history', 'phonics', 'math'])
+    ['Classical Chinese', 'English', 'AI', 'Astronomy', 'River of Time', 'Science Halls', 'Computing Hall', 'Phonics',
+      'Math Ideas', 'Music and Rhythm Math']);
+  for (const hall of ['astro', 'history', 'phonics', 'math', 'music'])
     assert.ok(await evaluate(`document.querySelector('a[href="/${hall}/index.html?lang=en"]')`));
   assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'));
   assert.doesNotMatch(await evaluate('document.querySelector("main").innerText'), /[一-鿿]/);
   if (!mobile) await shot('home');
+  await click('a.card[href="/music/index.html?lang=en"]');
+  await wait('document.documentElement.lang === "en" && document.querySelector("#keys .key")');
   await navigate(www + '/astro/index.html');
   await wait(ready + ' && document.documentElement.lang === "en"');
   await scene('tab-quiz');
