@@ -30,6 +30,7 @@ class SharedAssetsTests(unittest.TestCase):
         self.assertLessEqual(set('计算机启蒙馆Computing Hall自然拼读Phonics数学启蒙Math Ideas'), covered)
         self.assertLessEqual(set('音乐与节拍数学馆Music and Rhythm Math'), covered)
         self.assertLessEqual(set('几何图形馆Geometry Hall'), covered)
+        self.assertLessEqual(set('社会与政治沙盘Civics Sandbox'), covered)
         self.assertEqual(set((shared / 'fonts').glob('title*.woff2')), {shared / path, shared / extra})
 
     def test_pages_use_current_print_css(self):
@@ -46,7 +47,7 @@ class SharedAssetsTests(unittest.TestCase):
 
         page = (ROOT / 'www/geometry/index.html').read_text(encoding='utf-8')
         meta = re.search(r'http-equiv="Content-Security-Policy" content="([^"]+)"', page).group(1)
-        for active in (policy('geometry/index.html'), meta):
+        for active in (policy('geometry/index.html'), policy('civics/index.html'), meta):
             self.assertIn("script-src 'self';", active)
             self.assertNotIn("'wasm-unsafe-eval'", active)
             self.assertNotIn("'unsafe-inline'", active)

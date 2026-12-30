@@ -19,6 +19,7 @@ on:
       - www/math/**
       - www/music/**
       - www/geometry/**
+      - www/civics/**
       - www/pinyin-fluency/**
       - scripts/publish_shared.py
       - scripts/oss_headers.py
