@@ -3,6 +3,29 @@ import { releaseObject } from '../shared/three-loader.js?v=20ecaabb3d6a'
 import { readRGBE } from '../subjects/scenes/rgbe.js'
 import { drawDiagram } from './canvas.js'
 
+export function frameCamera(camera, { w, h, y, pitch, yaw }, width, height) {
+  const scale = Math.min(width / w, (height - (width < 550 ? 77 : 98)) / h)
+  const xSpan = width / (2 * scale), ySpan = height / (2 * scale)
+  const target = vec(0, y + 7 / scale, 0)
+  Object.assign(camera, { left:-xSpan, right:xSpan, top:ySpan, bottom:-ySpan })
+  camera.position.setFromSphericalCoords(22, Math.PI / 2 - pitch, yaw).add(target)
+  camera.lookAt(target)
+  camera.updateProjectionMatrix()
+  camera.updateMatrixWorld()
+}
+
+// The number is well above the water. Give both it and the glowing ring
+// a finger-sized target, measured in CSS pixels on the actual camera.
+export function hitsBuoy({ face, mark }, camera, width, height, x, y) {
+  const scale = width / (camera.right - camera.left)
+  function near(object, radius) {
+    const p = object.getWorldPosition(vec()).project(camera)
+    return Math.hypot((x - .5 - p.x / 2) * width, (y - .5 + p.y / 2) * height) <=
+      Math.max(23, radius * scale + 12)
+  }
+  return near(face, .30) || near(mark, .66)
+}
+
 export function studio(host, gesture, invalidate) {
   const camera = new T.OrthographicCamera(-1, 1, 1, -1, .1, 80)
   const scene = new T.Scene()
@@ -66,8 +89,11 @@ export function studio(host, gesture, invalidate) {
     if (!width || !height || !build) return
     const dpr = Math.min(devicePixelRatio, software ? 1 : 2)
     if (ctx) {
-      canvas.width = width * dpr
-      canvas.height = height * dpr
+      // A late ResizeObserver notification can follow the first frame of
+      // a station. Assigning even the same width or height erases that frame.
+      const w = Math.floor(width * dpr), h = Math.floor(height * dpr)
+      if (canvas.width !== w) canvas.width = w
+      if (canvas.height !== h) canvas.height = h
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       return
     }
@@ -80,15 +106,7 @@ export function studio(host, gesture, invalidate) {
       exhibit = build(root, portrait)
       scene.add(root)
     }
-    const { w, h, y, pitch, yaw } = exhibit.view
-    const scale = Math.min(width / w, (height - (width < 550 ? 77 : 98)) / h)
-    const xSpan = width / (2 * scale), ySpan = height / (2 * scale)
-    const target = vec(0, y + 7 / scale, 0)
-    Object.assign(camera, { left:-xSpan, right:xSpan, top:ySpan, bottom:-ySpan })
-    camera.position.setFromSphericalCoords(22, Math.PI / 2 - pitch, yaw).add(target)
-    camera.lookAt(target)
-    camera.updateProjectionMatrix()
-    camera.updateMatrixWorld()
+    frameCamera(camera, exhibit.view, width, height)
     gl.setPixelRatio(dpr)
     gl.setSize(width, height, false)
   }
@@ -98,16 +116,19 @@ export function studio(host, gesture, invalidate) {
   function event(e, phase) {
     const rect = canvas.getBoundingClientRect()
     const x = (e.clientX - rect.left) / rect.width, y = (e.clientY - rect.top) / rect.height
-    let water
-    if (gl && station === 'boat') {
+    let water, buoy
+    if (gl && station === 'boat' && phase === 'end') {
+      buoy = exhibit.marks.findIndex(mark => hitsBuoy(mark, camera, rect.width, rect.height, x, y))
       ray.setFromCamera({ x: x * 2 - 1, y: 1 - y * 2 }, camera)
       const p = ray.ray.intersectPlane(sea, vec())
       if (p) water = [p.x, -p.z]
-    } else if (station === 'boat') {
+    } else if (station === 'boat' && phase === 'end') {
       const unit = Math.min(width / 10.8, (height - 96) / 8.2)
       water = [(x - .5) * width / unit, ((.5 - y) * height + 6) / unit]
     }
-    gesture({ phase, x, y, dx:x - active.x, dy:y - active.y, water })
+    const dx = x - active.x, dy = y - active.y
+    const distance = Math.hypot(dx * rect.width, dy * rect.height)
+    gesture({ phase, x, y, dx, dy, distance, water, buoy })
   }
   host.addEventListener('pointerdown', e => {
     if (active || e.target !== canvas || e.button !== 0) return

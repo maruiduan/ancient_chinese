@@ -78,23 +78,45 @@ export function bearing({ x, y }, east, north) {
 export function tack(state) {
   const relative = wrap(state.heading - state.wind)
   const turn = relative > 0 ? -48 : 48
-  return { ...state, moored: false, heading: wrap(state.wind + (state.moored && !state.mark ? 48 : turn)) }
+  return steer(state, wrap(state.wind + (state.moored && !state.mark ? 48 : turn)))
+}
+
+// Project the rounded hull and the narrower stern rudder onto each rail.
+// Dimensions include the 1.19 model scale, heel and a little clearance.
+export function boatLimits(heading) {
+  const east = Math.sin(heading * rad), north = Math.cos(heading * rad)
+  const reach = (along, across) => Math.max(Math.hypot(1.37 * along, .75 * across),
+    -1.41 * along + .27 * Math.abs(across))
+  return {
+    left: -4.47 + reach(-east, north), right: 4.47 - reach(east, north),
+    bottom: -3.85 + reach(-north, east), top: 3.85 - reach(north, east),
+  }
+}
+export function steer(state, heading) {
+  const { left, right, bottom, top } = boatLimits(heading)
+  return { ...state, heading, moored: state.mark === buoys.length, blocked: false,
+    x: clamp(state.x, left, right), y: clamp(state.y, bottom, top) }
 }
 export function stepBoat(state, dt) {
   if (state.moored || state.mark === buoys.length) return state
   const forces = sailForces(state)
   const speed = approach(state.speed, forces.speed, 3, dt)
-  const dx = speed * dt * Math.sin(state.heading * rad)
-  const dy = speed * dt * Math.cos(state.heading * rad)
-  const x = clamp(state.x + dx, -3.55, 3.55)
-  const y = clamp(state.y + dy, -3.1, 3.1)
+  const { left, right, bottom, top } = boatLimits(state.heading)
+  const dx = Math.sin(state.heading * rad), dy = Math.cos(state.heading * rad)
+  const x0 = clamp(state.x, left, right), y0 = clamp(state.y, bottom, top)
+  // Stop both components at the first contact. A rail cannot redirect
+  // the boat straight upwind.
+  const toRail = (v, low, high) => Math.abs(v) < 1e-10 ? Infinity : (v > 0 ? high : low) / v
+  const limit = Math.min(toRail(dx, left - x0, right - x0), toRail(dy, bottom - y0, top - y0))
+  const distance = Math.min(speed * dt, limit)
+  const x = x0 + distance * dx, y = y0 + distance * dy
   const [east, north] = buoys[state.mark]
   // Capture the painter at the buoy. Wait here so a child has time to turn.
   if (Math.hypot(x - east, y - north) <= .43) {
-    return { ...state, x: east, y: north, speed: 0, mark: state.mark + 1, moored: true }
+    return { ...state, x: east, y: clamp(north, bottom, top), speed: 0, mark: state.mark + 1, moored: true }
   }
-  const stuck = Math.hypot(x - state.x, y - state.y) < 1e-9
-  return { ...state, x, y, speed: stuck ? 0 : speed }
+  const blocked = distance >= limit
+  return { ...state, x, y, blocked, speed: blocked ? 0 : speed }
 }
 
 export const depths = Object.freeze({ reef: 7, wreck: 16 })
@@ -112,7 +134,10 @@ export function stepSub(state, valve, dt) {
   // speed with drag so reversing the valve does not reverse motion instantly.
   const fill = valve ? clamp(state.fill + clamp(valve, -1, 1) * dt * .82)
     : state.fill + clamp(.5 - state.fill, -dt * 1.2, dt * 1.2)
-  const terminal = ballast(fill).net / 60
+  // The trainer adds drag near the selected line, so there is time to let
+  // go. A held valve still carries the boat through the target.
+  const distance = Math.abs(state.depth - depths[state.target])
+  const terminal = ballast(fill).net / 60 * clamp(distance, .3, 1)
   const velocity = approach(state.velocity, terminal, 5, dt)
   const depth = clamp(state.depth + velocity * dt, 0, 20)
   const hovering = Math.abs(depth - depths[state.target]) <= 1 &&
@@ -120,6 +145,21 @@ export function stepSub(state, valve, dt) {
   const hover = hovering ? Math.min(2, state.hover + dt) : 0
   return { ...state, fill, velocity: depth === 0 || depth === 20 ? 0 : velocity,
     depth, hover, done: state.done || hover >= 2 - 1e-9 }
+}
+
+export function subGuide(state) {
+  if (state.done) return 'done'
+  if (state.hover > 0) return 'hover'
+  const target = depths[state.target]
+  // Run the same spring return and drag as the real craft. Even at full
+  // ballast the boat settles in under two seconds and travels under 1.4 m.
+  let coast = state
+  if (Math.abs(state.depth - target) < 2.5) {
+    for (let i = 0; i < 120 && (coast.fill !== .5 || Math.abs(coast.velocity) > .001); i++)
+      coast = stepSub(coast, 0, 1 / 60)
+  }
+  if (Math.abs(coast.depth - target) <= .95) return 'release'
+  return coast.depth < target ? 'dive' : 'rise'
 }
 
 // A short flight near sea level. Pressure and ambient temperature are fixed.
@@ -141,7 +181,8 @@ export function layer(altitude) {
 export function stepBalloon(state, burner, dt) {
   if (state.landing === 'safe') return state
   const power = clamp(burner, -1, 1)
-  const temperature = clamp(state.temperature + (power * 29 - .061 * (state.temperature - 20)) * dt, 20, 120)
+  let temperature = clamp(state.temperature + (power * 29 - .061 * (state.temperature - 20)) * dt, 20, 120)
+  if (!power && temperature < 20.1) temperature = 20
   const terminal = clamp(hotAir(temperature).net / 74, -17, 17)
   // Ground crew cushions the last few metres when the vent is closed.
   const braking = state.altitude < 14 && power >= 0
@@ -154,4 +195,20 @@ export function stepBalloon(state, burner, dt) {
     landing = Math.abs(x - pad.x) > pad.radius ? 'miss' : -velocity > pad.safeSpeed ? 'hard' : 'safe'
   }
   return { temperature, altitude, x, velocity: altitude === 0 || altitude === 100 ? 0 : velocity, drift, landing }
+}
+
+export const releaseHeight = 22
+export function balloonGuide(state) {
+  if (state.landing) return state.landing
+  if (!state.altitude || state.x < pad.x - 40) return 'heat'
+  // Forecast the entire descent, including drift back west near the sea.
+  // Start prompting near the leading edge to allow time to change buttons.
+  let forecast = state
+  for (let i = 0; i < 15 * 60 && forecast.altitude; i++) {
+    forecast = stepBalloon(forecast, forecast.altitude > releaseHeight ? -1 : 0, 1 / 60)
+  }
+  if (forecast.x > pad.x + pad.radius) return 'past'
+  if (forecast.x < pad.x - pad.radius || !forecast.landing) return 'heat'
+  if (forecast.landing === 'hard') return 'brake'
+  return state.altitude > releaseHeight ? 'vent' : 'release'
 }

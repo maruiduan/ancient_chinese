@@ -11,6 +11,7 @@ function layout() {
   const rect = stage.getBoundingClientRect()
   if (document.documentElement.scrollWidth > innerWidth) errors.push('page width')
   if (rect.height < innerHeight / 2 || rect.bottom > innerHeight) errors.push('stage fit')
+  if (Math.abs(stage.height * rect.width / stage.width - rect.height) > 1) errors.push('stretched canvas')
   if (!stage.ariaLabel || !document.querySelector('#hint').textContent) errors.push('missing label or hint')
   for (const el of document.querySelectorAll('header button, nav button, #reset, #actions button, input')) {
     const box = el.getBoundingClientRect()
@@ -22,11 +23,15 @@ function layout() {
   while (walker.nextNode()) {
     const node = walker.currentNode
     if (!node.data.trim() || node.parentElement.closest('details:not([open]) section')) continue
+    const box = node.parentElement.closest('button, .reading, #status, .hint, label, .layers > div')?.getBoundingClientRect()
     const range = document.createRange()
     range.selectNodeContents(node)
     for (const r of range.getClientRects()) {
       if (!r.height || !r.width) continue
-      if (r.left < -1 || r.right > innerWidth + 1) errors.push('outside ' + node.data)
+      if (r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1)
+        errors.push('outside ' + node.data)
+      if (box && (r.left < box.left - 1 || r.right > box.right + 1 || r.top < box.top - 1 || r.bottom > box.bottom + 1))
+        errors.push('clipped ' + node.data)
       for (const other of boxes) {
         if (Math.min(r.right, other.r.right) - Math.max(r.left, other.r.left) > 1 &&
             Math.min(r.bottom, other.r.bottom) - Math.max(r.top, other.r.top) > 1)
@@ -70,12 +75,21 @@ async function workshop(send, site, www, mobile) {
   await navigate(page + '?lang=zh')
   await wait('document.documentElement?.lang==="zh-CN" && ' + canvas + '?.dataset.renderer==="webgl" && document.querySelector("#lift span")?.textContent')
   await verify()
+  // Five pixels of finger wobble still count as a tap, never a pitch change.
+  const jitter = 5 / await evaluate(canvas + '.getBoundingClientRect().height')
+  await pointer('down', 'canvas')
+  await pointer('move', 'canvas', .5, .5 - jitter)
+  await pointer('up', 'canvas', .5, .5 - jitter)
+  await wait('document.querySelector("[data-camber=\\"2\\"]").ariaPressed==="true"')
+  assert.equal(await evaluate('document.querySelector("#angle").value'), '8')
+  await click('[data-camber="1"]')
   await adjust('speed', 20)
   await wait(read('status') + '==="起飞"')
   await pointer('down', 'canvas', .51, .5)
   await pointer('move', 'canvas', .51, .25)
   await pointer('up', 'canvas', .51, .25)
   await wait(read('status') + '==="失速"')
+  assert.equal(await evaluate('document.querySelector(\'[data-camber="1"]\').ariaPressed'), 'true')
   await click('[data-camber="2"]')
   await wait('document.querySelector("[data-camber=\\"2\\"]").ariaPressed==="true"')
   await click('[data-lang=en]')
@@ -97,11 +111,12 @@ async function workshop(send, site, www, mobile) {
     await click('[data-lang=zh]')
     await verify()
     if (id === 'boat') {
-      // Tap the flags in the perspective view, including the raised numbers.
-      const flags = mobile ? [[.57,.52], [.43,.39], [.62,.31]] : [[.56,.48], [.44,.35], [.61,.27]]
+      // Upper edges of the three numbered faces, above their waterline.
+      const flags = mobile ? [[.566,.554], [.434,.439], [.617,.362]] : [[.548,.545], [.452,.443], [.585,.375]]
       for (const [i, [x, y]] of flags.entries()) {
         await pointer('down', 'canvas', x, y)
         await pointer('up', 'canvas', x, y)
+        await wait('Number(document.querySelector("#heading").value)===' + (i === 1 ? -48 : 48))
         const next = ['1 / 3', '2 / 3', '到达终点'][i]
         await wait(read('status') + '===' + JSON.stringify(next), 400)
       }
@@ -158,10 +173,18 @@ async function workshop(send, site, www, mobile) {
   assert.equal(await evaluate('document.getElementById("mute").ariaPressed'), 'true')
   await click('#mute')
   for (const id of ['wing', 'boat', 'sub', 'balloon']) {
-    await choose(id)
+    // Mount and draw in the same task, then let the real resize notification
+    // run with the clock paused. Reassigning canvas.height here loses the image.
+    await evaluate(`(() => {
+      window.observed = false
+      const observer = new ResizeObserver(() => { window.observed = true; observer.disconnect() })
+      observer.observe(document.querySelector('#stage'))
+      document.querySelector('nav [data-station="${id}"]').click()
+      advance(1)
+    })()`)
+    await wait('window.observed')
     console.log(viewport.width, id, await evaluate(canvas + '.dataset.renderer'))
     await verify()
-    await advance(1)
     await wait('(()=>{const c=' + canvas + ',p=c.getContext("2d").getImageData(0,0,c.width,c.height).data;' +
       'let n=0;for(let i=3;i<p.length;i+=240)if(p[i])n++;return n>200})()')
     if (id === 'wing') {
@@ -181,6 +204,7 @@ async function workshop(send, site, www, mobile) {
         assert.equal(await evaluate(read('status')), result)
       }
     } else if (id === 'sub') {
+      assert.deepEqual(await evaluate(`[...document.querySelectorAll('[role=status],output,[aria-live]')].map(el=>el.id)`), ['hint'])
       for (const [target, ticks] of [['reef', 23], ['wreck', 28]]) {
         await click('[data-target=' + target + ']')
         await hold('#flood', ticks)
@@ -189,6 +213,14 @@ async function workshop(send, site, www, mobile) {
         await advance(30)
         assert.equal(await evaluate('document.getElementById("status").dataset.tone'), 'win')
       }
+      await click('#reset')
+      await advance(1)
+      await pointer('down', '#flood')
+      await evaluate('for(let i=0;i<60 && parseFloat(' + read('status') + ')<7;i++) advance(1)')
+      await pointer('up', '#flood')
+      assert.match(await evaluate(read('hint')), /Let go/)
+      await advance(40)
+      assert.equal(await evaluate('document.getElementById("status").dataset.tone'), 'win')
     } else {
       await hold('#burner', 128)
       assert.match(await evaluate(read('hint')), /Vent/)
@@ -197,6 +229,12 @@ async function workshop(send, site, www, mobile) {
       await pointer('up', '#vent')
       await advance(60)
       assert.equal(await evaluate(read('status')), 'Landed!')
+      await click('#reset')
+      await advance(1)
+      await hold('#burner', 155)
+      assert.equal(await evaluate('document.getElementById("status").dataset.tone'), 'warn')
+      assert.match(await evaluate(read('hint')), /Reset/)
+      await verify()
     }
   }
   await navigate(www + '/?lang=en')

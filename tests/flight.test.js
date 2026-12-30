@@ -5,8 +5,13 @@ const fs = require('node:fs')
 const path = require('node:path')
 const {
   windTunnel, airfoil, profile, stepWing, sailboat, sailForces, tack, bearing, buoys, stepBoat,
-  depths, submarine, ballast, stepSub, balloon, hotAir, layer, stepBalloon, pad,
+  boatLimits, steer, depths, submarine, ballast, stepSub, subGuide,
+  balloon, hotAir, layer, stepBalloon, pad, balloonGuide, releaseHeight,
 } = require('../www/flight/flight-core.js')
+const { T, vec } = require('../www/flight/model.js')
+const { boat } = require('../www/flight/stations/boat.js')
+const { frameCamera, hitsBuoy } = require('../www/flight/studio.js')
+const { windArrow } = require('../www/flight/canvas.js')
 
 function close(value, expected, epsilon = 1e-8) {
   assert.ok(Math.abs(value - expected) <= epsilon, value + ' ≠ ' + expected)
@@ -137,8 +142,108 @@ test('Rudder cannot drive through the rim or collect a later buoy first', () => 
   let state = { ...sailboat(), moored:false, heading:90, y:.9, x:-1 }
   for (let i = 0; i < 600; i++) state = stepBoat(state, 1 / 60)
   assert.equal(state.mark, 0)
-  close(state.x, 3.55)
+  close(state.x, 4.47 - 1.37)
+  close(state.y, .9)
   close(state.speed, 0)
+})
+
+test('First contact stops both axes. Turning away from a rail frees the boat', () => {
+  for (const heading of [-48, 48, 132, -132, 180]) {
+    // Aim for the last mark so the first buoy cannot moor the 132° run.
+    const start = steer({ ...sailboat(), mark:2, x:0, y:0 }, heading)
+    let s = start
+    for (let i = 0; i < 1200; i++) s = stepBoat(s, 1 / 60)
+    const a = heading * Math.PI / 180
+    close(s.x * Math.cos(a) - s.y * Math.sin(a), 0)
+    assert.ok(s.blocked)
+    close(s.speed, 0)
+    assert.deepEqual(stepBoat(s, .1), s)
+    if (heading === 180) {
+      assert.ok(s.y - 1.19 * 1.12 > -3.85)
+      const turned = steer(s, 48)
+      assert.ok(stepBoat(turned, .1).y > turned.y)
+    }
+  }
+})
+
+// Only texture painting needs a DOM. Test the real meshes and orthographic camera.
+function basin(t, width, height) {
+  const context = {
+    createImageData: (w, h) => ({ data:new Uint8ClampedArray(w * h * 4) }),
+    putImageData() {}, fillRect() {}, fillText() {}, translate() {}, rotate() {},
+    beginPath() {}, moveTo() {}, lineTo() {}, fill() {},
+  }
+  globalThis.document = { createElement:() => ({ getContext:() => context }) }
+  t.after(() => { delete globalThis.document })
+  const exhibit = boat(new T.Group(), width / height < 1.1)
+  const camera = new T.OrthographicCamera(-1, 1, 1, -1, .1, 80)
+  frameCamera(camera, exhibit.view, width, height)
+  return { ...exhibit, camera }
+}
+
+for (const [width, height] of [[802, 576], [368, 424]]) {
+  test(`All numbered buoy faces including the top rim steer to the right bearing at ${width}×${height}`, t => {
+    const { marks, camera, update } = basin(t, width, height)
+    for (const [i, { face }] of marks.entries()) for (const time of [0, .7, 2]) {
+      update({ ...sailboat(), mark:i }, time, 0)
+      face.updateWorldMatrix(true, false)
+      const pos = face.geometry.attributes.position
+      for (let j = 0; j < pos.count; j++) {
+        const p = vec().fromBufferAttribute(pos, j).applyMatrix4(face.matrixWorld).project(camera)
+        // Include ten pixels of finger padding around the face's outer edge.
+        for (const dy of [-10, 0, 10]) {
+          const hit = marks.findIndex(mark => hitsBuoy(mark, camera, width, height, .5 + p.x / 2, .5 - p.y / 2 + dy / height))
+          assert.equal(hit, i)
+        }
+      }
+    }
+    assert.ok(!marks.some(mark => hitsBuoy(mark, camera, width, height, .1, .5)))
+  })
+
+  test(`The moving vessel clears all four rails and the heading, badge, reset and hint at ${width}×${height}`, t => {
+    const { body, camera, update } = basin(t, width, height)
+    const p = vec(), matrix = new T.Matrix4()
+    for (const heading of [-48, 48, 0, 45, -90, 90, 135, 180, -135]) {
+      const { left, right, bottom, top } = boatLimits(heading)
+      for (const x of [left, right]) for (const y of [bottom, top]) {
+        for (const [wind, trim, time] of [[0, 24, 0], [heading - 95, 0, 1.55], [heading + 95, 0, 0], [heading - 150, 90, .5]]) {
+          update({ ...sailboat(), heading, wind, trim, x, y }, time, 0)
+          body.updateMatrixWorld(true)
+          const screen = new T.Box3(), hull = new T.Box3()
+          body.traverse(mesh => {
+            if (!mesh.isMesh) return
+            const pos = mesh.geometry.attributes.position
+            for (let i = 0; i < (mesh.isInstancedMesh ? mesh.count : 1); i++) {
+              if (mesh.isInstancedMesh) {
+                mesh.getMatrixAt(i, matrix)
+                matrix.premultiply(mesh.matrixWorld)
+              } else matrix.copy(mesh.matrixWorld)
+              for (let j = 0; j < pos.count; j++) {
+                p.fromBufferAttribute(pos, j).applyMatrix4(matrix)
+                if (p.y <= .22) hull.expandByPoint(p)
+                screen.expandByPoint(p.project(camera))
+              }
+            }
+          })
+          assert.ok(hull.min.x >= -4.5 && hull.max.x <= 4.5 && hull.min.z >= -3.85 && hull.max.z <= 3.85)
+          assert.ok(screen.min.x > -1 && screen.max.x < 1)
+          assert.ok((1 - screen.max.y) * height / 2 >= (width < 550 ? 58 : 68))
+          assert.ok((1 + screen.min.y) * height / 2 >= (width < 550 ? 38 : 48))
+        }
+      }
+    }
+  })
+}
+
+test('Fallback wind markers travel in the direction of their arrowheads', () => {
+  for (let wind = -180; wind <= 180; wind += 15) {
+    const [x, y, dx, dy] = windArrow(wind, 3, .2)
+    const [x1, y1] = windArrow(wind, 3, 1.4)
+    close(x1 - x, dx)
+    close(y1 - y, dy)
+    close(dx, -.6 * Math.sin(wind * Math.PI / 180))
+    close(dy, .6 * Math.cos(wind * Math.PI / 180))
+  }
 })
 
 test('Ballast changes weight, preserves displacement and balances at half full', () => {
@@ -179,6 +284,31 @@ test('Both missions can be completed with a single held valve and release at dif
     assert.equal(hover.done, true)
     assert.ok(Math.abs(hover.depth - depths[target]) < .5)
     close(hover.fill, .5)
+  }
+})
+
+test('Green means let go, even at the displayed target or when approaching from below', () => {
+  for (const target of ['reef', 'wreck']) for (const valve of [-1, 1]) for (const hz of [30, 60, 120]) {
+    let s = { ...submarine(target), depth:valve > 0 ? 0 : 20 }
+    let green = 0, atLine = false
+    for (let i = 0; i < hz * 8; i++) {
+      const action = subGuide(s)
+      const onLine = Number(s.depth.toFixed(1)) === depths[target]
+      if (onLine) {
+        assert.equal(action, 'release')
+        atLine = true
+      }
+      if (action === 'release') {
+        green++
+        const settled = run(s, stepSub, 4, 0, hz)
+        assert.ok(settled.done && Math.abs(settled.depth - depths[target]) <= 1)
+      } else if (green) {
+        assert.equal(action, valve > 0 ? 'rise' : 'dive')
+        break
+      }
+      s = stepSub(s, valve, 1 / hz)
+    }
+    assert.ok(atLine && green >= hz, 'Allow a full second to react')
   }
 })
 
@@ -224,7 +354,7 @@ test('Landing requires the pad and a gentle descent. A rough touchdown can be re
   assert.deepEqual(stepBalloon(slow, 1, .1), slow)
 })
 
-test('A full flight following the on-screen prompts lands safely at multiple time steps', () => {
+test('The original 46 m changeover still lands safely at multiple time steps', () => {
   for (const hz of [30, 60, 120]) {
     let s = balloon()
     const layers = new Set()
@@ -237,6 +367,31 @@ test('A full flight following the on-screen prompts lands safely at multiple tim
     assert.equal(s.landing, 'safe')
     assert.ok(Math.abs(s.x - pad.x) <= pad.radius)
   }
+})
+
+test('The Vent prompt allows a delayed reaction and never promises a landing after overshoot', () => {
+  for (const hz of [30, 60, 120]) {
+    let prompt = balloon()
+    for (let i = 0; i < 20 * hz && balloonGuide(prompt) === 'heat'; i++) prompt = stepBalloon(prompt, 1, 1 / hz)
+    assert.equal(balloonGuide(prompt), 'vent')
+    for (const delay of [0, .6, 1.25, 1.75]) {
+      let s = run(prompt, stepBalloon, delay, 1, hz)
+      assert.equal(balloonGuide(s), 'vent')
+      for (let i = 0; i < 12 * hz && s.altitude > releaseHeight; i++) s = stepBalloon(s, -1, 1 / hz)
+      assert.equal(balloonGuide(s), 'release')
+      assert.equal(run(s, stepBalloon, 6, 0, hz).landing, 'safe')
+    }
+    const late = run(prompt, stepBalloon, 2.5, 1, hz)
+    assert.equal(balloonGuide(late), 'past')
+    const dropping = run(late, stepBalloon, 6, -1, hz)
+    assert.equal(balloonGuide(dropping), 'past')
+  }
+})
+
+test('A short burner tap cools to exact ambient and lets reduced motion rest', () => {
+  const warm = run(balloon(), stepBalloon, .48, 1)
+  assert.ok(warm.temperature > 20)
+  assert.deepEqual(run(warm, stepBalloon, 120), balloon())
 })
 
 test('The workshop uses a pure core, local modules, bilingual controls and a closed parent guide', () => {

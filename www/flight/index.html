@@ -76,12 +76,12 @@
         <canvas></canvas>
         <div class="heading">
           <h2 id="title"></h2>
-          <span role="status" id="status"></span>
+          <span id="status"></span>
           <button id="reset" aria-label="重置" data-label="Reset">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8.5 8.5 0 1 1 1.5 7M4 4v6h6"/></svg>
           </button>
         </div>
-        <div class="hint"><svg aria-hidden="true"><use href="#hand"/></svg><span id="hint"></span></div>
+        <div class="hint"><svg aria-hidden="true"><use href="#hand"/></svg><span id="hint" role="status"></span><span id="timer" hidden aria-hidden="true"></span></div>
       </section>
       <section id="controls" aria-label="操控台" data-label="Controls">
         <div id="instruments"></div>
@@ -100,11 +100,11 @@
       </section>
       <section data-guide="sub" hidden>
         <p data-en="Water pushes up on the hull. Flooding the tanks adds weight without changing the size of the hull. Blow air in to push the water out and the boat gets lighter.">水把艇身往上托。给压载水舱注水，艇身大小不变，潜水艇却变重了。吹气把水挤出去，它又变轻了。</p>
-        <p data-en="Let go about a metre before the target. The model automatically trims the tanks to half full so the forces balance. Hover within one metre of the marker for two seconds.">离目标还有约一米就松手。模型会自动把水调到半舱，让重力和浮力相等。停在目标上下 1 米内，等两秒就成功了。</p>
+        <p data-en="The model slows near the yellow line. When the light turns green, let go. The tanks return to half full to balance the forces. Hover within one metre of the line for two seconds.">快到黄线时，模型会减速。绿灯亮就松手，水舱会自动调回半满，让重力和浮力相等。停在黄线上下 1 米内，等两秒就成功了。</p>
       </section>
       <section data-guide="balloon" hidden>
         <p data-en="Warm air takes up more space. Some air flows out through the open neck. Now the air inside is less dense and the balloon can rise. Venting lets hot air escape so the basket descends.">空气受热膨胀，一部分从球口跑出去。球里的空气密度变小，热气球就能上升。打开排气阀，让热空气跑出去，吊篮就能降下来。</p>
-        <p data-en="Low winds push west. The middle layer is calm. Above 62 m the wind blows east. Heat until halfway across, then hold Vent. At 22 m, let go to slow down over the striped pad.">低空东风往西吹，中空静风，到了 62 米以上，西风往东吹。烧火飞到半路，再按住排气。降到 22 米时松手，让吊篮慢慢落到灯塔旁的圆垫上。</p>
+        <p data-en="Low winds push west. The middle layer is calm. Above 62 m the wind blows east. The balloon keeps drifting as it descends. When the light turns green, switch from Heat to Vent. At 22 m, let go to slow down over the striped pad.">低空东风往西吹，中空静风，到了 62 米以上，西风往东吹。降落时气球还会随风飘。烧火到绿灯亮，马上改按排气。降到 22 米时松手，让吊篮慢慢落到灯塔旁的圆垫上。</p>
       </section>
     </details>
   </main>

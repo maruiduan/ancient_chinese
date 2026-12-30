@@ -1,5 +1,5 @@
 import { airfoil, windTunnel, sailForces, sailboat, submarine, balloon, buoys, bearing, depths, clamp,
-  stepWing, stepBoat, stepSub, stepBalloon, tack, layer, pad } from './flight-core.js'
+  stepWing, stepBoat, stepSub, stepBalloon, tack, steer, layer, subGuide, balloonGuide, releaseHeight } from './flight-core.js'
 import { studio } from './studio.js'
 import { panel } from './ui.js'
 import { createAudio } from './audio.js'
@@ -49,31 +49,33 @@ function release(sign) {
 function change(key, value) {
   if (key === 'tack') {
     state = state.mark === buoys.length ? sailboat() : tack(state)
+  } else if (key === 'heading') {
+    state = steer(state, value)
   } else if (key === 'target') {
     state = { ...state, target:value, hover:0, done:false }
   } else {
     state = { ...state, [key]:value }
-    if (id === 'boat' && state.mark < buoys.length && key === 'heading') state.moored = false
   }
   audio.click()
   dirty = true
 }
-function gesture({ phase, x, y, dx, dy, water }) {
+function gesture({ phase, x, y, dx, dy, distance, water, buoy }) {
   if (phase === 'start') grab = { ...state }
   if (!grab) return
   if (id === 'wing') {
-    if (phase === 'move') {
-      if (Math.abs(dx) > Math.abs(dy)) state.speed = clamp(Math.round(grab.speed + dx * 42), 0, 30)
+    if (phase === 'cancel') { grab = null; return }
+    if (!grab.axis && distance >= 8) grab.axis = Math.abs(dx) > Math.abs(dy) ? 'speed' : 'angle'
+    if (grab.axis) {
+      if (grab.axis === 'speed') state.speed = clamp(Math.round(grab.speed + dx * 42), 0, 30)
       else state.angle = clamp(Math.round(grab.angle - dy * 70), -8, 26)
-    }
-    if (phase === 'end' && Math.hypot(dx, dy) < .02) {
+    } else if (phase === 'end') {
       if (x < .28) change('speed', state.speed >= 30 ? 0 : Math.min(30, state.speed + 5))
       else change('camber', (state.camber + 1) % 3)
     }
   } else if (id === 'boat' && phase === 'end' && state.mark < buoys.length) {
     const mark = buoys[state.mark]
-    // Allow a finger to hit the raised flag as well as its waterline.
-    const aim = Math.hypot(mark[0] - water[0], mark[1] - water[1]) < 1.06 ? mark : water
+    const hit = buoy === undefined ? Math.hypot(mark[0] - water[0], mark[1] - water[1]) < 1.06 : buoy === state.mark
+    const aim = hit ? mark : water
     change('heading', bearing(state, ...aim))
   } else if (id === 'sub' || id === 'balloon') {
     if (phase === 'start' || phase === 'move') {
@@ -99,27 +101,32 @@ function feedback() {
     const f = sailForces(s)
     if (s.mark === buoys.length) return [t('到达终点', 'Finish!'), 'win', t('你走出了「之」字！', 'You sailed a zigzag!')]
     const count = s.mark + ' / ' + buoys.length
+    if (s.blocked) return [count, 'warn', t('碰到池边啦，点水面转弯。', 'Tap the water to turn away from the edge.')]
     if (f.noGo) return [t('顶风', 'Headwind'), 'warn', t('点换舷，让船头偏一点。', 'Tack away from the wind.')]
     if (!f.drive) return [count, 'warn', t('把帆角调到 24° 试试。', 'Try a sail trim of 24°.')]
     return [count, s.mark ? 'good' : '', t('点发光的浮标，向它航行！', 'Tap the glowing buoy to sail to it!')]
   }
   if (id === 'sub') {
     const d = s.depth.toFixed(1) + ' m'
-    if (s.done) return [d, 'win', t('悬停成功！换个目标吧。', 'You hovered! Try the other target.')]
-    const delta = depths[s.target] - s.depth
-    if (s.hover > 0) return [d, 'good', t('悬停 ', 'Hover ') + s.hover.toFixed(1) + ' / 2 s']
-    if (Math.abs(delta) <= 1 || Math.abs(delta - s.velocity * .33) <= 1) return [d, 'good', t('松手，悬停两秒。', 'Let go and hover for 2 seconds.')]
-    return [d, '', delta > 0 ? t('按住注水，快到黄线就松手。', 'Hold Dive. Release near the line.') :
-      t('按住吹气，快到黄线就松手。', 'Hold Rise. Release near the line.')]
+    const action = subGuide(s)
+    if (action === 'done') return [d, 'win', t('悬停成功！换个目标吧。', 'You hovered! Try the other target.')]
+    if (action === 'hover') return [d, 'good', t('正在悬停', 'Hovering'), s.hover.toFixed(1) + ' / 2 s']
+    if (action === 'release') return [d, 'good', t('松手，等两秒！', 'Let go and wait 2 seconds!')]
+    return [d, '', action === 'dive' ? t('按住注水，绿灯亮就松手。', 'Hold Dive. Let go on green.') :
+      t('按住吹气，绿灯亮就松手。', 'Hold Rise. Let go on green.')]
   }
-  if (s.landing === 'safe') return [t('着陆成功', 'Landed!'), 'win', t('到达灯塔小岛！', 'You reached the lighthouse!')]
-  if (s.landing) return [t('再试一次', 'Try again'), 'warn', s.landing === 'hard' ?
+  const action = balloonGuide(s)
+  if (action === 'safe') return [t('着陆成功', 'Landed!'), 'win', t('到达灯塔小岛！', 'You reached the lighthouse!')]
+  if (action === 'past') return [t('飞过了', 'Too far'), 'warn', t('点重置，下次早点排气。', 'Reset and vent a little sooner.')]
+  if (s.landing) return [t('再试一次', 'Try again'), 'warn', action === 'hard' ?
     t('下次快落地时，松开排气阀。', 'Next time, release Vent sooner.') : t('按重置，再飞一次。', 'Tap reset for another flight.')]
   const level = layer(s.altitude).id
   const side = { low:t('← 东风', '← E'), mid:t('静风', 'Calm'), high:t('西风 →', 'W →') }
-  if (s.x >= pad.x - 32 && s.altitude > 0) return [side[level], 'good', s.altitude <= 22 ?
-    t('松手，轻轻落地。', 'Let go for a soft landing.') : t('按住排气，降到 22 米。', 'Hold Vent down to 22 m.')]
-  return [side[level], '', level === 'high' ? t('保持烧火，等气球飞到半路。', 'Keep heating until halfway across.') :
+  if (action === 'brake') return [side[level], 'warn', t('快松开排气阀！', 'Release Vent now!')]
+  if (action === 'release') return [side[level], 'good', t('松手，轻轻落地。', 'Let go for a soft landing.')]
+  if (action === 'vent') return [side[level], 'good',
+    t(`按住排气，降到 ${releaseHeight} 米松手。`, `Hold Vent. Let go at ${releaseHeight} m.`)]
+  return [side[level], '', level === 'high' ? t('继续烧火，等绿灯亮！', 'Keep heating until the light turns green!') :
     t('按住烧火，升到西风层！', 'Hold Heat to reach the west wind!')]
 }
 
@@ -141,8 +148,10 @@ function mount(next) {
   $('article').dataset.station = id
   for (const tab of document.querySelectorAll('nav button')) tab.setAttribute('aria-pressed', tab.dataset.station === id)
   for (const guide of document.querySelectorAll('[data-guide]')) guide.hidden = guide.dataset.guide !== id
-  stage.mount(id, stations[id].build, t(...stations[id].name))
+  // The control panel shares the stage's grid row. Measure it only after
+  // replacing the old controls, even when both stations end up the same size.
   controls()
+  stage.mount(id, stations[id].build, t(...stations[id].name))
 }
 function translate(value) {
   language = value === 'en' ? 'en' : 'zh'
@@ -193,17 +202,21 @@ translate(language)
 mount(location.hash.slice(1))
 
 function display(valve) {
-  const [status, tone, hint] = feedback()
+  const [status, tone, hint, timer = ''] = feedback()
   if ($('#status').textContent !== status) $('#status').textContent = status
   if ($('#status').dataset.tone !== tone) $('#status').dataset.tone = tone
   if ($('#hint').textContent !== hint) $('#hint').textContent = hint
+  if ($('#timer').textContent !== timer) {
+    $('#timer').hidden = !timer
+    $('#timer').textContent = timer
+  }
   updatePanel(state, valve)
 }
 
 function atRest() {
   if (held || remaining) return false
   if (id === 'wing') return Math.abs(state.rise - airfoil(state).height) < .001
-  if (id === 'boat') return state.moored || !state.speed && !sailForces(state).drive
+  if (id === 'boat') return state.moored || state.blocked || !state.speed && !sailForces(state).drive
   if (id === 'sub') return state.fill === .5 && Math.abs(state.velocity) < .001 &&
     (Math.abs(state.depth - depths[state.target]) > 1 || state.done)
   return state.landing === 'safe' || !state.altitude && state.temperature === 20
@@ -236,7 +249,7 @@ function frame(now) {
   }
   audio.stream(id, id === 'wing' ? state.speed / 46 : id === 'boat' ? state.speed * .26 :
     id === 'sub' ? Math.abs(valve) * .35 : valve > 0 && !state.landing ? 1 : 0)
-  if (dirty || id === 'sub' || id === 'balloon' || before.mark !== state.mark) display(valve)
+  if (dirty || id === 'sub' || id === 'balloon' || before.mark !== state.mark || before.blocked !== state.blocked) display(valve)
   dirty = false
   const motion = reduced.matches ? 0 : dt
   time += motion

@@ -58,8 +58,8 @@ function hull(root) {
   }
   box(shell, 'iron', 0, -.49, .07, .095, .75, .76).rotation.x = -.16
   ball(shell, 'brass', 0, -.82, .11, .16, .11, .49)
-  const rudder = group(root, 0, .1, .94)
-  box(rudder, 'oak', 0, -.22, .18, .081, .63, .38).rotation.x = -.24
+  const rudder = group(root, 0, .1, .86)
+  box(rudder, 'oak', 0, -.18, .10, .081, .56, .32).rotation.x = -.24
   cyl(rudder, 'brass', 0, 0, 0, .054, .73)
   rod(rudder, 'walnut', [0, .32, 0], [0, .38, -.41], .043)
   cyl(shell, 'walnut', 0, 1.38, -.23, .054, 2.54, .035)
@@ -91,7 +91,7 @@ function hull(root) {
     fabric.push({geometry, bottom, top})
   }
   return (s, f, t) => {
-    rudder.rotation.y = Math.sin(s.heading * Math.PI / 180) * .47
+    rudder.rotation.y = Math.sin(s.heading * Math.PI / 180) * .22
     flag.rotation.y = (s.heading - s.wind) * Math.PI / 180
     sail.rotation.y = f.sheet * Math.PI / 180
     for (const {geometry, bottom, top} of fabric) {
@@ -143,13 +143,14 @@ function buoy(root, x, y, i) {
   ring(mark, 'gold', 0, .69, 0, .26, .035).rotation.x = -.75
   const light = ring(mark, paint('#ffdb50'), 0, .09, 0, .52, .046)
   light.rotation.x = Math.PI / 2
-  return (s, t) => {
+  function update(s, t) {
     mark.position.y = .042 * Math.sin(2.3 * t + i * 2)
     light.visible = s.mark === i
     light.scale.setScalar(1 + .15 * Math.sin(4 * t))
     mark.scale.setScalar(s.mark > i ? .38 : 1)
     face.material.color.set(s.mark > i ? '#b0d2a9' : '#ffffff')
   }
+  return { mark, face, update }
 }
 
 export function boat(root, portrait) {
@@ -209,7 +210,8 @@ export function boat(root, portrait) {
   })
   let next = 0, elapsed = 0
   return {
-    view:{ w:11.94, h:portrait ? 10.8 : 8.26, y:-.59, pitch:portrait ? .90 : .635, yaw:.218 },
+    body, marks,
+    view:{ w:12.52, h:portrait ? 11.7 : 10.23, y:.75, pitch:portrait ? .90 : .635, yaw:.18 },
     update(s, t, dt) {
       ripples(t)
       const f = sailForces(s)
@@ -222,7 +224,7 @@ export function boat(root, portrait) {
         arrow.position.set((i - 3) * .9, .18, z)
         arrow.visible = Math.hypot(arrow.position.x, z) < 3.55
       })
-      marks.forEach(mark => mark(s, t))
+      marks.forEach(mark => mark.update(s, t))
       // Head to tail, in a horizontal plane. The green resultant starts at
       // the same place as the sail force. All three arrows use the same scale.
       const yaw = s.heading * Math.PI / 180

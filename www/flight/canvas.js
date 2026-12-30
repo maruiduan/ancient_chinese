@@ -4,6 +4,14 @@ import { airfoil, buoys, depths, layer, pad, profile, sailForces } from './fligh
 
 const tau = Math.PI * 2
 const cream = '#fff4d6', brass = '#c4883c', red = '#c5522c', green = '#167366'
+
+export function windArrow(wind, i, t) {
+  const a = wind * tau / 360
+  const dx = -Math.sin(a), dy = Math.cos(a)
+  const travel = (t % 2) / 2 - .5
+  return [(i % 4) * 2 - 3 + dx * travel, (i < 4 ? -1.5 : 1.5) + dy * travel, .6 * dx, .6 * dy]
+}
+
 export function drawDiagram(c, width, height, id, s, t, valve) {
   c.clearRect(0, 0, width, height)
   c.save()
@@ -89,11 +97,7 @@ export function drawDiagram(c, width, height, id, s, t, valve) {
   } else if (id === 'boat') {
     rect(-4.73, -4, 9.46, 7.94, '#97532c', .23)
     rect(-4.5, -3.78, 9, 7.48, '#8bcfbe', .22)
-    for (let i = 0; i < 8; i++) {
-      const a = s.wind * tau / 360
-      const x = (i % 4) * 2 - 3, y = (i < 4 ? -2 : 1) + (t % 2) / 2
-      arrow(x, y, -.6 * Math.sin(a), .6 * Math.cos(a), cream)
-    }
+    for (let i = 0; i < 8; i++) arrow(...windArrow(s.wind, i, t), cream)
     buoys.forEach(([x, y], i) => {
       dot(x, -y, .34, s.mark === i ? '#ffda37' : cream)
       dot(x, -y, .22, s.mark > i ? green : red)

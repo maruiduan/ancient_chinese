@@ -207,7 +207,7 @@ export function panel(id, t, change, press, release) {
     const buoyancy = reading('buoyancy', t('浮力', 'Buoyancy'), 'N', '', '↑')
     const block = el(tools, 'div', 'fill')
     const label = el(block, 'div', 'label', t('压载水舱', 'Ballast'))
-    const fill = number(label, 'output', '%', 'fill')
+    const fill = number(label, 'span', '%', 'fill')
     const bar = el(el(block, 'div', 'meter'), 'i')
     options('target', t('目标深度', 'Target depth'), [
       ['reef', t('珊瑚礁', 'Reef') + ' ' + depths.reef + ' m'], ['wreck', t('沉船', 'Wreck') + ' ' + depths.wreck + ' m'],
