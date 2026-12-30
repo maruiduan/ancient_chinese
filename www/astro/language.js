@@ -39,7 +39,7 @@
       for (const link of document.querySelectorAll('a[href="/"], a[href="/astro/index.html"], a[href="/astrophysics/index.html"], ' +
         'a[href="/history/index.html"], a[href="/phonics/index.html"], a[href="/math/index.html"], ' +
         'a[href="/music/index.html"], a[href="/geometry/index.html"], ' +
-        'a[href="/biology/index.html"], a[href="/civics/index.html"], a[href="/hanzi/index.html"]'))
+        'a[href="/biology/index.html"], a[href="/civics/index.html"], a[href="/hanzi/index.html"], a[href="/chemistry/index.html"]'))
         link.setAttribute('href', link.pathname + '?lang=en');
     }
     for (const button of document.querySelectorAll('[data-lang]')) {

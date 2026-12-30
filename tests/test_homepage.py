@@ -33,9 +33,10 @@ class HomepageTests(unittest.TestCase):
         biology = {p.relative_to(root).as_posix() for p in (root / 'biology').rglob('*') if p.is_file()}
         civics = {p.relative_to(root).as_posix() for p in (root / 'civics').rglob('*') if p.is_file()}
         hanzi = {p.relative_to(root).as_posix() for p in (root / 'hanzi').rglob('*') if p.is_file()}
+        chemistry = {p.relative_to(root).as_posix() for p in (root / 'chemistry').rglob('*') if p.is_file()}
         bodies = home.validate(root)
         self.assertEqual(set(bodies), set(home.FILES) | astro | astrophysics | history | subjects
-                         | cs | phonics | math | music | geometry | biology | civics | hanzi)
+                         | cs | phonics | math | music | geometry | biology | civics | hanzi | chemistry)
         self.assertTrue({'astrophysics/' + name for name in (
             'index.html', 'app.js', 'styles.css', 'physics-core.js', 'draw.js', 'i18n.js', 'ui.js',
             'labs/orbits.js', 'labs/stars.js', 'labs/black-hole.js', 'labs/eclipses-seasons.js',
@@ -60,11 +61,15 @@ class HomepageTests(unittest.TestCase):
             'index.html', 'styles.css', 'hills.svg', 'app.js', 'audio.js', 'studio.js', 'model.js',
             'canvas.js', 'props.js', 'glyphs.js', 'stations/origins.js', 'stations/evolution.js',
             'stations/radicals.js', 'stations/pinyin.js', 'stations/printing-seal.js')} <= hanzi)
+        self.assertTrue({'chemistry/' + name for name in (
+            'index.html', 'app.js', 'styles.css', 'chemistry-core.js', 'audio.js', 'model.js',
+            'studio.js', 'canvas.js', 'apparatus.js', 'workbench.webp', 'stations/build.js',
+            'stations/thermal.js', 'stations/acid.js', 'stations/flame.js')} <= chemistry)
         order = list(bodies)
         for module, files in [('astro', astro), ('astrophysics', astrophysics), ('history', history),
                               ('subjects', subjects), ('cs', cs), ('phonics', phonics), ('math', math),
                               ('music', music), ('geometry', geometry), ('biology', biology),
-                              ('civics', civics), ('hanzi', hanzi)]:
+                              ('civics', civics), ('hanzi', hanzi), ('chemistry', chemistry)]:
             entry = module + '/index.html'
             self.assertIn('/' + entry, home.MODULE_URLS)
             self.assertEqual(bodies['sitemap.xml'].count(f'<loc>https://www.lucca.top/{entry}</loc>'.encode()), 1)
@@ -78,7 +83,8 @@ class HomepageTests(unittest.TestCase):
         sitemap = root / 'sitemap.xml'
         for module, copies in [('astrophysics', 0), ('astrophysics', 2), ('music', 2),
                                ('geometry', 0), ('geometry', 2), ('biology', 0), ('biology', 2),
-                               ('civics', 0), ('civics', 2), ('hanzi', 0), ('hanzi', 2)]:
+                               ('civics', 0), ('civics', 2), ('hanzi', 0), ('hanzi', 2),
+                               ('chemistry', 0), ('chemistry', 2)]:
             entry = f'<url><loc>https://www.lucca.top/{module}/index.html</loc></url>'.encode()
             invalid = read(sitemap).replace(entry, entry * copies)
             with self.subTest(module=module, copies=copies), patch.object(
@@ -97,6 +103,8 @@ class HomepageTests(unittest.TestCase):
     def test_empty_hall_dependencies_fail_before_upload(self):
         root = ROOT / 'www'
         read = Path.read_bytes
+        page = (root / 'index.html').read_text(encoding='utf-8')
+        title, = (p for p in (root / 'shared/fonts').glob('title-extra.*.woff2') if p.name in page)
         for asset in ('astrophysics/physics-core.js', 'astrophysics/labs/black-hole.js', 'astrophysics/index.html',
                       'cs/cs-core.js', 'phonics/audio.js', 'math/labs/derivative.js', 'math/studio.js',
                       'music/audio.js', 'music/music-core.js', 'music/index.html',
@@ -104,7 +112,12 @@ class HomepageTests(unittest.TestCase):
                       'biology/labs/cell-factory.js', 'biology/biology-core.js', 'biology/index.html',
                       'civics/civics-core.js', 'civics/stations/budget.js', 'civics/index.html',
                       'subjects/scenes/rgbe.js', 'subjects/assets/env/studio_small_09_256.hdr',
-                      'hanzi/glyphs.js', 'hanzi/stations/origins.js', 'hanzi/index.html'):
+                      'hanzi/glyphs.js', 'hanzi/stations/origins.js', 'hanzi/index.html',
+                      'chemistry/chemistry-core.js', 'chemistry/stations/acid.js', 'chemistry/index.html',
+                      'chemistry/workbench.webp', 'chemistry/stations/thermal.js', 'chemistry/stations/build.js',
+                      'chemistry/stations/flame.js', 'chemistry/studio.js', 'chemistry/canvas.js',
+                      'shared/three/three.module.js', 'shared/three/addons/controls/OrbitControls.js',
+                      'shared/print.css', title.relative_to(root), 'astro/language.js'):
             with self.subTest(asset=asset), patch.object(
                     Path, 'read_bytes', lambda path: b'' if path == root / asset else read(path)):
                 with self.assertRaisesRegex(ValueError, 'Missing .* asset'):
@@ -156,7 +169,7 @@ class HomepageTests(unittest.TestCase):
         self.assertLess(order.index('phonics/app.js'), order.index('phonics/index.html'))
         self.assertLess(order.index('phonics/index.html'), order.index('history/app.js'))
         self.assertLess(order.index('music/index.html'), order.index('history/app.js'))
-        for module in ('biology', 'civics', 'hanzi'):
+        for module in ('biology', 'civics', 'hanzi', 'chemistry'):
             self.assertLess(order.index('geometry/index.html'), order.index(module + '/app.js'))
             self.assertLess(order.index(module + '/index.html'), order.index('history/app.js'))
         self.assertLess(order.index('biology/index.html'), order.index('civics/app.js'))
@@ -207,6 +220,7 @@ class HomepageTests(unittest.TestCase):
                        'math/app.js', 'math/labs/balance.js', 'math/index.html', 'music/audio.js', 'music/index.html',
                        'geometry/app.js', 'geometry/index.html', 'biology/app.js', 'biology/index.html',
                        'civics/app.js', 'civics/index.html', 'hanzi/app.js', 'hanzi/index.html',
+                       'chemistry/app.js', 'chemistry/index.html',
                        'history/app.js', 'history/index.html'):
             with self.subTest(failed=failed):
                 uploaded = []
@@ -234,6 +248,8 @@ class HomepageTests(unittest.TestCase):
                     self.assertNotIn('oss://lucca-www/biology/index.html', uploaded)
                 if failed in (three, 'hanzi/app.js'):
                     self.assertNotIn('oss://lucca-www/hanzi/index.html', uploaded)
+                if failed in (three, 'chemistry/app.js'):
+                    self.assertNotIn('oss://lucca-www/chemistry/index.html', uploaded)
                 if failed in (three, 'geometry/app.js'):
                     self.assertNotIn('oss://lucca-www/geometry/index.html', uploaded)
                 if failed in (three, 'civics/app.js'):
@@ -256,10 +272,10 @@ class HomepageTests(unittest.TestCase):
     def test_all_workflows_use_fail_visible_publisher(self):
         publish = (ROOT / '.github/workflows/publish-www.yml').read_text()
         for module in ('astro', 'astrophysics', 'history', 'subjects', 'cs', 'phonics', 'math', 'music',
-                       'geometry', 'biology', 'civics', 'hanzi', 'shared', 'pinyin-fluency'):
+                       'geometry', 'biology', 'civics', 'hanzi', 'chemistry', 'shared', 'pinyin-fluency'):
             self.assertEqual(publish.count(f'- www/{module}/**'), 1, module)
         audit = (ROOT / '.github/workflows/audit-content.yml').read_text()
-        for module in ('civics', 'hanzi'):
+        for module in ('civics', 'hanzi', 'chemistry'):
             self.assertEqual(audit.count(f'run: node tests/e2e/{module}.cjs'), 1, module)
         for name in ['publish-www.yml', 'publish-pinyin.yml', 'deploy-oss.yml']:
             workflow = (ROOT / '.github/workflows' / name).read_text()

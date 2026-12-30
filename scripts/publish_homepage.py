@@ -8,6 +8,7 @@ from pathlib import Path
 from urllib.parse import quote
 import hashlib
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -24,7 +25,8 @@ ORIGIN = 'https://lucca-www.oss-cn-hongkong.aliyuncs.com/'
 MODULE_URLS = {'https://guwen.lucca.top/', 'https://en.lucca.top/', 'https://ai.lucca.top/',
                '/astro/index.html', '/astrophysics/index.html', '/history/index.html', '/subjects/index.html',
                '/cs/index.html', '/phonics/index.html', '/math/index.html', '/music/index.html',
-               '/geometry/index.html', '/biology/index.html', '/civics/index.html', '/hanzi/index.html'}
+               '/geometry/index.html', '/biology/index.html', '/civics/index.html', '/hanzi/index.html',
+               '/chemistry/index.html'}
 
 
 class Links(HTMLParser):
@@ -69,12 +71,15 @@ def validate(root: Path):
                            if p.is_file() and p != root / 'civics/index.html')
     hanzi_assets = sorted(p.relative_to(root).as_posix() for p in (root / 'hanzi').rglob('*')
                           if p.is_file() and p != root / 'hanzi/index.html')
+    chemistry_assets = sorted(p.relative_to(root).as_posix() for p in (root / 'chemistry').rglob('*')
+                              if p.is_file() and p != root / 'chemistry/index.html')
     order = (*FILES[:-1], *astro_assets, 'astro/index.html', *astrophysics_assets, 'astrophysics/index.html',
              *subject_assets, 'subjects/index.html',
              *cs_assets, 'cs/index.html', *phonics_assets, 'phonics/index.html',
              *math_assets, 'math/index.html', *music_assets, 'music/index.html',
              *geometry_assets, 'geometry/index.html', *biology_assets, 'biology/index.html',
              *civics_assets, 'civics/index.html', *hanzi_assets, 'hanzi/index.html',
+             *chemistry_assets, 'chemistry/index.html',
              *history_assets, 'history/index.html', 'index.html')
     bodies = {name: (root / name).read_bytes() for name in order}
     links = Links()
@@ -124,7 +129,7 @@ def validate(root: Path):
             raise ValueError('Missing Biology asset: ' + name)
     for name in ('subjects/scenes/rgbe.js', 'subjects/assets/env/studio_small_09_256.hdr'):
         if not bodies.get(name):
-            raise ValueError('Missing Biology studio asset: ' + name)
+            raise ValueError('Missing Biology and Chemistry studio asset: ' + name)
     for name in ('index.html', 'app.js', 'styles.css', 'audio.js', 'civics-core.js', 'studio.js',
                  'toys.js', 'canvas.js', 'stations/budget.js', 'stations/decision.js',
                  'stations/rules.js', 'stations/trade.js'):
@@ -135,7 +140,28 @@ def validate(root: Path):
                  'stations/radicals.js', 'stations/pinyin.js', 'stations/printing-seal.js'):
         if not bodies.get('hanzi/' + name):
             raise ValueError('Missing Hanzi Workshop asset: ' + name)
+    for name in ('index.html', 'app.js', 'styles.css', 'chemistry-core.js', 'audio.js', 'model.js',
+                 'studio.js', 'canvas.js', 'apparatus.js', 'workbench.webp', 'stations/build.js',
+                 'stations/thermal.js', 'stations/acid.js', 'stations/flame.js'):
+        if not bodies.get('chemistry/' + name):
+            raise ValueError('Missing Chemistry Workshop asset: ' + name)
+    if not bodies.get('astro/language.js'):
+        raise ValueError('Missing homepage asset: astro/language.js')
+
+    # Shared assets are uploaded separately, before any of the module bodies.
+    def shared_asset(name):
+        path = root / 'shared' / name
+        if not path.is_file() or not (content := path.read_bytes()):
+            raise ValueError('Missing shared asset: ' + name)
+        return content
+
+    # Even the Canvas fallback imports Three and OrbitControls.
+    shared_asset('three/three.module.js')
+    shared_asset('three/addons/controls/OrbitControls.js')
     page = bodies['index.html'].decode('utf-8')
+    css = shared_asset('print.css').decode('utf-8')
+    for name in re.findall(r'url\((?:/shared/)?(fonts/[\w.-]+\.woff2)\)', page + css):
+        shared_asset(name)
     for banned in ('busuanzi', '详细统计', '古文访问量', '首页 · 访问量', 'tongji.baidu.com/web5', '电影跟读'):
         if banned in page:
             raise ValueError('Homepage must not publish removed counter or copy: ' + banned)
