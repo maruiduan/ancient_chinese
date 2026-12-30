@@ -30,7 +30,9 @@ function monitor() {
   for (const type of ['pointerup', 'pointercancel']) document.addEventListener(type, event => {
     if (event.pointerId !== stats.pointer) return;
     stats.end = type;
-    stats.capturedAtEnd = document.querySelector('#workbench')?.hasPointerCapture(event.pointerId);
+    const canvas = document.querySelector('#workbench');
+    stats.capturedAtEnd = canvas?.hasPointerCapture(event.pointerId);
+    stats.cursorAtEnd = canvas?.style.cursor;
   });
   const print = CanvasRenderingContext2D.prototype.fillText;
   CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
@@ -125,7 +127,7 @@ async function exercise(send, unused, base, mobile) {
   const resize = (width, height, deviceScaleFactor = 1) =>
     send('Emulation.setDeviceMetricsOverride', { width, height, mobile, deviceScaleFactor });
   const center = action => evaluate(`(() => {
-    const el = document.querySelector('[data-hit="${action}"]');
+    const el = document.querySelector('${action === 'gate' ? '#workbench' : `[data-hit="${action}"]`}');
     const r = el.getBoundingClientRect();
     const x = r.left + r.width/2, y = r.top + r.height/2;
     if (document.elementFromPoint(x,y).id !== 'workbench') throw Error('Missed canvas');
@@ -157,6 +159,7 @@ async function exercise(send, unused, base, mobile) {
     // Inspect capture as the same event bubbles past the canvas handler.
     await wait(`stats.end === "${mobile && cancel ? 'pointercancel' : 'pointerup'}"`);
     assert.equal(await evaluate('stats.capturedAtEnd'), false);
+    assert.notEqual(await evaluate('stats.cursorAtEnd'), 'grabbing');
     assert.equal(await evaluate('scrollY'), 0);
   }
   async function key(key, code, windowsVirtualKeyCode) {
@@ -269,7 +272,9 @@ async function exercise(send, unused, base, mobile) {
   assert.equal(await count('[data-gate]'), 5);
   await gesture('input:0');
   await wait('document.querySelector("#gate-result").textContent === "1 AND 0 = 0"');
-  await act('gate:or');
+  await gesture('gate', 'input:0');
+  assert.equal(await text('#gate-result'), '1 AND 0 = 0');
+  await gesture('gate');
   assert.equal(await text('#gate-result'), '1 OR 0 = 1');
   await act('gate:not');
   assert.equal(await count('[data-input]'), 1);
@@ -292,6 +297,19 @@ async function exercise(send, unused, base, mobile) {
   assert.equal(await count('[data-era]'), 3);
   assert.equal(await count('[data-hit^="bead:"]'), 20);
   await gesture('bead:19', -65, { cancel: true });
+  assert.equal(await text('#abacus-value'), '0');
+  // Far above the canvas, the captured ray points away from the bead plane.
+  if (!mobile) {
+    await gesture('bead:19', -25000);
+    assert.equal(await text('#abacus-value'), '0');
+  }
+  // Collapse only the canvas so the host's ResizeObserver cannot cancel for us.
+  const dimension = mobile ? 'height' : 'width';
+  await gesture('bead:0', 0, { beforeRelease: async () => {
+    await evaluate(`document.querySelector("canvas").style.${dimension} = "0px"`);
+    assert.equal(await evaluate(`document.querySelector("canvas").getBoundingClientRect().${dimension}`), 0);
+  } });
+  await evaluate(`document.querySelector("canvas").style.${dimension} = ""`);
   assert.equal(await text('#abacus-value'), '0');
   await gesture('bead:0');
   await wait('document.querySelector("#abacus-value").textContent === "5000"');
@@ -423,6 +441,11 @@ async function exercise(send, unused, base, mobile) {
     assert(await evaluate('document.activeElement.id === "guide"'));
   }
   if (!mobile) {
+    await click('#guide');
+    for (const type of ['mousePressed', 'mouseReleased']) {
+      await send('Input.dispatchMouseEvent', { type, x: 10, y: height - 30, button: 'left', clickCount: 1 });
+    }
+    await wait('!document.querySelector("#library").open && document.querySelector("#guide").ariaExpanded === "false"');
     await resize(390, 844, 3);
     await wait('document.querySelector("canvas").width <= 780 && document.querySelector("canvas").height > 500');
     await view('lamps', 390, 844);
@@ -436,20 +459,28 @@ async function exercise(send, unused, base, mobile) {
   assert(await evaluate('performance.getEntriesByType("resource").every(r => new URL(r.name).origin === location.origin)'));
   console.log(width, 'cabinet, five bilingual articles and layout passed', pixels);
 
-  await click('#sound');
-  const decimal = await text('#decimal');
+  // A navigation can stop after beforeunload without any matching pageshow.
+  const before = Number(await text('#decimal'));
   await evaluate(`window.oldGL = document.querySelector("canvas").getContext("webgl2");
-    dispatchEvent(new ${mobile ? 'PageTransitionEvent("pagehide", { persisted: true })' : 'Event("beforeunload")'})`);
+    dispatchEvent(new Event("beforeunload", { cancelable: true }))`);
+  assert(await evaluate('!oldGL.isContextLost() && stats.closed === 0'));
+  await gesture('bit:1');
+  const decimal = await text('#decimal');
+  assert.equal(decimal, String(before ^ 1));
+  await click('#sound');
+  await evaluate(`dispatchEvent(new PageTransitionEvent("pagehide", { persisted: ${mobile} }))`);
   await wait('oldGL.isContextLost() && stats.closed === 1 && stats.created === stats.buffers');
   if (mobile) {
     await evaluate('dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }))');
     await wait('document.querySelector("#stage").dataset.view === "3d" && !document.querySelector("canvas").getContext("webgl2").isContextLost()', 350);
     await view('lamps');
     assert.equal(await text('#decimal'), decimal);
+    await gesture('bit:1');
+    assert.equal(await text('#decimal'), String(before));
     await evaluate('document.querySelector("canvas").getContext("webgl2").getExtension("WEBGL_lose_context").loseContext()');
     await wait('document.querySelector("#stage").dataset.view === "fallback" && stats.buffers === stats.created');
     await click('[data-hit="bit:1"]');
-    assert.equal(await text('#decimal'), String(Number(decimal) ^ 1));
+    assert.equal(await text('#decimal'), decimal);
   } else {
     await evaluate('dispatchEvent(new PageTransitionEvent("pagehide"))');
     assert.equal(await evaluate('stats.closed'), 1);
@@ -487,7 +518,9 @@ async function exercise(send, unused, base, mobile) {
   await physical('feed');
   assert.equal(await text('#pins'), '00010');
   await evaluate('window.preset = document.querySelector("[data-act=\\"pattern:heart\\"]")');
+  await evaluate('Object.defineProperty(document, "activeElement", { value: null, configurable: true })');
   await wait('Number(document.querySelector("#pins").dataset.row) >= 2');
+  await evaluate('delete document.activeElement');
   assert(await evaluate('preset.isConnected'));
   await act('era:turing');
   await physical('step');

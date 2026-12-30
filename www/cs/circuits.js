@@ -93,12 +93,9 @@ export function gates(b) {
   b.box(block, b.teal, 0, 0, .286, 3.02, 2.71, .15, .19);
   for (const x of [-1.32, 1.32]) for (const y of [-1.14, 1.14]) b.screw(block, x, y, .367, .074);
   plaque(b, block, half ? 'A + B' : state.gate.toUpperCase(), 0, .87, .368, 1.91, .67);
-  b.target('gate', block, 0, 0, .55, 3.2, 2.9, {
-    end(g, cancel) {
-      const kinds = ['and', 'or', 'not', 'xor', 'half'];
-      if (!cancel) b.dispatch('gate:' + kinds[(kinds.indexOf(state.gate) + 1) % kinds.length]);
-    },
-  });
+  const kinds = ['and', 'or', 'not', 'xor', 'half'];
+  const nextGate = kinds[(kinds.indexOf(state.gate) + 1) % kinds.length];
+  b.target('gate:' + nextGate, block, 0, 0, .55, 3.2, 2.9);
 
   const inputs = state.inputs.slice(0, unary ? 1 : 2).map((v, i) => {
     const dir = unary ? 0 : i * 2 - 1;
@@ -128,10 +125,12 @@ export function gates(b) {
     const value = () => unary && i ? state.outputs[0] : state.inputs[i];
     let position = value();
     set(position);
-    return p => {
-      const next = value();
-      set(lerp(position, next, spring(p)));
-      if (p === 1) position = next;
+    return () => {
+      const from = position, to = value();
+      return p => {
+        position = lerp(from, to, spring(p));
+        set(position);
+      };
     };
   });
 
@@ -155,9 +154,10 @@ export function gates(b) {
   b.sync = action => {
     if (action !== 'input') return;
     inputs.forEach(input => input.flip());
+    const turns = wheels.map(wheel => wheel());
     b.tween('relay', .94, p => {
       inputs.forEach(({ pulse }, i) => pulse((p - .04) * 2.5, state.inputs[i]));
-      wheels.forEach(turn => turn(clamp((p - .33) * 2.85, 0, 1)));
+      turns.forEach(turn => turn(clamp((p - .33) * 2.85, 0, 1)));
       outputs.forEach(({ pulse, light }, i) => {
         pulse((p - .56) * 2.55, state.outputs[i]);
         if (p > .88) light(state.outputs[i]);

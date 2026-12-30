@@ -51,15 +51,16 @@ export function openStudio(canvas, context, state, dispatch) {
   let bench, screen, width, height, frame, held, disposed = false;
   const portrait = () => width / height < 1.12;
   const density = () => Math.min(devicePixelRatio || 1, software ? 1 : 2);
-  const ray = new T.Raycaster(), pointer = new T.Vector2();
+  const raycaster = new T.Raycaster(), pointer = new T.Vector2();
   function aim(x, y) {
     const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
     pointer.set(2 * (x - rect.left) / rect.width - 1, 1 - 2 * (y - rect.top) / rect.height);
-    ray.setFromCamera(pointer, camera);
+    raycaster.setFromCamera(pointer, camera);
+    return raycaster;
   }
-  function pick(x, y) {
-    aim(x, y);
-    return ray.intersectObjects(bench.handles, false).find(hit => !hit.object.userData.disabled?.())?.object;
+  function pick(cast) {
+    return cast?.intersectObjects(bench.handles, false).find(hit => !hit.object.userData.disabled?.())?.object;
   }
   const project = v => {
     v.project(camera);
@@ -148,35 +149,46 @@ export function openStudio(canvas, context, state, dispatch) {
     wake();
   }
 
-  function gesture(event) {
-    const { mesh, down } = held;
+  function gesture(event, { down, plane }, cast) {
+    const point = cast?.ray.intersectPlane(plane, new T.Vector3());
+    if (!point) return null;
     const dx = event.clientX - down.clientX, dy = event.clientY - down.clientY;
-    aim(event.clientX, event.clientY);
-    const point = ray.ray.intersectPlane(held.plane, new T.Vector3());
     const local = bench.root.worldToLocal(point);
-    return { dx, dy, local, moved: Math.hypot(dx, dy) > 5, data: mesh?.userData };
+    return { dx, dy, local, moved: Math.hypot(dx, dy) > 5 };
   }
-  function paint(x, y) {
-    const action = pick(x, y)?.userData.action;
-    if (!action?.startsWith('draw:') || held.last === action) return;
-    held.last = action;
-    dispatch(action, held.ink);
+  function paint(brush, event) {
+    // Interpolate fast swipes, including the final segment on pointerup.
+    const ax = brush.prev.clientX, ay = brush.prev.clientY;
+    const dx = event.clientX - ax, dy = event.clientY - ay;
+    const count = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 10));
+    for (let i = 1; i <= count; i++) {
+      const action = pick(aim(ax + i * dx / count, ay + i * dy / count))?.userData.action;
+      if (!action?.startsWith('draw:') || brush.last === action) continue;
+      brush.last = action;
+      dispatch(action, brush.ink);
+    }
+    brush.prev = event;
   }
   function start(event) {
     if (!bench || held || event.button !== 0 || !event.isPrimary) return;
-    // A touch can already have ended by the time a busy frame handles it.
-    try { canvas.setPointerCapture(event.pointerId); } catch { return; }
-    const mesh = pick(event.clientX, event.clientY);
+    const cast = aim(event.clientX, event.clientY);
+    if (!cast) return;
+    const mesh = pick(cast);
     const normal = new T.Vector3(0, 0, 1).applyQuaternion(bench.root.quaternion);
     const origin = mesh ? mesh.getWorldPosition(new T.Vector3()) : bench.root.position;
     const plane = new T.Plane().setFromNormalAndCoplanarPoint(normal, origin);
-    held = { mesh, down: event, prev: event, plane };
+    const grip = { mesh, down: event, prev: event, plane };
+    const g = gesture(event, grip, cast);
+    if (!g) return;
+    // A touch can already have ended by the time a busy frame handles it.
+    try { canvas.setPointerCapture(event.pointerId); } catch { return; }
+    held = grip;
     canvas.style.cursor = 'grabbing';
     if (mesh?.userData.action.startsWith('draw:')) {
       const n = Number(mesh.userData.action.split(':')[1]);
       held.ink = !(state.pixels[n >> 3] & (128 >> (n % 8)));
-      paint(event.clientX, event.clientY);
-    } else mesh?.userData.start?.(gesture(event));
+      paint(held, event);
+    } else mesh?.userData.start?.(g);
     if (!mesh) bench.motions.delete('view');
     else if (mesh.userData.start) wake();
   }
@@ -184,45 +196,42 @@ export function openStudio(canvas, context, state, dispatch) {
     if (!bench) return;
     if (!held) {
       if (!event.buttons && event.pointerType === 'mouse') {
-        const hit = pick(event.clientX, event.clientY);
+        const hit = pick(aim(event.clientX, event.clientY));
         canvas.style.cursor = hit ? hit.userData.cursor || 'pointer' : 'grab';
       }
       return;
     }
     if (event.pointerId !== held.down.pointerId) return;
-    if (held.ink !== undefined) {
-      // Interpolate fast swipes so a sparse stream of touch events cannot
-      // leave holes in an otherwise continuous row.
-      const ax = held.prev.clientX, ay = held.prev.clientY;
-      const dx = event.clientX - ax, dy = event.clientY - ay;
-      const count = Math.ceil(Math.hypot(dx, dy) / 10);
-      for (let i = 1; i <= count; i++) paint(ax + i * dx / count, ay + i * dy / count);
-      held.prev = event;
-    } else {
-      const g = gesture(event);
-      if (g.data) g.data.drag?.(g);
-      else {
-        bench.root.rotation.x = clamp(g.dy / height, -.17, .17);
-        bench.root.rotation.y = clamp(g.dx / width, -.24, .24);
-      }
+    const g = gesture(event, held, aim(event.clientX, event.clientY));
+    if (!g) return;
+    if (held.ink !== undefined) paint(held, event);
+    else if (held.mesh) held.mesh.userData.drag?.(g);
+    else {
+      bench.root.rotation.x = clamp(g.dy / height, -.17, .17);
+      bench.root.rotation.y = clamp(g.dx / width, -.24, .24);
     }
     wake();
   }
   function end(event) {
     if (!held || (event && event.pointerId !== held.down.pointerId)) return;
-    const cancelled = event?.type !== 'pointerup';
-    const { ink, mesh, down } = held;
-    if (!cancelled && ink !== undefined) move(event);
-    const g = cancelled ? { data: mesh?.userData } : gesture(event);
+    const grip = held;
+    const { ink, mesh, down } = grip;
     held = null;
-    if (canvas.hasPointerCapture(down.pointerId)) canvas.releasePointerCapture(down.pointerId);
     canvas.style.cursor = '';
-    if (!g.data && (bench.root.rotation.x || bench.root.rotation.y)) {
+    if (canvas.hasPointerCapture(down.pointerId)) canvas.releasePointerCapture(down.pointerId);
+
+    // A missed release cancels the part and lets its spring settle.
+    const cast = event?.type === 'pointerup' ? aim(event.clientX, event.clientY) : null;
+    const g = cast && gesture(event, grip, cast);
+    if (ink !== undefined) {
+      if (g) paint(grip, event);
+    } else if (!mesh && (bench.root.rotation.x || bench.root.rotation.y)) {
       const rot = bench.root.rotation, { x, y } = rot;
       bench.tween('view', .35, p => rot.set(x * (1 - ease(p)), y * (1 - ease(p)), 0));
-    } else if (g.data && ink === undefined) {
-      if (g.data.end) g.data.end(g, cancelled);
-      else if (!cancelled && (!g.moved || pick(event.clientX, event.clientY) === mesh)) dispatch(g.data.action);
+    } else if (mesh) {
+      const data = mesh.userData;
+      if (data.end) data.end(g || {}, !g);
+      else if (g && (!g.moved || pick(cast) === mesh)) dispatch(data.action);
     }
     wake();
   }

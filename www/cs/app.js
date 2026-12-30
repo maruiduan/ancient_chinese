@@ -316,8 +316,8 @@ function pause() {
 function dispatch(id, value) {
   const [action, arg] = id.split(':'), n = Number(arg);
   const focused = document.activeElement;
-  const focusId = focused.dataset.act || focused.dataset.hit;
-  const focusKey = focused.dataset.act ? 'act' : 'hit';
+  const focusKey = focused?.dataset?.act ? 'act' : 'hit';
+  const focusId = focused?.dataset?.[focusKey];
   let effect = 'click';
   switch (action) {
     case 'lab':
@@ -471,7 +471,9 @@ document.addEventListener('click', event => {
   } else if (el.dataset.act || el.dataset.hit) dispatch(el.dataset.act || el.dataset.hit);
 });
 library.addEventListener('click', event => {
-  if (event.target === library && event.clientY < library.getBoundingClientRect().top) library.close();
+  if (event.target !== library) return;
+  const r = library.getBoundingClientRect();
+  if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) library.close();
 });
 library.addEventListener('close', () => { $('#guide').ariaExpanded = 'false'; });
 
@@ -517,8 +519,8 @@ async function startStudio() {
   }
 }
 
-function retire(event) {
-  if (retired || event.defaultPrevented) return;
+function retire() {
+  if (retired) return;
   retired = true;
   stop();
   closeAudio();
@@ -537,7 +539,6 @@ function restore(event) {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && !retired) pause();
 });
-window.addEventListener('beforeunload', retire);
 window.addEventListener('pagehide', retire);
 window.addEventListener('pageshow', restore);
 startStudio();

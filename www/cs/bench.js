@@ -276,10 +276,12 @@ export class Bench {
     for (const [blur, dx, dy, alpha] of [[.3, .08, -.07, .46], [.82, .24, -.18, .31]]) {
       const dw = w + 5 * blur, dh = h + 5 * blur;
       const map = canvasMap(Math.ceil(dw * 50), Math.ceil(dh * 50), (ctx, cw, ch) => {
-        ctx.fillStyle = '#47240b';
-        ctx.filter = 'blur(' + blur * 44 + 'px)';
+        // Cast only the shadow onto the texture, even without canvas filters.
+        ctx.shadowColor = '#47240b';
+        ctx.shadowBlur = blur * 88;
+        ctx.shadowOffsetX = cw;
         ctx.beginPath();
-        ctx.roundRect((cw - w * 50) / 2, (ch - h * 50) / 2, w * 50, h * 50, 20);
+        ctx.roundRect((cw - w * 50) / 2 - cw, (ch - h * 50) / 2, w * 50, h * 50, 20);
         ctx.fill();
       });
       const mesh = this.decal(this.root, map, dx, dy, -.65, dw, dh);
