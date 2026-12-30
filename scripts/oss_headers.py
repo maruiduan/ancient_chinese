@@ -53,13 +53,13 @@ HISTORY_CSP = (
     "connect-src 'self' blob:; form-action 'self'"
 )
 
-GEOMETRY_CSP = (
+LOCAL_HALL_CSP = (
     "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'self'; "
     "script-src 'self'; style-src 'self'; img-src 'self' data:; form-action 'self'"
 )
 
 # OrbitControls imports "three" through the same pinned import map as Science Halls.
-HANZI_CSP = GEOMETRY_CSP.replace("script-src 'self';",
+HANZI_CSP = LOCAL_HALL_CSP.replace("script-src 'self';",
     "script-src 'self' 'sha256-wwWbWCnBG2hOgAdmqloXLlsUMvbjubi7EebO72NN99U=';")
 
 # Only this exact route runs the bilingual WebGL game and plays external recordings.
@@ -113,8 +113,8 @@ def persistent_pairs(bucket: str, key: str) -> tuple[tuple[str, str], ...] | Non
         csp = WWW_CSP if bucket == WWW_BUCKET else GUWEN_CSP
         if bucket == WWW_BUCKET and key == "pinyin-fluency/index.html":
             csp = FLUENCY_CSP
-        elif bucket == WWW_BUCKET and key == "geometry/index.html":
-            csp = GEOMETRY_CSP
+        elif bucket == WWW_BUCKET and key in {"geometry/index.html", "biology/index.html"}:
+            csp = LOCAL_HALL_CSP
         elif bucket == WWW_BUCKET and key == "hanzi/index.html":
             csp = HANZI_CSP
         elif bucket == WWW_BUCKET and key in {"history/index.html", "subjects/index.html"}:

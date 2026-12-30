@@ -24,7 +24,7 @@ ORIGIN = 'https://lucca-www.oss-cn-hongkong.aliyuncs.com/'
 MODULE_URLS = {'https://guwen.lucca.top/', 'https://en.lucca.top/', 'https://ai.lucca.top/',
                '/astro/index.html', '/astrophysics/index.html', '/history/index.html', '/subjects/index.html',
                '/cs/index.html', '/phonics/index.html', '/math/index.html', '/music/index.html',
-               '/geometry/index.html', '/hanzi/index.html'}
+               '/geometry/index.html', '/biology/index.html', '/hanzi/index.html'}
 
 
 class Links(HTMLParser):
@@ -63,13 +63,16 @@ def validate(root: Path):
                           if p.is_file() and p != root / 'music/index.html')
     geometry_assets = sorted(p.relative_to(root).as_posix() for p in (root / 'geometry').rglob('*')
                              if p.is_file() and p != root / 'geometry/index.html')
+    biology_assets = sorted(p.relative_to(root).as_posix() for p in (root / 'biology').rglob('*')
+                            if p.is_file() and p != root / 'biology/index.html')
     hanzi_assets = sorted(p.relative_to(root).as_posix() for p in (root / 'hanzi').rglob('*')
                           if p.is_file() and p != root / 'hanzi/index.html')
     order = (*FILES[:-1], *astro_assets, 'astro/index.html', *astrophysics_assets, 'astrophysics/index.html',
              *subject_assets, 'subjects/index.html',
              *cs_assets, 'cs/index.html', *phonics_assets, 'phonics/index.html',
              *math_assets, 'math/index.html', *music_assets, 'music/index.html',
-             *geometry_assets, 'geometry/index.html', *hanzi_assets, 'hanzi/index.html',
+             *geometry_assets, 'geometry/index.html', *biology_assets, 'biology/index.html',
+             *hanzi_assets, 'hanzi/index.html',
              *history_assets, 'history/index.html', 'index.html')
     bodies = {name: (root / name).read_bytes() for name in order}
     links = Links()
@@ -112,6 +115,14 @@ def validate(root: Path):
                  'labs/shapes.js', 'labs/area.js', 'labs/polyhedra.js', 'labs/tessellation.js', 'labs/circle-pi.js'):
         if not bodies.get('geometry/' + name):
             raise ValueError('Missing Geometry Hall asset: ' + name)
+    for name in ('index.html', 'app.js', 'styles.css', 'biology-core.js', 'audio.js', 'studio.js',
+                 'shapes.js', 'canvas.js', 'sunlight.svg', 'grain.svg', 'labs/tree-of-life.js',
+                 'labs/cell-factory.js', 'labs/dna-heredity.js', 'labs/virus-immune.js'):
+        if not bodies.get('biology/' + name):
+            raise ValueError('Missing Biology asset: ' + name)
+    for name in ('subjects/scenes/rgbe.js', 'subjects/assets/env/studio_small_09_256.hdr'):
+        if not bodies.get(name):
+            raise ValueError('Missing Biology studio asset: ' + name)
     for name in ('index.html', 'styles.css', 'hills.svg', 'app.js', 'audio.js', 'studio.js', 'model.js',
                  'canvas.js', 'props.js', 'glyphs.js', 'stations/origins.js', 'stations/evolution.js',
                  'stations/radicals.js', 'stations/pinyin.js', 'stations/printing-seal.js'):

@@ -30,10 +30,11 @@ class HomepageTests(unittest.TestCase):
         math = {p.relative_to(root).as_posix() for p in (root / 'math').rglob('*') if p.is_file()}
         music = {p.relative_to(root).as_posix() for p in (root / 'music').rglob('*') if p.is_file()}
         geometry = {p.relative_to(root).as_posix() for p in (root / 'geometry').rglob('*') if p.is_file()}
+        biology = {p.relative_to(root).as_posix() for p in (root / 'biology').rglob('*') if p.is_file()}
         hanzi = {p.relative_to(root).as_posix() for p in (root / 'hanzi').rglob('*') if p.is_file()}
         bodies = home.validate(root)
         self.assertEqual(set(bodies), set(home.FILES) | astro | astrophysics | history | subjects
-                         | cs | phonics | math | music | geometry | hanzi)
+                         | cs | phonics | math | music | geometry | biology | hanzi)
         self.assertTrue({'astrophysics/' + name for name in (
             'index.html', 'app.js', 'styles.css', 'physics-core.js', 'draw.js', 'i18n.js', 'ui.js',
             'labs/orbits.js', 'labs/stars.js', 'labs/black-hole.js', 'labs/eclipses-seasons.js',
@@ -46,6 +47,10 @@ class HomepageTests(unittest.TestCase):
             'index.html', 'app.js', 'styles.css', 'geometry-core.js', 'draw.js', 'studio.js', 'ui.js',
             'labs/shapes.js', 'labs/area.js', 'labs/polyhedra.js', 'labs/tessellation.js',
             'labs/circle-pi.js')} <= geometry)
+        self.assertTrue({'biology/' + name for name in (
+            'index.html', 'app.js', 'styles.css', 'biology-core.js', 'audio.js', 'studio.js',
+            'shapes.js', 'canvas.js', 'sunlight.svg', 'grain.svg', 'labs/tree-of-life.js',
+            'labs/cell-factory.js', 'labs/dna-heredity.js', 'labs/virus-immune.js')} <= biology)
         self.assertTrue({'hanzi/' + name for name in (
             'index.html', 'styles.css', 'hills.svg', 'app.js', 'audio.js', 'studio.js', 'model.js',
             'canvas.js', 'props.js', 'glyphs.js', 'stations/origins.js', 'stations/evolution.js',
@@ -53,7 +58,7 @@ class HomepageTests(unittest.TestCase):
         order = list(bodies)
         for module, files in [('astro', astro), ('astrophysics', astrophysics), ('history', history),
                               ('subjects', subjects), ('cs', cs), ('phonics', phonics), ('math', math),
-                              ('music', music), ('geometry', geometry), ('hanzi', hanzi)]:
+                              ('music', music), ('geometry', geometry), ('biology', biology), ('hanzi', hanzi)]:
             entry = module + '/index.html'
             self.assertIn('/' + entry, home.MODULE_URLS)
             self.assertEqual(bodies['sitemap.xml'].count(f'<loc>https://www.lucca.top/{entry}</loc>'.encode()), 1)
@@ -66,10 +71,11 @@ class HomepageTests(unittest.TestCase):
         read = Path.read_bytes
         sitemap = root / 'sitemap.xml'
         for module, copies in [('astrophysics', 0), ('astrophysics', 2), ('music', 2),
-                               ('geometry', 0), ('geometry', 2), ('hanzi', 0), ('hanzi', 2)]:
+                               ('geometry', 0), ('geometry', 2), ('biology', 0), ('biology', 2),
+                               ('hanzi', 0), ('hanzi', 2)]:
             entry = f'<url><loc>https://www.lucca.top/{module}/index.html</loc></url>'.encode()
             invalid = read(sitemap).replace(entry, entry * copies)
-            with self.subTest(module=module), patch.object(
+            with self.subTest(module=module, copies=copies), patch.object(
                     Path, 'read_bytes', lambda path: invalid if path == sitemap else read(path)):
                 with self.assertRaisesRegex(ValueError, f'sitemap.*{module}'):
                     home.publish(root, uploader=lambda *_: self.fail('unexpected PUT'))
@@ -89,6 +95,8 @@ class HomepageTests(unittest.TestCase):
                       'cs/cs-core.js', 'phonics/audio.js', 'math/labs/derivative.js', 'math/studio.js',
                       'music/audio.js', 'music/music-core.js', 'music/index.html',
                       'geometry/labs/polyhedra.js', 'geometry/geometry-core.js', 'geometry/index.html',
+                      'biology/labs/cell-factory.js', 'biology/biology-core.js', 'biology/index.html',
+                      'subjects/scenes/rgbe.js', 'subjects/assets/env/studio_small_09_256.hdr',
                       'hanzi/glyphs.js', 'hanzi/stations/origins.js', 'hanzi/index.html'):
             with self.subTest(asset=asset), patch.object(
                     Path, 'read_bytes', lambda path: b'' if path == root / asset else read(path)):
@@ -141,8 +149,9 @@ class HomepageTests(unittest.TestCase):
         self.assertLess(order.index('phonics/app.js'), order.index('phonics/index.html'))
         self.assertLess(order.index('phonics/index.html'), order.index('history/app.js'))
         self.assertLess(order.index('music/index.html'), order.index('history/app.js'))
-        self.assertLess(order.index('geometry/index.html'), order.index('hanzi/app.js'))
-        self.assertLess(order.index('hanzi/index.html'), order.index('history/app.js'))
+        for module in ('biology', 'hanzi'):
+            self.assertLess(order.index('geometry/index.html'), order.index(module + '/app.js'))
+            self.assertLess(order.index(module + '/index.html'), order.index('history/app.js'))
         self.assertLess(order.index('subjects/index.html'), order.index('history/app.js'))
         self.assertLess(order.index('astro/index.html'), order.index('history/app.js'))
         self.assertLess(order.index('history/app.js'), order.index('history/index.html'))
@@ -187,8 +196,8 @@ class HomepageTests(unittest.TestCase):
                        'astrophysics/labs/stars.js', 'astrophysics/index.html', 'subjects/data/physics.js',
                        'subjects/index.html', 'cs/app.js', 'cs/index.html', 'phonics/app.js', 'phonics/index.html',
                        'math/app.js', 'math/labs/balance.js', 'math/index.html', 'music/audio.js', 'music/index.html',
-                       'geometry/app.js', 'geometry/index.html', 'hanzi/app.js', 'hanzi/index.html',
-                       'history/app.js', 'history/index.html'):
+                       'geometry/app.js', 'geometry/index.html', 'biology/app.js', 'biology/index.html',
+                       'hanzi/app.js', 'hanzi/index.html', 'history/app.js', 'history/index.html'):
             with self.subTest(failed=failed):
                 uploaded = []
 
@@ -211,6 +220,8 @@ class HomepageTests(unittest.TestCase):
                     self.assertNotIn('oss://lucca-www/math/index.html', uploaded)
                 if failed in (three, 'music/audio.js'):
                     self.assertNotIn('oss://lucca-www/music/index.html', uploaded)
+                if failed in (three, 'biology/app.js'):
+                    self.assertNotIn('oss://lucca-www/biology/index.html', uploaded)
                 if failed in (three, 'hanzi/app.js'):
                     self.assertNotIn('oss://lucca-www/hanzi/index.html', uploaded)
                 if failed in (three, 'geometry/app.js'):
@@ -232,7 +243,7 @@ class HomepageTests(unittest.TestCase):
 
     def test_all_workflows_use_fail_visible_publisher(self):
         publish = (ROOT / '.github/workflows/publish-www.yml').read_text()
-        for module in ('astrophysics', 'cs', 'math', 'music', 'geometry', 'hanzi', 'phonics', 'shared'):
+        for module in ('astrophysics', 'cs', 'math', 'music', 'geometry', 'biology', 'hanzi', 'phonics', 'shared'):
             self.assertIn(f'- www/{module}/**', publish)
         for name in ['publish-www.yml', 'publish-pinyin.yml', 'deploy-oss.yml']:
             workflow = (ROOT / '.github/workflows' / name).read_text()
