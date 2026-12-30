@@ -1,0 +1,339 @@
+* { box-sizing: border-box }
+html:lang(en) { --sans: system-ui, sans-serif; --song: serif }
+body {
+  margin: 0 auto;
+  max-width: 1280px;
+  padding: max(16px, env(safe-area-inset-top)) clamp(14px, 4vw, 52px) max(30px, env(safe-area-inset-bottom));
+  background: var(--paper);
+  color: var(--ink);
+  font: 1rem/1.55 var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+h1, h2, h3, p { margin: 0 }
+svg {
+  width: 21px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.green { fill: #b7d4c5 }
+.gold { fill: #efd19a }
+.blue { fill: #bdd1df }
+.red { stroke: var(--seal); fill: #e8b5a0 }
+button, input, a, summary {
+  min-height: 44px;
+  min-width: 44px;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+a, button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-decoration: none;
+}
+button {
+  background: var(--surface);
+  border: 1px solid #cfc5b3;
+  border-radius: 6px;
+  padding: 7px 10px;
+  font-weight: 550;
+  line-height: 1.4;
+  color: var(--soft);
+}
+:focus-visible { outline: 3px solid var(--ochre); outline-offset: 2px }
+[hidden] { display: none !important }
+header, .brand, .links, .language, .heading, .name, .row, .cue, #reading, .range-head {
+  display: flex;
+  align-items: center;
+}
+header, .heading, .range-head { justify-content: space-between; gap: 10px }
+header { margin-bottom: 12px }
+.brand, .links { gap: 14px }
+.seal {
+  display: grid;
+  place-items: center;
+  background: var(--seal);
+  color: var(--paper);
+  width: 39px;
+  height: 39px;
+  font: 26px/1 Georgia, serif;
+  border-radius: 4px 3px 5px 2px;
+  outline: 1px solid var(--paper);
+  outline-offset: -4px;
+  transform: rotate(-3deg);
+}
+.wordmark { font: 30px/1 Georgia, serif }
+.museum .brand h1 { font-size: 1.5rem; padding-left: 16px; border-left: 1px solid #c9bfab }
+#home, .language, #reset { color: var(--soft); font-size: .9375rem }
+.language { gap: 2px; color: var(--edge) }
+.language::before { content: ""; height: 18px; border-left: 1px solid var(--rule); margin-right: 8px }
+.language button, #labs button, #reset { background: transparent; border: 0; padding: 0 5px }
+#labs {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  border-bottom: 1px solid #b3a995;
+  border-top: 2px solid var(--ink);
+}
+#labs button {
+  position: relative;
+  border-radius: 0;
+  min-height: 72px;
+  gap: 12px;
+}
+#labs button + button::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  height: 45%;
+  border-left: 1px solid var(--rule);
+}
+#labs button[aria-pressed=true] { color: var(--seal); background: #f3ede0; box-shadow: inset 0 -3px }
+#labs svg { width: 38px; color: var(--ink); stroke-width: 1.55 }
+#labs circle:not([class]) { fill: var(--seal); stroke: var(--paper); stroke-width: 1 }
+.heading { margin: 14px 0 }
+.name { gap: 15px }
+#number { color: var(--seal); font: italic 1.5rem Georgia, serif; border-right: 1px solid #b3a995; padding-right: 14px }
+.museum h2 { font-size: clamp(1.5rem, 2.1vw, 1.875rem); letter-spacing: .04em }
+.cue {
+  gap: 7px;
+  padding: 5px 12px;
+  border-radius: 20px;
+  background: #f2eadd;
+  color: var(--soft);
+  font-size: .9rem;
+  white-space: nowrap;
+}
+.cue svg { color: var(--seal); width: 18px }
+#reset { flex: none; color: var(--seal) }
+#modes { margin-left: auto }
+#modes:empty { display: none }
+#modes .options {
+  display: flex;
+  background: #efe8d8;
+  border-radius: 8px;
+  gap: 4px;
+  padding: 4px;
+  width: fit-content;
+}
+#modes button { flex: auto; padding-inline: 18px; background: transparent; border-color: transparent }
+#modes [aria-pressed=true] { background: var(--surface); border-color: #d6caba; color: var(--seal) }
+.bench {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(338px, 32%, 400px);
+  background: #fffdf6;
+  border: 1px solid #c6bba5;
+  border-radius: 10px;
+  overflow: hidden;
+}
+#stage { position: relative; min-height: clamp(480px, 100svh - 312px, 720px); overflow: hidden }
+#stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block }
+#stage .interactive { cursor: grab; touch-action: none }
+#stage .interactive:active { cursor: grabbing }
+[data-active=polyhedra] #stage { background: radial-gradient(ellipse at 40% 30%, #fffef9, #f9f3e6) }
+[data-active=polyhedra] canvas { filter: drop-shadow(2px 9px 7px #5a3e2029) }
+.rail { min-width: 0; border-left: 1px solid #d3c7b3; background: #f3ede0 }
+#reading {
+  background: #efe8d8;
+  border-bottom: 1px solid #d3c7b3;
+  gap: 4px 12px;
+  justify-content: space-evenly;
+  flex-wrap: wrap;
+  padding: 14px;
+  text-align: center;
+}
+.stat { flex: auto; display: grid; gap: 2px; font-size: .875rem; color: var(--soft) }
+.stat + .stat { border-left: 1px solid #cfc3ad }
+.stat b { font: 1.6rem/1.25 Georgia, var(--song); color: var(--seal) }
+.formula { font: 1.4rem/1.35 Georgia, var(--song); color: var(--seal); width: 100% }
+#controls { display: grid; gap: 14px; padding: 18px; font-size: .9375rem }
+#controls button { box-shadow: 0 2px 0 #60462124 }
+#controls button:active { transform: translateY(1px); box-shadow: none }
+.options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px }
+.options button { padding: 6px 5px; gap: 6px }
+.options button svg { width: 24px; fill: #e7e1d3 }
+#controls [aria-pressed=true] {
+  border-color: var(--seal);
+  color: var(--seal);
+  background: #fff9ee;
+  box-shadow: inset 0 0 0 .5px;
+}
+.options [aria-pressed=true] svg { fill: #edd2c3 }
+.solids button svg { width: 28px; stroke-width: 1.3; fill: #c1d9ce }
+.nets { grid-template-columns: repeat(4, minmax(0,1fr)); gap: 6px }
+.nets button { flex-direction: column; gap: 4px; font-size: .8125rem }
+.nets button svg { width: 30px; height: 26px; stroke-width: .14; fill: #f0d499 }
+[data-active=area] .options { grid-template-columns: repeat(3, minmax(0,1fr)) }
+[data-active=area] .options button { flex-direction: column; font-size: .8125rem }
+#controls .picks { display: flex; flex-wrap: wrap; gap: 6px }
+.picks button { flex: 1 1 auto; padding-inline: 6px }
+.row { gap: 8px; flex-wrap: wrap }
+.row > * { flex: 1 1 auto }
+.row > .range { flex: 1 1 0 }
+.row:has(.range) { gap: 14px }
+button.primary { border-color: var(--seal); background: var(--seal); color: #fffbef; min-height: 48px }
+button.primary svg { width: 19px }
+button:disabled { cursor: default; opacity: .6 }
+.range { display: block; min-width: 0 }
+.range-head { font-weight: 550; gap: 4px }
+output { color: var(--seal) }
+input[type=range] {
+  appearance: none;
+  display: block;
+  width: 100%;
+  margin: 0;
+  background: linear-gradient(#cfc1a9, #e0d5c0) center / 100% 7px no-repeat;
+  cursor: grab;
+  touch-action: pan-y;
+}
+input[type=range]:active { cursor: grabbing }
+input[type=range]::-webkit-slider-thumb {
+  appearance: none;
+  width: 26px; height: 26px;
+  border: 3px solid var(--surface);
+  border-radius: 50%;
+  background: var(--seal);
+  box-shadow: 0 1px 4px #49301a66;
+}
+input[type=range]::-moz-range-thumb {
+  width: 20px; height: 20px;
+  border: 3px solid var(--surface);
+  border-radius: 50%;
+  background: var(--seal);
+  box-shadow: 0 1px 4px #49301a66;
+}
+#reading:has(#section) { flex-wrap: nowrap; font-size: .875rem }
+#reading:has(#section) .stat b { font-size: 1.25rem }
+#section {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: 1 1 60%;
+  border-left: 1px solid #cfc3ad;
+  padding-left: 10px;
+}
+#section svg { width: 64px; height: 56px }
+#section strong { color: var(--seal) }
+.notes-toggle { margin-top: 10px }
+.notes-toggle summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: fit-content;
+  margin-left: auto;
+  padding: 4px;
+  color: var(--soft);
+  font-size: .9rem;
+  list-style: none;
+}
+.notes-toggle summary::-webkit-details-marker { display: none }
+.notes-toggle summary svg { width: 18px; color: var(--seal) }
+.notes-toggle[open] summary svg { transform: rotate(180deg) }
+aside { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 6px }
+aside section {
+  display: flex;
+  gap: 16px;
+  padding: 18px 22px;
+  background: #f3ede0;
+  border-radius: 8px;
+  border-top: 2px solid #b67b24;
+}
+aside section + section { border-color: #2f6f5e }
+aside svg { width: 54px; align-self: flex-start }
+h3 { margin-bottom: 4px; color: #875017; font: 600 1.125rem/1.4 Georgia, var(--song) }
+aside section + section h3 { color: #2f6f5e }
+aside p { color: var(--soft); text-wrap: pretty }
+@media (hover:hover) {
+  button:enabled:hover, #home:hover, #labs button:hover { color: var(--seal); background: #f1e3cd }
+  .notes-toggle summary:hover { color: var(--seal) }
+  button.primary:hover { color: white; background: #7d291e }
+}
+@media (max-width: 930px) {
+  body { padding-inline: 16px }
+  #labs button { gap: 6px }
+  #labs svg { width: 32px }
+  .heading { flex-wrap: wrap }
+  #modes { order: 1; margin: 0; flex-basis: 100% }
+  #modes .options { width: 100% }
+  aside section { padding: 14px; gap: 10px }
+  aside svg { width: 40px }
+  #controls { padding: 15px }
+}
+@media (max-width: 780px) {
+  .bench, aside { grid-template-columns: minmax(0, 1fr) }
+  .rail { border-left: none; border-top: 1px solid var(--rule) }
+  #stage { min-height: clamp(310px, min(100vw, 100svh - 490px), 540px) }
+  #lab:is([data-active=area],[data-active=tessellation],[data-active=circle-pi]) #stage {
+    min-height: clamp(320px, min(105vw, 100svh - 455px), 540px);
+  }
+  #controls { gap: 8px; padding: 10px; font-size: .875rem }
+  #controls:has(> #play) { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 14px }
+  #controls:has(> #play) > :is(.options, .row) { grid-column: 1 / -1 }
+  #controls > #play { min-width: 100px }
+  #controls .options { gap: 6px }
+  #controls .solids { grid-template-columns: repeat(6, minmax(0,1fr)) }
+  #controls .solids button { min-height: 50px; gap: 0; padding: 4px }
+  .solids button svg { width: 32px }
+  .solids button span, .museum h2 { display: none }
+  .nets button { flex-direction: row; gap: 4px; padding-inline: 2px }
+  .nets button svg { width: 24px }
+  #lab[data-active=shapes] .row { display: contents }
+  #lab[data-active=shapes] #controls { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  #lab[data-active=shapes] :is(.range, .options) { grid-column: 1 / -1 }
+  #lab[data-active=shapes] .options { grid-template-columns: repeat(3, minmax(0,1fr)) }
+  #lab:is([data-active=area],[data-active=shapes]) .options button {
+    flex-direction: column;
+    gap: 2px;
+    padding: 4px 1px;
+    font-size: .8125rem;
+  }
+  #reading { padding: 7px; font-size: .875rem }
+  [data-mode=tessellation] .formula { width: auto; font-size: 1.1rem }
+  .stat { display: flex; align-items: baseline; justify-content: center; gap: 6px }
+  .stat b { font-size: 1.25rem }
+  #reading:has(#section) .stat { display: grid; gap: 0; text-align: center }
+  #reading:has(#section) .stat b { font-size: 1.05rem }
+  #section { flex-basis: auto }
+  #section svg { width: 52px; height: 44px }
+  .notes-toggle { margin-top: 4px }
+  aside { gap: 12px }
+}
+@media (max-width: 620px) {
+  body { padding: max(8px, env(safe-area-inset-top)) 12px 20px }
+  header { gap: 2px; margin-bottom: 5px }
+  .brand, .links { gap: 6px }
+  .seal { width: 30px; height: 30px; font-size: 21px }
+  .wordmark, #home span, .language::before { display: none }
+  .language { gap: 0 }
+  .language button { padding: 0 2px }
+  .museum .brand h1, .museum:lang(en) .brand h1 { border: 0; padding: 0; font-size: clamp(1rem, 5.3vw, 1.35rem) }
+  .museum #labs button { min-height: 62px; font-size: clamp(.72rem, 3.25vw, .9rem); flex-direction: column; padding: 5px 0; gap: 2px }
+  #labs svg { width: 30px }
+  .heading { margin: 5px 0; gap: 4px }
+  .name { gap: 9px }
+  .cue { padding: 4px 9px; font-size: .84375rem }
+  #number { padding-right: 8px; font-size: 1.2rem }
+  #reset { gap: 4px; padding: 0; font-size: .875rem }
+  #modes .options { padding: 3px }
+  #modes button { padding-inline: 4px; font-size: .875rem }
+  .stat { font-size: .8125rem }
+  .formula { font-size: 1.2rem }
+  [data-active=area] .formula { font-size: 1.1rem }
+  .stat + .stat { border: none }
+  aside p { font-size: .9375rem }
+}
+@media (max-width: 520px) {
+  #controls .nets button { flex-direction: column }
+}
+@media (max-width: 359px) {
+  #reset span, .seal { display: none }
+  #controls .solids { gap: 2px }
+  #lab:is([data-active=area],[data-active=shapes]) .options { grid-template-columns: repeat(2,minmax(0,1fr)) }
+}
