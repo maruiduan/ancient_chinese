@@ -37,7 +37,10 @@ export function counter(b, x, y, z, size, digits, value) {
       previous = digit;
     };
   });
-  const sync = n => String(n).padStart(digits, '0').split('').forEach((d, i) => wheels[i](Number(d)));
+  const sync = n => {
+    const text = String(clamp(n, 0, 10 ** digits - 1)).padStart(digits, '0');
+    wheels.forEach((wheel, i) => wheel(Number(text[i])));
+  };
   sync(value);
   return sync;
 }

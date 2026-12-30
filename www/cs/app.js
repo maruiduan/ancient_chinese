@@ -456,7 +456,7 @@ document.addEventListener('click', event => {
   if (!el || el.disabled) return;
   studio?.cancelGesture();
   if (el.id === 'sound') {
-    toggleSound();
+    toggleSound(event);
     header();
   } else if (el.id === 'guide') {
     pause();
@@ -468,7 +468,10 @@ document.addEventListener('click', event => {
     history.replaceState(null, '', url);
     translate(el.dataset.lang);
     render('language');
-  } else if (el.dataset.act || el.dataset.hit) dispatch(el.dataset.act || el.dataset.hit);
+  } else if (el.dataset.act || el.dataset.hit) {
+    unlock(event);
+    dispatch(el.dataset.act || el.dataset.hit);
+  }
 });
 library.addEventListener('click', event => {
   if (event.target !== library) return;

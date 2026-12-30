@@ -167,9 +167,9 @@ export function card(b) {
   b.ring(arm, b.gold, 0, 0, 1.295, .359, .022);
   b.label(root, '↓', portrait ? lx : lx + .87, portrait ? ly - 1.47 : ly, .03, .61, .71, '#fff2ba');
   const busy = () => state.feed > 0 && state.feed < 5;
-  arm.rotation.x = -.691;
   b.target('feed', root, lx, ly, .81, 1.16, 2.92, {
     disabled: busy, cursor: 'ns-resize',
+    start() { b.motions.delete(arm); },
     drag({ dy }) { arm.rotation.x = clamp(-.691 + dy / 77, -.691, .79); },
     end(g, cancel) {
       if (!cancel) b.dispatch('feed');
@@ -208,6 +208,8 @@ export function card(b) {
         });
       });
     } else if (action !== 'language') {
+      b.motions.delete(arm);
+      arm.rotation.x = -.691;
       b.motions.delete(sheet);
       sheet.position.y = offset(n);
       pins.forEach(({ pin }) => { pin.position.z = .531; });
@@ -266,16 +268,15 @@ export function turing(b) {
   perforations.repeat.x = span / pitch;
   b.decal(root, perforations, 0, cy, .417, span, 1.197);
   const tape = b.group(root, 0, cy, .448);
-  const digits = Array.from({ length: 5 }, (_, i) =>
-    ['0', '1'].map(char => b.label(tape, char, (i - 2) * pitch, 0, 0, .578, .85)));
-  function print(word) {
-    digits.forEach((pair, i) => pair.forEach((mesh, bit) => { mesh.visible = word[i + 3] === String(bit); }));
-  }
+  const center = (state.tape.tape.length - 1) / 2, digitWidth = .578;
+  const rollerX = span * .48, rollerRadius = .142;
+  const digits = Array.from(state.tape.tape, (_, i) =>
+    ['0', '1'].map(char => b.label(tape, char, (i - center) * pitch, 0, 0, digitWidth, .85)));
   const head = b.group(root, 0, cy, .532);
   const frame = Math.min(.919, .902 * pitch);
   for (const side of [-1, 1]) {
-    b.disk(root, b.gold, side * span * .48, cy, .456, .142, 1.445).rotation.x = 0;
-    b.box(root, b.brass, side * span * .48, cy + .859, .335, .358, .458, .468);
+    b.disk(root, b.gold, side * rollerX, cy, .456, rollerRadius, 1.445).rotation.x = 0;
+    b.box(root, b.brass, side * rollerX, cy + .859, .335, .358, .458, .468);
     b.disk(root, b.gold, 0, cy + side * .773, .547, .066, span - .234).rotation.set(0, 0, Math.PI / 2);
     b.box(head, b.gold, side * frame / 2, 0, 0, .083, 1.065, .165, .034);
     b.box(head, b.brass, 0, side * .588, 0, frame + .16, .163, .229);
@@ -309,29 +310,35 @@ export function turing(b) {
   const readSteps = counter(b, portrait ? -1.48 : 0, portrait ? -1.589 : crankY, .042,
     portrait ? .521 : .873, 2, state.tape.steps);
 
-  function travel(index) {
-    const offset = (index - 5) * pitch;
+  function travel(index, word) {
+    const offset = (index - center) * pitch;
     tape.position.x = -.413 * offset;
     perforations.offset.x = .5 - span / (2 * pitch) - tape.position.x / pitch;
+    // A carry can extend the word. Hide cells that have rolled off the strip.
+    digits.forEach((pair, i) => {
+      const visible = Math.abs(tape.position.x + pair[0].position.x) < rollerX - rollerRadius - digitWidth / 2;
+      pair.forEach((mesh, bit) => { mesh.visible = visible && word[i] === String(bit); });
+    });
     head.position.x = tape.position.x + offset;
     reels.forEach(reel => { reel.rotation.z = -tape.position.x / r; });
   }
   let before = state.tape, angle;
-  travel(before.head);
-  print(before.tape);
+  travel(before.head, before.tape);
   const bearing = p => Math.atan2(p.y - crankY, p.x - cx);
   b.target('step', root, cx, crankY, .97, 2.53 * unit, 2.53 * unit, {
     cursor: 'grab', disabled: () => state.tape.halted || state.running,
     start({ local }) { angle = bearing(local); },
     drag({ local, moved }) {
-      if (!moved || b.motions.has(crank)) return;
       const next = bearing(local);
-      crank.rotation.z += Math.atan2(Math.sin(next - angle), Math.cos(next - angle));
+      if (moved && !b.motions.has(crank)) {
+        crank.rotation.z += Math.atan2(Math.sin(next - angle), Math.cos(next - angle));
+      }
       angle = next;
     },
     end(g, cancel) {
+      const current = state.tape;
       if (!cancel) b.dispatch('step');
-      else crank.rotation.z = origin;
+      if (current === state.tape && !b.motions.has(crank)) crank.rotation.z = origin;
     },
   });
   b.sync = () => {
@@ -345,13 +352,16 @@ export function turing(b) {
       head.position.z = .532;
       head.scale.y = 1;
       wheel.rotation.z = second.rotation.z = 0;
-      travel(next.head);
-      print(next.tape);
+      travel(next.head, next.tape);
       return;
     }
+    // Commit the prior write even if a fast second step skipped its stamp.
+    travel(prev.head, prev.tape);
     const from = crank.rotation.z;
     const rotation = from - origin;
-    const to = origin + (Math.abs(rotation) > .08 ? Math.sign(rotation) : -1) * 2 * Math.PI;
+    const turn = 2 * Math.PI;
+    const direction = Math.abs(rotation) > .08 ? Math.sign(rotation) : -1;
+    const to = origin + direction * turn * Math.max(1, Math.ceil(Math.abs(rotation) / turn));
     b.tween(crank, .611, p => {
       const progress = ease(p);
       crank.rotation.z = p < 1 ? lerp(from, to, progress) : origin;
@@ -359,8 +369,8 @@ export function turing(b) {
       second.rotation.z = -wheel.rotation.z * 14 / 9;
       head.position.z = .532 - .079 * Math.sin(Math.PI * Math.min(1, p * 2));
       head.scale.y = 1 - .192 * Math.sin(Math.PI * Math.min(1, p * 2));
-      if (p >= .25) print(next.tape);
-      travel(lerp(prev.head, next.head, ease(clamp((p - .48) / .51, 0, 1))));
+      const index = lerp(prev.head, next.head, ease(clamp((p - .48) / .51, 0, 1)));
+      travel(index, p < .25 ? prev.tape : next.tape);
     });
   };
 }

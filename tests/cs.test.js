@@ -13,6 +13,83 @@ test('classic browser script exports the same interface without a CommonJS loade
   assert.equal(browser.CSCore.binary(13), C.binary(13));
 });
 
+test('audio preserves the activating touch, drops suspended ticks and survives a failed stop', async t => {
+  const sound = await import('../www/cs/audio.js');
+  let context;
+  const sources = [], gains = [], ramps = [];
+  const param = { setValueAtTime() {}, exponentialRampToValueAtTime() {} };
+  const node = () => ({ connect() {}, disconnect() { this.disconnected = true; } });
+  class AudioContext {
+    constructor() {
+      context = this;
+      this.state = 'suspended';
+      this.currentTime = 0;
+      this.sampleRate = 8000;
+    }
+    createGain() {
+      const gain = { ...node(), gain: {
+        ...param,
+        cancelScheduledValues() { ramps.push('cancel'); },
+        setTargetAtTime(value) { ramps.push(value); },
+      } };
+      gains.push(gain);
+      return gain;
+    }
+    createBuffer() { return { getChannelData: () => new Float32Array(1) }; }
+    createBiquadFilter() { return { ...node(), frequency: param }; }
+    createOscillator() {
+      const source = { ...node(), frequency: param, start() {}, stop(at) {
+        if (at !== undefined) return;
+        this.stops = (this.stops || 0) + 1;
+        if (this === sources[0]) throw new DOMException('Already ended', 'InvalidStateError');
+      } };
+      sources.push(source);
+      return source;
+    }
+    createBufferSource() { return this.createOscillator(); }
+    async resume() { await Promise.resolve(); this.state = 'running'; }
+    async close() { this.state = 'closed'; }
+  }
+  globalThis.window = { AudioContext };
+  t.after(() => { delete globalThis.window; });
+  await sound.unlock();
+  await sound.unlock({ isTrusted: false });
+  assert.equal(context, undefined);
+  const touch = { isTrusted: true, eventPhase: 1 };
+  const opening = sound.unlock(touch);
+  sound.play('click');
+  touch.eventPhase = 0;
+  sound.play('feed');
+  assert.equal(sources.length, 0);
+  await opening;
+  assert.equal(sources.length, 2, 'only the touch click (tone and impact) plays');
+
+  for (const state of ['suspended', 'interrupted']) {
+    context.state = state;
+    sound.play('stamp', .16);
+    sound.play('feed');
+  }
+  await sound.unlock({ isTrusted: true });
+  assert.equal(sources.length, 2, 'no backlog on resume');
+  await sound.closeAudio();
+  assert.equal(context.state, 'closed');
+  assert.ok(sources.every(s => s.stops === 1 && s.disconnected));
+  assert.ok(gains.every(g => g.disconnected), 'bus and envelopes released');
+  sound.silence();
+  assert.ok(sources.every(s => s.stops === 1));
+
+  // Muting during resume must discard the pending touch, even after unmute.
+  const pending = sound.unlock({ isTrusted: true, eventPhase: 1 });
+  sound.play('toggle');
+  sound.toggleSound();
+  await pending;
+  assert.equal(sources.length, 2);
+  sound.toggleSound({ isTrusted: true });
+  assert.deepEqual(ramps, ['cancel', 0, 'cancel', .65]);
+  assert.equal(sources.length, 4, 'only the unmute click plays');
+  await sound.closeAudio();
+});
+
 test('six places, leading zeroes, and the boundary of the selected width', () => {
   assert.deepEqual(C.WEIGHTS, [32, 16, 8, 4, 2, 1]);
   assert.equal(C.binary(13), '001101');

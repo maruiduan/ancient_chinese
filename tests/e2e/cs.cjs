@@ -110,6 +110,113 @@ async function sampleImage(encoded) {
   return { wood, paper, extent: ends - starts };
 }
 
+// Advance real models between frames without depending on the GPU's speed.
+async function checkMotions(portrait) {
+  const { Bench } = await import('/cs/bench.js');
+  const { gates } = await import('/cs/circuits.js');
+  const { search } = await import('/cs/cabinet.js');
+  const { abacus, card, turing } = await import('/cs/origins.js');
+  const dispose = bench => {
+    const live = new Set();
+    bench.root.traverse(({ geometry, material }) => {
+      for (const asset of [geometry, material, material?.map]) if (asset) live.add(asset);
+    });
+    for (const asset of live) asset.addEventListener('dispose', () => live.delete(asset));
+    bench.dispose();
+    if (live.size) throw Error('Undisposed assets: ' + [...live].map(asset => asset.type));
+    if (bench.cache.size) throw Error('Retained geometry cache');
+  };
+
+  const logic = new Bench(portrait, { gate: 'and', inputs: [0, 0], outputs: [0] });
+  gates(logic);
+  const gears = [];
+  logic.root.traverse(mesh => {
+    if (mesh.geometry?.type === 'ExtrudeGeometry') gears.push(mesh.parent);
+  });
+  logic.state.inputs[0] = 1;
+  logic.sync('input');
+  logic.motions.get('relay').move(.45);
+  const angle = gears[0].rotation.z;
+  logic.state.inputs[0] = 0;
+  logic.sync('input');
+  logic.motions.get('relay').move(0);
+  if (!angle || gears[0].rotation.z !== angle) throw Error('Interrupted relay snapped back');
+  dispose(logic);
+
+  const frame = new Bench(portrait, { digits: [0, 0, 0, 0] });
+  abacus(frame);
+  const bead = frame.handles[0].parent.children.find(mesh => mesh.geometry?.type === 'LatheGeometry').geometry;
+  bead.computeBoundingBox();
+  if (Math.abs(bead.boundingBox.max.x - (portrait ? .636 : 1)) > .001) throw Error('Wrong bead width');
+  dispose(frame);
+
+  const cabinet = new Bench(portrait, { hunt: CSCore.search(16) });
+  search(cabinet);
+  const tokens = cabinet.root.children.filter(obj => obj.geometry?.type === 'ExtrudeGeometry');
+  cabinet.state.hunt = CSCore.narrow(cabinet.state.hunt, 15, 1);
+  cabinet.sync('guess');
+  cabinet.update(performance.now() + 200);
+  if (tokens.length !== 2 || !tokens.every(obj => obj.visible)) throw Error('Missing last miss or prize');
+  cabinet.state.hunt = CSCore.search(16);
+  cabinet.sync('restart');
+  if (cabinet.update(performance.now() + 400) || tokens.some(obj => obj.visible))
+    throw Error('Cabinet motion survived restart');
+  dispose(cabinet);
+
+  const reader = new Bench(portrait, { card: [31, 0, 0, 0], feed: 0 });
+  card(reader);
+  reader.state.feed = 1;
+  reader.sync('feed');
+  reader.update(performance.now() + 200);
+  reader.state.feed = 0;
+  reader.sync('pattern');
+  if (reader.update(performance.now() + 300)) throw Error('Lever motion survived card change');
+  dispose(reader);
+
+  const state = { tape: CSCore.machine('inc', '11111') };
+  const machine = new Bench(portrait, state, () => {
+    state.tape = CSCore.step(state.tape);
+    machine.sync('step');
+  });
+  const labels = [], counterFaces = [];
+  const label = machine.label.bind(machine);
+  machine.label = (parent, text, ...args) => {
+    const mesh = label(parent, text, ...args);
+    if (text === '0' || text === '1') labels.push({ mesh, text });
+    if (typeof text === 'number') counterFaces.push({ mesh, text });
+    return mesh;
+  };
+  const visibleText = faces => faces.filter(({ mesh }) => mesh.visible).map(({ text }) => text).join('');
+  turing(machine);
+  machine.dispatch('step');
+  machine.dispatch('step');
+  if (visibleText(labels) !== '11110') throw Error('Skipped write on rapid step');
+  const { position, userData } = machine.handles.find(handle => handle.userData.action === 'step');
+  const grip = angle => ({ moved: true, local: { x: position.x + Math.cos(angle), y: position.y + Math.sin(angle) } });
+  const crank = [...machine.motions.keys()].find(obj => obj.rotation.z);
+  const origin = crank.rotation.z;
+  userData.start(grip(0));
+  userData.drag(grip(1));
+  machine.update(performance.now() + 700);
+  userData.drag(grip(1.1));
+  if (Math.abs(crank.rotation.z - origin - .1) > .001) throw Error('Crank jumped after a moving grab');
+  userData.end({}, true);
+  userData.start(grip(0));
+  for (let i = 1; i <= 5; i++) userData.drag(grip(i * Math.PI / 2));
+  userData.end({}, false);
+  const from = crank.rotation.z;
+  machine.update(performance.now() + 300);
+  if (crank.rotation.z <= from) throw Error('Crank reversed after winding past a full turn');
+  while (!state.tape.halted) machine.dispatch('step');
+  machine.update(performance.now() + 700);
+  if (visibleText(labels) !== '100000') throw Error('Missing carry beyond the five input cells');
+  state.tape = { ...state.tape, steps: 100 };
+  machine.sync('step');
+  machine.update(performance.now() + 700);
+  if (visibleText(counterFaces) !== '99') throw Error('Counter overflow');
+  dispose(machine);
+}
+
 async function exercise(send, unused, base, mobile) {
   const { click, evaluate, navigate, wait } = controls(send);
   const [width, height] = mobile ? [390, 844] : [1366, 900];
@@ -198,8 +305,10 @@ async function exercise(send, unused, base, mobile) {
   assert.equal(await count('[data-lab]'), 4);
   assert.equal(await count('[data-mode]'), 2);
   assert.equal(await count('a#home[href="/"]'), 1);
+  assert.equal(await count('#guide[aria-expanded=false]'), 1);
   assert.equal(await count('#library[open]'), 0);
   assert.equal(await count('#library details'), 5);
+  assert.equal(await count('#library details[open]'), 0);
   assert.equal(await evaluate('document.querySelector("#library").checkVisibility()'), false);
   assert.equal(await count('#live-status[aria-live=polite][aria-atomic=true]'), 1);
   assert.equal(await evaluate('getComputedStyle(document.body).backgroundColor'), 'rgb(251, 248, 240)');
@@ -216,8 +325,8 @@ async function exercise(send, unused, base, mobile) {
   await gesture('bit:16', 35);
   await wait('document.querySelector("#decimal").textContent === "5"');
   assert.equal(await evaluate('stats.audio'), 1);
+  await wait('stats.tones > 0');
   const clickTones = await evaluate('stats.tones');
-  assert(clickTones > 0);
   await gesture('bit:8');
   await wait('document.querySelector(".target").dataset.solved === "true"');
   assert.equal(await text('#decimal'), '13');
@@ -427,6 +536,7 @@ async function exercise(send, unused, base, mobile) {
     }
     assert.equal(await count('#library details[open]'), 5);
     assert(await evaluate('document.querySelector("#library").scrollWidth <= document.querySelector("#library").clientWidth'));
+    assert(await evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth'));
     await evaluate('document.querySelector("#library").scrollTop = document.querySelector("#library").scrollHeight');
     const other = lang === 'en' ? 'zh' : 'en';
     await click('#library [data-lang=' + other + ']');
@@ -470,6 +580,11 @@ async function exercise(send, unused, base, mobile) {
   await click('#sound');
   await evaluate(`dispatchEvent(new PageTransitionEvent("pagehide", { persisted: ${mobile} }))`);
   await wait('oldGL.isContextLost() && stats.closed === 1 && stats.created === stats.buffers');
+  const { exceptionDetails } = await send('Runtime.evaluate', {
+    expression: `(${checkMotions})(${mobile})`, awaitPromise: true,
+  });
+  assert(!exceptionDetails, exceptionDetails?.exception?.description);
+  console.log(width, 'interrupted animations, carry and asset disposal passed');
   if (mobile) {
     await evaluate('dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }))');
     await wait('document.querySelector("#stage").dataset.view === "3d" && !document.querySelector("canvas").getContext("webgl2").isContextLost()', 350);

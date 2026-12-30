@@ -1,37 +1,50 @@
 // Short resonances plus a filtered impact. No samples or audio work at boot.
-let audio, bus, noise;
-const sources = new Set();
+let audio, bus, noise, activation;
+const sources = new Map();
 let enabled = true;
 try { enabled = localStorage.getItem('cs-sound') !== 'off'; } catch {}
 
 export function audible() { return enabled; }
-export function toggleSound() {
+export function toggleSound(event) {
   enabled = !enabled;
   try { localStorage.setItem('cs-sound', enabled ? 'on' : 'off'); } catch {}
-  if (bus) bus.gain.setTargetAtTime(enabled ? .65 : 0, audio.currentTime, .006);
+  if (bus) {
+    const now = audio.currentTime;
+    bus.gain.cancelScheduledValues(now);
+    bus.gain.setTargetAtTime(enabled ? .65 : 0, now, .006);
+  }
   if (enabled) {
-    unlock();
+    unlock(event);
     play('click');
   } else silence();
 }
 
-export function silence() {
-  for (const source of sources) source.stop();
-  sources.clear();
+function disconnect(node) {
+  try { node.disconnect(); } catch {}
 }
 
-export function closeAudio() {
+export function silence() {
+  if (activation) activation.effect = null;
+  for (const [source, release] of sources) {
+    // A scheduled stop may have passed before the ended event arrives.
+    try { source.stop(); } catch {}
+    release();
+  }
+}
+
+export async function closeAudio() {
   if (!audio) return;
   silence();
-  bus.disconnect();
-  audio.close().catch(() => {});
-  audio = bus = noise = null;
+  disconnect(bus);
+  const context = audio;
+  audio = bus = noise = activation = null;
+  try { await context.close(); } catch {}
 }
 
-export function unlock(event) {
+export async function unlock(event) {
   // Touch activation arrives on pointerup. A synthetic click or a timer
   // must never create a context or queue sounds for the next interaction.
-  if (!enabled || event?.isTrusted === false || navigator.userActivation?.isActive === false) return;
+  if (!enabled || !event?.isTrusted || window.navigator?.userActivation?.isActive === false) return;
   const Context = window.AudioContext || window.webkitAudioContext;
   if (!Context) return;
   if (!audio) {
@@ -43,11 +56,26 @@ export function unlock(event) {
     const data = noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
   }
-  if (audio.state === 'suspended' || audio.state === 'interrupted') audio.resume().catch(() => {});
+  if (audio.state === 'suspended' || audio.state === 'interrupted') {
+    const gesture = activation = { event };
+    try { await audio.resume(); } catch {}
+    if (activation !== gesture) return;
+    activation = null;
+    if (gesture.effect && performance.now() - gesture.time < 250) play(gesture.effect);
+  }
 }
 
 export function play(effect, delay = 0) {
   if (!audio || !enabled) return;
+  if (audio.state !== 'running') {
+    // The first touch can dispatch its action before resume() resolves.
+    // Keep only that event's immediate feedback. Timers run outside dispatch.
+    if (!delay && activation?.event?.eventPhase) {
+      activation.effect = effect;
+      activation.time = performance.now();
+    }
+    return;
+  }
   const time = audio.currentTime + delay;
 
   function strike(hz, end, duration, level, offset = 0, type = 'sine') {
@@ -68,15 +96,19 @@ export function play(effect, delay = 0) {
     filter.frequency.setValueAtTime(hz, at);
     filter.frequency.exponentialRampToValueAtTime(end, at + duration);
     filter.connect(envelope);
-    sources.add(source);
-    source.onended = () => {
+    function release() {
+      source.onended = null;
       sources.delete(source);
-      source.disconnect();
-      if (hiss) filter.disconnect();
-      envelope.disconnect();
-    };
-    source.start(at);
-    source.stop(at + duration);
+      disconnect(source);
+      if (hiss) disconnect(filter);
+      disconnect(envelope);
+    }
+    sources.set(source, release);
+    source.onended = release;
+    try {
+      source.start(at);
+      source.stop(at + duration);
+    } catch { release(); }
   }
   switch (effect) {
     case 'toggle':

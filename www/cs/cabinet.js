@@ -4,7 +4,7 @@ import { lightPeg } from './parts.js';
 
 const C = window.CSCore;
 
-function token(b, star) {
+function token(star) {
   const shape = new T.Shape();
   if (star) {
     for (let i = 0; i < 10; i++) {
@@ -40,9 +40,9 @@ export function search(b) {
     b.box(root, b.walnut, k * dw, 0, .257, .116, 4 * dh + .33, .365);
     b.box(root, b.walnut, 0, k * dh, .258, 4 * dw + .33, .141, .373);
   }
-  const star = b.mesh(root, token(b, true),
+  const star = b.mesh(root, token(true),
     b.finish(0xffcc32, { metalness: .6, roughness: .23, emissive: 0xff9d02, emissiveIntensity: .53 }), 0, 0, .25);
-  const arrow = b.mesh(root, token(b, false), b.gold, 0, 0, .25);
+  const arrow = b.mesh(root, token(false), b.gold, 0, 0, .25);
   const light = b.halo(root, 0, 0, .74, 2.307, 0xffbb24);
   const green = b.finish(0x076663);
   const doors = Array.from({ length: 16 }, (_, i) => {
@@ -96,8 +96,10 @@ export function search(b) {
       const lastMiss = state.hunt.found && state.hunt.guess === n && !to;
       hint(mid);
       recess.material = to || lastMiss ? green : b.edge;
-      if (instant) apply(to, toBolt);
-      else if (lastMiss) {
+      if (instant) {
+        b.motions.delete(face);
+        apply(to, toBolt);
+      } else if (lastMiss) {
         // A comparison can identify the final door without touching it.
         // Still swing the tapped door open before sliding its bolt home.
         b.tween(face, 1.46, p => {
@@ -117,11 +119,12 @@ export function search(b) {
   function sync(action) {
     const { found, guess, low, direction } = state.hunt;
     if (action === 'language') return;
-    const instant = !action;
+    const instant = !action || !guess;
     doors.forEach(door => door.sync(instant));
     arrow.visible = !!guess && !found;
     star.visible = light.visible = found;
     b.motions.delete('reveal');
+    b.motions.delete(arrow);
     if (!guess) return;
     const selected = doors[(found ? low : guess) - 1];
     const prize = found ? star : arrow;
@@ -135,7 +138,7 @@ export function search(b) {
         arrow.position.z = .216 + .446 * Math.sin(Math.PI * p);
         arrow.visible = p < 1;
       });
-    } else b.motions.delete(arrow);
+    }
     const reveal = p => {
       const amount = ease(clamp((p - .4) / .6, 0, 1));
       prize.position.set(selected.x, selected.y, .205 + amount * .55);
