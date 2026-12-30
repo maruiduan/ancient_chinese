@@ -308,6 +308,7 @@ def compress(name):
     model.write_bytes(struct.pack('<4sIII4s',b'glTF',2,20+len(chunk)+len(binary),len(chunk),b'JSON')+chunk+binary)
 
 
-for exhibit in [magnet_field,gear_train,light_shadows]:
-    exhibit()
-    compress(exhibit.__name__)
+if __name__ == '__main__':
+    for exhibit in [magnet_field,gear_train,light_shadows]:
+        exhibit()
+        compress(exhibit.__name__)

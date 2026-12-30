@@ -29,19 +29,20 @@ h1 { font-size:clamp(1.75rem,3.2vw,2.5rem); line-height:1.25; margin:10px 0 20px
 h2 { font-size:1.3rem; line-height:1.4 }
 h3 { font-size:1.05rem; margin-bottom:6px }
 small { color:var(--seal); letter-spacing:.12em; font-weight:600 }
-.intro { text-align:center; margin:3vh auto 2vh }
+.intro { text-align:center; margin:1vh auto 0 }
 .intro h1 { font-size:clamp(2rem,5vw,3.6rem); margin:8px auto }
-.garden { display:grid; grid-template-columns:1fr 1.5fr 1fr; align-items:stretch; max-width:1060px; margin:auto; gap:2vw }
-.garden img { align-self:center; width:100%; height:auto }
+.garden { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); max-width:1000px; margin:auto; gap:12px 2vw }
+.garden img { grid-column:1/-1; width:clamp(180px,28vh,300px); height:auto; margin:auto }
 .hall-card,.card,.bench,aside section,details {
   display:block; background:var(--surface); border:1px solid var(--rule); border-radius:4px;
 }
 .hall-card,.card { text-align:center; padding:26px 12px }
-.hall-card { display:flex; flex-direction:column; align-items:center; height:100%; gap:0; border-top:3px solid currentColor; color:var(--seal) }
-.hall-card.chemistry { color:var(--jade) }
-.hall-card svg { width:88px; fill:none; stroke:currentColor; stroke-width:3; stroke-linejoin:round; stroke-linecap:round }
+.hall-card { display:flex; flex-direction:column; align-items:center; height:100%; padding:14px 12px 8px; gap:0; border-top:3px solid currentColor; color:var(--seal) }
+.hall-card.chemistry { color:#315670 }
+.hall-card.biology { color:var(--jade) }
+.hall-card svg { width:68px; fill:none; stroke:currentColor; stroke-width:3; stroke-linejoin:round; stroke-linecap:round }
 .hall-card h2 { font-size:1.6rem; color:var(--ink) }
-.hall-card p { font-weight:400; margin:4px 0 20px }
+.hall-card p { font-weight:400; margin:2px 0 12px }
 .hall-card b { margin-top:auto; max-width:100%; text-wrap:balance; padding:10px 20px; border-top:1px solid var(--rule) }
 [aria-pressed=true],fieldset button,#reveal { color:var(--surface); background:var(--seal); border-color:var(--seal) }
 @media (hover:hover) and (pointer:fine) {
@@ -66,8 +67,23 @@ small { color:var(--seal); letter-spacing:.12em; font-weight:600 }
 .frame { position:relative; background:var(--tint); container-type:inline-size }
 .viewport { height:clamp(420px,52vh,630px) }
 /* The bench scales with the frame width. Reserve space above and below
-   for the two-line readout, camera buttons and their margins. */
-.viewport:is([data-model=magnet_field],[data-model=gear_train],[data-model=light_shadows]) { min-height:calc(54cqw + 150px) }
+   for the readout, camera buttons and their margins. */
+.viewport:is([data-model=magnet_field],[data-model=gear_train],[data-model=light_shadows],
+  [data-model=pulley_system],[data-model=sound_waves],[data-model=seed_sprout]) { min-height:calc(var(--bench-height,54cqw) + 150px) }
+.viewport:is([data-model=pulley_system],[data-model=seed_sprout]) { --bench-height:66cqw }
+.viewport[data-model=sound_waves] { --bench-height:61cqw }
+.bench:has([data-model=pulley_system]) fieldset { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)) }
+.bench:has([data-model=pulley_system]) button[name] { padding-inline:5px }
+.bench:has([data-model=pulley_system]) .slider { grid-column:span 3; gap:6px }
+.bench:has([data-model=pulley_system]) input { min-width:60px }
+@media(max-width:540px) {
+  .bench:has([data-model=pulley_system]):lang(en) button[aria-pressed] { grid-column:span 2 }
+}
+.bench:has([data-model=sound_waves]) fieldset { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) }
+.bench:has([data-model=sound_waves]) button[name^=pluck] { padding-inline:4px }
+.bench:has([data-model=sound_waves]) [name=pluck2] { background:#215885; border-color:#215885 }
+.bench:has([data-model=sound_waves]) [name=pluck3] { background:var(--jade); border-color:var(--jade) }
+.bench:has([data-model=sound_waves]) [name=pluck4] { background:#713881; border-color:#713881 }
 canvas { display:block; width:100%; height:100%; touch-action:none }
 .status { position:absolute; background:var(--surface); font-size:.9rem; top:50%; left:50%; transform:translate(-50%,-50%); padding:12px; border-radius:4px; text-align:center }
 .bench p { padding:18px 20px 0; border-top:1px solid var(--rule) }
@@ -108,18 +124,23 @@ details[open] { padding-bottom:18px }
   .score { font-size:.86rem }
   button,select { padding:6px 11px }
   main { padding-top:10px }
-  .garden,.grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
-  .garden img { grid-column:1/-1; grid-row:1; width: min(60vw,245px); margin:auto }
+  .grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
+  .garden { grid-template-columns:100%; gap:10px; max-width:450px }
+  .garden img { width:min(46vw,190px) }
   .intro { margin:12px auto 0 }
-  .hall-card,.card { padding:14px 6px }
-  .hall-card svg { width:54px }
+  .card { padding:14px 6px }
+  .hall-card { display:grid; grid-template-columns:auto 1fr auto; gap:2px 12px; padding:10px 14px; text-align:left; border-top-width:1px; border-top-color:var(--rule); border-left:3px solid currentColor }
+  .hall-card svg { width:54px; grid-row:1/4 }
+  .hall-card strong { justify-self:end; font-size:.88rem }
+  .hall-card p,.hall-card b { grid-column:2/-1; margin:0 }
   .hall-card h2,.card h2 { font-size:1.05rem }
   .hall-card p,.branches,.filters,.pager { font-size:.87rem }
-  .hall-card b { font-size:min(.82rem,3.35vw) }
+  .hall-card b { padding:0; border:0; font-size:.88rem }
   .branches,.pager { gap:10px }
   .branches { justify-content:space-around; flex-wrap:wrap }
   .branches span { flex-direction:column; gap:2px }
   .viewport { height:max(320px,43vh) }
+  main:has([data-model=seed_sprout],[data-model=pulley_system]) h1:lang(en) { line-height:1.55; text-wrap:balance }
   fieldset,aside section { padding:14px }
   .bench p { padding:14px 14px 0 }
   .experiment { gap:14px }
@@ -145,6 +166,10 @@ details[open] { padding-bottom:18px }
 .pill,.hint { pointer-events:none; padding:7px 13px; background:var(--surface); border:1px solid var(--edge); border-radius:4px; color:var(--ink) }
 .pill { top:12px; left:12px; max-width:calc(100% - 24px); white-space:pre-line; font-variant-numeric:tabular-nums }
 .hint { margin-right:auto; min-width:0; text-wrap:balance }
+@container (max-width:350px) {
+  .viewport[data-model=seed_sprout] .pill { font-size:clamp(.75rem,4cqw,.82rem); padding-inline:7px }
+  .viewport:is([data-model=pulley_system],[data-model=sound_waves],[data-model=seed_sprout]) + .camera #reset span { display:none }
+}
 meter { width:48%; margin-right:2%; height:10px }
 meter::-webkit-meter-optimum-value { background:var(--ochre) }
 meter+meter::-webkit-meter-optimum-value { background:var(--jade) }

@@ -126,5 +126,37 @@ export const PHYSICS = [
       {key:'evening',type:'button',value:false,label:{zh:'傍晚',en:'Evening'}},
       {key:'reset',type:'button',label:{zh:'重置',en:'Reset'}}
     ]
+  },
+  {
+    id:'pulley_system',room:'mechanics',
+    name:{zh:'滑轮与省力',en:'Pulleys & pulling force'},
+    question:{zh:'把同一个箱子升到一样高，哪种拉法最省力？',en:'Which pulley makes it easiest to lift the same box just as high?'},
+    tryPrompt:{zh:'拖红环，换滑轮比拉力。',en:'Drag the red ring.'},
+    answer:{zh:'四段绳子一起托住箱子，每段只用出四分之一的力。箱子升高 1 米，你得拉 4 米绳子！',en:'Four strands share the load. Each needs just a quarter of the force. Lift the box 1 metre and you pull 4 metres of rope!'},
+    parentNote:{zh:'定滑轮改变拉的方向。绕过一个动滑轮，两段绳子分担重量。忽略摩擦和绳、滑轮的重量，匀速提升时拉力乘拉绳距离等于箱重乘升高距离。N 是力的单位牛顿。',en:'A fixed pulley changes the pull direction. Two strands support each moving wheel. At steady speed, ignoring friction and the weight of the pulleys and rope, force times rope travel equals weight times lift. N stands for newtons.'},
+    homeLab:{adultNeeded:false,title:{zh:'一根带子，两只手',en:'Two hands, one bag'},steps:{zh:'一只手提起空布袋，再用两只手各提一边。哪次每只手更轻松？',en:'Lift an empty cloth bag with one hand. Then put one handle in each hand. When does each hand do less?'}},
+    controls:[
+      {key:'fixed',type:'button',value:true,label:{zh:'定 1×',en:'Fixed 1×'}},
+      {key:'movable',type:'button',value:false,label:{zh:'动 2×',en:'Movable 2×'}},
+      {key:'tackle2',type:'button',value:false,label:{zh:'组 2×',en:'Block 2×'}},
+      {key:'tackle4',type:'button',value:false,label:{zh:'组 4×',en:'Block 4×'}},
+      {key:'lift',type:'range',min:0,max:100,value:0,unit:' cm',label:{zh:'箱子升高',en:'Lift'}},
+      {key:'reset',type:'button',label:{zh:'重置',en:'Reset'}}
+    ]
+  },
+  {
+    id:'sound_waves',room:'waves',
+    name:{zh:'声音与振动波',en:'Sound & vibration'},
+    question:{zh:'哪根弦唱得最高？声音怎么跑到耳朵里？',en:'Which string sings the highest? How does sound reach your ear?'},
+    tryPrompt:{zh:'点长弦、短弦，再敲音叉。',en:'Tap the strings, then the fork.'},
+    answer:{zh:'这里的弦越短，振动越快，声音越高。弦推着空气来回动，挤一挤，松一松，声波就传到耳朵里啦！',en:'Here, shorter strings wiggle faster and sound higher. A string makes air move back and forth. Patches of squeezed and spread-out air carry sound to your ear!'},
+    parentNote:{zh:'音高取决于频率。相同材质和粗细的弦，缩短或拉紧会升高音调。在同样的空气里，声速基本不变，频率越高，波长越短。画面放慢并放大了振动，小球代表空气。',en:'Frequency sets pitch. Shortening or tightening the same string raises its pitch. In the same air, sound travels at nearly constant speed, so a higher frequency means a shorter wavelength. We slow down and magnify the vibrations.'},
+    homeLab:{adultNeeded:true,title:{zh:'会唱歌的尺子',en:'Singing ruler'},steps:{zh:'请大人把塑料尺一端按在桌上。轻拨伸出桌沿的一端，让它短一点再试。',en:'Ask an adult to hold a plastic ruler on a table. Gently pluck the overhanging end. Shorten the overhang and try again.'}},
+    controls:[
+      ...['C4','E4','G4','C5'].map((note,i)=>({key:'pluck'+(i+1),type:'button',
+        label:{zh:'弦 '+(i+1)+' · '+note,en:'String '+(i+1)+' · '+note}})),
+      {key:'fork',type:'button',value:false,label:{zh:'敲音叉',en:'Ring fork'},activeLabel:{zh:'停音叉',en:'Stop fork'}},
+      {key:'sound',type:'button',value:true,label:{zh:'声音',en:'Sound'}}
+    ]
   }
 ]
