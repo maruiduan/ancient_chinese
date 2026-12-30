@@ -75,6 +75,8 @@ export function box(parent, mat, w, h, d, x, y, z, r = .04) {
 
 export function studio(stage) {
   const renderer = new THREE.WebGLRenderer({ canvas: stage.canvas, antialias: true, alpha: true });
+  // Three restores its own GL state first. An idle exhibit needs a fresh frame.
+  stage.canvas.addEventListener('webglcontextrestored', stage.invalidate);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = new THREE.Scene();
@@ -137,7 +139,8 @@ export function studio(stage) {
     renderer.setSize(stage.width, stage.height, false);
   };
   stage.cleanup = () => {
-    const assets = new Set([environment, key.shadow]);
+    stage.canvas.removeEventListener('webglcontextrestored', stage.invalidate);
+    const assets = new Set([environment, shade, key.shadow]);
     scene.traverse(obj => {
       if (obj.geometry) assets.add(obj.geometry);
       if (obj.material) {

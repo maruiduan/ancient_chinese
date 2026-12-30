@@ -166,7 +166,7 @@ export function rectangles({ stage, state, controls, read, hint, insight }) {
     const type = n === 1 ? t('（既不是质数，也不是合数）', ' (neither prime nor composite)') :
       prime ? t('（质数）', ' (prime)') : t('（合数）', ' (composite)');
     factors.replaceChildren(t(n + ' 的因数 · ', 'Factors of ' + n + ' · '), divisors(n).join(', '),
-      span(type, prime ? 'red' : 'green'));
+      span(type, n === 1 ? '' : prime ? 'red' : 'green'));
     build.replaceChildren(icon('box'), n > 10 ? t('十和个', 'Tens') : t('原形', 'Stack'));
     actions.querySelector('#next-shape').disabled = n === 1;
     for (const r of [2, 3]) actions.querySelector('#try-' + r).disabled = n < r;
@@ -242,18 +242,19 @@ export function rectangles({ stage, state, controls, read, hint, insight }) {
 
   // A broad drag surface lets small hands pull the handle from anywhere on
   // the board. One detent per factor keeps even long, thin bars reachable.
-  let origin, index;
+  let origin, index, initial;
   stage.drag(x => {
     origin = x;
+    initial = state.rows;
     index = options.findIndex(([rows]) => rows >= state.rows);
     if (!state.rows) index = Math.floor(options.length / 2);
     if (index < 0) index = options.length - 1;
   }, x => {
     const step = Math.min(60, stage.width / (options.length + 1));
     const delta = Math.round((x - origin) / step);
-    if (!state.rows && !delta) return;
     const i = clamp(index - delta, 0, options.length - 1);
-    if (state.rows !== options[i][0]) show(options[i][0]);
+    const rows = delta ? options[i][0] : initial;
+    if (state.rows !== rows) show(rows);
   });
   select(state.n, state.rows);
 }

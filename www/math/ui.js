@@ -12,7 +12,7 @@ export const span = (text, color) => el('span', color, text);
 export const note = text => el('p', '', text);
 export const row = (...children) => el('div', 'row', ...children);
 export function stat(name, value, color) {
-  return el('span', 'stat ' + (color || ''), el('small', '', name), String(value));
+  return el('span', 'stat ' + (color || ''), el('small', '', name), ' ' + value);
 }
 
 const icons = {
@@ -59,8 +59,17 @@ export function choices(id, labels, selected, choose) {
   });
   return group;
 }
+export function setRange(control, value, text) {
+  const input = control.querySelector('input');
+  input.value = value;
+  control.querySelector('output').value = text;
+  input.setAttribute('aria-valuetext', text);
+}
 export function range(id, label, min, max, value, change, format = String, step = 1) {
   const input = el('input'), out = el('output');
+  // The slider already exposes the formatted value. An output is itself a
+  // live region and would announce each frame of a moving slider.
+  out.setAttribute('aria-hidden', 'true');
   Object.assign(input, { id, type: 'range', min, max, step, value });
   const sync = () => {
     out.value = format(+input.value);
@@ -68,15 +77,19 @@ export function range(id, label, min, max, value, change, format = String, step 
   };
   input.addEventListener('input', () => { sync(); change(+input.value); });
   sync();
-  return el('label', 'range', el('span', 'range-heading', label, out), input);
+  const control = el('label', 'range', el('span', 'range-heading', label, out), input);
+  control.htmlFor = id;
+  return control;
 }
 
 // One invalidation-based frame loop per mounted experiment, with no idle ticks.
 export function createStage(host, label) {
   const canvas = el('canvas');
+  canvas.setAttribute('role', 'img');
   canvas.setAttribute('aria-label', label);
   host.replaceChildren(canvas);
-  const stage = { canvas, width: 0, height: 0, dpr: 1, invalidate, draw2D, drag, dispose };
+  const listeners = new AbortController();
+  const stage = { canvas, width: 0, height: 0, dpr: 1, dragging: false, invalidate, draw2D, drag, dispose };
   let frame = 0, last = 0, paint, stopped = false;
   function invalidate() {
     if (!frame && !stopped) frame = requestAnimationFrame(tick);
@@ -100,7 +113,7 @@ export function createStage(host, label) {
   }
   const observer = new ResizeObserver(resize);
   observer.observe(host);
-  window.addEventListener('resize', resize);
+  window.addEventListener('resize', resize, { signal: listeners.signal });
   resize();
   stage.render = fn => { paint = fn; resize(); };
   function draw2D(fn) {
@@ -126,18 +139,29 @@ export function createStage(host, label) {
     let pointer = null;
     canvas.addEventListener('pointerdown', e => {
       if (pointer !== null || e.button !== 0) return;
-      canvas.setPointerCapture(pointer = e.pointerId);
+      pointer = e.pointerId;
+      stage.dragging = true;
+      try { canvas.setPointerCapture(pointer); } catch { /* Window listeners also cover a declined capture. */ }
       invoke(start, e);
     });
-    canvas.addEventListener('pointermove', e => { if (e.pointerId === pointer) invoke(move, e); });
-    canvas.addEventListener('lostpointercapture', e => {
-      if (e.pointerId === pointer) { pointer = null; end(); invalidate(); }
-    });
+    function finish(e) {
+      if (pointer === null || (e.type !== 'blur' && e.pointerId !== pointer)) return;
+      pointer = null;
+      stage.dragging = false;
+      end(e.type !== 'pointerup');
+      invalidate();
+    }
+    const options = { capture: true, signal: listeners.signal };
+    window.addEventListener('pointermove', e => { if (e.pointerId === pointer) invoke(move, e); }, options);
+    window.addEventListener('pointerup', finish, options);
+    window.addEventListener('pointercancel', finish, options);
+    window.addEventListener('blur', finish, { signal: listeners.signal });
+    canvas.addEventListener('lostpointercapture', finish);
   }
   function dispose() {
     stopped = true;
     observer.disconnect();
-    window.removeEventListener('resize', resize);
+    listeners.abort();
     cancelAnimationFrame(frame);
     stage.cleanup?.();
     canvas.remove();

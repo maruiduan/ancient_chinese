@@ -1,4 +1,4 @@
-import { t, span, el, choices, button, note, range, icon, reduced } from '../ui.js';
+import { t, span, el, choices, button, note, range, setRange, icon, reduced } from '../ui.js';
 import { tracks, clamp } from '../math-core.js';
 import { path, line, paint, rect, label, dot, ink, red, jade, gold, mint, soft, paper, rule } from '../draw.js';
 
@@ -18,11 +18,11 @@ function cart(ctx, x, y, tilt, size) {
   ctx.restore();
 }
 
-export function derivative({ stage, state, controls, read, hint, insight }) {
+export function derivative({ stage, state, controls, read, preview, hint, insight }) {
   state.track ??= 0;
   state.x ??= 1.1;
   let running = false, track, previous = '';
-  const side = w => w < 500 ? 33 : 50;
+  const side = w => w < 500 ? 36 : 50;
   const slide = range('position', t('小车位置', 'Position'), 0, 10, state.x, x => stopAt(x), x => x.toFixed(2), .01);
   const play = button('play', '', () => {
     running = !running;
@@ -31,8 +31,7 @@ export function derivative({ stage, state, controls, read, hint, insight }) {
   }, 'primary action');
   function stopAt(x) {
     running = false;
-    const near = [...track.flat, track.steep].find(v => Math.abs(v - x) < .09);
-    state.x = near ?? clamp(x, 0, 10);
+    state.x = clamp(x, 0, 10);
     refresh();
   }
   function refresh() {
@@ -50,7 +49,11 @@ export function derivative({ stage, state, controls, read, hint, insight }) {
     t('用导数设计过山车的坡道，也能算出汽车这一秒的速度。', 'Use derivatives to design coaster hills and measure a car’s speed right now.'));
   hint(t('左右拖动小车，看看下方的坡度图', 'Drag the cart and watch the slope graph'), 'drag');
   refresh();
-  stage.drag(px => stopAt(10 * (px - side(stage.width)) / (stage.width - 2*side(stage.width))));
+  // Only the canvas is magnetic. Each arrow key moves the slider one step.
+  stage.drag(px => {
+    const x = 10 * (px - side(stage.width)) / (stage.width - 2*side(stage.width));
+    stopAt([...track.flat, track.steep].find(v => Math.abs(v - x) < .09) ?? x);
+  });
   stage.draw2D((ctx, w, h, dt) => {
     if (running) {
       state.x = Math.min(10, state.x + dt * (reduced() ? .7 : 1.15));
@@ -59,19 +62,21 @@ export function derivative({ stage, state, controls, read, hint, insight }) {
     const x = state.x, m = track.slope(x), flat = Math.abs(m) < .005;
     const value = flat ? '0' : (m > 0 ? '+' : '−') + Math.abs(m).toFixed(2);
     const color = flat ? gold : m > 0 ? jade : red;
-    if (previous !== value) {
-      const status = flat ? t('平了', 'Level') : m > 0 ? t('上坡', 'Uphill') :
-        Math.abs(m - track.slope(track.steep)) < .005 ? t('最陡下坡', 'Steepest') : t('下坡', 'Downhill');
-      read(span(status, flat ? 'gold' : m > 0 ? 'green' : 'red'), el('small', '', t('坡度', 'Slope')), value);
-      previous = value;
+    const status = flat ? t('平了', 'Level') : m > 0 ? t('上坡', 'Uphill') :
+      Math.abs(m - track.slope(track.steep)) < .005 ? t('最陡下坡', 'Steepest') : t('下坡', 'Downhill');
+    const moving = running || stage.dragging;
+    const key = status + value + moving;
+    if (previous !== key) {
+      const display = moving ? preview : read;
+      display(span(status, flat ? 'gold' : m > 0 ? 'green' : 'red'), el('small', '', t('坡度', 'Slope')), value);
+      previous = key;
     }
-    slide.querySelector('input').value = x;
-    slide.querySelector('output').value = x.toFixed(2);
-    slide.querySelector('input').setAttribute('aria-valuetext', x.toFixed(2));
+    setRange(slide, x, x.toFixed(2));
 
     const small = w < 500, left = side(w), dx = (w - 2*left) / 10;
-    const floor = h*.57, dy = (floor - 46) / 5, base = h*.805, unit = h*.055;
-    const X = v => left + dx*v, Y = v => floor - track.f(v)*dy, D = v => base - track.slope(v)*unit;
+    const floor = h*.57, bottom = floor - 40, dy = (bottom - (small ? 39 : 46)) / 5;
+    const base = h*.805, unit = h*.055;
+    const X = v => left + dx*v, Y = v => bottom - track.f(v)*dy, D = v => base - track.slope(v)*unit;
     const cx = X(x), cy = Y(x);
     for (let i = 0; i <= 10; i++) {
       line(ctx, X(i), 25, X(i), h - 23, rule, .7);
@@ -98,13 +103,17 @@ export function derivative({ stage, state, controls, read, hint, insight }) {
     label(ctx, '+', left-16, base-unit*1.65, jade, 16);
     label(ctx, '0', left-16, base, soft, 12);
     label(ctx, '−', left-16, base+unit*1.65, red, 16);
-    label(ctx, t('坡度 f′(x)', 'Slope f′(x)'), left, h*.616, soft, 13, 'left');
+    const titleY = h*.616;
+    label(ctx, t('坡度 f′(x)', 'Slope f′(x)'), left, titleY, soft, 13, 'left');
     ctx.setLineDash([3,5]);
     curve(10, D);
     paint(ctx, null, '#a3957e', 1.7);
-    line(ctx, cx, cy, cx, h - 20, gold, 1.5);
+    if (cx < left + 80) {
+      line(ctx, cx, cy, cx, titleY - 10, gold, 1.5);
+      line(ctx, cx, titleY + 10, cx, h - 20, gold, 1.5);
+    } else line(ctx, cx, cy, cx, h - 20, gold, 1.5);
     ctx.setLineDash([]);
-    for (let i = 1; i <= 160; i++) {
+    for (let i = 1; x > 0 && i <= 160; i++) {
       const a = (i-1)*x/160, b = i*x/160;
       line(ctx, X(a), D(a), X(b), D(b), track.slope(b) > 0 ? jade : red, 3.3);
     }
@@ -113,18 +122,22 @@ export function derivative({ stage, state, controls, read, hint, insight }) {
       dot(ctx, X(point), base, 4.5, '#c6842c', paper, 1.5);
     }
     dot(ctx, cx, D(x), 6.2, color, paper, 2);
-    // Place the rise/run triangle on the unoccupied side of the cart.
-    const sign = cx + dx + 89 > w || (cx - dx > 89 && m > 0) ? -1 : 1;
+    // Keep the run below the step and the rise beside its vertical leg.
+    // Reserve both half-widths plus a gap even on the shortest mobile step.
+    const riseOffset = Math.max(dx + 45, dx / 2 + 70);
+    const sign = cx + riseOffset + 45 <= w ? 1 : -1;
     const tx = cx + sign * dx, ty = cy - sign * m * dy;
+    // Put the right angle below the tangent so the cart never hides it.
+    const legX = ty > cy ? cx : tx, runY = Math.max(cy, ty);
     const len = (small ? 69 : 119) / Math.hypot(dx, m*dy);
     ctx.save();
     ctx.beginPath();
     ctx.rect(6, 1, w - 12, floor + 5);
     ctx.clip();
-    path(ctx, [[cx,cy],[tx,cy],[tx,ty]], '#fff4d5c9', gold, 1.6);
+    path(ctx, [[cx,cy],[legX,runY],[tx,ty]], '#fff4d5c9', gold, 1.6);
     if (Math.abs(ty - cy) > 12) {
-      const d = Math.sign(ty - cy) * 6;
-      path(ctx, [[tx - sign*6,cy],[tx - sign*6,cy+d],[tx,cy+d]], null, gold, 1.2);
+      const inset = legX + (legX === cx ? sign : -sign) * 6;
+      path(ctx, [[inset,runY],[inset,runY-6],[legX,runY-6]], null, gold, 1.2);
     }
     line(ctx, cx - dx*len, cy + m*dy*len, cx + dx*len, cy - m*dy*len, red, 3.5);
     ctx.restore();
@@ -134,10 +147,12 @@ export function derivative({ stage, state, controls, read, hint, insight }) {
       rect(ctx, x - width / 2, y - 10, width, 20, 5, paper, '#dfc79e');
       label(ctx, text, x, y, gold, 12);
     };
-    const tagY = Math.min(floor + 3, cy + 16);
-    tag('Δx = 1', cx + sign * Math.max(dx * .53, 23), tagY, 50);
-    const labelY = Math.min(tagY - 23, (ty + cy) / 2 - 9);
-    tag('Δy = ' + value, tx + sign * 44, labelY, 82);
+    const tagY = y => clamp(y, 12, floor - 12);
+    const clearance = Math.abs(Math.sin(tilt)) * (small ? 13 : 18);
+    const behind = cx - sign * 66;
+    const riseX = legX === cx && behind >= 45 && behind <= w - 45 ? behind : cx + sign * riseOffset;
+    tag('Δx = 1', (cx + tx) / 2, tagY(Math.max(runY, cy + clearance) + 16), 50);
+    tag('Δy = ' + value, riseX, tagY((ty + cy) / 2), 82);
     return running;
   });
 }

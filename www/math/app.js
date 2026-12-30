@@ -10,7 +10,7 @@ import { galton } from './labs/galton.js';
 const $ = selector => document.querySelector(selector);
 const tabs = [...document.querySelectorAll('[data-lab]')];
 const saved = new Map();
-let current, stage;
+let current, stage, announcement;
 const labs = {
   balance: [['代数', 'Algebra'], ['天平解方程', 'Balance equations'], [balance]],
   'number-theory': [['方块数论', 'Number theory'], ['拼数工坊', 'Number Blocks'], [rectangles, pairUp, figurate],
@@ -25,17 +25,37 @@ const labs = {
   galton: [['概率', 'Probability'], ['弹珠高尔顿板', 'Galton board'], [galton]],
 };
 
+// Visual previews can change every frame. Only send settled readings to
+// the live region, grouping rapid input from a slider into one change.
+function preview(...nodes) {
+  clearTimeout(announcement);
+  $('#reading').replaceChildren(...nodes);
+}
+function read(...nodes) {
+  preview(...nodes);
+  announcement = setTimeout(() => {
+    $('#announcement').textContent = nodes.map(n => n.textContent ?? n).join(' ');
+  }, 200);
+}
+
+function revealLab() {
+  const nav = $('#labs');
+  const tab = nav.querySelector('[aria-pressed=true]').getBoundingClientRect();
+  const rail = nav.getBoundingClientRect();
+  if (tab.left < rail.left || tab.right > rail.right) {
+    nav.scrollLeft += (tab.left + tab.right - rail.left - rail.right) / 2;
+  }
+}
+
 function mount(id, reset = false) {
   stage?.dispose();
+  clearTimeout(announcement);
+  $('#announcement').textContent = '';
   current = Object.hasOwn(labs, id) ? id : 'balance';
   const [topic, title, modes, names] = labs[current];
   const tab = tabs.find(b => b.dataset.lab === current);
   for (const b of tabs) b.setAttribute('aria-pressed', b === tab);
-  const nav = $('#labs');
-  if (tab.offsetLeft < nav.scrollLeft + nav.offsetLeft ||
-    tab.offsetLeft + tab.offsetWidth > nav.offsetLeft + nav.clientWidth + nav.scrollLeft) {
-    nav.scrollLeft = tab.offsetLeft - nav.offsetLeft - (nav.clientWidth - tab.offsetWidth) / 2;
-  }
+  revealLab();
   const lab = saved.get(current) || { mode: 0, states: [] };
   saved.set(current, lab);
   const mode = modes[lab.mode];
@@ -56,7 +76,7 @@ function mount(id, reset = false) {
   stage = createStage($('#stage'), t(...title) + (names ? ' · ' + t(...names[lab.mode]) : ''));
   mode({
     stage, controls, state: lab.states[lab.mode],
-    read: (...nodes) => $('#reading').replaceChildren(...nodes),
+    read, preview,
     hint: (message, glyph = 'tap') => $('figcaption').replaceChildren(icon(glyph), message),
     insight: (idea, use) => {
       $('#idea').textContent = idea;
@@ -98,7 +118,11 @@ for (const b of tabs) b.addEventListener('click', () => {
 });
 $('#reset').addEventListener('click', () => mount(current, true));
 window.addEventListener('hashchange', () => mount(location.hash.slice(1)));
-window.addEventListener('pagehide', () => stage.dispose());
+window.addEventListener('resize', revealLab);
+window.addEventListener('pagehide', () => {
+  clearTimeout(announcement);
+  stage?.dispose();
+});
 window.addEventListener('pageshow', e => { if (e.persisted) mount(current); });
 let lang = new URL(location.href).searchParams.get('lang');
 if (lang !== 'en' && lang !== 'zh') {

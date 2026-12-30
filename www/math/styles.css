@@ -148,6 +148,15 @@ figure {
 #lab[data-active=balance] figure, #lab[data-active=geometry][data-mode=blocks] figure {
   background: radial-gradient(ellipse at 50% 27%,#fffefb 16%,#faf5ea 76%,#f4ecdb);
 }
+#announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  white-space: nowrap;
+}
 #reading {
   min-height: 70px;
   justify-content: center;
@@ -247,8 +256,10 @@ section p { color: var(--soft); text-wrap: pretty }
   gap: 18px;
 }
 #lab[data-active=number-theory] .row button { padding-inline: 7px; font-size: .9rem }
-.block-selector { display: grid; grid-template-columns: 1fr auto; gap: 12px }
-#build-number { min-width: 92px; gap: 5px }
+.block-selector { display: grid; grid-template-columns: 1fr auto; gap: 0 12px }
+#lab[data-active=number-theory] .block-selector .range { display: contents }
+#block-count { grid-column: 1 / -1 }
+#build-number { grid-area: 1 / 2; min-width: 92px; gap: 5px }
 #build-number svg { width: 18px }
 #lab[data-active=number-theory] .block-actions button { padding-inline: 5px; gap: 5px }
 .block-actions svg { width: 19px }
@@ -267,6 +278,7 @@ section p { color: var(--soft); text-wrap: pretty }
 .factor-pairs:has(> :last-child:nth-child(4n)) { grid-template-columns: repeat(4,1fr) }
 #lab[data-active=number-theory] .factor-pairs button {
   border-radius: 22px;
+  white-space: nowrap;
   font: 600 1.0625rem Georgia, serif;
 }
 .prime-badge, #reading .parity-rule {
@@ -278,7 +290,7 @@ section p { color: var(--soft); text-wrap: pretty }
 }
 #reading .parity-rule { margin-left: 8px; font-size: .9375rem }
 .number-term { border-bottom: .13em solid }
-#lab[data-mode=rectangles] canvas { touch-action: pan-y }
+#lab[data-mode=rectangles] canvas, #lab[data-active=number-line] canvas { touch-action: pan-y }
 #lab[data-mode=pairUp] .range-heading { color: var(--jade) }
 #lab[data-mode=pairUp] .range:has(#count-b) .range-heading { color: var(--ochre) }
 #controls output.number-term { color: var(--ink) }
@@ -366,6 +378,7 @@ section p { color: var(--soft); text-wrap: pretty }
   #controls, section p { font-size: .9375rem }
 }
 @media (max-width: 360px) {
+  #lab[data-active=number-theory] .factor-pairs button { padding-inline: 4px; font-size: .9375rem }
   .museum:lang(en) .brand h1 { font-size: 1rem }
   .language { gap: 0 }
   .links { gap: 0 }

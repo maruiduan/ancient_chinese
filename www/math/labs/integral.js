@@ -1,4 +1,4 @@
-import { t, el, span, stat, note, choices, button, range, icon, reduced } from '../ui.js';
+import { t, el, span, stat, note, choices, button, range, setRange, icon, reduced } from '../ui.js';
 import { clamp, mix, ease, slices, circlePieces, hills, riemann } from '../math-core.js';
 import { dot, line, rect, paint, label, grid, ink, jade, gold, mint, red, paper, soft } from '../draw.js';
 
@@ -39,10 +39,8 @@ export function circle({ stage, state, controls, read, hint, insight }) {
   }, v => v + '%');
   function scrub(p) {
     state.progress = p;
-    const input = slider.querySelector('input');
-    input.value = Math.round(p * 100);
-    slider.querySelector('output').value = input.value + '%';
-    input.setAttribute('aria-valuetext', input.value + '%');
+    const percent = Math.round(p * 100);
+    setRange(slider, percent, percent + '%');
   }
   controls.append(note(t('把圆切成小扇子，一个朝上，一个朝下。', 'Cut the circle into fans. Turn every other fan upside down.')),
     range('slices', t('切成几片', 'Slices'), 0, slices.length - 1, state.index, i => {
@@ -79,7 +77,7 @@ export function circle({ stage, state, controls, read, hint, insight }) {
     if (p < .06) {
       line(ctx, cx, cy, cx, cy - r, ink, 2);
       dot(ctx, cx, cy, 5, ink, paper, 2);
-      label(ctx, t('半径 r', 'Radius r'), cx, cy - r - 18, ink, 15);
+      label(ctx, t('半径 r', 'Radius r'), cx, Math.max(12, cy - r - 18), ink, 15);
     } else if (p > .96) {
       const top = cy - r * (1 - height/2);
       measure(ctx, cx - width*r/2, top - 16, width*r, t('半周长 πr', 'Halfway around · πr'));

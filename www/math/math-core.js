@@ -134,7 +134,7 @@ export const tracks = [
 export function volume(a, b, c) {
   [a, b, c].forEach(positiveInteger);
   return { layer: a * b, total: a * b * c,
-    power: a === b && c === 1 ? 2 : a === b && b === c ? 3 : 0 };
+    power: a === b && b === c ? 3 : a === b && c === 1 ? 2 : 0 };
 }
 
 // Clip polygons against a grid line, keeping the nonnegative half-plane.

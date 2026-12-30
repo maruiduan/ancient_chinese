@@ -204,8 +204,7 @@ export function balance({ stage, controls, state, read, hint, insight }) {
   function setup() {
     free = state.puzzle === 4;
     x = free ? 3 : solve(balances[state.puzzle]);
-    if (free) tools();
-    update();
+    update(free);
   }
   function perform(action) {
     if (action === 'open') state.open = true;
@@ -250,7 +249,9 @@ export function balance({ stage, controls, state, read, hint, insight }) {
     lid = 0;
     update();
   }
-  function update() {
+  function update(resetTools = false) {
+    const focused = actions.contains(document.activeElement) ? document.activeElement : null;
+    if (resetTools) tools();
     const diff = imbalance(state.pans, x);
     target = clamp(diff * .041, -.218, .218);
     if (!solved && isolated(state.pans, x)) pulse = 0;
@@ -299,6 +300,11 @@ export function balance({ stage, controls, state, read, hint, insight }) {
       }
       hint(t('点一下托盘，两边一起拿走', 'Tap a pan to take from both sides'));
     }
+    if (focused && (!focused.isConnected || focused.disabled)) {
+      const same = actions.querySelector('#' + focused.id + ':enabled');
+      const next = free && actions.querySelector('[id^="pan-"]:enabled');
+      (same || next || actions.querySelector('button:enabled')).focus();
+    }
     stage.invalidate();
   }
   if (state.pans) setup();
@@ -322,7 +328,7 @@ export function balance({ stage, controls, state, read, hint, insight }) {
     const pulsing = solved && !state.open && !reduced() && pulse < 7;
     pans.forEach(({ pan, reveal }, i) => {
       pan.rotation.z = -angle;
-      reveal(i ? 0 : x, lid, pulsing ? 1 + .12 * Math.sin(pulse * 4) ** 2 : 1);
+      reveal(state.pans[i][0] === 1 ? x : 0, lid, pulsing ? 1 + .12 * Math.sin(pulse * 4) ** 2 : 1);
     });
     draw();
     return pulsing || (state.open && lid < 1) || Math.abs(speed) + Math.abs(target - angle) > .0005;

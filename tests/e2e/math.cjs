@@ -14,13 +14,18 @@ function watchLabels() {
     if (this.canvas.isConnected) {
       this.canvas.labels = [];
       this.canvas.squares = [];
+      this.canvas.tags = [];
+      this.canvas.frog = null;
     }
     return clear.apply(this, args);
   };
   proto.roundRect = function (x, y, w, h, ...args) {
-    if (this.canvas.squares && w === h) {
+    if (this.canvas.squares) {
       const { a, d, e, f } = this.getTransform();
-      this.canvas.squares.push({ x: x*a+e, y: y*d+f, side: w*a });
+      if (w === h) this.canvas.squares.push({ x: x*a+e, y: y*d+f, side: w*a });
+      if (h === 20 && w > h) this.canvas.tags.push({ left:x*a+e, right:(x+w)*a+e, top:y*d+f, bottom:(y+h)*d+f });
+      // The frog body is drawn around the translation at the frog's feet.
+      if (w === 40 && h === 31) this.canvas.frog = { x:e, y:f };
     }
     return round.call(this, x, y, w, h, ...args);
   };
@@ -37,7 +42,7 @@ function watchLabels() {
   };
   document.addEventListener('securitypolicyviolation', e => console.error(e.effectiveDirective, e.blockedURI));
   document.addEventListener('webglcontextlost', e => {
-    if (e.target.isConnected) console.error('Lost active WebGL context');
+    if (e.target.isConnected && !e.target.testingLoss) console.error('Lost active WebGL context');
   }, true);
 }
 
@@ -47,6 +52,7 @@ function canvasIssues() {
   const gl = c.getContext('webgl2') || c.getContext('webgl');
   if (gl && (gl.isContextLost() || gl.getError() !== gl.NO_ERROR)) issues.push('WebGL error');
   if (document.querySelectorAll('canvas').length !== 1) issues.push('multiple canvases');
+  if (!c.matches('[role=img][aria-label]') || !c.ariaLabel) issues.push('unnamed canvas');
   if (c.width < c.clientWidth * Math.min(2,devicePixelRatio) - 1 || c.height < 185) issues.push('canvas too small');
   if (document.documentElement.scrollWidth > innerWidth) issues.push('horizontal page overflow');
   const nav = document.querySelector('#labs');
@@ -60,6 +66,13 @@ function canvasIssues() {
     if (item.offsetWidth < 44 || item.offsetHeight < 44) issues.push('touch target ' + (item.id || item.textContent));
   }
   const boxes = c.labels || [];
+  if (document.querySelector('#position')) {
+    const [run, rise] = c.tags;
+    if (!run || !rise || c.tags.some(t => t.left < 0 || t.top < 0 || t.right > c.width || t.bottom > c.height * .57))
+      issues.push('slope tag outside upper plot');
+    else if (run.left < rise.right && rise.left < run.right && run.top < rise.bottom && rise.top < run.bottom)
+      issues.push('slope tags overlap');
+  }
   for (const [i, a] of boxes.entries()) {
     if (a.left < -1 || a.top < -1 || a.right > c.width + 1 || a.bottom > c.height+1) issues.push('clipped ' + a.text);
     for (const b of boxes.slice(i+1)) {
@@ -69,6 +82,33 @@ function canvasIssues() {
     }
   }
   return issues;
+}
+
+// Exercise a real stage even when capture is unavailable. End events can
+// arrive outside the canvas and in addition to lostpointercapture.
+async function pointerLifecycle() {
+  const { createStage } = await import('/math/ui.js');
+  const host = document.body.appendChild(document.createElement('div'));
+  const stage = createStage(host, 'test'), events = [];
+  const canvas = stage.canvas;
+  canvas.setPointerCapture = () => { throw new DOMException('No active pointer', 'NotFoundError'); };
+  stage.drag(() => events.push('start'), () => events.push('move'), cancelled => events.push(cancelled ? 'cancel' : 'up'));
+  const fire = (type, pointerId, target = canvas) => target.dispatchEvent(new PointerEvent(type, { pointerId, bubbles:true }));
+  fire('pointerdown', 1);
+  fire('pointerdown', 2);
+  fire('pointerup', 2);
+  fire('pointermove', 1, document.body);
+  fire('pointerup', 1, document.body);
+  fire('lostpointercapture', 1);
+  fire('pointerdown', 3);
+  fire('pointercancel', 3);
+  fire('lostpointercapture', 3);
+  fire('pointerdown', 4);
+  fire('lostpointercapture', 4);
+  fire('pointerup', 4);
+  stage.dispose();
+  host.remove();
+  return events;
 }
 
 // Find full-sized tiles independently of the colours of badges, rulers and
@@ -139,9 +179,13 @@ async function math(send, site, www, mobile) {
   const { identifier } = await send('Page.addScriptToEvaluateOnNewDocument', { source: '(' + watchLabels + ')()' });
   await navigate(www + '/math/index.html?lang=zh');
   const reading = () => evaluate('document.querySelector("#reading").textContent.replace(/\\s/g,"")');
+  const painted = () => send('Runtime.evaluate', {
+    expression:'new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))',
+    awaitPromise:true,
+  });
   const check = async name => {
     await wait('document.fonts.status === "loaded" && document.querySelector("#reading")?.textContent && document.querySelector("canvas")?.width > 300');
-    await delay(100);
+    await painted();
     const issues = await evaluate('[...(' + inspectText + ')(), ...(' + canvasIssues + ')()]');
     assert.deepEqual(issues, [], width + ' ' + name + ' ' + issues.join(', '));
     assert.ok(await evaluate('["#idea","#use"].every(id=>document.querySelector(id).textContent.length>5)'));
@@ -168,6 +212,26 @@ async function math(send, site, www, mobile) {
     input.value = ${value};
     input.dispatchEvent(new Event("input", { bubbles:true }));
   })()`);
+  const focus = id => evaluate(`document.getElementById("${id}").focus()`);
+  async function key(key) {
+    const windowsVirtualKeyCode = { Enter:13, ArrowLeft:37, ArrowRight:39 }[key];
+    for (const type of ['keyDown','keyUp']) {
+      const text = key === 'Enter' && type === 'keyDown' ? '\r' : '';
+      await send('Input.dispatchKeyEvent', { type, key, code:key, windowsVirtualKeyCode, text });
+    }
+  }
+  const monitorReadings = () => evaluate(`(() => {
+    window.monitor?.disconnect();
+    window.readings = [];
+    const live = document.querySelector('#announcement[aria-live="polite"]');
+    window.monitor = new MutationObserver(() => readings.push(live.textContent.replace(/\\s/g,'')));
+    monitor.observe(live, { childList:true, subtree:true, characterData:true });
+  })()`);
+  async function finalReading() {
+    await wait('readings.length');
+    assert.deepEqual(await evaluate('readings'), [await reading()]);
+    await evaluate('monitor.disconnect()');
+  }
   async function drag(from, to) {
     const { x, y, w, h } = await evaluate(`(() => {
       const c=document.querySelector("canvas");
@@ -186,23 +250,43 @@ async function math(send, site, www, mobile) {
   }
 
   await wait('document.querySelector("#unit")');
+  const pointer = await send('Runtime.evaluate', {
+    expression:'(' + pointerLifecycle + ')()', returnByValue:true, awaitPromise:true,
+  });
+  assert.ok(!pointer.exceptionDetails, pointer.exceptionDetails?.exception?.description);
+  assert.deepEqual(pointer.result.value, ['start', 'move', 'up', 'start', 'cancel', 'start', 'cancel']);
   assert.equal(await reading(), 'x+3=7');
   const loaded = await sample('balance');
   assert.ok(await evaluate('!!document.querySelector("canvas").getContext("webgl2")'));
-  for (let i=0; i<3; i++) await click('#unit');
+  if (mobile) {
+    await evaluate(`(() => {
+      const c = document.querySelector('canvas');
+      const ext = c.getContext('webgl2').getExtension('WEBGL_lose_context');
+      c.testingLoss = true;
+      c.addEventListener('webglcontextlost', () => setTimeout(() => ext.restoreContext(), 100), { once:true });
+      c.addEventListener('webglcontextrestored', () => { c.testingLoss = false; }, { once:true });
+      ext.loseContext();
+    })()`);
+    await wait('document.querySelector("canvas").testingLoss === false');
+    await sample('balance after context restore');
+  }
+  await focus('unit');
+  async function enterAndCheck(next) {
+    await key('Enter');
+    assert.equal(await evaluate('document.activeElement.id'), next, 'after Enter on balance ' + await reading());
+  }
+  for (const next of ['unit','unit','open']) await enterAndCheck(next);
   assert.equal(await reading(), 'x=4');
-  await click('#open');
+  await enterAndCheck('next');
   await wait('document.querySelector("figcaption").textContent.includes("4")');
   assert.notEqual(await sample('open'), loaded);
-  await click('#puzzles-1');
-  await click('#unit');
-  await click('#unit');
-  await click('#split');
+  for (const next of ['unit','unit','split','open']) await enterAndCheck(next);
   assert.equal(await reading(), 'x=4');
   await click('#puzzles-3');
-  await click('#box');
+  await focus('box');
+  await enterAndCheck('unit');
   assert.equal(await reading(), 'x+3=8');
-  await click('#puzzles-4');
+  for (const next of ['unit','unit','open','next','pan-0']) await enterAndCheck(next);
   await click('#tool-3');
   await click('#pan-0');
   assert.equal(await reading(), 'x+5>3');
@@ -249,6 +333,7 @@ async function math(send, site, www, mobile) {
   await slider('block-count', 1);
   await settled();
   assert.match(await evaluate('document.querySelector(".factor-list").textContent'), /既不是质数.*也不是合数/);
+  assert.equal(await evaluate('document.querySelector(".factor-list span").className'), '');
   assert.deepEqual(await grid(1,1), ['r']);
   await check('single red square');
   await click('#blocks-7');
@@ -273,12 +358,28 @@ async function math(send, site, www, mobile) {
   assert.equal(await reading(), '3×3+2=11');
   await click('#blocks-16');
   assert.equal(await reading(), '10+6=16');
+  await click('#try-3');
+  await evaluate(`(() => {
+    const c = document.querySelector('canvas');
+    for (const [type, clientX] of [['pointerdown',110],['pointermove',111],['pointerup',111]])
+      c.dispatchEvent(new PointerEvent(type, { pointerId:33, clientX, bubbles:true }));
+  })()`);
+  assert.equal(await reading(), '3×5+1=16');
+  await click('#build-number');
   await click('#next-shape');
   assert.equal(await reading(), '4×4=16');
   await click('#blocks-24');
   assert.equal(await reading(), '10+10+4=24');
   await click('#next-shape');
   assert.equal(await reading(), '4×6=24');
+  if (mobile) {
+    await metrics(320, 640);
+    await settled();
+    await check('narrow block controls');
+    assert.ok(await evaluate('document.querySelector("#block-count").clientWidth >= 280'));
+    assert.ok(await evaluate('[...document.querySelectorAll(".factor-pairs button")].every(b => b.scrollWidth <= b.clientWidth && b.offsetHeight === 44)'));
+    await metrics(width, height);
+  }
   await slider('block-count', 23);
   await settled();
   assert.deepEqual(await grid(5,5), ['wwww.', 'wwww.', 'wwwwy', 'wwwwy', 'wwwwy']);
@@ -354,6 +455,7 @@ async function math(send, site, www, mobile) {
   assert.deepEqual(await grid(7,7), ['r......','oo.....','yyy....','gggg...','bbbbb..','vvvvvv.','roygbiv']);
 
   await tab('number-line');
+  assert.equal(await evaluate('getComputedStyle(document.querySelector("canvas")).touchAction'), 'pan-y');
   await click('#hop--5');
   assert.equal(await reading(), '−3');
   await sample('temperature');
@@ -365,17 +467,47 @@ async function math(send, site, www, mobile) {
   await slider('zoom',3);
   await delay(400);
   await check('tenths');
+  assert.equal(await evaluate('document.querySelector("#zoom-10").ariaPressed'), 'true');
+  if (mobile) assert.ok(!await evaluate('document.querySelector("canvas").labels.some(b => b.text === "0.1")'));
+  await focus('fraction-position');
+  await key('ArrowRight');
+  assert.equal(await reading(), '1/5=0.2');
+  await click('#zoom-4');
+  assert.equal(await evaluate('document.querySelector("#zoom-10").ariaPressed'), 'false');
+  assert.equal(await evaluate('document.querySelector("#fraction-position").max'), '4');
+  await focus('fraction-position');
+  await key('ArrowLeft');
+  assert.equal(await reading(), '0=0');
   await click('#mode-2');
+  // Read the actual painted frog position against the ruler, independent of
+  // the equation. A completed forward jump must stay at the landing.
+  const frogAt = n => wait(`(() => {
+    const c = document.querySelector("canvas"), f = c.frog;
+    const pad = (c.clientWidth < 500 ? 28 : 46) * devicePixelRatio;
+    return f && Math.abs(f.x - (c.width/2 + ${n} * (c.width - 2*pad)/20)) < 1 &&
+      Math.abs(f.y - (c.height*.71 - 8*devicePixelRatio)) < 1;
+  })()`);
+  await frogAt(0);
+  await click('#forward');
+  await frogAt(3);
+  await check('landed forward jump');
+  await frogAt(3);
+  await drag([.65,.65],[.5,.65]);
+  assert.equal(await evaluate('document.querySelector("#jump-start").value'), '0');
+  await frogAt(3);
   await click('#jump-2');
   await click('#reverse');
   assert.equal(await reading(), '−3+5=2');
+  await frogAt(-3);
   await sample('jump back');
 
   await tab('integral');
+  if (mobile) await metrics(320,640);
   const before = await sample('circle');
   await click('#unroll');
   await wait('document.querySelector("#unfold").value === "100"');
   assert.notEqual(await sample('unrolled'), before);
+  if (mobile) await metrics(width,height);
   await slider('slices',5);
   assert.match(await reading(), /128/);
   await click('#mode-1');
@@ -387,11 +519,51 @@ async function math(send, site, www, mobile) {
   await drag([.2,.37],[.43,.42]);
   assert.match(await reading(), /下坡/);
   await sample('cart');
+  const position = () => evaluate('Number(document.querySelector("#position").value)');
+  if (mobile) await metrics(320,640);
+  for (const [i, valley] of [5,9,2.5].entries()) {
+    await click('#track-' + i);
+    for (const stop of ['flat','valley','steep']) {
+      if (stop === 'valley') await slider('position',valley);
+      else await click('#' + stop);
+      await check('track ' + i + ' ' + stop);
+      assert.match(await reading(), stop === 'steep' ? /最陡下坡/ : /平了/);
+      const x = await position();
+      await focus('position');
+      await key('ArrowRight');
+      await painted();
+      assert.equal(await position(), +(x + .01).toFixed(2));
+      await key('ArrowLeft');
+      await key('ArrowLeft');
+      await painted();
+      assert.equal(await position(), +(x - .01).toFixed(2));
+    }
+    for (const x of [0, 5.3, 10]) {
+      await slider('position', x);
+      await check('track ' + i + ' at ' + x);
+      if (x === 5.3) {
+        const { tags, width } = await evaluate('(({tags,width}) => ({tags,width}))(document.querySelector("canvas"))');
+        assert.ok(tags[0].left + tags[0].right > width, 'step should be on the right ' + JSON.stringify({ i, tags, width }));
+      }
+    }
+  }
+  await click('#track-1');
+  await slider('position', 4.7);
+  await wait('document.querySelector("#reading").textContent.includes("−0.82")');
+  assert.doesNotMatch(await reading(), /最陡/);
+  await click('#steep');
+  await wait('document.querySelector("#reading").textContent.includes("最陡")');
+  assert.match(await reading(), /−0.82/);
+  if (mobile) await metrics(width,height);
+  await click('#track-0');
   await click('#flat');
   await wait('document.querySelector("#reading").textContent.includes("平了")');
+  await monitorReadings();
   await click('#play');
-  await wait('Number(document.querySelector("#position").value)>2.55');
+  await wait('Number(document.querySelector("#position").value)>3');
+  assert.deepEqual(await evaluate('readings'), []);
   await click('#play');
+  await finalReading();
 
   await tab('geometry');
   const original = await sample('blocks');
@@ -401,7 +573,10 @@ async function math(send, site, www, mobile) {
   await click('#layers');
   await slider('c',5);
   assert.match(await reading(), /60$/);
+  for (const id of 'abc') await slider(id, 1);
+  assert.equal(await reading(), '1×1×1=1³=1');
   await click('#mode-1');
+  assert.deepEqual(await evaluate('[...document.querySelectorAll("input")].map(b=>b.max)'), ['12','12']);
   const squares = await sample('Pythagoras');
   await click('#pour');
   await delay(1500);
@@ -420,11 +595,16 @@ async function math(send, site, www, mobile) {
   await click('#fold');
   await delay(1500);
   await sample('folded');
+  await drag([.28,.46],[.48,.17]);
+  assert.equal(await reading(), result, 'unfolding cannot also grab a hidden vertex');
 
   await tab('galton');
+  await wait('document.querySelector("#announcement").textContent.includes("已投弹珠")');
+  await monitorReadings();
   await click('#drop-100');
   await wait('document.querySelector("figcaption").textContent.includes("100 / 100")', 800);
   assert.match(await reading(), /100.*%/);
+  await finalReading();
   await sample('100 marbles');
   await click('#theory');
   await sample('Pascal');
@@ -438,6 +618,23 @@ async function math(send, site, www, mobile) {
     await tab(id);
     await check('EN ' + id);
     assert.doesNotMatch(await evaluate('document.querySelector("main").innerText'), /\p{Script=Han}|undefined/u);
+    if (id === 'galton') {
+      await evaluate('for (let i=0; i<6; i++) document.querySelector("#drop-100").click()');
+      await wait('document.querySelector("figcaption").textContent.includes("300 / 300")');
+      assert.equal(await evaluate('document.querySelector("#drop-100").disabled'), false);
+    }
+    if (id === 'number-line') {
+      await frogAt(-3);
+      await click('#forward');
+      await frogAt(2);
+      await check('reduced motion landing');
+      await frogAt(2);
+      await focus('jump-start');
+      await key('ArrowRight');
+      await frogAt(-2);
+      await click('#forward');
+      await frogAt(3);
+    }
     if (id === 'integral' || id === 'number-line') {
       await click('#mode-0');
       await check('EN ' + id + ' first mode');

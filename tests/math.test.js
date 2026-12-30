@@ -213,6 +213,7 @@ test('The cart ruler, peaks, valleys and derivative graph use the same analytic 
       assert.ok(slope(x) >= slope(steep) - 1e-10);
     }
     assert.ok(slope(steep) < 0);
+    assert.ok(flat.some(x => f(x) > 2.5), 'Stop at a peak has a destination');
     flat.forEach(x => near(slope(x), 0));
   }
 });
@@ -224,6 +225,7 @@ test('Block layers and square and cube notation for all slider values', () => {
     assert.equal(total, layer*c);
     if (power) assert.equal(total, a**power);
   }
+  assert.equal(math.volume(1,1,1).power, 3);
   assert.equal(math.volume(4,4,1).power, 2);
   assert.equal(math.volume(3,3,3).power, 3);
   assert.equal(math.volume(4,3,2).power, 0);
@@ -243,9 +245,7 @@ function separated(a, b) {
 }
 
 test('Pythagorean dissection tiles c² without stretching, gaps or overlaps even for irrational c', () => {
-  const cases = [[5,12],[6,8]];
-  for (let a=2; a<=8; a++) for (let b=2; b<=12; b++) cases.push([a,b]);
-  for (const [a,b] of cases) {
+  for (let a=2; a<=12; a++) for (let b=2; b<=12; b++) {
     const { pieces, c, c2, target } = math.dissection(a,b);
     near(c, Math.hypot(a,b));
     near(math.polygonArea(target), c2);

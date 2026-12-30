@@ -13,6 +13,7 @@ export function blocks({ stage, state, controls, read, hint, insight }) {
   const { scene, camera, draw, frame, contact } = studio(stage);
   const shadow = contact(0, 1, 1, .22);
   const model = group(scene);
+  const translation = new THREE.Matrix4();
   const geo = bevel(.975, .975, .975, .066);
   const materials = [wood('#ca7447', '#8f3a20'), wood('#e7b36f', '#a96b28'), wood('#509581', '#215244')];
   const layers = Array.from({ length: 6 }, (_, i) => {
@@ -51,9 +52,10 @@ export function blocks({ stage, state, controls, read, hint, insight }) {
     presets.forEach((v, i) => preset.children[i].setAttribute('aria-pressed', v.every((n, j) => state.dims[j] === n)));
     layers.forEach((cubes, i) => {
       cubes.visible = i < c;
+      if (!cubes.visible) return;
       cubes.count = layer;
       for (let k = 0; k < layer; k++) {
-        cubes.setMatrixAt(k, new THREE.Matrix4().makeTranslation(k % a - (a-1)/2, 0, Math.floor(k/a) - (b-1)/2));
+        cubes.setMatrixAt(k, translation.makeTranslation(k % a - (a-1)/2, 0, Math.floor(k/a) - (b-1)/2));
       }
       cubes.instanceMatrix.needsUpdate = true;
       cubes.computeBoundingSphere();
@@ -127,7 +129,7 @@ export function pythagoras({ stage, state, controls, read, hint, insight }) {
   const anim = transition(controls, state, stage, 'pour', t('倾倒拼合', 'Pour & Fit'), t('拼回去', 'Put back'));
   function sliders() {
     ranges.replaceChildren(...['a', 'b'].map((letter, i) =>
-      range('leg-' + letter, t('直角边 ', 'Leg ') + letter, 2, Math.max(8, state.legs[i]), state.legs[i], n => {
+      range('leg-' + letter, t('直角边 ', 'Leg ') + letter, 2, 12, state.legs[i], n => {
         state.legs[i] = n;
         anim.reset();
         update();
@@ -212,7 +214,7 @@ export function triangle({ stage, state, controls, read, hint, insight }) {
     state.points[active] = [next[0] / w, next[1] / h];
   }
   stage.drag((x,y) => {
-    if (state.target) anim.reset();
+    if (state.target) { anim.reset(); return; }
     active = coords().findIndex(([u,v]) => Math.hypot(x-u, y-v) <= 29);
   }, move, () => { active = -1; });
   stage.draw2D((ctx, w, h, dt) => {

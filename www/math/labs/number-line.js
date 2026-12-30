@@ -1,4 +1,4 @@
-import { t, span, button, choices, range, row, note, reduced } from '../ui.js';
+import { t, span, button, choices, range, setRange, row, note, reduced } from '../ui.js';
 import { clamp, mix, ease, zooms, fraction, floorName, jumps, hop, jumpStart } from '../math-core.js';
 import { dot, line, rect, path, paint, label, jade, mint, ink, soft, red, gold, wheat, paper, rule } from '../draw.js';
 
@@ -127,26 +127,33 @@ export function fractions({ stage, controls, state, read, hint, insight }) {
   state.zoom ??= 0;
   state.n ??= 1;
   let part, fade = 1, start = state.zoom, zoom = start;
+  const frogPosition = range('fraction-position', t('青蛙位置', 'Frog position'), 0, zooms[state.zoom], 0,
+    n => select(n / zooms[state.zoom]));
   function select(v) {
     part = fraction(v, zooms[state.zoom]);
     state.n = part.value;
+    setRange(frogPosition, part.parts, part.label);
     read(span(part.label, 'green'), '=', span(String(part.value), 'gold'));
     stage.invalidate();
+  }
+  const zoomSlider = range('zoom', t('放大镜', 'Zoom'), 0, 3, state.zoom, change, i => zooms[i] + '×');
+  const buttons = zooms.map((value, i) => button('zoom-' + value, value + '×', () => change(i)));
+  function syncZoom() {
+    setRange(zoomSlider, state.zoom, zooms[state.zoom] + '×');
+    buttons.forEach((b, i) => b.setAttribute('aria-pressed', i === state.zoom));
+    frogPosition.querySelector('input').max = zooms[state.zoom];
   }
   function change(i) {
     start = zoom;
     fade = reduced() ? 1 : 0;
     state.zoom = i;
+    syncZoom();
     select(1 / zooms[i]);
   }
   controls.append(note(t('放大 0 到 1 之间的空隙，找找藏在里面的数。', 'Zoom into the gap between 0 and 1. Which numbers are hiding there?')),
-    range('zoom', t('放大镜', 'Zoom'), 0, 3, state.zoom, change, i => zooms[i] + '×'),
-    row(...zooms.map((value, i) => button('zoom-' + value, value + '×', () => {
-      const input = controls.querySelector('#zoom');
-      input.value = i;
-      input.dispatchEvent(new Event('input'));
-    }))));
+    zoomSlider, row(...buttons), frogPosition);
   const margin = w => w * (.19 - zoom * .04);
+  syncZoom();
   select(state.n);
   stage.drag(x => select((x - margin(stage.width)) / (stage.width - 2 * margin(stage.width))));
   stage.draw2D((ctx, w, h, dt) => {
@@ -160,8 +167,10 @@ export function fractions({ stage, controls, state, read, hint, insight }) {
       ctx.globalAlpha = i === 0 || i === d ? 1 : fade;
       line(ctx, x, y - 7, x, y + 9, ink, 2);
       const small = width / d < 45;
-      if (!small || i % 2 === 0 || d !== 10) label(ctx, f.label, x, y + 26, jade, small ? 12 : 17);
-      if (i && i < d) label(ctx, String(f.value), x, y + 49, gold, small ? 12 : 15);
+      if (!small || i % 2 === 0 || d !== 10) {
+        label(ctx, f.label, x, y + 26, jade, small ? 12 : 17);
+        if (i && i < d) label(ctx, String(f.value), x, y + 49, gold, small ? 12 : 15);
+      }
       ctx.globalAlpha = 1;
       if (i < d) {
         const bw = width / d - 4, by = h * .66, bh = h * .22;
@@ -181,13 +190,27 @@ export function equationJumps({ stage, controls, state, read, hint, insight }) {
     t('知道到站时间和路上要多久，就能倒推几点出发。', 'Count back from arrival time to find when to leave home.'));
   state.index ??= 0;
   state.n ??= 0;
-  let progress = 1, back = false;
+  // A completed reverse jump rests at x. A completed forward jump rests
+  // at x + step, leaving the start handle in place for another attempt.
+  let progress = 1, back = true;
   const puzzle = () => jumps[state.index];
+  const startSlider = range('jump-start', t('起点 x', 'Start x'), -10, 10, state.n, choose, format);
+  function choose(n) {
+    back = true;
+    progress = 1;
+    const [step] = puzzle();
+    state.n = clamp(n, Math.max(-10, -10 - step), Math.min(10, 10 - step));
+    update();
+  }
   function update() {
     const [step, target] = puzzle(), solved = state.n === jumpStart(puzzle());
+    const input = startSlider.querySelector('input');
+    input.min = Math.max(-10, -10 - step);
+    input.max = Math.min(10, 10 - step);
+    setRange(startSlider, state.n, format(state.n));
     read(span(solved ? format(state.n) : 'x', 'red'), (step > 0 ? '+ ' : '− ') + Math.abs(step) + ' = ' + format(target));
     hint(solved ? t('找到了！x = ', 'You found it! x = ') + format(state.n) :
-      t('拖青蛙，试着落在小旗子上', 'Drag the frog to land at the flag'), 'drag');
+      t('拖动起点 x，试着跳到小旗子上', 'Drag the start x to land at the flag'), 'drag');
     stage.invalidate();
   }
   function launch(reverse) {
@@ -198,19 +221,14 @@ export function equationJumps({ stage, controls, state, read, hint, insight }) {
   }
   controls.append(note(t('已知跳了几格，也知道终点。起点在哪里？', 'You know the jump and the finish. Where did the frog start?')),
     choices('jump', jumps.map((_, i) => String(i + 1)), state.index, i => {
-      Object.assign(state, { index: i, n: 0 });
-      progress = 1;
-      update();
+      state.index = i;
+      choose(0);
     }),
+    startSlider,
     button('reverse', t('倒着跳回去', 'Jump Back'), () => launch(true), 'primary action', 'back'),
     button('forward', t('往前跳一次', 'Try the jump'), () => launch(false), 'action', 'play'));
-  function drag(x) {
-    const [step] = puzzle();
-    progress = 1;
-    state.n = clamp(numberAt(x, stage.width), Math.max(-10, -10 - step), Math.min(10, 10 - step));
-    update();
-  }
-  stage.drag(drag, drag, () => launch(false));
+  const drag = x => choose(numberAt(x, stage.width));
+  stage.drag(drag, drag, cancelled => { if (!cancelled) launch(false); });
   update();
   stage.draw2D((ctx, w, h, dt) => {
     const [step, target] = puzzle();
@@ -220,24 +238,25 @@ export function equationJumps({ stage, controls, state, read, hint, insight }) {
     const a = x(state.n), b = x(state.n + step);
     const start = x(jumpStart(puzzle())), end = x(target);
     ruler(ctx, w, y);
-    line(ctx, end, y, end, y - 58, red, 2.5);
-    path(ctx, [[end, y-58],[end+21, y-50],[end, y-42]], red);
+    line(ctx, end, y, end, y - 68, red, 2.5);
+    path(ctx, [[end, y-68],[end+21, y-60],[end, y-52]], red);
     ctx.setLineDash([4, 5]);
-    dot(ctx, start, y, 11, paper, gold, 2);
     ctx.beginPath();
     ctx.moveTo(start, y);
     ctx.quadraticCurveTo((start + end) / 2, y - high * 2, end, y);
     paint(ctx, null, gold, 2);
     ctx.setLineDash([]);
-    label(ctx, state.n === jumpStart(puzzle()) ? 'x' : 'x ?', start, y + 55, gold, 18);
     ctx.beginPath();
     ctx.moveTo(a, y);
     ctx.quadraticCurveTo((a + b) / 2, y - high * 2, b, y);
     paint(ctx, null, jade, 3);
+    dot(ctx, a, y, 10, paper, gold, 3);
+    dot(ctx, a, y, 4, gold);
+    label(ctx, 'x = ' + format(state.n), clamp(a, 38, w - 38), Math.min(h - 13, y + 55), gold, 17);
     dot(ctx, b, y, 5, jade, paper, 1.5);
-    const p = progress === 1 ? 0 : back ? 1 - progress : progress;
+    const p = back ? 1 - progress : progress;
     frog(ctx, mix(a, b, p), y - high * 4 * p * (1 - p) - 8);
-    label(ctx, signed(step), (a + b) / 2, y - high - 65, jade, 22);
+    label(ctx, signed(step), (a + b) / 2, Math.max(15, y - high - 65), jade, 22);
     return progress < 1;
   });
 }
