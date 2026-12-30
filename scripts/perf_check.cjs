@@ -190,6 +190,14 @@ async function measurePage({ url, viewport, profileName, readyExpr }) {
     );
   }
 
+  if ((localRoot && fs.existsSync(path.join(localRoot, 'phonics/index.html'))) || args.includes('--phonics')) {
+    for (const [viewport, profileName] of [[ipad, 'fast4g'], [phone, 'fast3g']]) {
+      jobs.push({ name: 'phonics-' + profileName.slice(-2), url: baseUrl + '/phonics/index.html',
+        viewport, profileName, expectZeroGlb: true,
+        readyExpr: 'document.querySelector("#stage")?.dataset.renderer === "webgl"' });
+    }
+  }
+
   const results = [];
   let failures = 0;
   for (const job of jobs) {

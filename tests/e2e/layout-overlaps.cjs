@@ -243,4 +243,5 @@ async function layout(send, site, base, mobile) {
   }
   if (failures.length) throw Error('Layout failures in ' + failures.join(', '));
 }
-run(layout).catch(error => { console.error(error); process.exitCode = 1; });
+module.exports = { inspectText };
+if (require.main === module) run(layout).catch(error => { console.error(error); process.exitCode = 1; });

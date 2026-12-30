@@ -3,13 +3,24 @@ import unittest
 import re
 import sys
 
+from fontTools.ttLib import TTFont
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
+import build_www_fonts
 import oss_headers
 from publish_shared import REQUIRED, shared_names
 
 
 class SharedAssetsTests(unittest.TestCase):
+    def test_title_font_covers_homepage_labels(self):
+        shared = ROOT / 'www/shared'
+        css = (shared / 'print.css').read_text(encoding='utf-8')
+        path, = re.findall(r'url\((fonts/title\.[0-9a-f]{12}\.woff2)\)', css)
+        with TTFont(shared / path) as font:
+            missing = set(build_www_fonts.characters('title')).difference(map(chr, font.getBestCmap()))
+        self.assertFalse(missing, f'Lucca Title is missing {missing}')
+
     def test_required_shared_files_exist(self):
         names = shared_names(ROOT / 'www')
         for name in REQUIRED:
