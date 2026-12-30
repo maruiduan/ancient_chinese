@@ -3,13 +3,38 @@ import unittest
 import re
 import sys
 
+from fontTools.ttLib import TTFont
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
+import build_www_fonts
 import oss_headers
 from publish_shared import REQUIRED, shared_names
 
 
 class SharedAssetsTests(unittest.TestCase):
+    def test_title_font_covers_homepage_labels(self):
+        shared = ROOT / 'www/shared'
+        css = (shared / 'print.css').read_text(encoding='utf-8')
+        home = (ROOT / 'www/index.html').read_text(encoding='utf-8')
+        path, = re.findall(r'url\((fonts/title\.[0-9a-f]{12}\.woff2)\)', css)
+        extra, = re.findall(r'url\(/shared/(fonts/title-extra\.[0-9a-f]{12}\.woff2)\)', home)
+        covered = set()
+        for role, filename in [('title', path), ('title-extra', extra)]:
+            self.assertIn(build_www_fonts.digest(shared / filename)[:12], filename)
+            with TTFont(shared / filename) as font:
+                glyphs = set(map(chr, font.getBestCmap()))
+            missing = set(build_www_fonts.characters(role)) - glyphs
+            self.assertFalse(missing, f'{role} is missing {missing}')
+            covered.update(glyphs)
+        self.assertLessEqual(set('计算机启蒙馆Computing Hall自然拼读Phonics'), covered)
+
+    def test_home_cs_and_phonics_use_current_print_css(self):
+        version = build_www_fonts.digest(ROOT / 'www/shared/print.css')[:12]
+        for name in ('index.html', 'cs/index.html', 'phonics/index.html'):
+            page = (ROOT / 'www' / name).read_text(encoding='utf-8')
+            self.assertIn(f'href="/shared/print.css?v={version}"', page, name)
+
     def test_required_shared_files_exist(self):
         names = shared_names(ROOT / 'www')
         for name in REQUIRED:

@@ -77,6 +77,8 @@ jobs:
         run: node tests/e2e/subjects.cjs www
       - name: Test Computing Hall interactions and responsive layouts in Chrome
         run: node tests/e2e/cs.cjs
+      - name: Test Phonics practice, WebGL and fallback controls in Chrome
+        run: node tests/e2e/phonics.cjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         id: site
         with:
