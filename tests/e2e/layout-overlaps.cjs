@@ -238,10 +238,20 @@ async function layout(send, site, base, mobile) {
         await wait('window.__astro?.ready() && document.querySelector("#loader").hidden');
         await check('astro-' + id);
       }
+      await navigate(base + '/astrophysics/index.html?lang=' + lang);
+      await wait('document.querySelector("#speed") && document.querySelector("#reading dd")?.textContent');
+      for (const id of ['orbits','stars','black-hole','eclipses-seasons','cosmic-scale']) {
+        await click('[data-lab="' + id + '"]');
+        await check('astrophysics-' + id);
+        if (await evaluate('document.querySelectorAll("#modes button").length > 1')) {
+          await click('#modes button:nth-child(2)');
+          await check('astrophysics-' + id + '-second');
+        }
+      }
       console.log(lang, width, height, 'checked');
     }
   }
   if (failures.length) throw Error('Layout failures in ' + failures.join(', '));
 }
 module.exports = { inspectText };
-if (require.main === module) run(layout).catch(error => { console.error(error); process.exitCode = 1; });
+if (require.main === module) run(layout, 60000).catch(error => { console.error(error); process.exitCode = 1; });

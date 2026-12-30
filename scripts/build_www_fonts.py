@@ -8,8 +8,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 WWW = ROOT / "www"
 SHARED = WWW / "shared"
-PAGES = [WWW / name for name in ("index.html", "pinyin-fluency/index.html",
-         "pinyin/reflex/index.html", "astro/index.html", "history/index.html", "subjects/index.html",
+PAGES = [WWW / name for name in ("index.html", "pinyin-fluency/index.html", "pinyin/reflex/index.html",
+         "astro/index.html", "astrophysics/index.html", "history/index.html", "subjects/index.html",
          "cs/index.html", "phonics/index.html", "math/index.html", "music/index.html", "geometry/index.html")]
 PAGES.append(ROOT / "tools/pinyin/src/index.html")
 SOURCES = {
@@ -25,10 +25,10 @@ def digest(path):
 def characters(role):
     if role in ("title", "title-extra"):
         html = PAGES[0].read_text(encoding="utf-8")
-        labels = re.findall(r'<span data-en="([^"]+)" class="name( extra-title)?">([^<]+)', html)
-        if len(labels) != 11:
-            raise ValueError("Expected eleven bilingual module titles")
-        # Only the homepage needs the extra hall glyphs absent from the shared titles.
+        labels = re.findall(r'<span data-en="([^"]+)" class="name( (?:extra|lab)-title)?">([^<]+)', html)
+        if len(labels) != 12:
+            raise ValueError("Expected twelve bilingual module titles")
+        # Keep new hall glyphs in the homepage-only subset to preserve the shared CSS hash.
         shared = "Llucca" + "".join(en + zh for en, extra_title, zh in labels if not extra_title)
         if role == "title":
             return shared
