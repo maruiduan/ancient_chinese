@@ -106,13 +106,55 @@
     root.querySelectorAll(".body.prose .orig").forEach(balanceOrig);
   }
 
+  function readingAnchor(reason) {
+    const y = window.scrollY;
+    if (atRestoredPosition()) {
+      // Reuse the same character across toggles. A saved offset belongs to the
+      // finished layout, so reapply it when late dictionary data adds pinyin.
+      const previous = restoredPosition.anchor;
+      if (previous.index != null || reason === "details") return previous;
+    }
+    if (!y) return null;
+    const chars = main.querySelectorAll(".body .zi");
+    const header = document.querySelector(".top").getBoundingClientRect().bottom;
+    // Character order is stable across layouts. Avoid measuring every line of a long book.
+    let lo = 0, hi = chars.length;
+    while (lo < hi) {
+      const mid = Math.floor((lo + hi) / 2);
+      if (chars[mid].getBoundingClientRect().top < header) lo = mid + 1;
+      else hi = mid;
+    }
+    const top = chars[lo] && chars[lo].getBoundingClientRect().top;
+    return top < window.innerHeight ? { index: lo, top: top, y: y } : { y: y };
+  }
+
+  function restoreReadingAnchor(anchor) {
+    if (!anchor) {
+      restoredPosition = null;
+      window.scrollTo(0, 0);
+      return;
+    }
+    const target = anchor.index != null && main.querySelectorAll(".body .zi")[anchor.index];
+    if (!target) return restoreReadingY(anchor.y);
+    function align() {
+      restoreReadingY(window.scrollY + target.getBoundingClientRect().top - anchor.top, anchor);
+    }
+    align();
+    const position = restoredPosition;
+    // Repeat after fonts and line balancing only if the reader hasn't moved on.
+    return function () {
+      if (target.isConnected && restoredPosition === position && atRestoredPosition()) align();
+    };
+  }
+
   let balanceToken = 0;
-  function scheduleBalance() {
+  function scheduleBalance(afterLayout) {
     const token = ++balanceToken;
     const run = function () {
       if (token !== balanceToken) return;
       if (state.view !== "article") return;
       balanceProse(main);
+      if (afterLayout) afterLayout();
     };
     const kick = function () { requestAnimationFrame(run); };
     if (document.fonts && document.fonts.status !== "loaded") document.fonts.ready.then(kick);

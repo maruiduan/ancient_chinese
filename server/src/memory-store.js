@@ -49,7 +49,7 @@ function createMemoryStore() {
       }
     },
     async getState(userId) { return clone(states.get(userId) || null); },
-    async putState(userId, row) { states.set(userId, clone(row)); },
+    async putState(userId, row, previous) { write(states, userId, row, previous); },
     async deleteState(userId) { states.delete(userId); },
     dump() {
       return { users: users, codes: codes, limits: limits, sessions: sessions, events: events, states: states };

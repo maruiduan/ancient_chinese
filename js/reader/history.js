@@ -17,6 +17,7 @@
   let historySilent = false;
   let readingId = "";
   let pendingResume = null;
+  let restoredPosition = null;
   let pageReader = historyUser;
   let readTimer = 0;
   let scrollTimer = 0;
@@ -189,7 +190,7 @@
   }
 
   function currentReadingId() {
-    if (state.view === "article" && state.article && /^v\d{2}-\d{2}$/.test(state.article.id)) return state.article.id;
+    if (state.view === "article" && state.article && ARTICLE_ID.test(state.article.id)) return state.article.id;
     if (state.view === "piece" && state.piece && (state.kind === "tang" || state.kind === "ci")) {
       const id = state.kind + ":" + state.piece.id;
       if (HISTORY_SCOPE.test(id)) return id;
@@ -206,7 +207,22 @@
     return "";
   }
 
+  function restoreReadingY(y, anchor) {
+    window.scrollTo(0, y);
+    // The browser may clamp a restored position to the bottom of a shorter page.
+    restoredPosition = { y: window.scrollY, anchor: anchor || { y: y } };
+  }
+
+  function atRestoredPosition() {
+    if (!restoredPosition) return false;
+    // Reflow can move the bottom above the last restored offset.
+    const maxY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    restoredPosition.y = Math.min(restoredPosition.y, maxY);
+    return Math.abs(window.scrollY - restoredPosition.y) <= 1;
+  }
+
   function atEnd() {
+    if (pendingResume || restoredPosition) return false;
     const doc = document.documentElement;
     if (!doc) return false;
     const height = doc.scrollHeight || 0;
@@ -223,10 +239,11 @@
     scrollTimer = 0;
     readingId = "";
     pendingResume = null;
+    restoredPosition = null;
   }
 
   function enableResume(link, id) {
-    if (!HISTORY_SCOPE.test(id)) return;
+    if (!HISTORY_SCOPE.test(id) && !ARTICLE_ID.test(id)) return;
     link.addEventListener("click", function () {
       try { sessionStorage.setItem(RESUME_KEY, id); } catch (_) {}
     });
@@ -237,13 +254,18 @@
     try { resume = sessionStorage.getItem(RESUME_KEY) || ""; } catch (_) { return; }
     if (resume !== id) return;
     try { sessionStorage.removeItem(RESUME_KEY); } catch (_) {}
-    const item = historyState.recent.find(function (row) { return row.id === id; });
-    if (!item || !item.y) return;
-    const y = item.y;
+    let y;
+    if (HISTORY_SCOPE.test(id)) {
+      const item = historyState.recent.find(function (row) { return row.id === id; });
+      y = item && item.y;
+    } else {
+      try { y = Number(localStorage.getItem(historyKey() + ":y:" + id)); } catch (_) {}
+    }
+    if (!Number.isFinite(y) || y <= 0) return;
     function restore() {
       if (pendingResume !== restore) return;
       pendingResume = null;
-      window.scrollTo(0, y);
+      restoreReadingY(y);
     }
     pendingResume = restore;
     // Let the new text trigger font loads, then wait for fitVerse/scheduleBalance.
@@ -259,25 +281,24 @@
     // A late render of an already open page must not start a different reader's history.
     if (pageReader !== historyUser) return;
     const id = currentReadingId();
-    if (!id) {
-      stopReading();
-      return;
-    }
-    if (id !== readingId) {
-      clearTimeout(readTimer);
-      readingId = id;
-      noteReading(id, readingTitle());
-      takeResume(id);
-      readTimer = setTimeout(function () {
-        if (readingId === id) markRead(id);
-      }, READ_AFTER_MS);
-    }
+    if (id === readingId) return;
+    stopReading();
+    if (!id) return;
+    readingId = id;
+    // Books outside the sync scope keep only a per-reader local offset.
+    if (!HISTORY_SCOPE.test(id)) return takeResume(id);
+    noteReading(id, readingTitle());
+    takeResume(id);
+    readTimer = setTimeout(function () {
+      if (readingId === id && !pendingResume) markRead(id);
+    }, READ_AFTER_MS);
     setTimeout(function () {
       if (readingId === id && atEnd()) markRead(id);
     }, 0);
   }
 
   function rememberY() {
+    if (!atRestoredPosition()) restoredPosition = null;
     if (!readingId) return;
     // Ignore the initial scroll to the top, but respect a reader who already moved.
     if (pendingResume && !window.scrollY) return;
@@ -288,6 +309,14 @@
       if (!id) return;
       let y = Math.floor(window.scrollY || 0);
       if (!Number.isFinite(y) || y < 0) y = 0;
+      if (!HISTORY_SCOPE.test(id)) {
+        const key = historyKey() + ":y:" + id;
+        try {
+          if (y) localStorage.setItem(key, String(y));
+          else localStorage.removeItem(key);
+        } catch (_) {}
+        return;
+      }
       if (y > 200000) y = 200000;
       const item = historyState.recent.find(function (row) { return row.id === id; });
       if (item && item.y !== y) {

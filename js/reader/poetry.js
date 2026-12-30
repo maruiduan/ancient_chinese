@@ -32,7 +32,7 @@
     Promise.all([notes, credits]).then(function ([detail]) {
       if (token !== loadToken || !detail) return;
       state.notes = detail;
-      renderPiece(true);
+      renderPiece(true, "details");
       refreshPopup();
     });
   }
@@ -199,8 +199,8 @@
     placeFamousMarks(body);
   }
 
-  function renderPiece(keepScroll) {
-    const y = keepScroll ? window.scrollY : 0;
+  function renderPiece(keepScroll, reason) {
+    const anchor = keepScroll && readingAnchor(reason);
     const piece = state.piece;
     const kind = state.kind;
     const data = state.collections[kind];
@@ -261,14 +261,15 @@
     wrap.appendChild(pager);
     main.replaceChildren(wrap);
     fitVerse(body);
+    document.title = title + " · 古文";
+    syncChrome();
+    const afterLayout = restoreReadingAnchor(anchor);
     if (document.fonts && document.fonts.status !== "loaded") {
       document.fonts.ready.then(function () {
         if (body.isConnected) fitVerse(body);
+        if (afterLayout) afterLayout();
       });
     }
-    document.title = title + " · 古文";
-    syncChrome();
-    window.scrollTo(0, y);
     if (!keepScroll && pageReader === historyUser) trackAccount({ type: "page_view", pieceId: kind + ":" + piece.id });
     beginReading();
   }

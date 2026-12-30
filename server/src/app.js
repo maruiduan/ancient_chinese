@@ -408,7 +408,7 @@ function createApp(options) {
     const auth = await userFromToken(req.headers);
     if (!auth) return send(401, { error: "请先登录" }, req.origin, req);
     const saved = await store.getState(auth.user.userId);
-    return send(200, saved || { recent: [], read: {} }, req.origin, req);
+    return send(200, saved ? { recent: saved.recent, read: saved.read } : { recent: [], read: {} }, req.origin, req);
   }
 
   async function writeState(req, body) {
@@ -422,9 +422,12 @@ function createApp(options) {
     if ((userLimit.lastSent && nowMs - userLimit.lastSent < STATE_GAP) || userLimit.hourCount >= STATE_HOUR || ipLimit.hourCount >= STATE_IP_HOUR) {
       return send(429, { error: "同步太频繁，请稍后再试" }, req.origin, req);
     }
-    const saved = (await store.getState(auth.user.userId)) || { recent: [], read: {} };
-    const merged = mergeHistory(body, saved, nowMs);
-    await store.putState(auth.user.userId, merged);
+    const merged = await retryConflict(async function () {
+      const saved = await store.getState(auth.user.userId);
+      const next = mergeHistory(body, saved, nowMs);
+      await store.putState(auth.user.userId, next, saved);
+      return next;
+    });
     userLimit.hourCount += 1;
     userLimit.lastSent = nowMs;
     ipLimit.hourCount += 1;

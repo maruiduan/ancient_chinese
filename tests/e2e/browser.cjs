@@ -117,6 +117,58 @@ function controls(send) {
   return { evaluate, wait, click, navigate };
 }
 
+async function checkMobileReader(send) {
+  const { evaluate, wait, click } = controls(send);
+  await wait(`document.fonts.status === 'loaded' && document.querySelector('#crumb a:last-child')
+    .getBoundingClientRect().right <= document.querySelector('.crumb').getBoundingClientRect().right + 1`);
+  const contrast = await evaluate(`(() => {
+    const style = selector => getComputedStyle(document.querySelector(selector));
+    const luminance = rgb => rgb.match(/[0-9]+/g).slice(0, 3).map(n => n / 255).reduce((sum, x, i) =>
+      sum + [0.2126, 0.7152, 0.0722][i] * (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4), 0);
+    return ['.py-ruby', '.crumb-home'].flatMap(text => ['body', '.author-card'].map(bg => {
+      const a = luminance(style(text).color), b = luminance(style(bg).backgroundColor);
+      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    }));
+  })()`);
+  assert.ok(Math.min(...contrast) >= 4.5, 'Reader contrast ratios ' + contrast);
+  const key = async (key, code, windowsVirtualKeyCode, modifiers = 0) => {
+    for (const type of ['keyDown', 'keyUp']) {
+      await send('Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode, modifiers });
+    }
+  };
+  await evaluate('document.querySelector(".body .zi").focus()');
+  await key(' ', 'Space', 32);
+  await wait('document.querySelector("#popup").contains(document.activeElement) && document.querySelector(".shell").inert');
+  for (const [modifiers, button] of [[0, 'close-x'], [0, 'speak'], [8, 'close-x']]) {
+    await key('Tab', 'Tab', 9, modifiers);
+    assert.equal(await evaluate('document.activeElement.className'), button);
+  }
+  await key('Escape', 'Escape', 27);
+  assert.ok(await evaluate('document.activeElement === document.querySelector(".body .zi") && !document.querySelector(".shell").inert'));
+
+  await evaluate('scrollTo(0, 3500)');
+  const { index, top } = await evaluate(`(() => {
+    const chars = [...document.querySelectorAll('.body .zi')];
+    const header = document.querySelector('.top').getBoundingClientRect().bottom;
+    const index = chars.findIndex(el => el.getBoundingClientRect().top >= header);
+    return { index, top: chars[index].getBoundingClientRect().top };
+  })()`);
+  const read = () => evaluate('window.gwgzAccountBridge.historySnapshot().read["v01-01"]');
+  const before = await read();
+  for (const selector of ['[data-mode=full]', '#tool-py', '#tool-py', '[data-mode=sentence]']) {
+    await click(selector);
+    await wait(`Math.abs(document.querySelectorAll('.body .zi')[${index}].getBoundingClientRect().top - ${top}) < 1`);
+  }
+  assert.equal(await evaluate('scrollY'), 3500);
+  await evaluate('scrollTo(0, document.documentElement.scrollHeight - innerHeight - 300)');
+  await click('[data-mode=full]');
+  await delay(500); // Include the debounced end-of-article check on a clamped scroll.
+  assert.equal(await evaluate('scrollY + innerHeight'), await evaluate('document.documentElement.scrollHeight'));
+  assert.equal(await read(), before);
+  await click('[data-mode=sentence]');
+  await evaluate('scrollTo(0, 0)');
+}
+
 async function exercise(send, guwen, www, mobile) {
   const { evaluate, wait, click, navigate } = controls(send);
   await send('Emulation.setDeviceMetricsOverride', { width: mobile ? 390 : 1366, height: 844, mobile, deviceScaleFactor: 1 });
@@ -153,6 +205,7 @@ async function exercise(send, guwen, www, mobile) {
   await wait('document.querySelectorAll("main .piece").length === 2');
   await click('main .piece[href="#/read/v01-01"]');
   await wait('document.querySelector(".reader .source-line") && document.querySelector("main h1").textContent === "郑伯克段于鄢"');
+  if (mobile) await checkMobileReader(send);
   await click('.mark');
   await wait('document.querySelector(".mark.done")');
   await evaluate('location.hash = "#/"');
@@ -166,11 +219,24 @@ async function exercise(send, guwen, www, mobile) {
   await wait('document.querySelector("main a[href^=\'#/read/z\']")');
   await click('main a[href="#/read/z01-01"]');
   await wait('document.querySelector(".reader .kicker")?.innerText.includes("1 / 690")');
+  if (mobile) {
+    await evaluate('scrollTo(0, 3200)');
+    await delay(500);
+  }
   await evaluate('location.hash = "#/"');
   await wait('document.querySelector(".resume[href=\'#/read/z01-01\']")');
   await evaluate('window.beforeReload = true');
   await send('Page.reload');
   await wait('!window.beforeReload && document.querySelector(".resume[href=\'#/read/z01-01\']")?.innerText.includes("0 / 690")');
+  if (mobile) {
+    await click('.resume');
+    await wait('document.querySelector(".reader .source-line") && document.fonts.status === "loaded" && scrollY === 3200');
+    await click('.brand');
+    await wait('document.querySelector(".book-row") && document.querySelector(".account-entry")');
+    await click('.account-entry');
+    await wait('document.querySelector("#account-email")');
+    assert.equal(await evaluate('document.querySelector("label[for=account-code]").offsetHeight'), 0);
+  }
   for (const [route, title] of [['ci/c001', '宴山亭·北行见杏花'], ['ke/bochuan', '泊船瓜洲']]) {
     await navigate(guwen + '/?deep=' + route + '#/' + route);
     await wait('document.querySelector(".reader h1")?.textContent === ' + JSON.stringify(title) +
