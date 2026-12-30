@@ -36,3 +36,26 @@ class AstrophysicsEntry(unittest.TestCase):
         self.assertIn("default-src 'self'; base-uri 'none'; object-src 'none'; "
                       "script-src 'self'; style-src 'self'; img-src 'self' data:", html)
         self.assertNotRegex(html, r'<style|\s(?:style|on\w+)=|<script(?![^>]*\bsrc=)')
+
+    def test_eight_bilingual_tabs_and_local_scene_modules(self):
+        root = WWW / 'astrophysics'
+        html = (root / 'index.html').read_text(encoding='utf-8')
+        tabs = re.findall(r'<button data-lab="([^"]+)">.*?<span data-en="([^"]+)">([^<]+)</span>',
+                          html, re.S)
+        expected = ['orbits', 'stars', 'black-hole', 'eclipses-seasons', 'cosmic-scale',
+                    'rocket', 'slingshot', 'exoplanet']
+        self.assertEqual([key for key, _, _ in tabs], expected)
+        self.assertEqual(len({en for _, en, _ in tabs}), 8)
+        self.assertEqual(len({zh for _, _, zh in tabs}), 8)
+        app = (root / 'app.js').read_text(encoding='utf-8')
+        for key in expected:
+            self.assertIn(f"'./labs/{key}.js'", app)
+            source = (root / f'labs/{key}.js').read_text(encoding='utf-8')
+            if key in expected[5:]:
+                self.assertIn("import * as THREE from '../../shared/three/three.module.js'", source)
+                self.assertIn(f'export function {key}(', source)
+        self.assertTrue((WWW / 'shared/three/three.module.js').is_file())
+        for path in root.rglob('*.js'):
+            source = path.read_text(encoding='utf-8')
+            self.assertNotRegex(source, r'''(?:from\s+|import\s*\()\s*['"](?:https?:)?//''')
+            self.assertNotRegex(source, r'''\.setAttribute\(['"]style['"]|\.style\.cssText''')

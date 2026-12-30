@@ -66,7 +66,7 @@ export function background(c, w, h) {
 // A hand-drawn longitude/latitude map. Project it onto the near hemisphere
 // once, then turn it by shifting the source longitude of each visible pixel.
 // This keeps the same globe on the shared canvas, including without WebGL.
-function globe() {
+export function earthMap() {
   const map = document.createElement('canvas');
   map.width = 1024;
   map.height = 512;
@@ -97,6 +97,11 @@ function globe() {
     c.quadraticCurveTo(x+length*.55,y+rand()*3,x,y);
     paint(c,'#f4ffff90');
   }
+  return map;
+}
+
+function globe() {
+  const c = earthMap().getContext('2d');
   const texture = new Uint32Array(c.getImageData(0,0,1024,512).data.buffer);
   const size = 512, samples = new Uint32Array(size*size);
   for (let j=0;j<size;j++) {

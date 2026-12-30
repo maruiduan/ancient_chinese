@@ -15,6 +15,9 @@ export function svgElement(name, attrs) {
 }
 
 const paths = {
+  listen: 'M3 16v-5a9 9 0 0 1 18 0v5M3 13h4v7H5a2 2 0 0 1-2-2zm18 0h-4v7h2a2 2 0 0 0 2-2z',
+  sound: 'M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8m3-11q7 7 0 14',
+  mute: 'M3 9h4l5-5v16l-5-5H3zM16 9l6 6m0-6-6 6',
   play: 'M6 4v16l13-8z',
   pause: 'M8 5v14M16 5v14',
   fire: 'M6 14q2-11 15-11 0 13-11 15zM7 10l-4 1-1 4 5-1m7 3-1 4-4 1 1-5M6 18l-3 3m11-12a1 1 0 1 0 2 0 1 1 0 1 0-2 0',
@@ -159,3 +162,32 @@ export const hint = message => show('#hint', message);
 export const result = message => show('#result', message);
 export const controls = (...nodes) => $('#controls').append(...nodes);
 export const tools = (...nodes) => $('#tools').append(...nodes);
+
+export function overlay(tag, className, text) {
+  const node = element(tag, className, text);
+  $('#stage').append(node);
+  return node;
+}
+
+export function instruments(...names) {
+  const panel = overlay('div','instruments');
+  const values = names.map(([label,unit]) => {
+    const item = element('div'), value = element('b');
+    item.append(element('span','',label),value,element('small','',unit));
+    panel.append(item);
+    return value;
+  });
+  return (...data) => data.forEach((val,i) => {
+    if (values[i].textContent !== val) values[i].textContent = val;
+  });
+}
+
+export function banner() {
+  const node = overlay('div','banner');
+  return (text, tone = '') => {
+    if (node.textContent !== text) {
+      node.textContent = text;
+      node.className = 'banner '+tone;
+    }
+  };
+}

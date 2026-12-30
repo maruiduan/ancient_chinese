@@ -8,6 +8,60 @@ const { inspectText } = require('./layout-overlaps.cjs');
 // failures. Also record actual canvas label bounds, which DOM ranges cannot see.
 function observe() {
   document.addEventListener('securitypolicyviolation', e => console.error(e.effectiveDirective,e.blockedURI));
+  // Inspect GL before compositing discards its default framebuffer. Require
+  // real draw calls and lit pixels as well as the DOM gauges in every scene.
+  for (const name of ['WebGLRenderingContext','WebGL2RenderingContext']) {
+    const proto = window[name]?.prototype;
+    if (!proto) continue;
+    const clear = proto.clear, draw = proto.drawElements, arrays = proto.drawArrays;
+    proto.drawElements = function(...args) {
+      this.canvas.meshDraws++;
+      return draw.apply(this,args);
+    };
+    // The glowing trail draws one point per sample. Count even frames
+    // without a draw so a vanished trail cannot pass unnoticed.
+    proto.drawArrays = function(mode,first,count) {
+      const trail = this.canvas.trail;
+      if (trail && mode===this.POINTS) trail[trail.length-1] = count;
+      return arrays.apply(this,arguments);
+    };
+    proto.clear = function(...args) {
+      const c = this.canvas;
+      c.trail?.push(0);
+      c.meshDraws = 0;
+      const key = document.querySelector('#lab')?.dataset.mode + document.documentElement.lang;
+      if (c.rendered !== key || c.sampleWidth !== c.width || c.sampleHeight !== c.height) {
+        queueMicrotask(() => {
+          const data = new Uint8Array(c.width*c.height*4);
+          this.readPixels(0,0,c.width,c.height,this.RGBA,this.UNSIGNED_BYTE,data);
+          let bright = 0, dark = 0;
+          for (let i=0;i<data.length;i+=28) {
+            if (Math.max(data[i],data[i+1],data[i+2])>140) bright++;
+            if (data[i]+data[i+1]+data[i+2]<160) dark++;
+          }
+          c.lit = bright>100 && dark>100 && this.getError()===this.NO_ERROR;
+          c.sampleWidth = c.width;
+          c.sampleHeight = c.height;
+          c.rendered = key;
+        });
+      }
+      return clear.apply(this,args);
+    };
+  }
+  if (window.AudioContext) {
+    const create = AudioContext.prototype.createOscillator;
+    AudioContext.prototype.createOscillator = function() {
+      window.tones++;
+      return create.call(this);
+    };
+    window.tones = 0;
+  }
+  if (window.speechSynthesis) {
+    speechSynthesis.speak = utterance => {
+      window.spoken = {lang:utterance.lang, text:utterance.text};
+      utterance.onend?.();
+    };
+  }
   const ctx = CanvasRenderingContext2D.prototype;
   const clear = ctx.clearRect, fill = ctx.fillText, ellipse = ctx.ellipse;
   ctx.clearRect = function(...args) {
@@ -81,6 +135,22 @@ function audit(viewportWidth) {
   if ($('#reading').checkVisibility() !== $('details.explain-toggle').open) issues.push('incorrect measurement visibility');
   if (document.querySelectorAll('#reading dd').length<4 || /NaN|undefined|Infinity/.test(document.body.textContent))
     issues.push('invalid readouts');
+  if ($('#listen')) {
+    if ($('#stage').dataset.renderer!=='webgl' || !c.lit || !(c.meshDraws>0))
+      issues.push('missing 3D render '+c.meshDraws);
+    if (!$('#sound') || $('.instruments').querySelectorAll('b').length!==2)
+      issues.push('missing instruments');
+    if ($('#lab').dataset.mode==='exoplanet') {
+      const curve = $('#curve');
+      if (!curve.labels?.some(l=>l.text==='100.0%') || !curve.labels.some(l=>l.text.includes('ΔF')))
+        issues.push('missing light curve');
+      for (const a of curve.labels || []) {
+        if (a.left< -1 || a.right>curve.clientWidth+1 || a.top< -1 || a.bottom>curve.clientHeight+1)
+          issues.push('clipped curve label '+a.text);
+      }
+    }
+    return issues;
+  }
   const pixels=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
   let color=0, ink=0;
   for (let i=0;i<pixels.length;i+=28) {
@@ -122,7 +192,10 @@ async function testLab(send,_,base,mobile) {
       const issues=await evaluate('[...('+inspectText+')(),...('+audit+')('+width+')]');
       assert.deepEqual(issues,[],width+' '+name+' '+issues.join(', '));
     };
-    const tab = id => click('[data-lab="'+id+'"]');
+    const tab = async id => {
+      await click('[data-lab="'+id+'"]');
+      await wait('document.querySelector("#lab").dataset.active==='+JSON.stringify(id));
+    };
     const mode = i => click('#modes button:nth-child('+i+')');
     const summary = 'details.explain-toggle > summary';
     const explanations = async (lang,name) => {
@@ -141,7 +214,8 @@ async function testLab(send,_,base,mobile) {
       const closed = await state();
       assert.equal(closed.open, false);
       assert.equal(closed.below, true);
-      assert.equal(closed.summary, en ? 'Data & physics' : '数据与原理');
+      const exhibit = await evaluate('!!document.querySelector("#listen")');
+      assert.equal(closed.summary, exhibit ? (en ? 'Science Note' : '科学小秘密') : (en ? 'Data & physics' : '数据与原理'));
       assert.deepEqual(closed.visible, [false,false]);
       await click(summary);
       const expanded = await state();
@@ -159,7 +233,7 @@ async function testLab(send,_,base,mobile) {
     };
     const range = (id,v) => evaluate('(()=>{const el=document.getElementById("'+id+'");el.value='+v+';el.dispatchEvent(new Event("input",{bubbles:true}))})()');
     const text = (selector,substring) => wait('document.querySelector('+JSON.stringify(selector)+').innerText.includes('+JSON.stringify(substring)+')');
-    const reading = async (value,attempts) => {
+    const reading = async (value,attempts=1000) => {
       await click(summary);
       await wait('document.querySelector("#reading").checkVisibility() && document.querySelector("#reading").innerText.includes('+JSON.stringify(value)+')',attempts);
       await click(summary);
@@ -202,11 +276,18 @@ async function testLab(send,_,base,mobile) {
           await evaluate('document.documentElement.style.removeProperty("--sans")');
         }
       };
-      for (const id of ['orbits','stars','black-hole','eclipses-seasons','cosmic-scale']) {
+      for (const id of ['orbits','stars','black-hole','eclipses-seasons','cosmic-scale','rocket','slingshot','exoplanet']) {
         await tab(id);
         const count=await evaluate('document.querySelectorAll("#modes button").length');
         if (count) await mode(1);
         await checkMode(id);
+        if (await evaluate('document.querySelector("#listen")?.disabled===false')) {
+          assert.equal(await evaluate('document.querySelector("#listen").ariaPressed'),'false');
+          await click('#listen');
+          const voice = await evaluate('window.spoken');
+          assert.equal(voice.lang,lang==='zh' ? 'zh-CN' : 'en-US');
+          assert.equal(/\p{Script=Han}/u.test(voice.text),lang==='zh');
+        }
         if (count) {
           await mode(2);
           await checkMode(id+' second');
@@ -214,6 +295,87 @@ async function testLab(send,_,base,mobile) {
       }
     }
     if (width===1440 || width===390) {
+      const pick = key => click('.presets [data-value="'+key+'"]');
+      const ended = word => wait('document.querySelector(".banner").textContent.includes('+JSON.stringify(word)+')',1000);
+      await tab('rocket');
+      await click('#sound');
+      assert.equal(await evaluate('document.querySelector("#sound").ariaPressed'),'false');
+      await click('#sound');
+      await drag([.35,.5],[.65,.5]);
+      for (const n of [1,2,3]) {
+        await click('.stages [data-value="'+n+'"]');
+        assert.equal(await evaluate('document.querySelector(".stages [aria-pressed=true]").dataset.value'),String(n));
+      }
+      await range('fuel',65);
+      await range('pitch',11);
+      await click('#fire');
+      await wait('document.querySelector("progress").value>0');
+      await range('fuel',100);
+      await range('pitch',18);
+      const tones = await evaluate('window.tones');
+      await evaluate('document.querySelector("canvas").trail=[]');
+      await click('#fire');
+      await ended('Touchdown');
+      await check('powered impact');
+      assert.equal(await evaluate('window.tones'),tones,'unexpected separation sound on impact');
+      const frames = await evaluate('document.querySelector("canvas").trail.length');
+      await send('Runtime.evaluate',{expression:'new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))',awaitPromise:true});
+      assert.equal(await evaluate('document.querySelector("canvas").trail.length'),frames,'still animating after impact');
+      await evaluate('delete document.querySelector("canvas").trail');
+      await click('#reset');
+      await wait('document.querySelector("#fuel").value==="72"');
+      for (const [preset,outcome] of [['fall','Touchdown'],['orbit','In orbit'],['escape','Escaped']]) {
+        await pick(preset);
+        await ended(outcome);
+        if (preset==='fall') assert.equal(await evaluate('window.tones'),tones+1,'expected one real stage separation');
+        await check(outcome);
+      }
+      await tab('slingshot');
+      await pick('free');
+      await drag([.25,.62],[.44,.46]);
+      assert.ok(await evaluate('document.querySelector("#speed").valueAsNumber>21 && document.querySelector("#angle").valueAsNumber>10'));
+      await range('speed',20);
+      await range('angle',7);
+      await click('.targets [data-value="both"]');
+      await click('#fire');
+      await text('#result','In flight');
+      await click('#reset');
+      await wait('document.querySelector("#speed").value==="21"');
+      for (const [preset,outcome,sign] of [['boost','Speed boost',1],['brake','Gravity brake',-1]]) {
+        if (sign<0) await click('.targets [data-value="saturn"]');
+        await pick(preset);
+        await ended(outcome);
+        assert.ok(sign*await evaluate('Number(document.querySelector(".instruments div:last-child b").textContent)')>4);
+        await check(outcome);
+      }
+      await click('.targets [data-value="both"]');
+      await evaluate('document.querySelector("canvas").trail=[];document.querySelector(".presets [data-value=boost]").click()');
+      await ended('Speed boost');
+      const trail = await evaluate('document.querySelector("canvas").trail');
+      await evaluate('delete document.querySelector("canvas").trail');
+      const started = trail.findIndex(n=>n>1);
+      assert.ok(started>=0 && trail.slice(started).every(n=>n>1 && n<=512),'broken Jupiter–Saturn trail');
+      await reading('295270 km');
+      await check('Jupiter–Saturn tour');
+      await tab('exoplanet');
+      for (const size of [1,3.9,11.2]) {
+        await pick(size);
+        await ended('Exoplanet discovered!');
+        assert.equal(await evaluate('document.querySelector("#radius").valueAsNumber'),size);
+        await wait('document.querySelector("#curve").labels.some(l=>l.text.startsWith("ΔF") && !l.text.includes("0.000%"))');
+      }
+      await click('#play');
+      await check('transit dip');
+      await range('radius',8);
+      await range('distance',7);
+      await range('tilt',28);
+      await text('#result','No transit');
+      await wait('document.querySelector("#curve").labels.some(l=>l.text.includes("0.000%")) && !document.querySelector(".banner").textContent');
+      await drag([.4,.62],[.55,.45]);
+      assert.ok(await evaluate('document.querySelector("#tilt").valueAsNumber>28'));
+      await check('flat curve');
+      await click('#reset');
+      await wait('document.querySelector("#tilt").valueAsNumber===3');
       await tab('orbits');
       await mode(1);
       await drag([.5,.5],[.5,.5]);
@@ -253,7 +415,7 @@ async function testLab(send,_,base,mobile) {
       await click('#fire');
       await text('#hint','Drag to change date');
       // Each rendered frame advances at most four days, including on software GPU runners.
-      await reading('Encounter',750);
+      await reading('Encounter',1500);
       await text('#controls','Closest pass');
       const closest = await evaluate('document.querySelector("#controls [role=status]").textContent');
       assert.match(closest, /^Closest pass [\d,]+ km$/);
@@ -418,6 +580,36 @@ async function testLab(send,_,base,mobile) {
     }
     console.log('Astrophysics',width,height,'both languages checked');
   }
+  // Force context creation to fail on a fresh document and exercise the
+  // same controls, telemetry and live graph with only the 2D renderer.
+  const fallback = await send('Page.addScriptToEvaluateOnNewDocument',{source:`
+    const get = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function(type,...args) {
+      return type.startsWith('webgl') ? null : get.call(this,type,...args);
+    };
+    Object.defineProperty(window,'speechSynthesis',{value:undefined});
+  `});
+  // The previous lab may be at this same URL with a different hash.
+  await navigate('about:blank');
+  await wait('location.href==="about:blank"');
+  await navigate(base+'/astrophysics/index.html?lang=en#rocket');
+  await wait('document.querySelector("#listen")?.disabled');
+  for (const id of ['rocket','slingshot','exoplanet']) {
+    await click('[data-lab="'+id+'"]');
+    await wait('document.querySelector("canvas").rendered==='+JSON.stringify(id+'en'));
+    assert.equal(await evaluate('document.querySelector("#stage").dataset.renderer'),'2d');
+    assert.ok(await evaluate(`(() => {
+      const c = document.querySelector('canvas');
+      const data = c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+      return data.filter((v,i)=>i%4===0 && v>150).length>200 &&
+        document.documentElement.scrollWidth<=innerWidth;
+    })()`));
+    await click('.presets button:first-child');
+    if (id==='exoplanet') await wait('document.querySelector("#curve").labels.some(l=>l.text.includes("0.052%"))');
+    else await wait('parseFloat(document.querySelector(".instruments b").textContent)>'+ (id==='rocket' ? 0 : 21));
+    console.log('2D fallback',id);
+  }
+  await send('Page.removeScriptToEvaluateOnNewDocument',{identifier:fallback.identifier});
   await send('Page.removeScriptToEvaluateOnNewDocument',{identifier});
 }
 run(testLab,60000).catch(error=>{console.error(error);process.exitCode=1;});
