@@ -52,5 +52,30 @@ export const PHYSICS = [
       {"key": "vision", "label": {"zh": "眼睛状态", "en": "Vision"}, "type": "select", "options": {"normal": {"zh": "正常视力", "en": "Clear vision"}, "near": {"zh": "近视眼", "en": "Nearsighted"}, "far": {"zh": "远视眼", "en": "Farsighted"}}, "value": "normal"},
       {"key": "glasses", "label": {"zh": "戴上矫正眼镜", "en": "Wear glasses"}, "type": "toggle", "value": false},
     ],
+  },
+  {
+    id:'lever_balance',room:'mechanics',icon:'⚖️',
+    name:{zh:'杠杆原理',en:'Lever & Balance'},
+    question:{zh:'为什么小朋友能撬起大石头？',en:'How can a kid lift a giant boulder?'},
+    tryPrompt:{zh:'左右拖重物或金色支点。能让两边一样高吗？',en:'Slide the weights or the gold pivot. Can you get both ends level?'},
+    answer:{zh:'把支点放在大石头旁边。你在长长的另一头轻轻一压，就能把石头撬起来！',en:'Put the pivot close to the rock. Push down at the far end. The long arm gives your push more turning power!'},
+    parentNote:{zh:'平衡时，两边的力矩相等，F₁ × L₁ = F₂ × L₂。多个砝码的力矩要相加。这里忽略杆重，用千克数乘离支点的格数比较两边，重力加速度和每格长度相同。',en:'Balance means equal turning moments, F₁ × L₁ = F₂ × L₂. Add the moments on each side. We ignore beam weight and compare kg × divisions since gravity and division length are common factors.'},
+    homeLab:{adultNeeded:true,title:{zh:'尺子跷跷板',en:'Ruler seesaw'},steps:{zh:'和大人把尺子架在橡皮上。一边放两枚硬币，另一边放一枚一样的硬币。移动它找平衡。',en:'With an adult, balance a ruler on an eraser. Put two coins on one side. Slide one matching coin along the other side until it balances.'}},
+    controls:[{key:'balance',type:'button',label:{zh:'一键平衡',en:'Auto-balance'}},{key:'reset',type:'button',label:{zh:'重置',en:'Reset'}}]
+  },
+  {
+    id:'circuit_board',room:'circuits',icon:'💡',
+    name:{zh:'趣味电路板',en:'Circuit Board'},
+    question:{zh:'为什么拧掉一盏灯，有时两间屋都黑了？',en:'Why does removing one bulb sometimes turn both lights off?'},
+    tryPrompt:{zh:'点一下开关，试着把灯泡拖走。点它装回去，再拖到金色小柱上试试！',en:'Tap the switch. Drag a bulb away, then tap it to put it back. Try dragging it to a gold post!'},
+    answer:{zh:'只有一条路时，两盏灯分着用电池的电力。拧掉一盏，路就断了，两盏都灭了。有两条路时，每盏灯都有自己的路。拧掉一盏，另一条路还通着，那盏灯就还亮着！',en:"With one path, both bulbs share the battery's push. Take one out and the path breaks. Both lights go out! With two paths, each bulb has its own path. Take one out and the other stays lit!"},
+    parentNote:{zh:'欧姆定律 V = I·R。这里把两个灯泡看作相同的定值电阻。串联时每只分到一半电压，功率为并联时的四分之一。短路时电阻很小，电流过大，导线会发热，断路器会跳闸保护电路。只在屏幕上试短路。',en:'By Ohm’s law, V = I·R. We model equal bulbs with fixed resistance. Half voltage in series gives each a quarter of its parallel power. A short has very low resistance. Excess current heats wires and trips a breaker to protect the circuit. Only try shorts on screen.'},
+    homeLab:{adultNeeded:false,title:{zh:'画两条路',en:'Draw two paths'},steps:{zh:'只用纸和笔画两个并排的圈，每圈画一盏灯。擦掉一条路，另一圈还连着吗？',en:'Use just paper and pencil. Draw two loops side by side with a lamp in each. Erase part of one path. Is the other loop still whole?'}},
+    controls:[
+      {key:'power',type:'button',label:{zh:'通电 / 断电开关',en:'Switch ON / OFF'}},
+      {key:'series',type:'button',label:{zh:'串联',en:'Series'}},
+      {key:'parallel',type:'button',label:{zh:'并联',en:'Parallel'}},
+      {key:'short',type:'button',label:{zh:'短路演示',en:'Short circuit'}}
+    ]
   }
 ]

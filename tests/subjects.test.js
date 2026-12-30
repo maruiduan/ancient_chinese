@@ -14,17 +14,17 @@ test('Science Halls follows River of Time on the homepage', () => {
   assert.match(page, /href="\/history\/index.html"[^]*?<\/a>\s*<a class="card live" href="\/subjects\/index.html">/)
 })
 
-test('Seven interactive exhibits have bilingual copy, safe lab labels and controls', async () => {
+test('Nine interactive exhibits have bilingual copy, safe lab labels and controls', async () => {
   const { HALLS } = await catalogue
   const all = await exhibits
   assert.deepEqual(HALLS.map(h => h.id), ['physics', 'chemistry'])
-  assert.equal(new Set(all.map(x => x.id)).size, 7)
-  assert.deepEqual(all.map(e=>e.id), ['prism_rainbow','marble_coaster','newton_cradle','eye_lens_focus','chem_lab','density_rainbow','lemon_battery'])
+  assert.equal(new Set(all.map(x => x.id)).size, 9)
+  assert.deepEqual(all.map(e=>e.id), ['prism_rainbow','marble_coaster','newton_cradle','eye_lens_focus','lever_balance','circuit_board','chem_lab','density_rainbow','lemon_battery'])
   for (const hall of HALLS) {
     assert.equal(hall.available, true)
-    assert.equal(hall.exhibits.length, hall.id === 'physics' ? 4 : 3)
+    assert.equal(hall.exhibits.length, hall.id === 'physics' ? 6 : 3)
     assert.deepEqual(hall.rooms.map(room => hall.exhibits.filter(x => x.room === room.id).length),
-      hall.id === 'physics' ? [2,2] : [2,1])
+      hall.id === 'physics' ? [2,3,1] : [2,1])
   }
   for (const exhibit of all) {
     const { id, name, question, tryPrompt, answer, parentNote, homeLab, controls } = exhibit
@@ -72,7 +72,7 @@ test('every exhibit GLB is a compact binary glTF 2 model', async () => {
       assert.ok(!asset.uri || asset.uri.startsWith('data:'), id)
     }
     assert.ok(model.meshes.length && model.scenes[model.scene].nodes.length, id)
-    if(!['prism_rainbow','marble_coaster','chem_lab'].includes(id)) assert.ok(model.extensionsUsed.includes('EXT_meshopt_compression'), id)
+    if(!['prism_rainbow','marble_coaster','lever_balance','circuit_board','chem_lab'].includes(id)) assert.ok(model.extensionsUsed.includes('EXT_meshopt_compression'), id)
     assert.equal(file.readUInt32LE(end) + end + 8, file.length)
   }
 })
@@ -89,7 +89,8 @@ test('Science Halls uses local modules and styles under a strict CSP', () => {
   const page = fs.readFileSync(path.join(dir, 'index.html'), 'utf8')
   assert.match(page, /script-src 'self' 'sha256-wwWbWCnBG2hOgAdmqloXLlsUMvbjubi7EebO72NN99U=' 'wasm-unsafe-eval';/)
   assert.doesNotMatch(page, /<script(?![^>]+(?:src=|type="importmap"))|<style\b|\s(?:style|on\w+)=|unsafe-inline/i)
-  for (const file of ['index.html', 'app.js', 'style.css', 'scenes/physics-scenes.js', 'data/physics.js', 'scenes/chemistry-scenes.js', 'data/chemistry.js']) {
+  for (const file of ['index.html', 'app.js', 'style.css', 'scenes/physics-scenes.js',
+    'scenes/lever.js', 'scenes/circuit.js', 'scenes/labels.js', 'data/physics.js', 'scenes/chemistry-scenes.js', 'data/chemistry.js']) {
     const source = fs.readFileSync(path.join(dir, file), 'utf8')
     assert.doesNotMatch(source, /https?:\/\/|<style\b|\sstyle=["']/i, file)
   }
@@ -119,7 +120,7 @@ async function loadScene(id, hall) {
       sim.update(dt, elapsed, state)
     }
   }
-  return { state, changes, advance, action: sim.action, node: name => scene.getObjectByName(name) }
+  return { sim, state, changes, advance, action: sim.action, node: name => scene.getObjectByName(name) }
 }
 
 test('each object settles at its density boundary', async () => {
@@ -220,4 +221,84 @@ test('all reactions are bilingual, symmetric, safe to identify and conserve depi
   }
   assert.equal(findReaction('vinegar', 'starch'), quiet)
   assert.ok(quiet.title.zh && quiet.title.en && quiet.kidSummary.zh && quiet.kidSummary.en)
+})
+
+test('lever stops at the mat, levels, and pivots about the displaced support', async () => {
+  const {sim,advance,node,action}=await loadPhysics('lever_balance')
+  const {Vector3,Box3,Ray}=await import('../www/shared/three/three.module.js')
+  const beam=node('LeverBeam')
+  advance(240)
+  assert.ok(beam.rotation.z>0)
+  beam.updateWorldMatrix(true,true)
+  const bottom=new Box3().setFromObject(node('BeamPlank'),true).min.y
+  assert.ok(bottom>=.015 && bottom<.02, `Bevel above mat at ${bottom}`)
+  action('balance')
+  advance(150)
+  assert.equal(beam.rotation.z,0)
+  assert.match(sim.hud.text,/4kg×2 = 8.*2kg×2.*1kg×4 = 8/)
+  const [pivot,...weights]=sim.getGrabbables()
+  function drag(item,x) {
+    const camera={getWorldDirection:()=>new Vector3(0,0,-1)}
+    item.onStart({hit:{point:new Vector3()},camera})
+    item.onDrag({ray:new Ray(new Vector3(x,0,1),camera.getWorldDirection())})
+  }
+  drag(pivot,-3)
+  advance(120)
+  assert.equal(pivot.object.position.x,-1.68)
+  assert.ok(beam.rotation.z<0)
+  assert.ok(Math.abs(beam.localToWorld(new Vector3(-1.68,0,0)).x+1.68)<1e-6)
+  for(const item of weights) {
+    drag(item,-4)
+    assert.equal(item.object.position.x,-2)
+    assert.equal(new Set(weights.map(w=>w.object.position.x)).size,3)
+  }
+  action('reset')
+  advance(1)
+  assert.equal(pivot.object.position.x,0)
+  assert.deepEqual(weights.map(w=>w.object.position.x),[-1.5,1.5,2])
+})
+
+test('circuit current splits at junctions and an open branch only breaks its own loop', async () => {
+  const {currents}=await import('../www/subjects/scenes/circuit.js')
+  const both=[true,true]
+  assert.deepEqual(currents('series',true,both),[.25,.25,.25])
+  assert.deepEqual(currents('parallel',true,both),[1,.5,.5])
+  assert.deepEqual(currents('parallel',true,[true,false]),[.5,.5,0])
+  assert.deepEqual(currents('series',true,[true,false]),[0,0,0])
+  assert.deepEqual(currents('short',true,both),[5,0,0])
+  for(const mode of ['short','series','parallel']) assert.deepEqual(currents(mode,false,both),[0,0,0])
+})
+
+test('switch, bulb removal, brightness and short warning follow the circuit', async () => {
+  const {sim,advance,action,node}=await loadPhysics('circuit_board')
+  const brightness=()=>[0,1].map(i=>node('BulbFilament_'+i).material.emissiveIntensity)
+  const [a,,knife]=sim.getGrabbables()
+  advance(1)
+  assert.deepEqual(brightness(),[0,0])
+  knife.onEnd({})
+  advance(60)
+  assert.ok(node('SwitchBlade').rotation.z<.001)
+  const dim=brightness()[0]
+  assert.ok(dim>0)
+  a.onStart()
+  a.onEnd({})
+  advance(1)
+  assert.deepEqual(brightness(),[0,0])
+  action('parallel')
+  advance(1)
+  assert.deepEqual(brightness(),[0,dim*4])
+  action('short')
+  advance(1)
+  assert.ok(sim.hud.danger)
+  assert.deepEqual(brightness(),[0,0])
+  action('power')
+  advance(60)
+  assert.ok(!sim.hud.danger && node('SwitchBlade').rotation.z>1)
+  knife.onStart()
+  knife.onDrag({dx:0,dy:45,height:400})
+  advance(30)
+  assert.ok(node('SwitchBlade').rotation.z<.01)
+  knife.onEnd({cancelled:true})
+  advance(30)
+  assert.ok(!sim.hud.danger && node('SwitchBlade').rotation.z>1)
 })
