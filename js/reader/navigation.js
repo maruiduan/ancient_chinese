@@ -82,6 +82,11 @@
     });
     document.querySelector(".top").classList.toggle("has-back", crumbs.length > 0);
     syncReadTools(onArticle && state.article ? "article" : (onPiece ? "piece" : ""));
+    // The reading tools leave only part of the trail visible on narrow screens.
+    requestAnimationFrame(function () {
+      const trail = crumbEl.parentElement;
+      trail.scrollLeft = onArticle && reading ? trail.scrollWidth : 0;
+    });
     const tabbar = document.getElementById("tabbar");
     const dock = document.getElementById("dock");
     tabbar.hidden = reading;

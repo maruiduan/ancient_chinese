@@ -226,6 +226,49 @@ test('both catalog searches keep the same input and refresh only results during 
   }
 });
 
+test('author search includes every matching article past the first 40', async () => {
+  const t = catalogReader(), catalog = require('../data/catalog.json');
+  t.app.state.catalog = catalog;
+  t.context.location.hash = '#/gwgz';
+  await t.app.route();
+  const children = t.get('main').children[0].children;
+  const input = children.find(el => el.className === 'catalog-search');
+  input.value = '左丘明';
+  input.listeners.input();
+  const matches = catalog.volumes.flatMap(v => v.articles).filter(a => a.author === input.value);
+  assert.ok(matches.length > 40);
+  assert.deepEqual(children.at(-1).children[0].children.map(a => a.href), matches.map(a => '#/read/' + a.id));
+});
+
+test('local book positions resume only for their owner and stay out of synced history', async () => {
+  const shared = storage({ 'gwgz-session-v1': 'session' });
+  for (const id of ['s001', 'z01-01', 'h01-01', 'd01-01', 'l01-01']) {
+    function open(user) {
+      shared.setItem('gwgz-user-v1', user.repeat(32));
+      const t = reader(shared);
+      t.context.setTimeout = fn => fn();
+      Object.assign(t.app.state, { view: 'article', article: { id, title: { s: id } } });
+      return t;
+    }
+    const t = open('a');
+    t.app.beginReading();
+    t.window.scrollY = 3200;
+    t.window.listeners.scroll();
+    assert.equal(t.app.historySnapshot().recent.length, 0);
+    assert.equal(t.app.historyRev(), 0);
+    for (const user of ['b', 'a']) {
+      const next = open(user);
+      next.context.sessionStorage.setItem('gwgz-resume', id);
+      next.window.scrollTo = (x, y) => { next.window.scrollY = y; };
+      next.app.beginReading();
+      assert.equal(next.window.scrollY, user === 'a' ? 3200 : 0);
+    }
+    t.window.scrollY = 0;
+    t.window.listeners.scroll();
+    assert.equal(shared.getItem('gwgz-history-v1:' + 'a'.repeat(32) + ':y:' + id), null);
+  }
+});
+
 test('continue and recent links restore saved offsets once, after fonts and layout', async () => {
   for (const hash of ['#/', '#/gwgz', '#/tang', '#/ci']) {
     const t = catalogReader(), kind = hash.slice(2), state = t.app.state;
@@ -272,7 +315,7 @@ test('continue and recent links restore saved offsets once, after fonts and layo
 });
 
 test('a late font load cannot override manual scrolling or navigation', async () => {
-  for (const action of ['scroll', 'navigate']) {
+  for (const action of ['scroll', 'navigate', 'next']) {
     const t = catalogReader();
     t.context.setTimeout = () => 0;
     t.context.sessionStorage.setItem('gwgz-resume', 'v01-01');
@@ -286,6 +329,9 @@ test('a late font load cannot override manual scrolling or navigation', async ()
     if (action === 'scroll') {
       t.window.scrollY = 200;
       t.window.listeners.scroll();
+    } else if (action === 'next') {
+      t.app.state.article = { id: 'v01-02', title: { s: '冬至' } };
+      t.app.beginReading();
     } else {
       t.context.location.hash = '#/';
       await t.app.route();
@@ -294,6 +340,51 @@ test('a late font load cannot override manual scrolling or navigation', async ()
     await Promise.resolve();
     assert.deepEqual(scrolls, []);
   }
+});
+
+test('changing reading IDs drops a clamped resume and cancels the previous scroll save', ({ mock }) => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  const t = catalogReader();
+  t.window.innerHeight = 844;
+  t.context.document.documentElement = { scrollHeight: 844 };
+  t.localStorage.setItem('gwgz-history-v1:y:s001', '720');
+  t.context.sessionStorage.setItem('gwgz-resume', 's001');
+  Object.assign(t.app.state, { view: 'article', article: { id: 's001' } });
+  t.app.beginReading(); // The saved offset is clamped to zero.
+  t.window.listeners.scroll();
+  t.app.state.article = { id: 'v01-02', volume: 1, title: { s: '冬至' } };
+  t.app.beginReading();
+  mock.timers.tick(0);
+  assert.ok(t.app.historySnapshot().read['v01-02']);
+  t.context.document.documentElement.scrollHeight += 500;
+  t.window.scrollY = 125;
+  mock.timers.tick(400);
+  assert.equal(t.app.historySnapshot().recent[0].y, 0);
+});
+
+test('a fractional offset and a shorter page preserve the resume until the reader scrolls', ({ mock }) => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  const t = catalogReader(), id = 'v01-01';
+  t.window.innerHeight = 844;
+  t.context.document.documentElement = { scrollHeight: 1844 };
+  t.window.scrollTo = (x, y) => { t.window.scrollY = y; };
+  t.app.applyHistory({ recent: [{ id, title: '春秋', at: Date.now(), y: 1000 }] });
+  t.context.sessionStorage.setItem('gwgz-resume', id);
+  Object.assign(t.app.state, { view: 'article', article: { id, volume: 1, title: { s: '春秋' } } });
+  t.app.beginReading();
+  function scroll(y) {
+    t.window.scrollY = y;
+    t.window.listeners.scroll();
+    mock.timers.tick(400);
+  }
+  scroll(999.5);
+  assert.equal(t.app.historySnapshot().read[id], undefined);
+  t.context.document.documentElement.scrollHeight -= 64;
+  scroll(936);
+  assert.equal(t.app.historySnapshot().read[id], undefined);
+  scroll(800);
+  scroll(936);
+  assert.ok(t.app.historySnapshot().read[id]);
 });
 
 test('per-account progress keeps the signed-in reader\'s earlier marks and isolates other accounts', () => {
@@ -331,6 +422,8 @@ test('hub renders before the last book arrives, then shows its own progress', as
   await new Promise(setImmediate);
   assert.equal(resume().href, '#/read/s001');
   assert.equal(resume().children[0].children[2].textContent, '史记 · 已读 1 / 2');
+  resume().listeners.click();
+  assert.equal(t.context.sessionStorage.getItem('gwgz-resume'), 's001');
 });
 
 test('poem text is independent of notes and late notes cannot replace the next poem', async () => {
