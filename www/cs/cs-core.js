@@ -91,6 +91,7 @@
       case 'and': return [a & b];
       case 'or': return [a | b];
       case 'not': return [1 - a];
+      case 'xor': return [a ^ b];
       case 'half': return [a ^ b, a & b];
       default: throw new RangeError('Unknown gate');
     }
@@ -99,6 +100,39 @@
   function truthTable(kind) {
     const inputs = kind === 'not' ? [[0], [1]] : [[0, 0], [0, 1], [1, 0], [1, 1]];
     return inputs.map(input => ({ input, output: gate(kind, ...input) }));
+  }
+
+  // One five above the beam and four units below. Lower beads are
+  // numbered from the beam down, and push their neighbours along the rod.
+  function abacusValue(digits) {
+    if (!Array.isArray(digits) || digits.length !== 4) throw new RangeError('Expected four rods');
+    return Array.from(digits, n => integer(n, 0, 9)).reduce((value, n) => 10 * value + n, 0);
+  }
+
+  function slideBead(digits, rod, bead, towardBeam) {
+    abacusValue(digits);
+    integer(rod, 0, 3);
+    integer(bead, 0, 4);
+    const digit = digits[rod], units = digit % 5, five = digit - units;
+    const engage = towardBeam ?? (bead ? bead > units : !five);
+    const next = digits.slice();
+    next[rod] = bead === 0 ? units + (engage ? 5 : 0)
+      : five + (engage ? Math.max(units, bead) : Math.min(units, bead - 1));
+    return next;
+  }
+
+  // Paper feeds top edge first. Each of the five pins sees one column.
+  function decodeCard(card) {
+    if (!Array.isArray(card) || card.length !== 4) throw new RangeError('Expected four rows');
+    return Array.from(card, row => Array.from(binary(row, 5), Number));
+  }
+
+  function punch(card, index) {
+    integer(index, 0, 19);
+    decodeCard(card);
+    const next = card.slice();
+    next[Math.floor(index / 5)] ^= 16 >> (index % 5);
+    return next;
   }
 
   // A rule reads one square, writes one symbol, moves the head by at most
@@ -191,8 +225,8 @@
     };
   }
 
-  function search() {
-    return { low: 1, high: 64, turns: 0, path: '', found: false };
+  function search(size = 64) {
+    return { low: 1, high: integer(size, 2, 64), turns: 0, path: '', found: false };
   }
 
   function middle(s) {
@@ -221,7 +255,8 @@
 
   return Object.freeze({
     WEIGHTS, binary, parts, toggle, carry, choices, PICTURES, pixelRows, draw,
-    cleanWord, encode, gate, truthTable, PROGRAMS, machine, editTape, activeRule, step,
+    cleanWord, encode, gate, truthTable, abacusValue, slideBead, decodeCard, punch,
+    PROGRAMS, machine, editTape, activeRule, step,
     search, middle, compare, narrow,
   });
 });

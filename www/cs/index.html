@@ -5,85 +5,62 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="color-scheme" content="light">
   <meta name="theme-color" content="#fbf8f0">
-  <title>计算机启蒙馆 · lucca</title>
-  <meta name="description" content="和孩子用六盏灯数数，搭逻辑电路，运行图灵机，试试二分查找。附计算机起源年表和亲子共读资料。">
+  <title>计算机工坊 · lucca</title>
+  <meta name="description" content="拨开关、点亮逻辑门、打孔读卡、手摇图灵机，打开小柜门找宝藏。附五篇亲子共读资料。">
   <link rel="canonical" href="https://www.lucca.top/cs/index.html">
   <link rel="icon" href="/favicon.ico">
   <link rel="stylesheet" href="/shared/print.css?v=4dca22df64df">
   <link rel="stylesheet" href="./style.css">
   <script defer src="./cs-core.js"></script>
   <script defer src="./data.js"></script>
-  <script defer src="./app.js"></script>
+  <script type="module" src="./app.js"></script>
 </head>
 <body>
-  <svg class="definitions" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="0" height="0">
-    <defs>
-      <radialGradient id="halo">
-        <stop stop-color="#f7c95c" stop-opacity=".8"/>
-        <stop offset="1" stop-color="#f7c95c" stop-opacity="0"/>
-      </radialGradient>
-      <radialGradient id="lit-glass" cx=".5" cy=".55" r=".56">
-        <stop stop-color="#ffffda"/><stop offset=".42" stop-color="#ffea91"/>
-        <stop offset=".85" stop-color="#f7c95c"/><stop offset="1" stop-color="#fce5a0"/>
-      </radialGradient>
-      <linearGradient id="dim-glass" x2=".95" y2=".28">
-        <stop stop-color="#e7e4d9"/><stop offset=".3" stop-color="#fffefa"/>
-        <stop offset=".75" stop-color="#f3f0e6"/><stop offset="1" stop-color="#dfdbcd"/>
-      </linearGradient>
-      <linearGradient id="brass">
-        <stop stop-color="#a18b65"/><stop offset=".33" stop-color="#f9e8ba"/>
-        <stop offset=".72" stop-color="#dfc494"/><stop offset="1" stop-color="#9b8361"/>
-      </linearGradient>
-      <g id="filament" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M34 83C34 71 18 68 18 46a32 32 0 1 1 64 0c0 22-16 25-16 37Z"
-              fill="var(--glass)" stroke="var(--rim)" stroke-width="1.9"/>
-        <path d="M27 45c0-10 6-18 15-21" stroke="#fff" opacity=".96" fill="none" stroke-width="4.4"/>
-        <path d="M72 58q5-8 4-15" stroke="#fff" opacity=".76" fill="none" stroke-width="2.5"/>
-        <path d="M45 83v-9l-8-28m18 37v-9l8-28" fill="none" stroke="var(--rim)" stroke-width="2"/>
-        <path d="m37 46 4 6 5-7 4 7 4-7 5 7 4-6" fill="none" stroke="var(--coil)" stroke-width="3.3"/>
-        <path d="M40 82v-6h20v6" stroke="var(--rim)" fill="none" stroke-width="1.5"/>
-        <g stroke="#786849" stroke-width="1.6">
-          <path d="M44 103v3q6 7 12 0v-3" fill="#786849"/>
-          <path d="M35 85h30v12l-5 7H40l-5-7z" fill="url(#brass)"/>
-          <rect x="32" y="81" width="36" height="6.5" rx="3.25" fill="url(#brass)"/>
-          <path d="M34 93l32-3m-32 8 32-3m-27 7 23-2" stroke-width="2"/>
-        </g>
-      </g>
-      <g id="rays" stroke="#d98a1c" stroke-width="2.5" stroke-linecap="round">
-        <circle cx="50" cy="48" r="56" fill="url(#halo)" stroke="none"/>
-        <path d="M50 6V0M20 16l-5-6m65 6 5-6m3 23 8-3M12 33l-8-3m8 26-8 2m84-2 8 2M19 73l-6 5m68-5 6 5"/>
-      </g>
-    </defs>
-  </svg>
   <header class="mast">
     <div class="brand">
-      <svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
-        <path d="M14 3v42m10-42v42M34 3v42M3 14h42M3 24h42M3 34h42"/>
-        <rect x="7" y="7" width="34" height="34" rx="5" fill="currentColor"/>
-        <rect x="11" y="11" width="26" height="26" rx="2" stroke="#fbf8f0" stroke-width="1"/>
-        <path d="M19 17v13h11" stroke="#fbf8f0" stroke-width="4"/>
-        <circle cx="29" cy="19" r="3" stroke="none" fill="#f7c95c"/>
+      <svg viewBox="0 0 56 54" aria-hidden="true" stroke="#483424" stroke-width="2.4" stroke-linejoin="round">
+        <path d="M28 14V6"/>
+        <circle cx="28" cy="6" r="4" fill="#ed8041"/>
+        <rect x="2" y="23" width="52" height="15" rx="5" fill="#fdb548"/>
+        <rect x="7" y="12" width="42" height="36" rx="11" fill="#27756d"/>
+        <rect x="7" y="12" width="42" height="32" rx="11" fill="#58b6a8"/>
+        <rect x="12" y="18" width="32" height="21" rx="7" fill="#fff1c9"/>
+        <path d="M20 25v4m16-4v4m-11 2q3 4 6 0" fill="none" stroke-width="3.2" stroke-linecap="round"/>
+        <path d="M13 17q2-2 6-2h6" stroke="#c6f0ce" stroke-linecap="round"/>
       </svg>
-      <h1>计算机启蒙馆</h1>
+      <h1>计算机工坊</h1>
     </div>
+    <nav id="labs" aria-label="实验台"></nav>
     <div class="utilities">
-      <a href="/" id="home" aria-label="返回首页">
-        <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M21 12H3m8-8-8 8 8 8"/></svg>
-        <span>lucca</span>
-      </a>
+      <button type="button" id="sound"></button>
       <div class="languages" role="group" aria-label="语言">
         <button type="button" data-lang="zh" lang="zh-CN" aria-label="中文">中</button>
-        <span aria-hidden="true">/</span>
         <button type="button" data-lang="en" lang="en" aria-label="English">EN</button>
       </div>
+      <a id="home" href="/" aria-label="返回首页">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m2.5 11 9.5-8.5 9.5 8.5M5 9v11.5h5v-7h4v7h5V9"/></svg>
+        <span>lucca</span>
+      </a>
     </div>
   </header>
   <main>
-    <nav id="labs" aria-label="实验室"></nav>
-    <section id="stage" aria-labelledby="lab-title"></section>
+    <div id="tools"></div>
+    <section id="stage" data-view="loading">
+      <canvas id="workbench" aria-hidden="true"></canvas>
+      <div id="access" role="group"></div>
+      <div id="fallback" aria-hidden="true"></div>
+    </section>
+    <div id="dock"></div>
     <div id="live-status" class="sr-only" aria-live="polite" aria-atomic="true"></div>
-    <section id="library" aria-labelledby="reading-title"></section>
   </main>
-  <noscript>请开启 JavaScript 来操作实验台。 Please enable JavaScript to use the labs.</noscript>
+  <footer><button id="guide" type="button" aria-haspopup="dialog" aria-controls="library" aria-expanded="false"></button></footer>
+  <dialog id="library" aria-labelledby="reading-title">
+    <header>
+      <h2 id="reading-title"></h2>
+      <button id="close" type="button" autofocus></button>
+    </header>
+    <div id="articles"></div>
+  </dialog>
+  <noscript>请开启 JavaScript 来操作实验台。 Please enable JavaScript to use the workshop.</noscript>
 </body>
 </html>
