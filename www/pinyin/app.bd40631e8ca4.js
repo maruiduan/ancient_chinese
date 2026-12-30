@@ -445,6 +445,7 @@ function taskFor(k) {
   if (c) return { t: 'r', c: c };
   return { t: 'w' };
 }
+function isChoice(q) { return q.t === 'f' || q.t === 'p' || q.t === 'i'; }
 function nextQ() {
   if (!G) return;
   clearQuestion();
@@ -452,7 +453,7 @@ function nextQ() {
   var k = G.queue[G.pos], T = taskFor(k); G.lastT = T.t;
   var q = G.q = { k: k, t: T.t, c: T.c || (T.word ? T.word.w : null), word: T.word || null, opts: T.opts || null, t0: null, first: null, heard: false, done: false, wrong: false, shown: performance.now() };
   var st = $('#stage'); st.className = 'stage task-' + (T.t === 'f' ? 'find' : T.t === 'p' || T.t === 'i' ? 'find pickpy' + (T.t === 'i' ? ' pickword' : '') : 'read');
-  if (T.t === 'f' || T.t === 'p' || T.t === 'i') renderFind(q, st); else renderRead(q, st);
+  if (isChoice(q)) renderFind(q, st); else renderRead(q, st);
   drawSprites(st); drawIcons(st);
   if (G.queue[G.pos + 1]) loadBuf(G.queue[G.pos + 1]).catch(function () {});
   loadBuf(k).catch(function () {});
@@ -492,7 +493,7 @@ function hear() {
 function audioErr() { toast('读音没加载出来，请检查网络'); }
 function requeue(k) { if (G.mode !== 'place' && G.extra < 4) { G.queue.splice(Math.min(G.pos + 3, G.queue.length), 0, k); G.extra++; G.total++; } }
 function judge(ok) {
-  var q = G && G.q; if (!q || q.done || q.t0 == null) return; q.done = true;
+  var q = G && G.q; if (!q || isChoice(q) || q.done || q.t0 == null) return; q.done = true;
   var rt = (q.first || performance.now()) - q.t0, fast = ok && !q.heard && rt <= FAST_MS;
   var res = record(q.k, ok, rt, fast); noteChar(q.c, q.k, ok);
   if (G.mode === 'place') S.place.res.push([q.k, ok ? 1 : 0, Math.round(q.heard ? 99999 : rt)]);
@@ -1285,7 +1286,7 @@ function init() {
     var n = +e.key;
     if (cur === 'game' && A && A.q) { if (n >= 1 && n <= 4) { var bb = $$('#qOpts .qopt')[n - 1]; if (bb) campAnswer(n - 1, bb); } if (e.key === ' ' && A.q.type === 'f') { e.preventDefault(); speak(A.q.k).catch(function () {}); } return; }
     if (cur !== 'play' || !G || !G.q) return;
-    if (G.q.t === 'f' || G.q.t === 'p') { if (n >= 1 && n <= 4) { var b = $$('#ores .ore')[n - 1]; if (b) pickChar(n - 1, b); } if (e.key === ' ') { e.preventDefault(); hear(); } return; }
+    if (isChoice(G.q)) { if (n >= 1 && n <= 4) { var b = $$('#ores .ore')[n - 1]; if (b) pickChar(n - 1, b); } if (e.key === ' ') { e.preventDefault(); hear(); } return; }
     if (e.key === ' ') { e.preventDefault(); if (G.q.t0 == null) mine(); else hear(); }
     if (e.key === 'ArrowRight' || e.key === 'Enter') judge(true);
     if (e.key === 'ArrowLeft') judge(false);

@@ -8,16 +8,17 @@ const { createHash } = require("node:crypto");
 const read = file => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
 const source = read("tools/pinyin/src/app.js");
 
-function game(context = {}) {
+function game(context = {}, setup = "") {
   const window = { LuccaMC: { WART: {} } };
   const sandbox = vm.createContext({ window, document: { querySelectorAll: () => [] }, performance, ...context });
   for (const file of fs.readdirSync(path.join(__dirname, "../www/pinyin"))) {
     if (/^(data|chars)\..+\.js$/.test(file)) vm.runInContext(read("www/pinyin/" + file), sandbox);
   }
-  vm.runInContext(source.replace("init();\n})();", `
+  vm.runInContext(source.replace("init();\n})();", () => `
     S = blank();
+    ${setup}
     window.test = { S, validSave, record, buildPlacement, speak, speakWord, stopSpeech,
-      setGame(game) { G = game; }, advance, clearQuestion, later, repeat,
+      setGame(game) { G = game; }, judge, advance, clearQuestion, later, repeat,
       setAudio(audio, load) { AC = audio; loadBuf = load; }
     };
   })();`), sandbox);
@@ -28,6 +29,58 @@ test("published pinyin script matches its source and hash", () => {
   const name = "app." + createHash("sha256").update(source).digest("hex").slice(0, 12) + ".js";
   assert.ok(read("www/pinyin/index.html").includes('src="' + name + '"'));
   assert.equal(read("www/pinyin/" + name), source);
+});
+
+test("published pinyin stylesheet matches its source and hash", () => {
+  const css = read("tools/pinyin/src/app.css");
+  const name = "app." + createHash("sha256").update(css).digest("hex").slice(0, 12) + ".css";
+  assert.ok(read("www/pinyin/index.html").includes('href="' + name + '"'));
+  assert.equal(read("www/pinyin/" + name), css);
+});
+
+test("self-grading cannot finish a choice question or change its score", () => {
+  const g = game();
+  for (const t of ["i", "p", "f"]) {
+    const q = { t, k: "ma1", done: false, t0: 1 };
+    g.setGame({ q, ok: 0 });
+    g.judge(true);
+    g.judge(false);
+    assert.equal(q.done, false);
+    assert.equal(g.S.items.ma1, undefined);
+  }
+});
+
+test("picture keydown ignores self-grading and still answers with keys 1–4", () => {
+  const buttons = [{}, {}, {}, {}];
+  let keydown;
+  const document = {
+    addEventListener(type, handler) { if (type === "keydown") keydown = handler; },
+    querySelector: s => s === "#modal" ? { hidden: true } : { classList: { add() {} } },
+    querySelectorAll: s => s === "#ores .ore" ? buttons : [],
+  };
+  // Register the production listener without booting the canvas and audio UI.
+  const listener = source.slice(source.indexOf("document.addEventListener('keydown'"),
+    source.indexOf("document.addEventListener('visibilitychange'"));
+  const g = game({ document }, `
+    cur = "play";
+    judge = () => { throw new Error("picture question called judge"); };
+    breakOre = () => {};
+    speakQ = async () => {};
+    ${listener}
+  `);
+  for (const right of buttons.keys()) {
+    const q = { t: "i", k: "shi2", word: { w: "时钟", ks: ["shi2", "zhong1"] },
+      opts: buttons.map((_, i) => ({ right: i === right })), done: false, t0: 1 };
+    const round = { q, ok: 0, learned: [] };
+    g.setGame(round);
+    keydown({ key: "Enter" });
+    keydown({ key: "ArrowRight" });
+    assert.equal(q.done, false);
+    assert.equal(round.ok, 0);
+    keydown({ key: String(right + 1) });
+    assert.equal(q.done, true);
+    assert.equal(round.ok, 1);
+  }
 });
 
 test("pinyin validates nested progress before use", () => {
