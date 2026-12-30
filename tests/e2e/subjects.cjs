@@ -151,6 +151,9 @@ async function subjects(send, guwen, www, mobile) {
   for (const [hall, room, roomCount, hallCount] of [['physics','optics',1,6], ['chemistry','reactions',2,2]]) {
     await click('[data-hall="' + hall + '"]');
     await wait('document.querySelectorAll(".card").length === ' + hallCount);
+    await wait('[...document.querySelectorAll(".card img")].every(img=>img.complete)');
+    assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".card img"),img=>img.naturalWidth)'),
+      Array(hallCount).fill(560), hall + ' live stage previews');
     await audit('#' + hall);
     const rooms = await evaluate('Array.from(document.querySelectorAll("[data-room]"), b => b.dataset.room)');
     for (const filter of rooms.filter(Boolean)) {
@@ -185,6 +188,9 @@ async function subjects(send, guwen, www, mobile) {
       })()`);
       await wait('beforeFrame && savedCanvas.getContext("webgl2")');
       await audit(hash);
+      // ResizeObserver updates the camera after the layout sweep. Wait for
+      // the drawing buffer to match the restored viewport before picking.
+      await wait('Math.abs(savedCanvas.width/savedCanvas.height - savedCanvas.clientWidth/savedCanvas.clientHeight) < .01');
       if (/pulley_hoist|chem_lab/.test(hash)) {
         await checkOrbit(send, evaluate, wait, hash);
         await click('#reset');
@@ -242,14 +248,20 @@ async function subjects(send, guwen, www, mobile) {
       }
       const readout='document.querySelector(".readout").textContent';
       if (hash.endsWith('pulley_hoist')) {
-        await dragObject(send,evaluate,mobile?[.617,.402]:[.595,.38],[.60,.70],mobile);
+        // Start just outside the brass, where a near miss used to orbit the camera.
+        await dragObject(send,evaluate,mobile?[.562,.402]:[.55,.38],[.56,.70],mobile);
         await wait('/10 N.*1[.]00 m/.test('+readout+')');
         await click('[name=double]');
+        await wait('/5 N.*0[.]00 m.*0[.]00 m/.test('+readout+')');
+        await dragObject(send,evaluate,mobile?[.617,.402]:[.595,.38],[.60,.79],mobile);
+        await wait('/5 N.*2[.]00 m.*1[.]00 m/.test('+readout+')');
+        await click('[name=lower]');
+        await waitAnimation('/5 N.*0[.]00 m.*0[.]00 m/.test('+readout+')');
         await click('[name=pull]');
         await waitAnimation('/5 N.*1[.]00 m.*0[.]50 m/.test('+readout+')');
       }
       if (hash.endsWith('buoyancy_tank')) {
-        await dragObject(send,evaluate,mobile?[.702,.643]:[.705,.721],[.36,.4],mobile);
+        await dragObject(send,evaluate,mobile?[.688,.651]:[.692,.734],[.36,.4],mobile);
         await wait('/0[.]24/.test('+readout+')');
         await click('[name=clay]');
         await wait('/沉|Sinks/.test('+readout+')');
@@ -329,6 +341,8 @@ async function subjects(send, guwen, www, mobile) {
           await wait('savedCanvas.dataset.reacting==="true"');
           await click('[name=molecules]');
           await wait('document.querySelector(".cpk") && /Reactants|反应物/.test(document.querySelector(".readout").textContent)');
+          assert.deepEqual(await evaluate(`Array.from(document.querySelectorAll('.cpk circle'), c=>c.getAttribute('fill')).slice(0,2)`),
+            ['#7d92ab','#d96a36']);
           await click('[name=clear]');
           await wait('savedCanvas.dataset.reacting==="false"');
           await click('[name=copper_wire]');

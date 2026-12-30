@@ -1,8 +1,8 @@
 // Keep menu thumbnails, foreground loads and idle prefetch on the same revision.
 const revisions = {
-  lever_balance:'20261230a', circuit_board:'20261230a',
-  prism_rainbow:'20261230c', marble_coaster:'20261230c', chem_lab:'20261230c',
-  pulley_hoist:'20261230d', buoyancy_tank:'20261230d', flame_colors:'20261230d'
+  lever_balance:'20261230e', circuit_board:'20261230e',
+  prism_rainbow:'20261230e', marble_coaster:'20261230e', chem_lab:'20261230e',
+  pulley_hoist:'20261230e', buoyancy_tank:'20261230e', flame_colors:'20261230e'
 }
 export function exhibitAsset(id, preview=false) {
   const path = preview ? 'previews/'+id+'.webp' : 'models/'+id+'.glb'

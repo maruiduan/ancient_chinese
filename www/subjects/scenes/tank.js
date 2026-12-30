@@ -8,6 +8,36 @@ const samples=[
   ['clay','黏土','Clay',1.60,.28],['nut','螺母','Nut',7.80,.12]
 ]
 
+function finishSamples(node) {
+  // The tray shares its original walnut with the bench and the apple stem.
+  node('TrayBase').material=new T.MeshStandardMaterial({color:0x243043,roughness:.86})
+  node('CorkBody').material.setValues({color:0xe3ac62,roughness:.9})
+  node('WoodCube').material.setValues({color:0xa95620,roughness:.58})
+  node('AppleBody').material.setValues({color:0xd60922,roughness:.27})
+  node('AppleLeaf').material.color.setHex(0x5cb522)
+  node('ClayBall').material.setValues({color:0xd65836,roughness:.88})
+
+  // Frost the rounded bevels, leaving the broad faces translucent blue.
+  const ice=node('IceBody'), normals=ice.geometry.attributes.normal
+  const colors=[], color=new T.Color()
+  for(let i=0;i<normals.count;i++) {
+    const face=Math.max(Math.abs(normals.getX(i)),Math.abs(normals.getY(i)),Math.abs(normals.getZ(i)))
+    color.setHex(face>.9?0x49bcff:0xe2faff).toArray(colors,i*3)
+  }
+  ice.geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  ice.material.setValues({color:0xffffff,vertexColors:true,emissive:0x07466b,
+    roughness:.16,transparent:true,opacity:.78,depthWrite:false})
+
+  const steel=node('NutHex').material
+  steel.setValues({color:0xc2d9f7,metalness:.78,roughness:.32,emissive:0x253044})
+  node('NutRing').material=steel
+  // The exported hexagon has a flat cap inside the raised ring.
+  const bore=new T.Mesh(new T.CircleGeometry(.05,24),new T.MeshStandardMaterial({color:0x11192a}))
+  bore.rotation.x=-Math.PI/2
+  bore.position.y=.061
+  node('Obj_nut').add(bore)
+}
+
 export async function tank(root,node,state,onChange) {
   const C=await import('../../shared/physics/cannon-es.js')
   const world=new C.World({gravity:new C.Vec3(0,-9.81,0)})
@@ -18,9 +48,13 @@ export async function tank(root,node,state,onChange) {
   water.material.transparent=true
   water.material.depthWrite=false
   water.castShadow=false
-  const slots=samples.map((_,i)=>new T.Vector3(-1.18+.63*(i%3),1.84,i<3?.26:-.26))
+  finishSamples(node)
+  const slots=samples.map((_,i)=>new T.Vector3(-1.18+.63*(i%3),1.84,i<3?.36:-.08))
   const objects=samples.map(([key,zh,en,rho,height],index)=>{
     const object=node('Obj_'+key)
+    const row=1-Math.floor(index/2)
+    object.position.z=row*.49
+    object.position.x+=row?-.065:.105
     const ring=new T.Mesh(new T.RingGeometry(.94,1,48),new T.MeshBasicMaterial({
       color:0xaefaff,transparent:true,depthWrite:false,side:T.DoubleSide}))
     ring.rotation.x=-Math.PI/2
@@ -98,7 +132,7 @@ export async function tank(root,node,state,onChange) {
   glitter.frustumCulled=false
   root.add(glitter)
   const transform=new T.Matrix4()
-  return {boutique:true,view:[5.45,3.4,.8,.15,.51],hud,getGrabbables:()=>items,
+  return {boutique:true,view:[5.45,3.4,.78,.15,.55],hud,getGrabbables:()=>items,
     action(key) {
       if(key==='boat'||key==='salt') {
         state[key]=!state[key]
