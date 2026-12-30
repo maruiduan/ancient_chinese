@@ -28,11 +28,12 @@ function renderHeader() {
 }
 
 function tree() {
-  const [physics, chemistry] = active
+  const [physics, chemistry, biology] = active
   main.innerHTML = `<section class="intro"><small>LUCCA · SCIENCE HALLS</small>
     <h1>${t('知识树','Knowledge Tree')}</h1>
     <p>${t('选一座馆，动手做实验，点亮你的星星。','Pick a hall, try an experiment and light up a star.')}</p></section>
     <div class="garden">
+    <img src="./assets/tree.svg" width="440" height="430" alt="">
     <a class="hall-card" data-hall="physics" href="#physics">
       <svg viewBox="-50 -50 100 100" aria-hidden="true">
       ${[0,60,120].map(a => `<ellipse rx="44" ry="17" transform="rotate(${a})"/>`).join('')}
@@ -40,14 +41,21 @@ function tree() {
       <h2>${pick(physics)}</h2>
       <strong>${counter(idsOf(physics))}</strong><p>${t(`${physics.exhibits.length} 件 3D 展品`,`${physics.exhibits.length} interactive exhibits`)}</p>
       <b>${t('进入物理馆','Explore physics')} →</b></a>
-    <img src="./assets/tree.svg" width="440" height="430" alt="">
     <a class="hall-card chemistry" data-hall="chemistry" href="#chemistry">
       <svg viewBox="-50 -50 100 100" aria-hidden="true"><path d="M-16-39H16M-11-39V-9L-36 28Q-42 39-28 39H28Q42 39 36 28L11-9V-39"/>
       <path d="M-23 9Q-11 4 0 9T23 9L36 28Q42 39 28 39H-28Q-42 39-36 28Z" fill="#efb449"/>
       <circle cy="-5" r="4"/><circle cx="22" cy="-22" r="6"/></svg>
       <h2>${pick(chemistry)}</h2>
       <strong>${counter(idsOf(chemistry))}</strong><p>${t(`${chemistry.exhibits.length} 件 3D 化学魔术`,`${chemistry.exhibits.length} chemistry tricks`)}</p>
-      <b>${t('进入化学馆','Explore chemistry')} →</b></a></div>
+      <b>${t('进入化学馆','Explore chemistry')} →</b></a>
+    <a class="hall-card biology" data-hall="biology" href="#biology">
+      <svg viewBox="-50 -50 100 100" aria-hidden="true">
+      <path d="M2 3Q-2-32 40-37Q44 4 2 3Z" fill="#b8d5a0"/>
+      <path d="M0 15Q-34 19-39-15Q-7-17 0 15Z" fill="#efc361"/>
+      <path d="M0 34Q-4-5 25-23M0 20Q-8 7-24-3M-32 39Q0 27 32 39"/></svg>
+      <h2>${pick(biology)}</h2>
+      <strong>${counter(idsOf(biology))}</strong><p>${t(`${biology.exhibits.length} 件 3D 展品`,`${biology.exhibits.length} interactive exhibit${biology.exhibits.length === 1 ? '' : 's'}`)}</p>
+      <b>${t('进入生物馆','Explore biology')} →</b></a></div>
     <div class="branches">${BRANCHES.map(b => `<span>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${b.icon}"/></svg>${pick(b)}</span>`).join('')}</div>`
 }
@@ -73,6 +81,8 @@ function menu() {
   })
 }
 
+const unit = c => typeof c.unit === 'string' ? c.unit : pick(c.unit)
+
 function control(c) {
   const {key,type} = c, value = state[key], label = pick(c.label)
   if (type === 'button') return `<button name="${key}"${typeof value==='boolean' ? ` aria-pressed="${value}"` : ''}>${value && c.activeLabel ? pick(c.activeLabel) : label}</button>`
@@ -80,7 +90,7 @@ function control(c) {
   if (type === 'select') return `<label>${label}<select name="${key}">${Object.entries(c.options).map(([id,opt]) =>
     `<option value="${id}" ${value===id?'selected':''}>${pick(opt)}</option>`).join('')}</select></label>`
   return `<label class="slider">${label}<input name="${key}" type="range" min="${c.min}" max="${c.max}" value="${value}">
-    <output>${value}${c.unit}</output></label>`
+    <output>${value}${unit(c)}</output></label>`
 }
 
 function answer() {
@@ -96,13 +106,14 @@ function exhibit() {
   // Keep the live canvas, orbit and loading indicator across language changes.
   const viewport = main.querySelector('.viewport')
   const hint = main.querySelector('.hint')
+  const resetView = t('重置视角','Reset view')
   const expanded = main.querySelector('details')?.open
   main.innerHTML = `<div class="pager"><a href="#${hall.id}">← ${t('返回'+pick(hall),'Back to Hall')}</a>
-    <span class="pages"><a href="${link(-1)}">‹ ${t('上一个','Prev')}</a>${number(i)} / ${ids.length}<a href="${link(1)}">${t('下一个','Next')} ›</a></span></div>
+    ${ids.length>1 ? `<span class="pages"><a href="${link(-1)}">‹ ${t('上一个','Prev')}</a>${number(i)} / ${ids.length}<a href="${link(1)}">${t('下一个','Next')} ›</a></span>` : ''}</div>
     <h1>${pick(name)}</h1><div class="experiment">
     <section class="bench"><div class="frame"><div class="viewport stage" data-model="${id}"></div>
       <div class="camera"><button id="in" aria-label="${t('放大','Zoom in')}">+</button><button id="out" aria-label="${t('缩小','Zoom out')}">−</button>
-      <button id="reset">↺ ${t('重置视角','Reset view')}</button></div>
+      <button id="reset" aria-label="${resetView}">↺ <span>${resetView}</span></button></div>
       <div class="status" ${loading || failed ? '' : 'hidden'}>${failed ?
         t('无法打开模型，请检查 WebGL 并刷新。','Check WebGL and reload to try again.') :
         '<progress max="1"></progress> <span></span>'}</div></div>
@@ -124,15 +135,15 @@ main.addEventListener('input', ({target}) => {
   const c = current?.controls.find(c => c.key === target.name)
   if (!c) return
   state[c.key] = c.type === 'toggle' ? target.checked : c.type === 'range' ? target.valueAsNumber : target.value
-  if (c.type === 'range') target.nextElementSibling.value = target.value + c.unit
+  if (c.type === 'range') target.nextElementSibling.value = target.value + unit(c)
 
   stage?.action(c.key)
 })
 main.addEventListener('click', ({target}) => {
   if (target.id==='in' || target.id==='out') stage?.zoom(target.id==='in'?.8:1.25)
-  if (target.id === 'reset') stage?.resetCamera()
+  if (target.closest('#reset')) stage?.resetCamera()
   if (target.matches('fieldset button')) {
-    unlockAudio()
+    if (current.id !== 'sound_waves') unlockAudio()
     stage?.action(target.name)
     // On a phone the last rows of ingredients can be a full screen below
     // the glass. Bring the pour into view as soon as the pair is complete.
@@ -142,7 +153,7 @@ main.addEventListener('click', ({target}) => {
     }
   }
   if (target.id === 'reveal') {
-    if (lightStar(current.id)) playGentleChime()
+    if (lightStar(current.id) && state.sound !== false) playGentleChime()
     revealed = true
     answer()
     header.querySelector('.score').textContent = counter()
@@ -189,6 +200,7 @@ async function route() {
     const [{openStage}, createScene, panel] = await Promise.all([
       import('./scenes/stage.js'),
       hall.id === 'chemistry' ? import('./scenes/chemistry-scenes.js').then(m => m.chemistryScene)
+        : hall.id === 'biology' ? import('./scenes/biology-scenes.js').then(m => m.biologyScene)
         : import('./scenes/physics-scenes.js').then(m => m.physicsScene),
       current.id==='chem_lab' ? import('./lab-panel.js') : null
     ])
@@ -208,7 +220,7 @@ async function route() {
         input.textContent=pick(state[key] && c.activeLabel || c.label)
       } else if (input.type === 'checkbox') input.checked = state[key]
       else input.value = state[key]
-      if (input.type === 'range') input.nextElementSibling.value = input.value + current.controls.find(c => c.key === key).unit
+      if (input.type === 'range') input.nextElementSibling.value = input.value + unit(current.controls.find(c => c.key === key))
     })
     await stage.ready
     if (ticket !== revision) return

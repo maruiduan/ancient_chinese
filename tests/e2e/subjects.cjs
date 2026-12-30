@@ -12,6 +12,12 @@ function layoutIssues(width, height, lang) {
   if (innerWidth !== width || innerHeight !== height || root.lang !== lang)
     issues.add('unexpected viewport or language ' + [innerWidth, innerHeight, root.lang].join(' '));
   if (root.scrollWidth > innerWidth) issues.add('page width ' + root.scrollWidth);
+  const compact = document.querySelector('.viewport:is([data-model=pulley_system],[data-model=sound_waves],[data-model=seed_sprout]) .readout');
+  if (compact) for (const el of [compact, document.querySelector('.hint'), document.querySelector('.bench > p')]) {
+    const style = getComputedStyle(el);
+    if (el.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) > parseFloat(style.lineHeight) + 1)
+      issues.add('wrapped text ' + el.textContent);
+  }
   function record(el, rect, name, text = false) {
     if (!rect.width || !rect.height) return;
     if (rect.left < -1 || rect.right > innerWidth + 1) issues.add(name + ' outside viewport');
@@ -156,8 +162,11 @@ async function subjects(send, guwen, www, mobile) {
   });
   const original = mobile ? [390,844] : [1180,820];
   const lang = mobile ? 'en' : 'zh-CN';
-  async function audit(view) {
-    for (const size of [[390,844],[430,932],[820,1180],[1180,820]]) {
+  const local = (zh,en) => lang === 'en' ? en : zh;
+  async function audit(view, narrow = false) {
+    const sizes = [[390,844],[430,932],[820,1180],[1180,820]];
+    if (narrow) sizes.unshift([320,760]);
+    for (const size of sizes) {
       await resize(...size);
       const problems = await evaluate(`(${layoutIssues})(${size[0]},${size[1]},"${lang}")`);
       assert.deepEqual(problems, [], [view, lang, size.join('x')].join(' '));
@@ -183,6 +192,18 @@ async function subjects(send, guwen, www, mobile) {
   await evaluate("location.hash='tree'");
   await wait('document.querySelector("[data-hall]")');
   await audit('#tree');
+  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".hall-card"), a => a.dataset.hall)'),
+    ['physics','chemistry','biology']);
+  assert(await evaluate(`[...document.querySelectorAll(".hall-card")].every(a=>
+    a.getBoundingClientRect().bottom<=innerHeight && a.querySelector('svg'))`));
+  assert.match(await evaluate('document.querySelector("[data-hall=biology] h2").textContent'), /生物馆|Biology Hall/);
+  if (mobile) {
+    assert.equal(await evaluate('document.querySelector("[data-hall=biology] p").textContent'), '1 interactive exhibit');
+    assert(await evaluate(`[...document.querySelectorAll(".hall-card")].every(card=>{
+      const style=getComputedStyle(card);
+      return style.borderTopColor===style.borderRightColor && style.borderLeftColor===style.color;
+    })`));
+  }
   for (const {id:hall, rooms, exhibits} of halls) {
     const hallCount = exhibits.length;
     await click('[data-hall="' + hall + '"]');
@@ -241,7 +262,8 @@ async function subjects(send, guwen, www, mobile) {
       await wait('window.projected && stageSized()');
       const center=name=>evaluate('projected('+JSON.stringify(name)+').center');
       const beakerHeight=hash.endsWith('chem_lab') && await evaluate('projected("BeakerGlass").height');
-      const workshop=/magnet_field|gear_train|light_shadows/.test(hash);
+      const wave4=/pulley_system|sound_waves|seed_sprout/.test(hash);
+      const workshop=wave4 || /magnet_field|gear_train|light_shadows/.test(hash);
       if(mobile || workshop) {
         assert.ok(await evaluate('savedCanvas.width<=savedCanvas.clientWidth && savedCanvas.height<=savedCanvas.clientHeight'),
           hash+' software drawing buffer exceeds the viewport');
@@ -255,6 +277,9 @@ async function subjects(send, guwen, www, mobile) {
           magnet_field:['MagnetA','MagnetB','Compass0','Compass1','Clip0','Clip1','Clip2'],
           gear_train:['AxleA','AxleB'],
           light_shadows:['ScreenFrame','LampStand','Cat'],
+          pulley_system:['Gantry','CargoCrate','ForceGauge'],
+          sound_waves:['Soundbox','TuningFork'],
+          seed_sprout:['Terrarium','LampArm','WateringCan'],
           flame_colors:['SaltTray','WireLoop','BellJar','BunsenBurner'],
           chem_lab:['BeakerGroup','ReagentShelf']
         };
@@ -266,7 +291,7 @@ async function subjects(send, guwen, www, mobile) {
         }
         const checkFit=async()=>{
           const {width,height,center:[x,y]}=await evaluate('projected(...'+JSON.stringify(names)+')');
-          assert.ok(width>(workshop ? .68 : .65) && width<.85 && height>.25,hash+' size '+[width,height]);
+          assert.ok(width>(wave4 ? .70 : workshop ? .68 : .65) && width<.85 && height>.25,hash+' size '+[width,height]);
           assert.ok(x-width/2>.03 && x+width/2<.97 && y-height/2>.13 && y+height/2<.85,
             hash+' framing '+[x,y,width,height]);
           if(workshop) {
@@ -349,11 +374,164 @@ async function subjects(send, guwen, www, mobile) {
         assert.equal(await evaluate('!!document.querySelector(".danger")'),false);
       }
       const readout='document.querySelector(".readout").textContent';
+      const hud=(text,hint)=>wait(readout+'==='+JSON.stringify(text)+
+        ' && document.querySelector(".hint").textContent==='+JSON.stringify(hint));
+      const tapPart=async name=>{
+        const p=await center(name);
+        await dragObject(send,evaluate,p,p,mobile);
+      };
+      const checkButton=async (name,pressed,label)=>{
+        assert.deepEqual(await evaluate(`(()=>{
+          const button=document.querySelector('button[name="${name}"]');
+          return [button.ariaPressed,button.textContent];
+        })()`),[String(pressed),label],name);
+      };
+      const checkRange=async (name,value,unit='%')=>{
+        assert.deepEqual(await evaluate(`(()=>{
+          const slider=document.querySelector('input[name="${name}"]');
+          return [slider.valueAsNumber,slider.nextElementSibling.value];
+        })()`),[value,value+unit],name);
+      };
       const select = (name,value) => evaluate(`(()=>{
         const el=document.querySelector('select[name="${name}"]');
         el.value="${value}";
         el.dispatchEvent(new Event('input',{bubbles:true}));
       })()`);
+      const slide = (name,value) => evaluate(`(()=>{
+        const input=document.querySelector('input[name="${name}"]');
+        input.value=${value};
+        input.dispatchEvent(new Event('input',{bubbles:true}));
+      })()`);
+      if(hash.endsWith('pulley_system')) {
+        const modes=['fixed','movable','tackle2','tackle4'];
+        const checkMode=async mode=>assert.deepEqual(
+          await evaluate('Array.from(document.querySelectorAll("fieldset button[aria-pressed]"),b=>[b.name,b.ariaPressed])'),
+          modes.map(name=>[name,String(name===mode)]));
+        assert.equal(await evaluate('document.querySelectorAll("fieldset select").length'),0);
+        await checkMode('fixed');
+        await hud(local('12 N · 绳 0.00 m · 高 0.00 m','12 N · Rope 0.00 m · Lift 0.00 m'),local('1× 力','1× force'));
+        const grip=await center('PullHandle');
+        await dragObject(send,evaluate,grip,[grip[0],grip[1]+.11],mobile);
+        await wait('/12 N.*1[.]00 m.*1[.]00 m/.test('+readout+')');
+        await checkRange('lift',100,' cm');
+        const fixed=await evaluate('part("CoilSpring").scale.y');
+        await click('[name=movable]');
+        await checkMode('movable');
+        await hud(local('6 N · 绳 2.00 m · 高 1.00 m','6 N · Rope 2.00 m · Lift 1.00 m'),local('半力·2×绳','½ force · 2× rope'));
+        const movable=await evaluate('part("CoilSpring").scale.y');
+        assert(movable<fixed);
+        await slide('lift',0);
+        await wait('/6 N.*0[.]00 m/.test('+readout+')');
+        const low=await center('PullHandle');
+        await dragObject(send,evaluate,low,[low[0],low[1]-.16],mobile);
+        await wait('document.querySelector("[name=lift]").valueAsNumber>50');
+        await click('[name=tackle2]');
+        await checkMode('tackle2');
+        await slide('lift',50);
+        await wait('/6 N.*1[.]00 m.*0[.]50 m/.test('+readout+') && part("UpperA").visible');
+        await click('[name=tackle4]');
+        await checkMode('tackle4');
+        await hud(local('3 N · 绳 2.00 m · 高 0.50 m','3 N · Rope 2.00 m · Lift 0.50 m'),local('¼力·4×绳','¼ force · 4× rope'));
+        assert(await evaluate('part("LowerB").visible && part("CoilSpring").scale.y<'+movable));
+        await click('[name=fixed]');
+        await checkMode('fixed');
+        await checkRange('lift',50,' cm');
+        await click('[name=tackle4]');
+        await click('[name=reset]');
+        await checkMode('fixed');
+        await checkRange('lift',0,' cm');
+        await wait('/12 N.*0[.]00 m/.test('+readout+') && !part("RunningBlock").visible');
+      }
+      if(hash.endsWith('sound_waves')) {
+        const checkSound=enabled=>checkButton('sound',enabled,local('声音','Sound'));
+        const hint=local('短弦=高音','Short = High');
+        const idle=local('点弦 / 音叉','Tap string / fork');
+        await checkSound(true);
+        await hud(idle,hint);
+        if(mobile) {
+          const tine=await center('TineR');
+          await dragObject(send,evaluate,tine,[tine[0]-.18,tine[1]],true);
+          assert.equal(await evaluate('document.querySelector("[name=fork]").ariaPressed'),'false');
+        }
+        for(const [i,hz] of [262,330,392,523].entries()) {
+          await tapPart('String'+(i+1));
+          await hud(['C4','E4','G4','C5'][i]+' · '+hz+' Hz · '+local('慢波','Slow'),hint);
+        }
+        await click('[name=sound]');
+        await checkSound(false);
+        for(const [i,note] of ['C4','E4','G4','C5'].entries()) {
+          await click('[name=pluck'+(i+1)+']');
+          await wait(readout+'.includes("'+note+'")');
+        }
+        await tapPart('TineR');
+        await hud('A4 · 440 Hz · '+local('音叉','Fork'),hint);
+        assert.equal(await evaluate('document.querySelector("[name=fork]").ariaPressed'),'true');
+        await click('[name=sound]');
+        await checkSound(true);
+        const t=await evaluate('part("TineR").rotation.z');
+        await wait('part("TineR").rotation.z!=='+t);
+        await click('[name=fork]');
+        await wait('!part("TineR").rotation.z && document.querySelector("[name=fork]").ariaPressed==="false"');
+        await hud(idle,hint);
+        await click('[name=fork]');
+      }
+      if(hash.endsWith('seed_sprout')) {
+        const oxygen='part("OxygenBubbles").visible';
+        const day='document.querySelector("[name=day]").valueAsNumber';
+        const checkPlay=playing=>checkButton('play',playing,playing?local('暂停','Pause'):local('延时播放','Play time-lapse'));
+        assert(await evaluate(day+'===1 && !part("Stem").visible && !'+oxygen));
+        await hud(local('第 1 天 · 阳 80% · 水 80%','Day 1 · Sun 80% · Water 80%'),local('喝水','Soak'));
+        const bean=await center('Bean');
+        await dragObject(send,evaluate,bean,[bean[0]+.2,bean[1]],mobile);
+        await checkPlay(false);
+        await tapPart('Bean');
+        await checkPlay(true);
+        await waitAnimation(day+'>1 && part("PrimaryRoot").visible');
+        await tapPart('Terrarium');
+        await checkPlay(false);
+        await checkRange('day',await evaluate(day),local(' 天',' d'));
+        await slide('day',6);
+        await wait('part("Stem").visible && part("LateralRoot0").visible && !'+oxygen);
+        await slide('day',7);
+        await wait(oxygen+' && '+readout+'.includes("O₂")');
+        await slide('day',14);
+        await wait('part("Leaf4").visible && '+oxygen);
+        const y=await evaluate('part("Oxygen0").position.y');
+        await wait('part("Oxygen0").position.y!=='+y);
+        const lit=await evaluate('part("SunBulb").material.emissiveIntensity');
+        const damp=await evaluate('part("Topsoil").children[0].material.color.r');
+        await tapPart('SunBulb');
+        await checkRange('sunlight',100);
+        await wait('part("SunBulb").material.emissiveIntensity>'+lit);
+        await tapPart('SunBulb');
+        await checkRange('sunlight',0);
+        await hud(local('第 14 天 · 阳 0% · 水 80% · 缺光','Day 14 · Sun 0% · Water 80% · No sun'),local('缺光','Dark'));
+        assert(await evaluate('!'+oxygen+' && !part("Sunbeams").visible'));
+        await tapPart('SunBulb');
+        await checkRange('sunlight',80);
+        await wait(oxygen+' && part("Sunbeams").visible');
+        await tapPart('WateringCan');
+        await checkRange('water',100);
+        await wait('part("Topsoil").children[0].material.color.r<'+damp);
+        await tapPart('WateringCan');
+        await checkRange('water',0);
+        await hud(local('第 14 天 · 阳 80% · 水 0% · 缺水','Day 14 · Sun 80% · Water 0% · No water'),local('缺水','Dry'));
+        assert(await evaluate('!'+oxygen+' && !part("WaterDrops").visible && !part("PrimaryRoot").visible'));
+        await tapPart('WateringCan');
+        await checkRange('water',80);
+        await hud(local('第 14 天 · 阳 80% · 水 80% · 吐 O₂','Day 14 · Sun 80% · Water 80% · O₂!'),local('吐 O₂','O₂'));
+        assert(await evaluate(oxygen+' && part("WaterDrops").visible'));
+        await slide('sunlight',100);
+        await slide('water',0);
+        await hud(local('第 14 天 · 阳 100% · 水 0% · 缺水','Day 14 · Sun 100% · Water 0% · No water'),local('缺水','Dry'));
+        await audit(hash+' dry',true);
+        await click('[name=reset]');
+        await wait(day+'===1 && part("WaterDrops").visible && !'+oxygen);
+        await slide('day',13);
+        await click('[name=play]');
+        await waitAnimation(day+'===14 && document.querySelector("[name=play]").ariaPressed==="false" && '+oxygen);
+        await click('[name=reset]');
+      }
       if(hash.endsWith('magnet_field')) {
         assert.ok(await evaluate('part("Field").visible && part("FieldLines").geometry.drawRange.count>0'));
         await dragObject(send,evaluate,await center('Clip0'),await center('PoleAS'),mobile);
@@ -540,7 +718,7 @@ async function subjects(send, guwen, www, mobile) {
         }
         assert.ok(await evaluate('document.querySelector(".warning")'));
       }
-      await audit(hash + ' interacted');
+      await audit(hash + ' interacted',wave4);
       await click('#lang');
       assert.notEqual(await evaluate('document.documentElement.lang'), language, hash);
       assert(await evaluate('savedCanvas === document.querySelector("canvas")'), hash);
@@ -561,7 +739,7 @@ async function subjects(send, guwen, www, mobile) {
         await wait('window.portraitFrame');
         await resize(1180, 820);
       }
-      console.log('Layout passed', lang, hash, 'at all four sizes');
+      console.log('Layout passed', lang, hash, wave4 ? 'at all five sizes' : 'at all four sizes');
       await click('.pager a');
       await wait('document.querySelector(".card") && !document.querySelector("canvas")');
     }
@@ -582,4 +760,5 @@ async function subjects(send, guwen, www, mobile) {
   console.log('Science Halls passed', mobile ? 'phone' : 'tablet');
 }
 
-run(subjects).catch(error => { console.error(error); process.exitCode = 1; });
+// A full-size SwiftShader render can block a DevTools request on a busy runner.
+run(subjects,90000).catch(error => { console.error(error); process.exitCode = 1; });
