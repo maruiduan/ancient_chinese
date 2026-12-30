@@ -38,6 +38,7 @@ class SharedAssetsTests(unittest.TestCase):
         self.assertLessEqual(set('社会与政治沙盘Civics Sandbox'), covered)
         self.assertLessEqual(set('汉字与拼音工坊Hanzi and Pinyin Workshop'), covered)
         self.assertLessEqual(set('3D 机械工程工坊Engineering Workshop'), covered)
+        self.assertLessEqual(set('人体与感官工坊Human Body & Senses 3D Workshop'), covered)
         self.assertLessEqual(set('地质与气象工坊Earth & Weather Workshop'), covered)
         previous = {shared / 'fonts' / name for name in build_www_fonts.PREVIOUS_TITLE_EXTRAS}
         for subset in previous:
@@ -49,7 +50,8 @@ class SharedAssetsTests(unittest.TestCase):
         version = build_www_fonts.digest(ROOT / 'www/shared/print.css')[:12]
         for path in [*build_www_fonts.PAGES, ROOT / 'www/pinyin/index.html']:
             page = path.read_text(encoding='utf-8')
-            prefix = '..' if path.parent.name in ('math', 'astrophysics', 'geometry', 'biology', 'engineering', 'earth') else ''
+            prefix = '..' if path.parent.name in (
+                'math', 'astrophysics', 'geometry', 'biology', 'engineering', 'body', 'earth') else ''
             self.assertIn(f'href="{prefix}/shared/print.css?v={version}"', page, path)
 
     def test_hall_policy_is_local_and_route_specific(self):
@@ -58,7 +60,7 @@ class SharedAssetsTests(unittest.TestCase):
             return headers['content-security-policy']
 
         for key in ('geometry/index.html', 'biology/index.html', 'civics/index.html',
-                    'engineering/index.html', 'earth/index.html'):
+                    'engineering/index.html', 'body/index.html', 'earth/index.html'):
             page = (ROOT / 'www' / key).read_text(encoding='utf-8')
             meta = re.search(r'http-equiv="Content-Security-Policy" content="([^"]+)"', page).group(1)
             self.assertNotRegex(page, r'<style\b|\sstyle=|<script(?![^>]*\bsrc=)')
@@ -68,8 +70,8 @@ class SharedAssetsTests(unittest.TestCase):
                 self.assertNotIn("'wasm-unsafe-eval'", active)
                 self.assertNotIn("'unsafe-inline'", active)
                 self.assertNotIn('https:', active)
-        for path in ('earth/other.html', 'engineering/other.html', 'hanzi/other.html', 'civics/other.html',
-                     'biology/other.html', 'geometry/other.html',
+        for path in ('earth/other.html', 'body/other.html', 'engineering/other.html', 'hanzi/other.html',
+                     'civics/other.html', 'biology/other.html', 'geometry/other.html',
                      'astrophysics/index.html', 'math/index.html', 'music/index.html', 'index.html'):
             self.assertEqual(policy(path), oss_headers.WWW_CSP)
 
@@ -112,7 +114,7 @@ class SharedAssetsTests(unittest.TestCase):
         self.assertEqual(re.findall(r"""href=["'](/pinyin[^"']*)["']""", page),
                          [])
         for hall in ('astro', 'astrophysics', 'history', 'subjects', 'cs', 'phonics', 'math', 'music',
-                     'geometry', 'biology', 'civics', 'hanzi', 'engineering', 'earth'):
+                     'geometry', 'biology', 'civics', 'hanzi', 'engineering', 'body', 'earth'):
             self.assertEqual(page.count(f'/{hall}/index.html'), 1, hall)
         self.assertNotIn('气球闯关', page)
 

@@ -40,7 +40,7 @@
         'a[href="/history/index.html"], a[href="/phonics/index.html"], a[href="/math/index.html"], ' +
         'a[href="/music/index.html"], a[href="/geometry/index.html"], ' +
         'a[href="/biology/index.html"], a[href="/civics/index.html"], a[href="/hanzi/index.html"], ' +
-        'a[href="/engineering/index.html"], a[href="/earth/index.html"]'))
+        'a[href="/engineering/index.html"], a[href="/body/index.html"], a[href="/earth/index.html"]'))
         link.setAttribute('href', link.pathname + '?lang=en');
     }
     for (const button of document.querySelectorAll('[data-lang]')) {

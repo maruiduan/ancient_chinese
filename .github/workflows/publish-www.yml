@@ -24,6 +24,7 @@ on:
       - www/civics/**
       - www/hanzi/**
       - www/engineering/**
+      - www/body/**
       - www/earth/**
       - www/pinyin-fluency/**
       - scripts/publish_shared.py
