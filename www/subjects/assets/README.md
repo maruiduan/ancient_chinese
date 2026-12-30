@@ -1,6 +1,12 @@
 # Science Halls models
 
-All 70 GLBs in `models/` are original Blender models made for this project. Each exhibit ID below names both its Meshopt-compressed binary glTF file and its matching local WebP thumbnail in `previews/`. Preserve node names, hierarchy and pivot coordinates when re-exporting. The Knowledge Tree is an original SVG illustration.
+The current gallery uses seven original Blender models. Preserve their names, pivots and Y-up transforms. The public ID `newton_cradle` uses the existing `newtons_cradle` GLB and WebP. The new prism, coaster and laboratory GLBs are supplied Blender exports. The coaster and laboratory use temporary SVG menu illustrations while their WebPs are pending.
+
+- [Studio Small 09](https://polyhaven.com/a/studio_small_09) by Poly Haven, CC0. The local `env/studio_small_09_256.hdr` is a reduced copy of `studio_small_09_1k.hdr`.
+- [cannon-es](https://github.com/pmndrs/cannon-es), MIT. The coaster imports `/shared/physics/cannon-es.js`. The license is in `www/shared/physics/LICENSE`.
+- The Knowledge Tree is an original SVG illustration.
+
+The following batch notes document the historical collection, including retired models.
 
 ## Batch 1 · Physics
 

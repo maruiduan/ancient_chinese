@@ -2,12 +2,8 @@ import { PHYSICS } from './physics.js'
 import { CHEMISTRY_ROOMS, CHEMISTRY_EXHIBITS } from './chemistry.js'
 
 export const ROOMS = [
-  { id: 'forces', zh: '力与运动', en: 'Forces & motion' },
-  { id: 'light', zh: '光的魔术', en: 'Magic of light' },
-  { id: 'sound', zh: '声音的秘密', en: 'Secrets of sound' },
-  { id: 'em', zh: '电与磁', en: 'Electricity & magnets' },
-  { id: 'heat_fluid', zh: '热与水气', en: 'Heat & fluids' },
-  { id: 'wonders', zh: '怪现象彩蛋屋', en: 'Wonder room' },
+  {id:'optics',zh:'光学',en:'Optics'},
+  {id:'mechanics',zh:'力学',en:'Mechanics'},
 ]
 
 export const BRANCHES = [
