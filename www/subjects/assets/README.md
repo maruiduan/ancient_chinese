@@ -1,10 +1,24 @@
 # Science Halls models
 
-The current gallery uses fourteen Blender models. Preserve their names, pivots and Y-up transforms. Each active exhibit has a 560 × 396 WebP preview captured from its live WebGL canvas in Chrome. Capture the experiment in action so the ropes, water, light and reactions appear as they do on the bench. Both languages share one thumbnail. Hide translated label sprites during capture and exclude the HTML readout and camera controls. Update the exhibit revision in `../assets.js` when replacing a preview or model.
+The current gallery uses seventeen Blender models, fourteen of them in Physics Hall. Preserve their names, pivots and Y-up transforms. Each active exhibit has a 560 × 396 WebP preview captured from its live WebGL canvas in Chrome. Capture the experiment in action so the ropes, water, light and reactions appear as they do on the bench. Both languages share one thumbnail. Hide translated label sprites during capture and exclude the HTML readout and camera controls. Update the exhibit revision in `../assets.js` when replacing a preview or model.
 
 - [Studio Small 09](https://polyhaven.com/a/studio_small_09) by Poly Haven, CC0. The local `env/studio_small_09_256.hdr` is a reduced copy of `studio_small_09_1k.hdr`.
 - [cannon-es](https://github.com/pmndrs/cannon-es), MIT. The coaster imports `/shared/physics/cannon-es.js`. The license is in `www/shared/physics/LICENSE`.
 - The Knowledge Tree is an original SVG illustration.
+
+## Wave 5 · Friction, buoyancy, light and circuits
+
+Run from the repository root with Blender 4.2.3 and glTF Transform 4.5.1 on `PATH`. The second command uses the local Chrome test harness. Append one exhibit ID to capture just its preview.
+
+```sh
+blender -b -t 4 --python-exit-code 1 -P scripts/wave5_workshops.py
+node scripts/wave5_previews.cjs www
+```
+
+* `inclined_plane` pivots at the centre of the brass hinge. The viewer moves the legs and swaps the deck finish. Keep the block, hook, coil, pin and red indicator separate. The preview shows the spring scale pulling a 1 kg load.
+* `buoyancy_tank` replaces the previous tank in place. The clear interior measures 16 × 8 cm, with 5 cm per world unit. The graduations start at y = 0.20. The water mesh has an open top for the animated surface. The viewer weighs the two clay shapes equally and drops one sample per trial. The preview shows the duck.
+* `optical_prism` uses an equilateral prism of circumradius 0.81. Keep the lamp rail aimed at its centre at y = 1.09. The white card and lens share a normal. The preview shows the spread at 34° incidence.
+* `circuit_lab_v2` has independent pivots for the switch blade, sockets, threaded bulbs and filaments. The viewer builds the copper paths and animates beads according to the current in each branch. The preview shows both bulbs in parallel.
 
 ## Wave 4 · Pulleys, sound and plant growth
 

@@ -12,7 +12,7 @@ function layoutIssues(width, height, lang) {
   if (innerWidth !== width || innerHeight !== height || root.lang !== lang)
     issues.add('unexpected viewport or language ' + [innerWidth, innerHeight, root.lang].join(' '));
   if (root.scrollWidth > innerWidth) issues.add('page width ' + root.scrollWidth);
-  const compact = document.querySelector('.viewport:is([data-model=pulley_system],[data-model=sound_waves],[data-model=seed_sprout]) .readout');
+  const compact = document.querySelector('.viewport:is([data-model=pulley_system],[data-model=sound_waves],[data-model=seed_sprout],[data-model=inclined_plane],[data-model=buoyancy_tank],[data-model=optical_prism],[data-model=circuit_lab_v2]) .readout');
   if (compact) for (const el of [compact, document.querySelector('.hint'), document.querySelector('.bench > p')]) {
     const style = getComputedStyle(el);
     if (el.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) > parseFloat(style.lineHeight) + 1)
@@ -127,6 +127,7 @@ async function watchStage() {
       const {x,y}=renderer.getSize(size);
       return x===renderer.domElement.clientWidth && y===renderer.domElement.clientHeight;
     };
+    window.stageIsWarm=scene.background.image.getContext('2d').getImageData(0,0,1,1).data[0]>200;
     window.viewDirection=camera.getWorldDirection(direction);
     window.part=name=>scene.getObjectByName(name);
     window.projected=(...names)=>{
@@ -183,6 +184,7 @@ async function subjects(send, guwen, www, mobile) {
   let stars = 0;
   const { HALLS } = await import('../../www/subjects/data/halls.js');
   const halls = HALLS.filter(h => h.available);
+  assert.equal(halls.find(h=>h.id==='physics').exhibits.length,14);
   const totalExhibits = halls.reduce((total,h) => total + h.exhibits.length, 0);
   for(const route of ['physics/doppler_siren','physics/newton_cradle','physics/eye_lens_focus',
     'chemistry/density_rainbow','chemistry/lemon_battery']) {
@@ -228,7 +230,7 @@ async function subjects(send, guwen, www, mobile) {
     }
     if (hall==='physics') {
       await click('[data-room="circuits"]');
-      assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".card"), a=>a.hash)'), ['#physics/circuit_board','#physics/magnet_field']);
+      assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".card"), a=>a.hash)'), ['#physics/circuit_board','#physics/magnet_field','#physics/circuit_lab_v2']);
     }
     await click('[data-room=""]');
     if (!stars) assert.deepEqual(await evaluate(`performance.getEntriesByType('resource')
@@ -263,7 +265,8 @@ async function subjects(send, guwen, www, mobile) {
       const center=name=>evaluate('projected('+JSON.stringify(name)+').center');
       const beakerHeight=hash.endsWith('chem_lab') && await evaluate('projected("BeakerGlass").height');
       const wave4=/pulley_system|sound_waves|seed_sprout/.test(hash);
-      const workshop=wave4 || /magnet_field|gear_train|light_shadows/.test(hash);
+      const wave5=/inclined_plane|buoyancy_tank|optical_prism|circuit_lab_v2/.test(hash);
+      const workshop=wave4 || wave5 || /magnet_field|gear_train|light_shadows/.test(hash);
       if(mobile || workshop) {
         assert.ok(await evaluate('savedCanvas.width<=savedCanvas.clientWidth && savedCanvas.height<=savedCanvas.clientHeight'),
           hash+' software drawing buffer exceeds the viewport');
@@ -273,7 +276,10 @@ async function subjects(send, guwen, www, mobile) {
           lever_balance:['LeverBeam','FulcrumGroup'],
           circuit_board:['BatteryPack','KnifeSwitch','BulbGlass_0','BulbGlass_1','Post_0_2','Post_1_2'],
           pulley_hoist:['TopBeam','Post_-165','Post_165','CargoCrate','PullHandle'],
-          buoyancy_tank:['WaterTank','SpecimenTray'],
+          buoyancy_tank:['WaterTank','SpecimenTray','Obj_wood','Obj_iron'],
+          inclined_plane:['Ramp','Protractor','SlidingFoot'],
+          optical_prism:['CrystalPrism','WhiteScreen','BenchLamp','ConvexLens'],
+          circuit_lab_v2:['CellHolder','BrassSwitch','Socket1','Socket2'],
           magnet_field:['MagnetA','MagnetB','Compass0','Compass1','Clip0','Clip1','Clip2'],
           gear_train:['AxleA','AxleB'],
           light_shadows:['ScreenFrame','LampStand','Cat'],
@@ -291,7 +297,7 @@ async function subjects(send, guwen, www, mobile) {
         }
         const checkFit=async()=>{
           const {width,height,center:[x,y]}=await evaluate('projected(...'+JSON.stringify(names)+')');
-          assert.ok(width>(wave4 ? .70 : workshop ? .68 : .65) && width<.85 && height>.25,hash+' size '+[width,height]);
+          assert.ok(width>(wave4 || wave5 ? .70 : workshop ? .68 : .65) && width<.85 && height>.25,hash+' size '+[width,height]);
           assert.ok(x-width/2>.03 && x+width/2<.97 && y-height/2>.13 && y+height/2<.85,
             hash+' framing '+[x,y,width,height]);
           if(workshop) {
@@ -607,14 +613,104 @@ async function subjects(send, guwen, www, mobile) {
         await click('[name=pull]');
         await waitAnimation('/5 N.*1[.]00 m.*0[.]50 m/.test('+readout+')');
       }
+      if (wave5) {
+        const {question,tryPrompt}=exhibits.find(e=>hash.endsWith(e.id));
+        const language=mobile?'en':'zh';
+        assert(await evaluate('stageIsWarm && !document.querySelector("details").open'),hash);
+        if(mobile) assert(await evaluate('savedCanvas.clientHeight >= innerHeight*.6'),hash);
+        // Headless Chrome need not have any OS voices. Observe exactly what
+        // the exhibit requests, including nested SVG taps and cancellation.
+        await evaluate(`window.speechLog=[];
+          Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{
+            speak(u){ speechLog.push([u.text,u.lang]); }, cancel(){ speechLog.push('cancel'); }
+          }});
+          Object.defineProperty(window,'SpeechSynthesisUtterance',{configurable:true,
+            value:class { constructor(text){ this.text=text; } }});
+          document.querySelector('#listen path').dispatchEvent(new MouseEvent('click',{bubbles:true}));`);
+        assert.deepEqual(await evaluate('speechLog'),[[question[language]+' '+tryPrompt[language],local('zh-CN','en-US')]]);
+      }
       if (hash.endsWith('buoyancy_tank')) {
-        await dragObject(send,evaluate,await center('Obj_cork'),[.36,.4],mobile);
-        await wait('/0[.]24/.test('+readout+')');
-        await click('[name=clay]');
-        await wait('/沉|Sinks/.test('+readout+')');
-        await click('[name=boat]');
+        await dragObject(send,evaluate,await center('Obj_wood'),await center('WaterTank'),mobile);
+        await waitAnimation('/[+]34 mL/.test('+readout+') && part("Obj_wood").position.x<0');
+        await checkButton('wood',true,local('木块','Wood'));
+        await tapPart('Obj_iron');
+        await waitAnimation('part("Obj_iron").position.y<.52 && part("GravityArrow").scale.y>part("BuoyancyArrow").scale.y');
+        await click('[name=ice]');
+        await waitAnimation('/[+]73 mL/.test('+readout+')');
+        await tapPart('Obj_duck');
+        await waitAnimation('part("Ripple").visible && part("Bubbles").visible');
+        await click('[name=clay_ball]');
+        await waitAnimation('part("Obj_clay_ball").position.y<.57 && /24 mL.*0[.]40 > .*0[.]24 N/.test('+readout+')');
+        const level=await evaluate('part("WaterSurface").position.y');
+        await click('[name=clay_boat]');
+        await waitAnimation('/41 mL.*0[.]40 = .*0[.]40 N/.test('+readout+')');
+        assert(await evaluate('part("WaterSurface").position.y>'+level+' && part("Obj_clay_boat").position.y>1.95'));
         await click('[name=salt]');
-        await wait('/1[.]25.*(浮|Floats)/.test('+readout+')');
+        await waitAnimation('/33 mL.*0[.]40 = .*0[.]40 N/.test('+readout+')');
+        await click('[name=tray]');
+        await wait('!part("GravityArrow").parent.visible && '+readout+'.includes("1250 mL")');
+      }
+      if (hash.endsWith('inclined_plane')) {
+        const handle=await center('RampGrip');
+        await dragObject(send,evaluate,handle,[handle[0],handle[1]+.14],mobile);
+        await wait('Number(savedCanvas.dataset.angle)<28');
+        await checkRange('angle',await evaluate('Number(savedCanvas.dataset.angle)'),'°');
+        await slide('angle',25);
+        await click('[name=sandpaper]');
+        await tapPart('WeightedBlock');
+        await wait('/0[.]65.*(静止|Stuck)/.test('+readout+')');
+        await click('[name=ice]');
+        await waitAnimation('part("WeightedBlock").position.x<1');
+        await click('[name=wood]');
+        await slide('angle',50);
+        await click('[name=pull]');
+        await waitAnimation('part("SpringScale").visible && part("WeightedBlock").position.x>3.3');
+        const force=await evaluate('parseFloat('+readout+'.split(" ").at(-2))');
+        await slide('angle',10);
+        await wait('parseFloat('+readout+'.split(" ").at(-2))<'+force);
+        await checkRange('angle',10,'°');
+        await click('[name=release]');
+        await wait('!part("SpringScale").visible && part("WeightedBlock").position.x>4');
+      }
+      if (hash.endsWith('optical_prism')) {
+        const prism=await center('PrismGripRing'), width=await evaluate('part("Spectrum6").scale.x');
+        await dragObject(send,evaluate,prism,[prism[0]+.22,prism[1]],mobile);
+        await wait('Number(savedCanvas.dataset.angle)>40 && part("Spectrum6").scale.x<'+width);
+        await checkRange('angle',await evaluate('Number(savedCanvas.dataset.angle)'),'°');
+        const lamp=await center('BenchLamp');
+        await dragObject(send,evaluate,lamp,[lamp[0]-.06,lamp[1]],mobile);
+        await wait('document.querySelector("[name=lamp]").valueAsNumber<42');
+        await slide('angle',34);
+        await click('[name=lens]');
+        await waitAnimation('part("FocalSpot").visible && !part("Spectrum0").visible');
+        await checkButton('lens',true,local('移开透镜','Remove lens'));
+        await tapPart('LensGlass');
+        await wait('!part("FocalSpot").visible && part("Spectrum6").visible');
+        await checkButton('lens',false,local('加凸透镜','Convex lens'));
+      }
+      if (hash.endsWith('circuit_lab_v2')) {
+        const beads='part("CurrentBeads").count';
+        const current=amps=>wait(readout+'.endsWith("· '+amps+' A")');
+        await current(.25);
+        await tapPart('BrassSwitch');
+        await current(0);
+        assert.equal(await evaluate(beads),0);
+        await click('[name=power]');
+        await current(.25);
+        await tapPart('BulbGlass1');
+        await waitAnimation('part("Bulb1").position.y>1.2 && !'+beads);
+        await current(0);
+        await checkButton('unscrew',true,local('拧紧 1 号灯泡','Tighten bulb 1'));
+        await click('[name=parallel]');
+        await current(.5);
+        assert(await evaluate(beads+' > 0 && part("ParallelWire").visible && !part("SeriesWire").visible'));
+        assert(await evaluate('!part("BulbGlass1").material.emissiveIntensity && part("BulbGlass2").material.emissiveIntensity>0'));
+        await click('[name=unscrew]');
+        await current(1);
+        await click('[name=series]');
+        await current(.25);
+        await click('[name=parallel]');
+        await current(1);
       }
       if (hash.endsWith('flame_colors')) {
         const dish=await center('SaltMound_Cu');
@@ -718,7 +814,7 @@ async function subjects(send, guwen, www, mobile) {
         }
         assert.ok(await evaluate('document.querySelector(".warning")'));
       }
-      await audit(hash + ' interacted',wave4);
+      await audit(hash + ' interacted',wave4 || wave5);
       await click('#lang');
       assert.notEqual(await evaluate('document.documentElement.lang'), language, hash);
       assert(await evaluate('savedCanvas === document.querySelector("canvas")'), hash);
@@ -739,9 +835,19 @@ async function subjects(send, guwen, www, mobile) {
         await wait('window.portraitFrame');
         await resize(1180, 820);
       }
-      console.log('Layout passed', lang, hash, wave4 ? 'at all five sizes' : 'at all four sizes');
+      console.log('Layout passed', lang, hash, wave4 || wave5 ? 'at all five sizes' : 'at all four sizes');
+      if(wave5) {
+        assert.equal(await evaluate('speechLog.at(-1)'),'cancel');
+        await click('#listen');
+        const answer=exhibits.find(e=>hash.endsWith(e.id)).answer;
+        assert.deepEqual(await evaluate('speechLog.at(-1)'),[local(answer.zh,answer.en),local('zh-CN','en-US')]);
+      }
       await click('.pager a');
       await wait('document.querySelector(".card") && !document.querySelector("canvas")');
+      if(wave5) {
+        assert.equal(await evaluate('speechLog.at(-1)'),'cancel');
+        await evaluate('delete window.speechSynthesis; delete window.SpeechSynthesisUtterance');
+      }
     }
     await click('main a[href="#tree"]');
     await wait('document.querySelector("[data-hall]")');

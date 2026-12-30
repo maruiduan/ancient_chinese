@@ -22,6 +22,7 @@ function renderHeader() {
     <strong class="score" aria-live="polite">${counter()}</strong>
     <button id="lang">${t('EN','中文')}</button></div>`
   header.querySelector('button').addEventListener('click', () => {
+    stopNarration()
     setLang(t('en','zh'))
     render()
   })
@@ -99,6 +100,32 @@ function answer() {
     `<button id="reveal">${t('揭晓答案并点亮星星 ★','Reveal the answer & light a star ★')}</button>`
 }
 
+let narration
+function stopNarration() {
+  if (!narration) return
+  narration = null
+  try { window.speechSynthesis?.cancel() } catch { /* Speech may be disabled. */ }
+}
+
+function narrate() {
+  stopNarration()
+  try {
+    const synth = window.speechSynthesis
+    if (!synth?.speak || !window.SpeechSynthesisUtterance) return
+    const words = revealed ? pick(current.answer) : pick(current.question) + ' ' + pick(current.tryPrompt)
+    const line = new window.SpeechSynthesisUtterance(words)
+    line.lang = t('zh-CN','en-US')
+    const child = synth.getVoices?.().find(v =>
+      v.lang.startsWith(line.lang.slice(0,2)) && /child|kid|童声|儿童/i.test(v.name))
+    if (child) line.voice = child
+    else line.pitch = 1.18
+    line.rate = .92
+    line.onend = line.onerror = () => { if (narration === line) narration = null }
+    narration = line
+    synth.speak(line)
+  } catch { narration = null } // Some browsers expose the API without a speech service.
+}
+
 function exhibit() {
   const {id,name,question,tryPrompt,parentNote,homeLab:lab,historyLink,controls} = current
   const i = ids.indexOf(id)
@@ -110,7 +137,10 @@ function exhibit() {
   const expanded = main.querySelector('details')?.open
   main.innerHTML = `<div class="pager"><a href="#${hall.id}">← ${t('返回'+pick(hall),'Back to Hall')}</a>
     ${ids.length>1 ? `<span class="pages"><a href="${link(-1)}">‹ ${t('上一个','Prev')}</a>${number(i)} / ${ids.length}<a href="${link(1)}">${t('下一个','Next')} ›</a></span>` : ''}</div>
-    <h1>${pick(name)}</h1><div class="experiment">
+    <div class="exhibit-title"><h1>${pick(name)}</h1>
+      <button id="listen" aria-label="${t('听一听','Listen')}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3Z M16 8a6 6 0 0 1 0 8 M19 5a10 10 0 0 1 0 14"/></svg>
+      </button></div><div class="experiment">
     <section class="bench"><div class="frame"><div class="viewport stage" data-model="${id}"></div>
       <div class="camera"><button id="in" aria-label="${t('放大','Zoom in')}">+</button><button id="out" aria-label="${t('缩小','Zoom out')}">−</button>
       <button id="reset" aria-label="${resetView}">↺ <span>${resetView}</span></button></div>
@@ -140,6 +170,7 @@ main.addEventListener('input', ({target}) => {
   stage?.action(c.key)
 })
 main.addEventListener('click', ({target}) => {
+  if (target.closest('#listen')) narrate()
   if (target.id==='in' || target.id==='out') stage?.zoom(target.id==='in'?.8:1.25)
   if (target.closest('#reset')) stage?.resetCamera()
   if (target.matches('fieldset button')) {
@@ -153,6 +184,7 @@ main.addEventListener('click', ({target}) => {
     }
   }
   if (target.id === 'reveal') {
+    stopNarration()
     if (lightStar(current.id) && state.sound !== false) playGentleChime()
     revealed = true
     answer()
@@ -171,6 +203,7 @@ function render() {
 let revision = 0
 async function route() {
   const ticket = ++revision
+  stopNarration()
   stage?.dispose()
   stage = null
   main.replaceChildren()
@@ -239,4 +272,5 @@ async function route() {
 }
 
 window.addEventListener('hashchange', route)
+window.addEventListener('pagehide', stopNarration)
 route()

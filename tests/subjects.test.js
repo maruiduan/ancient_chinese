@@ -18,12 +18,12 @@ test('Interactive exhibits have bilingual copy, safe lab labels and controls', a
   const { HALLS, BRANCHES } = await catalogue
   const all = await exhibits
   assert.deepEqual(HALLS.map(h => h.id), ['physics', 'chemistry', 'biology'])
-  assert.deepEqual(HALLS.map(h => h.exhibits.length), [11,2,1])
+  assert.deepEqual(HALLS.map(h => h.exhibits.length), [14,2,1])
   assert.ok(!BRANCHES.some(b=>b.en==='Life' || b.zh==='生命'))
   assert.deepEqual(HALLS[2].rooms,[{id:'plants',zh:'植物',en:'Plants'}])
   assert.deepEqual(HALLS[0].rooms.find(r=>r.id==='waves'),{id:'waves',zh:'声波',en:'Sound & Waves'})
   assert.equal(new Set(all.map(x => x.id)).size, all.length)
-  assert.deepEqual(all.map(e=>e.id), ['prism_rainbow','marble_coaster','lever_balance','circuit_board','pulley_hoist','buoyancy_tank','magnet_field','gear_train','light_shadows','pulley_system','sound_waves','chem_lab','flame_colors','seed_sprout'])
+  assert.deepEqual(all.map(e=>e.id), ['prism_rainbow','marble_coaster','lever_balance','circuit_board','pulley_hoist','buoyancy_tank','magnet_field','gear_train','light_shadows','pulley_system','sound_waves','inclined_plane','optical_prism','circuit_lab_v2','chem_lab','flame_colors','seed_sprout'])
   assert.deepEqual(HALLS[0].rooms.find(r=>r.id==='circuits'),{id:'circuits',zh:'电磁',en:'Electricity & Magnetism'})
   for (const hall of HALLS) {
     assert.equal(hall.available, true)
@@ -34,7 +34,7 @@ test('Interactive exhibits have bilingual copy, safe lab labels and controls', a
     assert.equal(typeof homeLab.adultNeeded, 'boolean', id)
     assert.ok(Array.isArray(controls) && controls.length, id)
     assert.equal(new Set(controls.map(c => c.key)).size, controls.length)
-    if (['pulley_system','sound_waves','seed_sprout'].includes(id)) {
+    if (['pulley_system','sound_waves','seed_sprout','inclined_plane','buoyancy_tank','optical_prism','circuit_lab_v2'].includes(id)) {
       assert.ok(tryPrompt.zh.length <= 18 && tryPrompt.en.split(/\s+/).length <= 8, id)
       assert.doesNotMatch(tryPrompt.zh + tryPrompt.en, /[\r\n]|\p{Extended_Pictographic}/u, id)
     }
@@ -106,6 +106,7 @@ test('Science Halls uses local modules and styles under a strict CSP', () => {
   for (const file of ['index.html', 'app.js', 'style.css', 'scenes/physics-scenes.js', 'data/physics.js', 'scenes/chemistry-scenes.js', 'data/chemistry.js',
     'data/biology.js','scenes/biology-scenes.js','scenes/pulley-system.js','scenes/sound-waves.js','scenes/seed-sprout.js',
     'scenes/magnet.js','scenes/gears.js','scenes/shadows.js',
+    'scenes/inclined-plane.js','scenes/optical-prism.js','scenes/circuit-lab.js','scenes/workshop-audio.js','scenes/glow.js',
     'scenes/lever.js', 'scenes/circuit.js', 'scenes/labels.js', 'scenes/pulley.js', 'scenes/tank.js', 'scenes/flame.js']) {
     const source = fs.readFileSync(path.join(dir, file), 'utf8')
     assert.doesNotMatch(source, /https?:\/\/|<style\b|\sstyle=["']/i, file)
@@ -193,28 +194,287 @@ test('pulley badges follow the handle and crate in both languages and modes', as
   assert.deepEqual(read(),['Pull 10 N','Load 10 N'])
 })
 
-test('buoyancy, floor contact, salt and reshaping clay change actual positions',async()=>{
-  const {sim,node,advance,action}=await loadPhysics('buoyancy_tank')
-  for(const key of ['cork','wood','apple','ice','clay','nut']) action(key)
-  advance(15)
-  const ice=node('Obj_ice'), clay=node('Obj_clay')
-  assert.ok(ice.position.y>1.2)
-  advance(300)
-  assert.ok(Math.abs(clay.position.y-.22)<.002)
-  assert.ok(Math.abs(node('Obj_nut').position.y-.14)<.002)
-  assert.ok(node('Obj_cork').position.y>node('Obj_wood').position.y)
-  assert.ok(node('Obj_apple').position.y>1 && ice.position.y>1)
-  const fresh=ice.position.y
+test('Wave 5 controls and models provide the four hands-on experiments',async()=>{
+  const all=await exhibits
+  const {exhibitAsset}=await import('../www/subjects/assets.js')
+  for(const [id,[room,keys,parts]] of Object.entries({
+    inclined_plane:['mechanics',['angle','ice','wood','sandpaper','release','pull'],
+      ['RampGrip','BrassHinge','WeightedBlock','Protractor','ScaleHook','ScaleSpring']],
+    buoyancy_tank:['mechanics',['wood','iron','ice','duck','clay_ball','clay_boat','salt','tray'],
+      ['TankWater','Graduations','SpecimenTray','DuckBody','ClayBall','ClayBoat']],
+    optical_prism:['optics',['angle','lamp','lens'],
+      ['CrystalPrism','PrismGripRing','BenchLamp','WhiteScreen','LensGlass']],
+    circuit_lab_v2:['circuits',['series','parallel','power','unscrew'],
+      ['CellHolder','BrassSwitch','KnifeBlade','BulbGlass1','BulbGlass2','Filament1','Filament2']]
+  })) {
+    const item=all.find(e=>e.id===id)
+    assert.equal(item.room,room)
+    assert.deepEqual(item.controls.map(c=>c.key),keys)
+    assert.equal(new URL(exhibitAsset(id)).search,new URL(exhibitAsset(id,true)).search)
+    const {sim,node}=await loadPhysics(id)
+    assert(!sim.darkStage && !sim.boutique,id+' uses the warm studio')
+    for(const part of parts) assert(node(part),id+' '+part)
+    assert(sim.getGrabbables().length>=2)
+    if(id==='inclined_plane') assert.deepEqual([item.controls[0].min,item.controls[0].max],[10,50])
+  }
+})
+
+test('the ramp integrates downhill acceleration, stops at the bumper and holds below threshold',async()=>{
+  const {sim,node,action,state,advance}=await loadPhysics('inclined_plane')
+  const block=node('WeightedBlock'), top=block.position.x
+  const materials=new Set()
+  for(const [surface,mu] of [['ice',.04],['wood',.28],['sandpaper',.65]]) {
+    action(surface)
+    const active=node('RampSurface').children.filter(d=>d.visible)
+    assert.equal(active.length,1)
+    materials.add(active[0].material.roughness)
+    for(const angle of [10,15,16,30,33,34,50]) {
+      state.angle=angle
+      action('angle')
+      action('release')
+      const theta=angle*Math.PI/180
+      const a=9.81*(Math.sin(theta)-mu*Math.cos(theta))
+      advance(5,.1)
+      assert(Math.abs(block.position.x-(top-Math.max(a,0)*.5**2/2))<1e-6,surface+' '+angle)
+      assert(!node('SpringScale').visible)
+      if(a<=0) assert.match(sim.hud.text,/静止/)
+      advance(100,.1)
+      assert(Math.abs(block.position.x-(a>0?.686:top))<1e-6)
+    }
+  }
+  assert.equal(materials.size,3)
+  action('release')
+  advance(1,.1)
+  state.angle=10
+  action('angle')
+  advance(10)
+  const stop=block.position.x
+  advance(30)
+  assert(stop<top && stop>.686 && block.position.x===stop)
+  action('ice')
+  advance(60)
+  assert(block.position.x<stop)
+})
+
+test('a ramp drag keeps the hinge fixed and the scale reads the steady uphill pull',async()=>{
+  const {Vector3,Ray}=await import('../www/shared/three/three.module.js')
+  const {sim,node,action,state,advance,changes}=await loadPhysics('inclined_plane')
+  const [grip,block]=sim.getGrabbables(), pivot=node('BrassHinge').position
+  const p=angle=>new Vector3(4.815,0,0).applyAxisAngle(new Vector3(0,0,1),angle*Math.PI/180).add(pivot)
+  grip.onStart({hit:{point:p(30)}})
+  action('pull')
+  advance(1)
+  assert(node('SpringScale').visible && node('SpringScale').position.y>.5)
+  const x=block.object.position.x
+  advance(60)
+  assert(block.object.position.x>x)
+  let previous=Infinity
+  for(const angle of [60,40,26,5]) {
+    grip.onDrag({ray:new Ray(p(angle).add(new Vector3(0,0,1)),new Vector3(0,0,-1))})
+    advance(1)
+    const expected=Math.max(10,Math.min(50,angle))
+    assert.equal(state.angle,expected)
+    assert.equal(changes.at(-1),'angle')
+    assert(node('RampGrip').getWorldPosition(new Vector3()).distanceTo(p(expected))<1e-5)
+    const theta=expected*Math.PI/180
+    const pull=9.81*(Math.sin(theta)+.28*Math.cos(theta))
+    assert(sim.hud.text.endsWith(pull.toFixed(2)+' N'))
+    assert(node('ScaleSpring').scale.x<previous)
+    previous=node('ScaleSpring').scale.x
+  }
+  grip.onEnd({cancelled:true})
+  assert.equal(state.angle,30)
+  block.onEnd({dx:0,dy:0})
+  advance(1)
+  assert(!node('SpringScale').visible)
+})
+
+test('the tank conserves water, floats ice 91.7% submerged and compares equal masses of clay',async()=>{
+  const {sim,node,state,advance,action}=await loadPhysics('buoyancy_tank')
+  advance(1)
+  const surface=node('WaterSurface'), water=node('TankWater')
+  const initial=surface.position.y
+  const up=node('BuoyancyArrow'),down=node('GravityArrow')
+  const heights={}
+  for(const [key,depth,ratio] of [['wood',.868,.42],['iron',.618,7.8],['ice',.862,.917],
+    ['duck',.634,.28],['clay_ball',.72,1.68],['clay_boat',.516,.81]]) {
+    action(key)
+    const object=node('Obj_'+key)
+    assert(state[key])
+    advance(10)
+    assert(object.position.y>surface.position.y)
+    advance(35)
+    assert(node('Ripple').visible && node('Bubbles').visible)
+    const wave=surface.geometry.attributes.position.version
+    advance(420)
+    assert(surface.geometry.attributes.position.version>wave)
+    assert(!node('Ripple').visible && !node('Bubbles').visible)
+    const level=surface.position.y
+    assert(Math.abs(level-.2-water.scale.y)<1e-6 && level>initial)
+    assert.equal(node('LevelMarker').position.y,level)
+    const ml=Number(sim.hud.text.match(/[0-9]+/)[0])
+    assert.equal(Math.round((level-initial)*640),ml)
+    if(ratio>1) {
+      assert(Math.abs(object.position.y-depth/2-.2)<1e-6)
+      assert(Math.abs(down.scale.y/up.scale.y-ratio)<.001)
+      assert(sim.hud.text.includes(' > '))
+    } else {
+      if(key==='wood'||key==='ice') assert(Math.abs((level-object.position.y)/depth+.5-ratio)<.001)
+      assert(Math.abs(up.scale.y-down.scale.y)<.006)
+      assert(sim.hud.text.includes(' = '))
+    }
+    heights[key]={ml,weight:sim.hud.text.match(/↓ ([0-9.]+)/)[1]}
+  }
+  assert.equal(heights.clay_ball.weight,heights.clay_boat.weight)
+  assert.deepEqual([heights.clay_ball.ml,heights.clay_boat.ml],[24,41])
   action('salt')
   advance(300)
-  assert.ok(ice.position.y>fresh+.03)
-  action('boat')
-  advance(300)
-  assert.ok(clay.position.y>1.1 && node('ClayBoat').visible && !node('ClayBall').visible)
-  assert.match(sim.hud.text,/1.25.*浮/)
-  action('boat')
-  advance(300)
-  assert.ok(Math.abs(clay.position.y-.22)<.002)
+  assert.match(sim.hud.text,/33 mL/)
+  action('tray')
+  advance(1)
+  assert(!up.parent.visible && !state.clay_boat)
+  assert.equal(surface.position.y,initial)
+})
+
+test('seven rays hit the card and meet at a single spot behind the lens across the full arc',async()=>{
+  const {Vector3}=await import('../www/shared/three/three.module.js')
+  const {sim,node,action,state,advance}=await loadPhysics('optical_prism')
+  const screen=node('WhiteScreen'), lens=node('ConvexLens')
+  const end=(beam,sign=1)=>beam.localToWorld(new Vector3(0,sign*.5,0))
+  const widths=[]
+  for(const angle of [34,36,42,49,56]) {
+    state.angle=angle
+    action('angle')
+    const hits=[]
+    for(let i=0;i<7;i++) {
+      const band=node('Spectrum'+i), ray=node('Exit'+i)
+      assert(band.visible && Math.abs(band.position.x)+band.scale.x/2<1.374)
+      const hit=screen.worldToLocal(end(ray))
+      assert(Math.abs(hit.y)<.001 && Math.abs(hit.z-.047)<.001)
+      assert(Math.abs(hit.x-band.position.x)<band.scale.x/2)
+      assert(end(node('Ray'+i)).distanceTo(end(ray,-1))<1e-6)
+      hits.push(hit.x)
+    }
+    assert.equal(new Set(hits).size,7)
+    widths.push(hits[0]-hits[6])
+    action('lens')
+    advance(30)
+    assert(node('FocalSpot').visible && !node('Spectrum0').visible)
+    const focus=node('FocalSpot').getWorldPosition(new Vector3())
+    for(let i=0;i<7;i++) {
+      const ray=node('Exit'+i)
+      assert(end(ray).distanceTo(focus)<.004)
+      const mid=lens.worldToLocal(end(ray,-1))
+      assert(Math.abs(mid.z)<.001 && Math.abs(mid.x)<.656)
+    }
+    assert.match(sim.hud.text,/聚焦/)
+    action('lens')
+    advance(30)
+  }
+  assert(widths[0]>2*widths.at(-1))
+  const [,lamp]=sim.getGrabbables()
+  const x=node('BenchLamp').position.x, length=node('IncidentLight').scale.y
+  lamp.onStart()
+  lamp.onDrag({dx:80,width:500})
+  assert(state.lamp===100 && node('BenchLamp').position.x>x && node('IncidentLight').scale.y<length)
+})
+
+test('unscrewing bulb 1 stops only the open paths, including their moving beads',async()=>{
+  const {sim,node,action,advance,state}=await loadPhysics('circuit_lab_v2')
+  const beads=node('CurrentBeads'), bulb=node('Bulb1'), base=bulb.position.y
+  const brightness=i=>node('Filament'+i).children[0].material.emissiveIntensity
+  const [knife,one]=sim.getGrabbables()
+  advance(1)
+  const dim=brightness(1), start=beads.instanceMatrix.array.slice()
+  assert(dim>0 && dim===brightness(2) && beads.count>10)
+  advance(12)
+  assert.notDeepEqual(beads.instanceMatrix.array,start)
+  one.onEnd({dx:14,dy:3})
+  one.onEnd({dx:0,dy:0,cancelled:true})
+  assert(!state.unscrew)
+  one.onEnd({dx:1,dy:2})
+  advance(1)
+  assert.equal(beads.count,0)
+  assert(!brightness(1) && !brightness(2))
+  advance(34)
+  assert(bulb.position.y>base+.6 && bulb.rotation.y>2*Math.PI)
+  action('parallel')
+  advance(1)
+  assert(!node('SeriesWire').visible && node('ParallelWire').visible)
+  assert(!brightness(1) && brightness(2)===4*dim && beads.count>0)
+  assert.match(sim.hud.text,/0.5 A/)
+  const count=beads.count
+  action('unscrew')
+  advance(35)
+  assert(beads.count>count && bulb.position.y===base && bulb.rotation.y===0)
+  assert.match(sim.hud.text,/1 A/)
+  knife.onEnd({dx:0,dy:0})
+  advance(1)
+  assert(!brightness(1) && !brightness(2) && !beads.count)
+  advance(30)
+  assert(node('KnifeBlade').rotation.z>1)
+  action('series')
+  action('power')
+  advance(30)
+  assert(node('KnifeBlade').rotation.z<.01 && brightness(1)===dim)
+})
+
+test('slide sound follows contact, the tank splashes on entry and clicks share the unlocked context',async t=>{
+  const original=globalThis.AudioContext
+  const voices=[], contexts=[]
+  const param=()=>({setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){},setTargetAtTime(){}})
+  const connection={connect(node){return node}}
+  globalThis.AudioContext=class {
+    constructor(){
+      this.currentTime=0
+      this.state='running'
+      this.sampleRate=8000
+      contexts.push(this)
+    }
+    createGain(){return {...connection,gain:param()}}
+    createBuffer(_,size){return {getChannelData:()=>new Float32Array(size)}}
+    createBiquadFilter(){return {...connection,frequency:param()}}
+    createBufferSource(){
+      const source={...connection,context:this,start(at){this.startTime=at},stop(at){this.stopTime=at}}
+      voices.push(source)
+      return source
+    }
+    createOscillator(){return Object.assign(this.createBufferSource(),{frequency:param()})}
+  }
+  t.after(()=>{
+    for(const context of contexts) context.state='closed'
+    if(original) globalThis.AudioContext=original
+    else delete globalThis.AudioContext
+  })
+  const ramp=await loadPhysics('inclined_plane')
+  ramp.action('release')
+  ramp.advance(20)
+  const loop=voices.find(v=>v.loop)
+  assert(loop && !loop.stopTime)
+  ramp.advance(120)
+  assert(loop.stopTime>0)
+  ramp.action('pull')
+  ramp.advance(50)
+  const moving=voices.at(-1)
+  assert(moving.loop && !moving.stopTime)
+  ramp.sim.dispose()
+  assert(moving.stopTime>0)
+
+  const tank=await loadPhysics('buoyancy_tank')
+  voices.length=0
+  tank.action('duck')
+  tank.advance(10)
+  assert.equal(voices.length,0)
+  tank.advance(90)
+  assert(voices.some(v=>v.buffer) && voices.filter(v=>v.frequency && v.startTime>0).length>=3)
+  const optics=await loadPhysics('optical_prism'), board=await loadPhysics('circuit_lab_v2')
+  for(const [scene,key] of [[optics,'lens'],[board,'power'],[board,'unscrew']]) {
+    voices.length=0
+    scene.action(key)
+    assert(voices.some(v=>v.frequency) && voices.some(v=>v.buffer))
+    assert(voices.every(v=>v.stopTime>v.startTime && v.stopTime<.5))
+  }
+  assert.equal(contexts.length,1)
 })
 
 test('all six samples reach the burner and the candle relights when uncovered',async()=>{
