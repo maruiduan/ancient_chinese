@@ -104,16 +104,21 @@ async function phonics(send, site, www, mobile) {
   const pixels = () => evaluate(`(${sample})()`);
   const settled = () => wait(`${stage}.dataset.settled === "true"`);
   const handles = () => evaluate(`JSON.parse(${stage}.dataset.handles)`);
+  const named = `["action", "guide"].every(id => {
+    const button = document.getElementById(id);
+    return button.ariaLabel && button.ariaLabel === button.querySelector("span").textContent;
+  })`;
   const assertState = async (machine, word, active, renderer = 'webgl') => {
     await wait(`${stage}.dataset.word === "${word}" && ${stage}.dataset.active === "${active}"`);
     const d = await state();
     assert.equal(d.machine, machine);
     assert.equal(d.renderer, renderer);
     assert.equal(await evaluate('document.querySelector("#read strong").textContent'), word);
+    assert.ok(await evaluate(named));
     if (renderer === 'webgl') await wait(`${stage}.dataset.prop === "${word}"`);
   };
 
-  async function inspect(id) {
+  async function inspectLayout(id) {
     await wait('document.fonts.status === "loaded"');
     const info = await evaluate(`(() => {
       const errors = (${inspectText})();
@@ -139,6 +144,12 @@ async function phonics(send, site, www, mobile) {
     assert.equal(info.current, 1);
     assert.equal(info.selected, id);
     assert.ok(info.words <= 32, 'Too much visible copy ' + info.words);
+    assert.ok(await evaluate(named));
+    return info;
+  }
+
+  async function inspect(id) {
+    const info = await inspectLayout(id);
     if ((await state()).renderer === 'dom') return;
     assert.equal(info.touch, 'none');
     assert.equal(info.canvasHeight, info.stageHeight);
@@ -197,8 +208,18 @@ async function phonics(send, site, www, mobile) {
   await send('Storage.clearDataForOrigin', { origin: www, storageTypes: 'all' });
   await resize(width, height);
   await send('Emulation.setTouchEmulationEnabled', { enabled: mobile, maxTouchPoints: 2 });
+  // Track the backing canvas across rebuilds and real WebGL context loss.
+  const { identifier: probe } = await send('Page.addScriptToEvaluateOnNewDocument', { source: `
+    window.grains = [];
+    const create = CanvasRenderingContext2D.prototype.createImageData;
+    CanvasRenderingContext2D.prototype.createImageData = function(...args) {
+      if (args[0] === 768 && args[1] === 256) grains.push(this.canvas);
+      return create.apply(this, args);
+    };
+  ` });
   await navigate(url);
   await wait(`${stage}?.dataset.renderer === "webgl"`);
+  await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: probe });
   await settled();
   await evaluate(`(() => {
     const say = speechSynthesis.speak.bind(speechSynthesis);
@@ -270,11 +291,19 @@ async function phonics(send, site, www, mobile) {
   assert.equal(await evaluate('spoken.at(-1)[0]'), 'bat');
   await gesture('drum', 0, 0, { offset: -.47 });
   await assertState('tumbler', 'cat', true);
+  await settled();
   await gesture('drum', 0, 1.16);
   await assertState('tumbler', 'sat', true);
   assert.equal((await state()).facet, '5');
   await click('#action');
   await assertState('tumbler', 'cat', true);
+  await settled();
+  // Start a spin just before capture, while the visible face is still cat.
+  // Dragging up one facet from there should reach bat, never skip to hat.
+  await evaluate(`document.querySelector('canvas').addEventListener('pointerdown',
+    () => document.querySelector('#action').click(), { capture: true, once: true })`);
+  await gesture('drum', 0, -1.19);
+  await assertState('tumbler', 'bat', true);
   await word(2);
   await assertState('tumbler', 'light', false);
   await gesture('drum', 0, 0, { offset: .59 });
@@ -289,6 +318,17 @@ async function phonics(send, site, www, mobile) {
   await assertState('vowel-teams', 'rain', false);
   await settled();
   await inspect('vowel-teams');
+  if (mobile) {
+    // The ten choices occupy four rows in landscape.
+    for (const [w, h] of [[844, 390], [360, 740]]) {
+      await resize(w, h);
+      await wait(`document.querySelector("canvas").height === ${stage}.clientHeight`);
+      const info = await inspectLayout('vowel-teams');
+      assert.ok(info.canvasHeight >= h * .6, JSON.stringify(info));
+    }
+    await resize(width, height);
+    await wait('document.querySelector("canvas").width === 390');
+  }
   await gesture('first', .97);
   await assertState('vowel-teams', 'rain', true);
   await settled();
@@ -314,6 +354,9 @@ async function phonics(send, site, www, mobile) {
   await assertState('bossy-r', 'car', false);
   await settled();
   await inspect('bossy-r');
+  await gesture('first', .3); // The vowel must move even before the snap threshold.
+  await assertState('bossy-r', 'car', false);
+  await settled();
   const before = await handles();
   await gesture('r', -1.16);
   await assertState('bossy-r', 'car', true);
@@ -354,8 +397,10 @@ async function phonics(send, site, www, mobile) {
   assert.deepEqual(await evaluate(labels), await evaluate('[...document.querySelectorAll("[data-en]")].map(el => el.dataset.en)'));
   assert.equal(await evaluate('document.querySelector("#read").ariaLabel'), 'Listen to bird');
   assert.equal(await evaluate('document.querySelector("#action span").textContent'), 'Join r');
+  assert.ok(await evaluate(named));
   await click('#language');
   assert.deepEqual(await evaluate(labels), zh);
+  assert.ok(await evaluate(named));
   assert.equal(await evaluate('document.querySelector("#read").ariaLabel'), '听读音 bird');
   await click('#language');
   await settled();
@@ -378,6 +423,7 @@ async function phonics(send, site, www, mobile) {
   console.log(width, 'magnet, guide, language and layout passed');
 
   // Test real context loss as well as a browser that lacks WebGL at startup.
+  assert.deepEqual(await evaluate('grains.map(c => c.width)'), [768]);
   await evaluate(`window.loss = document.querySelector("canvas").getContext("webgl2").getExtension("WEBGL_lose_context");
     loss.loseContext()`);
   await wait(`${stage}.dataset.renderer === "dom"`);
@@ -386,6 +432,7 @@ async function phonics(send, site, www, mobile) {
   await assertState('magic-e', 'cape', true, 'dom');
   await evaluate('loss.restoreContext()');
   await wait(`${stage}.dataset.renderer === "webgl" && document.querySelector("#fallback").hidden`);
+  assert.deepEqual(await evaluate('grains.map(c => c.width)'), [0, 768]);
   await assertState('magic-e', 'cape', true);
   await settled();
   await inspect('magic-e');

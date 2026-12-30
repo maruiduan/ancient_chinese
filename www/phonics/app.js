@@ -22,6 +22,7 @@ function language() {
     if (el.hasAttribute('aria-label')) el.setAttribute('aria-label', tr(zh, el.dataset.en));
     else el.textContent = tr(zh, el.dataset.en);
   }
+  $('#guide').setAttribute('aria-label', $('#guide span').textContent);
   try { localStorage.setItem('lucca-lang', tr('zh', 'en')); } catch { /* Keep working in memory. */ }
 }
 
@@ -52,8 +53,10 @@ function render(reset = false) {
   const drum = machine === 'tumbler';
   const letter = machine === 'magic-e' ? ' e' : machine === 'bossy-r' ? ' r' : '';
   $('#action use').setAttribute('href', drum ? '#spin' : active ? '#apart' : '#join');
-  $('#action span').textContent = drum ? tr('转一格', 'Spin') : active ?
+  const actionLabel = drum ? tr('转一格', 'Spin') : active ?
     tr('分开', 'Split') + letter : tr(letter ? '吸上' : '合起来', 'Join') + letter;
+  $('#action span').textContent = actionLabel;
+  $('#action').setAttribute('aria-label', actionLabel);
   if (drum) $('#action').removeAttribute('aria-pressed');
   else $('#action').setAttribute('aria-pressed', active);
   for (const button of buttons) button.setAttribute('aria-pressed', button.dataset.machine === machine);

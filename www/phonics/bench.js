@@ -1,6 +1,6 @@
 import * as T from '../shared/three/three.module.js';
 import { ball, box, brass, bronze, cut, cylinder, disc, glow, group, material, mesh, pipe, ring, rod,
-  screw, shade, star, teal, texture, wood } from './parts.js';
+  screw, shade, star, teal, texture, wood, woodGrain } from './parts.js';
 
 // A strip-lit studio. Bright panels and a dark horizon stay visible in the
 // curved edges of polished metal even without a network or an HDR loader.
@@ -103,7 +103,8 @@ function nameplate(root, gold, brown) {
 // The rear bearing assembly travels up two telescoping posts in portrait.
 export function buildBench(scene) {
   const base = group(scene);
-  const walnut = wood(0x773612), oak = wood(0xe59449);
+  const grain = woodGrain();
+  const walnut = wood(0x773612, grain), oak = wood(0xe59449, grain);
   const gold = brass(), green = teal(), brown = bronze(), deep = material(0x144c45, .21);
   for (const s of [-1, 1]) {
     for (const z of [-1.2, 1.2]) {
@@ -190,7 +191,7 @@ export function buildBench(scene) {
   shade(head, 2.96, 2.6, 0, .006, 0, .43);
 
   return {
-    head, track,
+    head, track, grain,
     configure(machine) {
       housing.color.setHex({ 'bossy-r': 0xa73626, 'vowel-teams': 0x2876a2, 'tumbler': 0x954619, 'magic-e': 0x087569 }[machine]);
       track.visible = machine !== 'tumbler';

@@ -169,9 +169,9 @@ function suspension(root, gold, green) {
   pipe(root, gold, cable, .032);
 }
 
-export function mechanism(scene, view) {
+export function mechanism(scene, view, grain) {
   const root = group(scene), handles = [];
-  const gold = brass(), brown = bronze(), green = teal(), maple = wood(0xffb968);
+  const gold = brass(), brown = bronze(), green = teal(), maple = wood(0xffb968, grain);
   const hidden = new T.MeshBasicMaterial({ visible: false });
   function grip(parent, name, w, h, d, x = 0, y = 0, z = 0) {
     const target = mesh(parent, new T.BoxGeometry(w, h, d), hidden, x, y, z);
@@ -245,7 +245,8 @@ export function mechanism(scene, view) {
   const warm = new T.Color(0xfff9e4);
   function pose({ position, energy, time, arcProgress, held }) {
     const p = clamp(position, 0, 1), opened = travel * (1 - p);
-    const pull = boss ? T.MathUtils.smoothstep(p, .56, .96) : p;
+    // Move with the finger immediately, then accelerate as the magnet gets close.
+    const pull = boss ? lerp(p, T.MathUtils.smoothstep(p, .56, .96), .5) : p;
     // Hold the three short-word blocks still under the finger. Recentre the
     // joined row only after the spark reaches the vowel.
     if (rail) row.position.x = Math.min(.102, (clamp(energy, 0, 1) - p) * travel / 2);

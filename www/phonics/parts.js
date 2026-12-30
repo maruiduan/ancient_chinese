@@ -33,8 +33,8 @@ export function texture(width, paint, height = width) {
 }
 
 // Wavy growth rings with a knot and fine pores, fixed in the grain of the slab.
-export function wood(color) {
-  const map = texture(768, (ctx, width, height) => {
+export function woodGrain() {
+  return texture(768, (ctx, width, height) => {
     const pixels = ctx.createImageData(width, height);
     let seed = 203;
     const noise = () => (seed = seed * 16807 % 2147483647) / 2147483647 - .5;
@@ -52,6 +52,9 @@ export function wood(color) {
     }
     ctx.putImageData(pixels, 0, 0);
   }, 256);
+}
+
+export function wood(color, map) {
   return new T.MeshStandardMaterial({ color, map, roughness: .48 });
 }
 
@@ -180,8 +183,8 @@ export function glow(parent, x, y, z, size, color = 0xffb52c) {
   return sprite;
 }
 
-// Each removable assembly owns its resources, including any shared within it.
-export function release(root) {
+// A removable assembly can borrow the bench's grain until the whole scene is released.
+export function release(root, sharedMap) {
   if (!root) return;
   root.removeFromParent();
   const resources = new Set();
@@ -190,7 +193,7 @@ export function release(root) {
     if (obj.geometry && (!obj.isSprite || root.isScene)) resources.add(obj.geometry);
     if (obj.material) {
       resources.add(obj.material);
-      if (obj.material.map) resources.add(obj.material.map);
+      if (obj.material.map && obj.material.map !== sharedMap) resources.add(obj.material.map);
     }
     if (obj.shadow) resources.add(obj.shadow);
   });

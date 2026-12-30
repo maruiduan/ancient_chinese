@@ -238,7 +238,8 @@ button:active, a:active { transform: translateY(2px); filter: brightness(.96) }
   #choices { grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; align-self: center }
   #choices:has(button:nth-child(10)) { grid-template-columns: repeat(3, minmax(0, 1fr)) }
   #choices.family { grid-template-columns: repeat(3, 1fr) }
-  #choices button { font-size: 15px; border-radius: 9px; min-height: 36px; height: 36px }
+  /* Leave 136px for the header, actions, padding and gaps around four rows. */
+  #choices button { font-size: 15px; border-radius: 9px; min-height: 36px; height: clamp(36px, 25dvh - 34px, 44px) }
 }
 @media (max-height: 519px) and (max-width: 640px) {
   nav button { flex-direction: column; font-size: 11px; gap: 0 }

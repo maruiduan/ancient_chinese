@@ -91,6 +91,26 @@ test('Release thresholds ignore wobbles, pull both ways and limit drum inertia',
   assert.equal(releaseSteps(wheel, 8.14, 500), 3);
 });
 
+test('WebGL startup survives a missing font and a stalled font load or ready promise', async ({ mock }) => {
+  const { createStage } = await import('../www/phonics/stage3d.js');
+  const pending = new Promise(() => {});
+  const contexts = [];
+  const canvas = { getContext(type) { contexts.push(type); return null; } };
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    global.document = { fonts: { async load() { throw Error('Font unavailable'); } } };
+    await createStage(canvas, {});
+    for (const load of [() => pending, async () => []]) {
+      document.fonts = { load, ready: pending };
+      const starting = createStage(canvas, {});
+      await Promise.resolve();
+      mock.timers.tick(1000);
+      await starting;
+    }
+    assert.deepEqual(contexts, ['webgl2', 'webgl2', 'webgl2']);
+  } finally { delete global.document; }
+});
+
 test('Every displayed word builds a finite 3D miniature and releases its resources', async () => {
   const { machines, select, model, actuate } = await data;
   const { miniature } = await import('../www/phonics/miniatures.js');

@@ -26,9 +26,17 @@ function spring() {
   };
 }
 
-export async function createStage(canvas, { move, replay, failed }) {
+async function loadLetterFont() {
   await document.fonts.load('700 390px "Lucca Pinyin"', 'ag');
   await document.fonts.ready;
+}
+
+export async function createStage(canvas, { move, replay, failed }) {
+  let timer;
+  try {
+    await Promise.race([loadLetterFont(), new Promise(resolve => { timer = setTimeout(resolve, 800); })]);
+  } catch { /* Canvas labels fall back to sans-serif if the font is unavailable. */ }
+  finally { clearTimeout(timer); }
   const context = canvas.getContext('webgl2', { antialias: true, alpha: true, preserveDrawingBuffer: true });
   if (!context || context.isContextLost()) return null;
   const renderer = new T.WebGLRenderer({ canvas, context, alpha: true, antialias: true });
@@ -102,8 +110,8 @@ export async function createStage(canvas, { move, replay, failed }) {
       host.dataset.settled = 'false';
     }
     if (reset) {
-      release(machine?.root);
-      machine = mechanism(scene, view);
+      release(machine?.root, bench.grain);
+      machine = mechanism(scene, view, bench.grain);
       bench.configure(view.machine);
       detent = view.turn;
       slide.reset(locationOf(view));
@@ -241,7 +249,7 @@ export async function createStage(canvas, { move, replay, failed }) {
     pointerPlane.setFromNormalAndCoplanarPoint(new T.Vector3(0, 0, 1), start);
     held = {
       id: event.pointerId, part, start, x: event.clientX, y: event.clientY,
-      position: locationOf(current), dragged: false, speed: 0, at: event.timeStamp,
+      position: part === 'drum' ? slide.x : locationOf(current), dragged: false, speed: 0, at: event.timeStamp,
       step: part === 'drum' && start.y > found.object.position.y + .19 ? -1 : 1,
     };
     host.dataset.settled = 'false';
