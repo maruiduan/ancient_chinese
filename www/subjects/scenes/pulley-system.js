@@ -10,6 +10,7 @@ const routes={
   tackle2:['LowerA','UpperA'],
   tackle4:['LowerA','UpperA','LowerB','UpperB']
 }
+const modes=Object.keys(routes)
 
 export function pulleySystem(root,node,state,onChange) {
   const hud={}, cargo=node('CargoCrate'), anchor=node('RopeAnchor')
@@ -41,8 +42,8 @@ export function pulleySystem(root,node,state,onChange) {
   }
   let ratio, direction
   function rig() {
-    const {mode,lift}=state
-    const path=routes[mode], rise=metre*lift/100
+    const mode=modes.find(key=>state[key])
+    const path=routes[mode], rise=metre*state.lift/100
     const fixed=mode==='fixed', four=mode==='tackle4'
     direction=mode==='movable'?1:-1
     ratio=fixed?1:four?4:2
@@ -88,19 +89,20 @@ export function pulleySystem(root,node,state,onChange) {
     weightLabel('12 N')
     forceLabel(t('拉力 ','Force ')+force+' N')
     badge.position.set(gauge.position.x+1.08,gauge.position.y+direction*.43,.23)
-    hud.text=t('拉力 ','Force ')+force+' N   ·   '+t('拉绳距离 ','Rope ')+(lift*ratio).toFixed(2)+' m   ·   '+
-      t('箱子升高 ','Lift ')+lift.toFixed(2)+' m\n'+(ratio===1?
-        t('向下拉，箱子向上走，拉力不变。','Pull down to lift. Same force, same distance.'):
-        ratio===2?t('用一半的力，拉两倍长的绳！','Half the force, twice the rope!'):
-          t('只用四分之一的力，拉四倍长的绳！','A quarter of the force, four times the rope!'))
-    hud.hint=direction>0?t('向上拉环','Pull ring up'):t('向下拉环','Pull ring down')
+    hud.text=force+' N · '+t('绳 ','Rope ')+(lift*ratio).toFixed(2)+' m · '+t('高 ','Lift ')+lift.toFixed(2)+' m'
+    hud.hint=ratio===1?t('1× 力','1× force'):ratio===2?t('半力·2×绳','½ force · 2× rope'):t('¼力·4×绳','¼ force · 4× rope')
   }
   function action(key) {
     if(key==='reset') {
-      state.mode='fixed'
       state.lift=0
-      onChange('mode')
       onChange('lift')
+      key='fixed'
+    }
+    if(modes.includes(key)) for(const mode of modes) {
+      const selected=mode===key
+      if(state[mode]===selected) continue
+      state[mode]=selected
+      onChange(mode)
     }
     rig()
   }

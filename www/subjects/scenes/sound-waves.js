@@ -18,8 +18,14 @@ function instrument() {
   function silence() {
     for(const {tone,volume} of voices) {
       const now=tone.context.currentTime
-      volume.gain.cancelScheduledValues(now)
-      volume.gain.setTargetAtTime(0,now,.006)
+      const {gain}=volume
+      if(gain.cancelAndHoldAtTime) gain.cancelAndHoldAtTime(now)
+      else {
+        const level=gain.value
+        gain.cancelScheduledValues(now)
+        gain.setValueAtTime(level,now)
+      }
+      gain.setTargetAtTime(0,now,.006)
       tone.stop(now+.03)
     }
     voices.clear()
@@ -104,7 +110,7 @@ function airColumn(root) {
     const speed=3.25, wavelength=tau*speed/omega
     let index=0
     for(let i=0;i<columns;i++) {
-      const distance=i*.106, age=time-distance/speed
+      const distance=i*.10, age=time-distance/speed
       const envelope=T.MathUtils.smoothstep(age,0,.18)*(fromFork?1:Math.exp(-.88*Math.max(age,0)))
       const dx=.123*wavelength*envelope*Math.sin(omega*age)
       const compression=envelope*Math.cos(omega*age)
@@ -151,26 +157,25 @@ export function soundWaves(root,node,state,onChange) {
     // Touch browsers unlock Web Audio on pointerup. Ignore cancelled taps.
     return {object,cursor:'pointer',onDrag(){},
       onStart({event}={}) { if(event?.pointerType!=='touch') play() },
-      onEnd({cancelled,event}) { if(!cancelled && event.pointerType==='touch') play() }}
+      onEnd({cancelled,event,dx=0,dy=0}) {
+        if(!cancelled && event?.pointerType==='touch' && Math.hypot(dx,dy)<24) play()
+      }}
   })
   function update(dt) {
     const tone=tones[current]
     if(moving) {
       time+=dt
       const omega=tau*1.42*(tone?.hz??261.63)/261.63
-      const ringing=state.fork || (tone && time<4.7)
+      const ringing=state.fork || (current>=0 && time<4.7)
       if(strings[current]) strings[current].vibrate(ringing?time:0,omega)
       left.rotation.z=state.fork?.05*Math.sin(time*omega):0
       right.rotation.z=-left.rotation.z
       wave(ringing?time:0,omega,state.fork)
       moving=ringing
     }
-    hud.text=(tone ? (state.fork?t('音叉 ','Fork '):t('弦 ','String ')+(current+1)+'   ')+tone.name+
-      '   ·   '+Math.round(tone.hz)+' Hz   ·   '+t('波长 ','Wavelength ')+(343/tone.hz).toFixed(2)+' m'
-      :t('点一根弦，看看空气怎么动。','Tap a string to see the air move.'))+'\n'+
-      (state.fork?t('小球来回动，声波向外传。','Air wiggles back and forth. Sound travels out.'):
-        t('弦越短，振动越快，声音越高！','Shorter strings vibrate faster. Pitch rises!'))
-    hud.hint=state.sound?t('音越高，波长越短','Higher pitch, shorter waves'):t('已静音','Muted')
+    hud.text=moving ? tone.name+' · '+Math.round(tone.hz)+' Hz · '+(state.fork?t('音叉','Fork'):t('慢波','Slow'))
+      :t('点弦 / 音叉','Tap string / fork')
+    hud.hint=t('短弦=高音','Short = High')
   }
   wave(0,tau,false)
   return {hud,action,update,getGrabbables:()=>targets,dispose:audio.silence,

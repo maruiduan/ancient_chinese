@@ -19,7 +19,7 @@ async function capture(id) {
     input.dispatchEvent(new Event('input',{bubbles:true}));
   }
   if (id === 'pulley_system') {
-    set('mode','tackle4');
+    document.querySelector('[name=tackle4]').click();
     set('lift',56);
     // Keep the universal weight on the crate. The other badge is translated.
     const {Scene} = await import('/shared/three/three.module.js');

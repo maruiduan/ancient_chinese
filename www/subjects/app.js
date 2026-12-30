@@ -54,7 +54,7 @@ function tree() {
       <path d="M0 15Q-34 19-39-15Q-7-17 0 15Z" fill="#efc361"/>
       <path d="M0 34Q-4-5 25-23M0 20Q-8 7-24-3M-32 39Q0 27 32 39"/></svg>
       <h2>${pick(biology)}</h2>
-      <strong>${counter(idsOf(biology))}</strong><p>${t(`${biology.exhibits.length} 件 3D 展品`,`${biology.exhibits.length} interactive exhibit`)}</p>
+      <strong>${counter(idsOf(biology))}</strong><p>${t(`${biology.exhibits.length} 件 3D 展品`,`${biology.exhibits.length} interactive exhibit${biology.exhibits.length === 1 ? '' : 's'}`)}</p>
       <b>${t('进入生物馆','Explore biology')} →</b></a></div>
     <div class="branches">${BRANCHES.map(b => `<span>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${b.icon}"/></svg>${pick(b)}</span>`).join('')}</div>`
@@ -106,13 +106,14 @@ function exhibit() {
   // Keep the live canvas, orbit and loading indicator across language changes.
   const viewport = main.querySelector('.viewport')
   const hint = main.querySelector('.hint')
+  const resetView = t('重置视角','Reset view')
   const expanded = main.querySelector('details')?.open
   main.innerHTML = `<div class="pager"><a href="#${hall.id}">← ${t('返回'+pick(hall),'Back to Hall')}</a>
     ${ids.length>1 ? `<span class="pages"><a href="${link(-1)}">‹ ${t('上一个','Prev')}</a>${number(i)} / ${ids.length}<a href="${link(1)}">${t('下一个','Next')} ›</a></span>` : ''}</div>
     <h1>${pick(name)}</h1><div class="experiment">
     <section class="bench"><div class="frame"><div class="viewport stage" data-model="${id}"></div>
       <div class="camera"><button id="in" aria-label="${t('放大','Zoom in')}">+</button><button id="out" aria-label="${t('缩小','Zoom out')}">−</button>
-      <button id="reset">↺ ${t('重置视角','Reset view')}</button></div>
+      <button id="reset" aria-label="${resetView}">↺ <span>${resetView}</span></button></div>
       <div class="status" ${loading || failed ? '' : 'hidden'}>${failed ?
         t('无法打开模型，请检查 WebGL 并刷新。','Check WebGL and reload to try again.') :
         '<progress max="1"></progress> <span></span>'}</div></div>
@@ -140,7 +141,7 @@ main.addEventListener('input', ({target}) => {
 })
 main.addEventListener('click', ({target}) => {
   if (target.id==='in' || target.id==='out') stage?.zoom(target.id==='in'?.8:1.25)
-  if (target.id === 'reset') stage?.resetCamera()
+  if (target.closest('#reset')) stage?.resetCamera()
   if (target.matches('fieldset button')) {
     if (current.id !== 'sound_waves') unlockAudio()
     stage?.action(target.name)

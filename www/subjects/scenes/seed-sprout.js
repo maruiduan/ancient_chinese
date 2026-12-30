@@ -162,7 +162,7 @@ function plant(root,node) {
       new V(-.25+.128*bend,1.21+height*.76+.217*bend,lerp(.785,z,.68)),
       new V(-.207+.019*bend,1.21+height*.93+.211*bend,z),
       new V(-.15-.223*bend-.211*droop,1.21+height-.083*bend,z)])
-    shoot(path,day>3?1:0)
+    shoot(path,smoothstep(day,3,4))
     for(const {leaf,day:start,at,angle,size,seedLeaf} of leaves) {
       const open=smoothstep(day,start,start+(seedLeaf?2.2:3.1))
       leaf.visible=open>0
@@ -289,6 +289,26 @@ export function seedSprout(root,node,state,onChange) {
       playing(!state.play)
     }
   }
+  // Follow the lamp shade and the tilting can without picking rays or drops.
+  // One box covers both the glass and the bean just behind it.
+  const invisible=new T.MeshBasicMaterial({visible:false})
+  function tap(name,size,offset,trigger) {
+    const object=add(node(name),name+'Hit',new T.BoxGeometry(...size),invisible)
+    object.position.set(...offset)
+    return {object,cursor:'pointer',onDrag(){},
+      onEnd({cancelled,dx=0,dy=0}) {
+        if(!cancelled && Math.hypot(dx,dy)<24) trigger()
+      }}
+  }
+  function cycle(key) {
+    state[key]=state[key]<80?80:state[key]<100?100:0
+    onChange(key)
+  }
+  const targets=[
+    tap('SunLamp',[1.4,.94,1.4],[0,.12,0],()=>cycle('sunlight')),
+    tap('WateringCan',[2,1.12,.94],[-.2,.1,0],()=>cycle('water')),
+    tap('Terrarium',[4.67,1.7,1.99],[0,.85,0],()=>action('play'))
+  ]
   function update(dt,time) {
     if(state.play) {
       day=Math.min(14,day+dt*1.65)
@@ -314,19 +334,13 @@ export function seedSprout(root,node,state,onChange) {
     const active=stage>=7 && light>0 && water>0
     pour(water,time)
     release(active,time)
-    const step=stage<2?t('豆子喝水','Bean swells'):
-      stage<4?t('小白根长出来了','First root'):
-      stage<7?t('小芽钻出泥土','A shoot curls up'):
-      stage<11?t('绿叶展开','Leaves unfold'):t('豆苗长高了','A leafy bean plant')
-    hud.text=t('第 '+state.day+' 天','Day '+state.day)+'   ·   '+(!water?t('种子在等水','Waiting for water'):step)+'\n'+
-      (!water?t('没有水，豆子没法发芽哦！','A bean needs water to sprout.'):
-        !light?t('没有阳光，叶子没法光合作用啦。','Leaves need light for photosynthesis.'):
-          active?t('光合作用放出了氧气泡泡 O₂！','Photosynthesis releases oxygen (O₂)!'):
-            t('先长根，再长芽。找找小白根！','Roots grow first. Look for the white tip!'))
-    hud.hint=!water?t('浇点水吧','Add water'):!light?t('打开太阳灯','Turn on the lamp'):
-      active?t('叶子在做糖','Leaves make sugar'):t('种子里有食物','Food in the seed')
+    const status=!water?t('缺水','No water'):!light?t('缺光','No sun'):active?t('吐 O₂','O₂!'):''
+    hud.text=t('第 '+state.day+' 天','Day '+state.day)+' · '+t('阳 ','Sun ')+state.sunlight+'% · '+
+      t('水 ','Water ')+state.water+'%'+(status?' · '+status:'')
+    hud.hint=!water?t('缺水','Dry'):!light?t('缺光','Dark'):active?t('吐 O₂','O₂'):
+      stage<2?t('喝水','Soak'):stage<4?t('长根','Root'):stage<6?t('破土','Sprout'):t('长叶','Leaves')
   }
   update(0,0)
-  return {hud,action,update,fov:28,polarRange:[.69,1.5],
+  return {hud,action,update,getGrabbables:()=>targets,fov:28,polarRange:[.69,1.5],
     view:[8.19,5.95,1.97,.13,.203],portrait:[8.04,5.95,1.95,.076,.147]}
 }
