@@ -17,17 +17,21 @@ export function wood(base, grain) {
     c.fillStyle = base;
     c.fillRect(0, 0, w, h);
     c.strokeStyle = grain;
-    for (let i = 0; i < 200; i++) {
-      c.globalAlpha = .075 + .21 * Math.sin(i * 104) ** 4;
-      c.lineWidth = 1 + i % 3;
+    // Broad growth rings crossed by much finer fibres. Adjacent strokes
+    // follow the same curve so the grain flows around the knot.
+    for (let i = -10; i < 292; i++) {
+      c.globalAlpha = .045 + .14 * Math.sin(i * 104) ** 4;
+      c.lineWidth = i % 19 ? .4 + (i % 5 + 5) * .13 : 2.3;
       c.beginPath();
       for (let x = 0; x <= w; x += 4) {
-        c.lineTo(x, i * h / 200 + 4 * Math.sin(x / 46 + i / 20) + 1.7 * Math.cos(i * .5 + x / 23));
+        const y = i * h / 280, d = (y - 80) / 34;
+        const bend = d * 20 * Math.exp(-((x - 182) ** 2 / 6400 + d*d));
+        c.lineTo(x, y + bend + 3 * Math.sin(x / 83 + i / 31) + .8 * Math.cos(i * .51 + x / 34));
       }
       c.stroke();
     }
   }, 512, 256);
-  return material(0xffffff, { map });
+  return material(0xffffff, { map, roughness: .43 });
 }
 
 export const material = (color, options) => new THREE.MeshStandardMaterial({ color, roughness: .58, ...options });
@@ -74,36 +78,46 @@ export function box(parent, mat, w, h, d, x, y, z, r = .04) {
 }
 
 export function studio(stage) {
-  const renderer = new THREE.WebGLRenderer({ canvas: stage.canvas, antialias: true, alpha: true });
+  // Probe the actual canvas before Three tries to initialize a renderer.
+  // A declined context leaves it available to the interactive 2D renderer.
+  let context;
+  try { context = stage.canvas.getContext('webgl2', { antialias: true, alpha: true }); }
+  catch { return null; }
+  if (!context) return null;
+  const renderer = new THREE.WebGLRenderer({ canvas: stage.canvas, context, alpha: true });
   // Three restores its own GL state first. An idle exhibit needs a fresh frame.
   stage.canvas.addEventListener('webglcontextrestored', stage.invalidate);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.08;
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 120);
-  const key = new THREE.DirectionalLight(0xfff4db, 2.15);
-  key.position.set(-4, 10, 6);
+  const key = new THREE.DirectionalLight(0xfff2db, 2.05);
+  key.position.set(-7, 13, 9);
   key.castShadow = true;
-  Object.assign(key.shadow.camera, { top: 9, bottom: -9, left: -9, right: 9, far: 35 });
+  Object.assign(key.shadow.camera, { top: 12, bottom: -8, left: -9, right: 9, far: 35 });
+  key.shadow.camera.updateProjectionMatrix();
   key.shadow.mapSize.set(1024, 1024);
-  key.shadow.normalBias = .024;
+  key.shadow.normalBias = .013;
   key.shadow.bias = -.00025;
   key.shadow.radius = 3;
-  const rim = new THREE.DirectionalLight(0xffedca, 1.7);
-  rim.position.set(5, 6, -4);
-  scene.add(key, rim, new THREE.HemisphereLight(0xfffcf4, 0xf3d9bc, 1.55));
+  const rim = new THREE.DirectionalLight(0xffe5bd, 1.85);
+  rim.position.set(4, 6, -5);
+  const fill = new THREE.DirectionalLight(0xe1eeff, .68);
+  fill.position.set(5, 2, 4);
+  scene.add(key, rim, fill, new THREE.HemisphereLight(0xfff5df, 0xbaa393, 1));
 
   // A pair of studio windows reflected in the turned brass.
   const environment = texture((ctx, w, h) => {
     const g = ctx.createLinearGradient(0, 0, 0, h);
-    for (const [stop, color] of [[0, '#fffcf2'], [.45, '#e2cfaf'], [.5, '#483123'], [1, '#c3a585']]) {
+    for (const [stop, color] of [[0, '#fffcf2'], [.39, '#dbc7ad'], [.49, '#422719'], [.6, '#b88855'], [1, '#f4dabc']]) {
       g.addColorStop(stop, color);
     }
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(48, 12, 34, 65);
-    ctx.fillRect(191, 16, 20, 60);
+    for (const x of [38, 54, 70, 180, 209]) ctx.fillRect(x, 12, 13, 65);
   }, 256, 128);
   environment.mapping = THREE.EquirectangularReflectionMapping;
   scene.environment = environment;
@@ -138,9 +152,9 @@ export function studio(stage) {
     renderer.setPixelRatio(Math.min(2, stage.dpr));
     renderer.setSize(stage.width, stage.height, false);
   };
+  const assets = new Set([environment, shade, key.shadow]);
   stage.cleanup = () => {
     stage.canvas.removeEventListener('webglcontextrestored', stage.invalidate);
-    const assets = new Set([environment, shade, key.shadow]);
     scene.traverse(obj => {
       if (obj.geometry) assets.add(obj.geometry);
       if (obj.material) {
@@ -153,5 +167,5 @@ export function studio(stage) {
     renderer.dispose();
     renderer.forceContextLoss();
   };
-  return { scene, camera, frame, contact, draw: () => renderer.render(scene, camera) };
+  return { scene, camera, frame, contact, renderer, assets, draw: () => renderer.render(scene, camera) };
 }
