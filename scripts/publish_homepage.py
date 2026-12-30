@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate, publish, and verify the homepage; never disguise a failed PUT as success."""
+"""Publish and verify the homepage, shared assets and pinyin from one checkout."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -8,15 +8,15 @@ from pathlib import Path
 from urllib.parse import quote
 import hashlib
 import json
-import os
 import subprocess
 import sys
 import tempfile
 import urllib.request
 import xml.etree.ElementTree as ET
 
-from put_oss_object import put_object
+import publish_pinyin
 from publish_shared import publish_shared
+from put_oss_object import put_object
 
 FLUENCY_PAGE = 'pinyin-fluency/index.html'
 FILES = ('robots.txt', 'sitemap.xml', 'favicon.ico', 'og.png', FLUENCY_PAGE, 'index.html')  # Homepage last.
@@ -78,10 +78,13 @@ def validate(root: Path):
 
 def publish(root: Path, uploader=put_object, opener=urllib.request.urlopen):
     bodies = validate(root)  # Validate all files before making any changes.
-    sha = os.environ.get('GITHUB_SHA') or subprocess.check_output(
-        ['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip()
-    # Shared assets (sprites, audio map, Three.js) must be public before the fluency page.
+    pinyin = root / 'pinyin'
+    paths = publish_pinyin.validate(pinyin)
+    sha = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip()
+    print(f'Publishing lucca-www from {sha}')
     publish_shared(root, uploader=uploader, opener=opener)
+    publish_pinyin.publish_files(pinyin, paths, uploader,
+                                 lambda key: publish_pinyin.public_etag(key, opener=opener))
 
     def upload_and_verify(path, name, expected):
         uploader(path, 'oss://lucca-www/' + name)
@@ -97,7 +100,13 @@ def publish(root: Path, uploader=put_object, opener=urllib.request.urlopen):
     for name, body in bodies.items():
         upload_and_verify(root / name, name, body)
 
-    # Mark the release only after the public homepage and all its dependencies match.
+    # A later job under the same lock covers both sites even if it replaced
+    # another pending job. Only stamp the tree whose bytes we just verified.
+    head = subprocess.check_output(
+        ['git', 'ls-remote', '--exit-code', 'origin', 'refs/heads/master'], cwd=root, text=True
+    ).split()[0]
+    if head != sha:
+        print(f'origin/master moved to {head} during upload. Stamping verified checkout {sha}.')
     with tempfile.TemporaryDirectory() as tmp:
         stamp = Path(tmp) / 'version.json'
         now = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')

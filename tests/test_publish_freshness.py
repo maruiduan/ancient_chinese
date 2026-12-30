@@ -2,81 +2,122 @@ import io
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
+import textwrap
 import unittest
 from unittest.mock import patch
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 
 ROOT = Path(__file__).resolve().parents[1]
+WORKFLOWS = ROOT / '.github/workflows'
 sys.path.insert(0, str(ROOT / 'scripts'))
 import check_publish_freshness as check
 
 
+def git(repo, *args):
+    return subprocess.check_output(['git', '-C', repo, *args], text=True).strip()
+
+
 class PublishFreshnessTests(unittest.TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpClass(cls):
         tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.output = Path(tmp.name) / 'output'
-        self.output.touch()
-        env = patch.dict(os.environ, GITHUB_SHA='a' * 40, GITHUB_TOKEN='test-token',
-                         GITHUB_REPOSITORY='owner/repo', GITHUB_API_URL='https://api.github.com',
-                         GITHUB_OUTPUT=str(self.output))
-        env.start()
-        self.addCleanup(env.stop)
+        cls.addClassCleanup(tmp.cleanup)
+        cls.repo = Path(tmp.name) / 'source.git'
+        cls.repo.mkdir()
+        git(cls.repo, 'init', '-q', '-b', 'master')
+        git(cls.repo, 'config', 'user.name', 'Test')
+        git(cls.repo, 'config', 'user.email', 'test@example.org')
 
-    def run_check(self, result):
-        with (patch('urllib.request.urlopen') as get,
-              patch('sys.stdout', new_callable=io.StringIO) as out,
-              patch('sys.stderr', new_callable=io.StringIO) as err):
-            if isinstance(result, Exception):
-                get.side_effect = result
-            else:
-                get.return_value = io.BytesIO(json.dumps(result).encode())
-            status = check.main()
-        request = get.call_args.args[0]
-        self.assertEqual(request.full_url, 'https://api.github.com/repos/owner/repo/git/ref/heads/master')
-        self.assertEqual(request.get_header('Authorization'), 'Bearer test-token')
-        return status, out.getvalue(), err.getvalue()
+        def commit(path):
+            target = cls.repo / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(path)
+            git(cls.repo, 'add', path)
+            git(cls.repo, 'commit', '--no-gpg-sign', '-qm', path)
+            return git(cls.repo, 'rev-parse', 'HEAD')
 
-    def test_only_exact_master_head_allows_upload(self):
-        head = {'ref': 'refs/heads/master', 'object': {'type': 'commit', 'sha': 'a' * 40}}
-        status, _, err = self.run_check(head)
-        self.assertEqual(status, 0, err)
-        self.assertEqual(self.output.read_text(), 'fresh=true\n')
+        cls.pinyin = commit('www/pinyin/index.html')
+        cls.subjects = commit('www/subjects/index.html')
+        cls.latest = commit('README.md')  # Neither path-filtered publisher runs again.
 
-    def test_stale_publish_succeeds_and_logs_both_commits(self):
-        head = {'ref': 'refs/heads/master', 'object': {'type': 'commit', 'sha': 'b' * 40}}
-        status, log, err = self.run_check(head)
-        self.assertEqual(status, 0, err)
-        self.assertEqual(self.output.read_text(), 'fresh=false\n')
-        for message in ('Skipping stale', 'a' * 40, 'origin/master', 'b' * 40):
-            self.assertIn(message, log)
+    def test_each_surviving_job_checks_out_both_changes_even_after_unrelated_push(self):
+        for name in ('publish-www.yml', 'publish-pinyin.yml', 'deploy-oss.yml'):
+            with self.subTest(workflow=name), tempfile.TemporaryDirectory() as tmp:
+                workflow = (WORKFLOWS / name).read_text()
+                job = workflow.split('\n  publish:\n')[1]
+                self.assertIn('    concurrency:\n      group: lucca-www-publish\n      cancel-in-progress: false', job)
+                self.assertNotIn('needs:', job)
+                self.assertNotIn('freshness', job)
+                # Exercise the actual pre-upload shell step against a local origin.
+                checkout, upload = job.split('\n      - ')[-2:]
+                self.assertIn('run: python3 scripts/publish_homepage.py www', upload)
+                script = textwrap.dedent(checkout.split('run: |\n')[1])
+                if name != 'deploy-oss.yml':
+                    self.assertIn("    if: github.ref == 'refs/heads/master'", job.split('steps:')[0])
+                    git(tmp, 'init', '-q')
+                    git(tmp, 'remote', 'add', 'origin', self.repo.as_uri())
+                    git(tmp, 'fetch', '-q', '--depth', '1', 'origin', self.pinyin)
+                    git(tmp, 'checkout', '-q', '--detach', 'FETCH_HEAD')
+                env = dict(os.environ, GITHUB_SERVER_URL=self.repo.parent.as_uri(),
+                           GITHUB_REPOSITORY='source', GITHUB_SHA=self.pinyin)
+                subprocess.run(['bash', '-e', '-c', script], cwd=tmp, env=env, check=True, capture_output=True)
+                self.assertEqual(git(tmp, 'rev-parse', 'HEAD'), self.latest)
+                for path in ('www/pinyin/index.html', 'www/subjects/index.html'):
+                    self.assertEqual((Path(tmp) / path).read_text(), path)
 
-    def test_unknown_head_fails_without_authorizing_upload(self):
-        for result in (URLError('unreachable'), {},
-                       {'ref': 'refs/heads/master', 'object': {'type': 'commit', 'sha': 'abcdef'}},
-                       {'ref': 'refs/heads/other', 'object': {'type': 'commit', 'sha': 'a' * 40}}):
-            with self.subTest(result=result):
-                status, _, err = self.run_check(result)
+    def check_release(self, candidate, live, expected, *, artifact=None):
+        with tempfile.TemporaryDirectory() as tmp:
+            version = Path(tmp) / 'version.json'
+            version.write_text(json.dumps({'build': 'same-build', 'sha': artifact or candidate}))
+            output = Path(tmp) / 'output'
+            with (patch.dict(os.environ, GIT_DIR=str(self.repo / '.git'),
+                             GITHUB_SHA=candidate, GITHUB_OUTPUT=str(output)),
+                  patch.object(check, 'fetch_with_retry') as read,
+                  patch('sys.stdout', new_callable=io.StringIO) as log,
+                  patch('sys.stderr', new_callable=io.StringIO) as err):
+                if isinstance(live, Exception):
+                    read.side_effect = live
+                else:
+                    read.return_value = json.dumps(live).encode()
+                status = check.main(version)
+            if expected is None:
                 self.assertNotEqual(status, 0)
-                self.assertIn('origin/master', err)
-                self.assertEqual(self.output.read_text(), '')
+                self.assertFalse(output.exists())
+            else:
+                self.assertEqual(status, 0, err.getvalue())
+                self.assertEqual(output.read_text(), 'deploy=' + str(expected).lower() + '\n')
+            if read.called:
+                request = read.call_args.args[0]
+                self.assertTrue(request.full_url.startswith(check.VERSION + '?'))
+                self.assertEqual(request.get_header('Cache-control'), 'no-cache')
+                self.assertIsNone(request.get_header('Authorization'))
+            return log.getvalue()
 
-    def test_missing_publish_sha_fails_before_lookup(self):
-        del os.environ['GITHUB_SHA']
-        with patch('urllib.request.urlopen') as get, patch('sys.stderr', new_callable=io.StringIO) as err:
-            self.assertNotEqual(check.main(), 0)
-        get.assert_not_called()
-        self.assertIn('GITHUB_SHA', err.getvalue())
-        self.assertEqual(self.output.read_text(), '')
+    def test_only_a_strictly_newer_deployed_reader_blocks_the_audited_commit(self):
+        # The audit can be behind master and still be the newest successful release.
+        for sha in (self.pinyin, self.subjects):
+            self.check_release(self.subjects, {'build': 'same-build', 'sha': sha}, True)
+        log = self.check_release(self.subjects, {'build': 'same-build', 'sha': self.latest}, False)
+        self.assertIn(self.subjects, log)
+        self.assertIn(self.latest, log)
+
+    def test_first_and_legacy_reader_releases_allow_deployment(self):
+        self.check_release(self.subjects, HTTPError(check.VERSION, 404, 'missing', {}, None), True)
+        self.check_release(self.subjects, {'build': 'legacy'}, True)
+
+    def test_unknown_release_or_mismatched_artifact_fails_before_upload(self):
+        for live in (URLError('unreachable'), {}, {'build': True}, {'build': 'broken', 'sha': 'abc'}):
+            with self.subTest(live=live):
+                self.check_release(self.subjects, live, None)
+        self.check_release(self.subjects, {'build': 'legacy'}, None, artifact=self.pinyin)
 
 
 class PublishWorkflowTests(unittest.TestCase):
-    workflows = ROOT / '.github/workflows'
-
     def test_audit_keeps_its_own_group_and_only_releases_master_after_success(self):
-        audit = (self.workflows / 'audit-content.yml').read_text()
+        audit = (WORKFLOWS / 'audit-content.yml').read_text()
         self.assertIn('group: site-${{ github.ref }}\n  cancel-in-progress: false', audit)
         self.assertNotIn('lucca-www-publish', audit)
         self.assertIn("""  oss:
@@ -84,26 +125,18 @@ class PublishWorkflowTests(unittest.TestCase):
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
     uses: ./.github/workflows/deploy-oss.yml""", audit)
 
-    def test_each_upload_checks_master_inside_the_same_non_cancelling_job_lock(self):
-        for workflow, command, guard in (
-            ('publish-www.yml', 'publish_homepage.py www', 'freshness'),
-            ('publish-pinyin.yml', 'publish_pinyin.py www/pinyin', 'freshness'),
-            ('deploy-oss.yml', 'deploy_oss.py site oss://guwen-lucca', 'reader_freshness'),
-            ('deploy-oss.yml', 'publish_homepage.py www', 'freshness'),
-        ):
-            with self.subTest(workflow=workflow, command=command):
-                text = (self.workflows / workflow).read_text()
-                self.assertIn('    concurrency:\n      group: lucca-www-publish\n      cancel-in-progress: false', text)
-                steps = text.split('\n      - ')
-                index, = [i for i, step in enumerate(steps) if 'python3 scripts/' + command in step]
-                check_step = steps[index - 1]
-                self.assertIn('run: python3 scripts/check_publish_freshness.py', check_step)
-                self.assertIn('GITHUB_TOKEN: ${{ github.token }}', check_step)
-                self.assertIn('id: ' + guard, check_step)
-                self.assertIn(f"if: steps.{guard}.outputs.fresh == 'true'", steps[index])
-                if guard == 'reader_freshness':
-                    self.assertIn('scripts/verify_live.py site', steps[index + 1])
-                    self.assertIn("if: steps.reader_freshness.outputs.fresh == 'true'", steps[index + 1])
+    def test_reader_deploy_and_verification_are_outside_the_www_group(self):
+        deploy = (WORKFLOWS / 'deploy-oss.yml').read_text()
+        reader, www = deploy.split('\n  publish:\n')
+        self.assertIn('\n  guwen:\n', reader)
+        self.assertNotIn('lucca-www-publish', reader)
+        self.assertIn('fetch-depth: 0', reader)
+        self.assertNotIn('guwen-lucca', www)
+        guard, steps = reader.split('run: python3 scripts/check_publish_freshness.py site/version.json')
+        self.assertIn('id: reader', guard)
+        for command in ('deploy_oss.py site oss://guwen-lucca', 'verify_live.py site'):
+            step, = [step for step in steps.split('\n      - ') if command in step]
+            self.assertIn("if: steps.reader.outputs.deploy == 'true'", step)
 
 
 if __name__ == '__main__':

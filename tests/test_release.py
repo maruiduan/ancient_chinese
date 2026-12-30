@@ -1,4 +1,5 @@
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -41,6 +42,14 @@ class ReleaseTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.site = fixture(Path(self.temp.name) / "site")
         self.assertEqual(stamp_assets.main([str(self.site)]), 0)
+
+    def test_audited_version_includes_commit_without_changing_the_content_build(self):
+        path = self.site / "version.json"
+        build = json.loads(path.read_text())["build"]
+        with patch.dict(os.environ, GITHUB_SHA="d" * 40):
+            self.assertEqual(stamp_assets.main([str(self.site)]), 0)
+        self.assertEqual(json.loads(path.read_text()), {"build": build, "sha": "d" * 40})
+        stage_site.validate(self.site)
 
     def test_assets_precede_entry_points_and_old_hashes_survive(self):
         remote = {"data/old.0123456789ab.json": b"old tab still needs this"}

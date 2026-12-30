@@ -6,7 +6,6 @@ on:
     branches: [master]
     paths:
       - www/pinyin/**
-      - scripts/check_publish_freshness.py
       - scripts/publish_pinyin.py
       - www/shared/**
       - scripts/publish_shared.py
@@ -19,6 +18,7 @@ permissions:
 
 jobs:
   publish:
+    if: github.ref == 'refs/heads/master'
     concurrency:
       group: lucca-www-publish
       cancel-in-progress: false
@@ -30,16 +30,14 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12.16'
-      - name: Check that this commit is still master
-        id: freshness
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: python3 scripts/check_publish_freshness.py
-      - name: Upload www/pinyin to lucca-www/pinyin/
-        if: steps.freshness.outputs.fresh == 'true'
+      - name: Check out current master under the publish lock
+        run: |
+          git fetch --depth 1 origin refs/heads/master
+          git checkout --detach FETCH_HEAD
+      - name: Publish homepage and pinyin to lucca-www
         env:
           OSS_ACCESS_KEY_ID: ${{ secrets.OSS_ACCESS_KEY_ID }}
           OSS_ACCESS_KEY_SECRET: ${{ secrets.OSS_ACCESS_KEY_SECRET }}
           OSS_ENDPOINT: https://oss-cn-hongkong.aliyuncs.com
           OSS_REGION: cn-hongkong
-        run: python3 scripts/publish_pinyin.py www/pinyin
+        run: python3 scripts/publish_homepage.py www
