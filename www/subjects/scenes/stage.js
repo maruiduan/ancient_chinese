@@ -49,7 +49,7 @@ function upgrade(root) {
     AmberGlass:[.32,1.34,.18],BeakerLiquidMat:[.38,1.333,.52]}
   root.traverse(o=>{
     const m=o.material, params=glass[m?.name]
-    if (/Walnut|Slate|Brass|Gunmetal|Cobalt|AmberGrip|HandleAmber|CoasterFelt|FlagCrimson|CeramicMat|CorkStopper/.test(m?.name) && !m.userData.graded) {
+    if (/Walnut|Slate|LeverOak|LeverSteel|WeightCrimson|WeightEmerald|CircCopper|BatBlueMat|BatRedMat|Brass|Gunmetal|Cobalt|AmberGrip|HandleAmber|CoasterFelt|FlagCrimson|CeramicMat|CorkStopper/.test(m?.name) && !m.userData.graded) {
       m.color.convertSRGBToLinear()
       m.userData.graded=true
     }
@@ -139,6 +139,7 @@ export function openStage(createScene,host,id,next,state,progress,onChange) {
     if(state.reacting!=null) canvas.dataset.reacting=state.reacting
     const hud=activeScene.hud
     if(hud) {
+      readout.classList.toggle("danger",!!hud.danger)
       if(readout.textContent!==hud.text) readout.textContent=hud.text
       if(hint.textContent!==hud.hint) hint.textContent=hud.hint
       if(hud.energy) hud.energy.forEach((value,i)=>meters[i].value=value)
