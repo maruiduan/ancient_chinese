@@ -12,8 +12,14 @@ SHARED = WWW / "shared"
 PAGES = [WWW / name for name in ("index.html", "pinyin-fluency/index.html", "pinyin/reflex/index.html",
          "astro/index.html", "astrophysics/index.html", "history/index.html", "subjects/index.html",
          "cs/index.html", "phonics/index.html", "math/index.html", "music/index.html", "geometry/index.html",
-         "biology/index.html")]
+         "biology/index.html", "civics/index.html")]
 PAGES.append(ROOT / "tools/pinyin/src/index.html")
+# Cached homepages from before the merge still reference these immutable URLs.
+PREVIOUS_TITLE_EXTRAS = {
+    "title-extra.55fbdc23aaad.woff2",
+    "title-extra.74a61a815136.woff2",
+    "title-extra.643445f0a4b7.woff2",
+}
 SOURCES = {
     "title": "050080d9255a86808f2945bffac582b31ef32bc36411ce29563b4961670c66f9",
     "pinyin": "4361126189a2d0e0da66999352db58aaf1b4ca940faf8a8239d725f8303d890d",
@@ -28,8 +34,8 @@ def characters(role):
     if role in ("title", "title-extra"):
         html = PAGES[0].read_text(encoding="utf-8")
         labels = re.findall(r'<span data-en="([^"]+)" class="name( (?:extra|lab)-title)?">([^<]+)', html)
-        if len(labels) != 13:
-            raise ValueError("Expected thirteen bilingual module titles")
+        if len(labels) != 14:
+            raise ValueError("Expected fourteen bilingual module titles")
         # Keep new hall glyphs in the homepage-only subset to preserve the shared CSS hash.
         shared = "Llucca" + "".join(en + zh for en, extra_title, zh in labels if not extra_title)
         if role == "title":
@@ -103,7 +109,7 @@ def stamp(names):
     source = css.read_text(encoding="utf-8") + home.read_text(encoding="utf-8")
     for role, name in names.items():
         for old in (SHARED / "fonts").glob(f"{role}.{'[0-9a-f]' * 12}.woff2"):
-            if old.name != name and old.name not in source:
+            if old.name != name and old.name not in PREVIOUS_TITLE_EXTRAS and old.name not in source:
                 old.unlink()
 
 
