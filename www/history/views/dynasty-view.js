@@ -1,4 +1,4 @@
-import { CHINA_DYNASTIES, WORLD_ERAS, ALL_CARDS } from '../data/index.js'
+import { CHINA_DYNASTIES, WORLD_ERAS, ALL_CARDS } from '../data/catalogue.js'
 import { DYNASTY_PAGES, DYNASTY_IMAGE_CREDITS } from '../data/dynasty-pages.js'
 import { localizeEntry, t } from '../i18n.js'
 

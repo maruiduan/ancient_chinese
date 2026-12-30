@@ -1,4 +1,4 @@
-// node tests/e2e/layout-overlaps.cjs www
+// node tests/e2e/layout-overlaps.cjs
 'use strict';
 const { run, controls } = require('./browser.cjs');
 const { setTimeout: delay } = require('node:timers/promises');
@@ -7,7 +7,7 @@ const path = require('node:path');
 
 // Runs in the page. Inspect each line separately, including below the fold.
 // Ordinary scrolling is allowed. Hidden and clipped content is not.
-function inspectText() {
+function inspectText(panned) {
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   const range = document.createRange();
   const lines = [];
@@ -21,6 +21,12 @@ function inspectText() {
     range.selectNodeContents(node);
     for (const box of range.getClientRects()) {
       if (!box.width || !box.height) continue;
+      // Only the stage viewport may crop a dynasty that straddles its edge.
+      // Still check the caption against the block and callouts against the stage.
+      const period = panned && el.closest('.china-band span:not(.callout)')?.closest('.period');
+      const edge = period && period.getBoundingClientRect();
+      const band = period && period.parentElement.getBoundingClientRect();
+      const cropped = edge && (edge.left < band.left || edge.right > band.right);
       let scrollable = false, left = -Infinity, right = Infinity, top = -Infinity, bottom = Infinity;
       for (let p = el; p && p !== document.body; p = p.parentElement) {
         const style = getComputedStyle(p);
@@ -31,7 +37,8 @@ function inspectText() {
         if (style.overflowX === 'visible' && style.overflowY === 'visible') continue;
         if (/auto|scroll/.test(style.overflowX) && p.scrollWidth > p.clientWidth) scrollable = true;
         const r = p.getBoundingClientRect();
-        if (/hidden|clip/.test(style.overflowX)) {
+        if (cropped && p.matches('.stage')) scrollable = true;
+        if (!(cropped && scrollable) && /hidden|clip/.test(style.overflowX)) {
           left = Math.max(left, r.left);
           right = Math.min(right, r.right);
         }
@@ -50,30 +57,98 @@ function inspectText() {
       for (const other of lines) {
         const dx = Math.min(box.right, other.box.right) - Math.max(box.left, other.box.left);
         const dy = Math.min(box.bottom, other.box.bottom) - Math.max(box.top, other.box.top);
-        if (dx > 2 && dy > 2 && !el.contains(other.el) && !other.el.contains(el))
+        if (dx > 2 && dy > 2)
           problems.push(name + ' overlaps ' + other.name + ' by ' + Math.round(dx) + '×' + Math.round(dy));
       }
-      lines.push({ name, box, el });
+      lines.push({ name, box });
     }
   }
   return [...new Set(problems)];
 }
 
-async function layout(send, site, www, mobile) {
-  if (mobile) return; // Drive all four device sizes in this session.
-  const base = /^https?:/.test(process.argv[2]) ? process.argv[2].replace(/\/$/, '') : site;
+// Observe the real, uninterrupted transition from before application startup.
+function watchFade() {
+  const fade = window.loaderFade = { translucent: false, overlap: false };
+  // The gap can be shorter than a frame. Also verify transition timing
+  // so that a dropped frame cannot mask two overlapping fades.
+  document.addEventListener('transitionrun', event => {
+    if (event.target.id !== 'loader' || event.propertyName !== 'opacity') return;
+    const timing = el => el.getAnimations().find(a => a.transitionProperty === 'opacity')?.effect.getComputedTiming();
+    const start = timing(event.target)?.delay;
+    if ([...event.target.children].some(el => timing(el)?.endTime > start)) fade.overlap = true;
+  });
+  function sample() {
+    const loader = document.querySelector('#loader');
+    if (loader?.hidden) return;
+    if (loader?.classList.contains('done')) {
+      const opacity = +getComputedStyle(loader).opacity;
+      if (opacity > 0 && opacity < 1) {
+        fade.translucent = true;
+        if ([...loader.children].some(el => +getComputedStyle(el).opacity > 0)) fade.overlap = true;
+      }
+    }
+    requestAnimationFrame(sample);
+  }
+  requestAnimationFrame(sample);
+}
+
+function panDynasties(zoom) {
+  const slider = document.querySelector('.zoom input');
+  slider.value = zoom;
+  slider.dispatchEvent(new Event('input'));
+  const stage = document.querySelector('.stage');
+  const band = stage.querySelector('.china-band');
+  const world = stage.querySelector('.world-band');
+  const top = world.offsetTop;
+  const margins = band.style.marginBlock;
+  const pills = [...band.querySelectorAll('.callout')];
+  if (zoom === 1.5 && new Set(pills.map(el => Math.round(el.getBoundingClientRect().top))).size > 2)
+    throw Error('Unexpected third row of dynasty callouts');
+  let splitDate = false, edge = false;
+  const steps = zoom < 2 ? 5 : zoom === 6 ? 22 : 50;
+  for (let i = 0; i < steps; i++) {
+    stage.dispatchEvent(new WheelEvent('wheel', { deltaX: zoom < 2 ? -17 : 17, cancelable: true }));
+    if (world.offsetTop !== top || band.style.marginBlock !== margins) throw Error('Pan shifted world history at ' + zoom);
+    const bounds = band.getBoundingClientRect();
+    for (const block of band.querySelectorAll('.period')) {
+      const label = block.querySelector('span');
+      const r = block.getBoundingClientRect();
+      const visible = Math.min(r.right, bounds.right) - Math.max(r.left, bounds.left);
+      if (visible < 15 && r.width >= 64) {
+        edge = true;
+        if (label.matches('.callout')) throw Error('Edge callout for ' + block.dataset.span);
+      }
+      if (label.querySelector('small')) {
+        if (r.height < band.clientHeight) splitDate = true;
+        if (label.getBoundingClientRect().height > r.height) throw Error('Date overflow in ' + block.dataset.span);
+      }
+    }
+  }
+  return { splitDate, edge };
+}
+
+async function layout(send, site, base, mobile) {
+  if (mobile) return;
   const { evaluate, navigate, click, wait } = controls(send);
   const audit = '(' + inspectText + ')()';
   const failures = [];
-  await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+  const { identifier } = await send('Page.addScriptToEvaluateOnNewDocument', { source: '(' + watchFade + ')()' });
+  await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
+  await navigate(base + '/astro/index.html');
+  await wait('document.querySelector("#loader")?.hidden');
+  const fade = await evaluate('window.loaderFade');
+  if (!fade.translucent || fade.overlap) throw Error('Loader fade failed ' + JSON.stringify(fade));
+  await send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   for (const lang of ['zh', 'en']) {
     for (const [width, height] of [[390,844],[430,932],[820,1180],[1180,820]]) {
-      await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: true });
-      const check = async view => {
+      const touch = width !== 1180;
+      await send('Emulation.setTouchEmulationEnabled', { enabled: touch, maxTouchPoints: 5 });
+      await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: touch });
+      const check = async (view, panned = false) => {
         await delay(100);
         const key = lang + '-' + width + '-' + view;
-        const issues = await evaluate(audit);
+        const issues = await evaluate('(' + inspectText + ')(' + panned + ')');
         if (issues.length) {
           failures.push(key);
           console.error(key, issues.join('\n'));
@@ -106,14 +181,35 @@ async function layout(send, site, www, mobile) {
         el.textContent.trim() && el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
         el.getBoundingClientRect().width > 0).length`);
       if (count !== 24) throw Error(lang + ' ' + width + ' has ' + count + ' dynasty labels');
+      if (!await evaluate(`[...document.querySelectorAll('.china-band .callout')].every(el =>
+        el.offsetHeight >= 44 && el.previousElementSibling.matches('.leader[aria-hidden=true]'))`))
+        throw Error('Invalid callout height or leader');
+      if (!touch && await evaluate("matchMedia('(pointer: coarse)').matches")) throw Error('Expected desktop pointer');
+      for (const zoom of [1.5, 6, 18.3]) {
+        await click('[data-preset=dynasties]');
+        const result = await evaluate('(' + panDynasties + ')(' + zoom + ')');
+        if (width === 390 && lang === 'zh' && zoom === 18.3 && (!result.edge || !result.splitDate))
+          throw Error('Pan missed edge or split dates ' + JSON.stringify(result));
+        await check('pan-' + zoom, true);
+      }
+      for (const era of [3, 5]) {
+        await click('[data-era="' + era + '"]');
+        await check('era-' + era, true);
+      }
+      await click('[data-preset=dynasties]');
       const point = await evaluate(`(() => {
         const label = document.querySelector('.china-band [data-span=qin] span');
         label.scrollIntoView({block: 'center', behavior: 'instant'});
         const box = label.getBoundingClientRect();
         return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
       })()`);
-      await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
-      await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      if (touch) {
+        await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+        await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      } else {
+        for (const type of ['mousePressed', 'mouseReleased'])
+          await send('Input.dispatchMouseEvent', { type, ...point, button: 'left', clickCount: 1 });
+      }
       await wait('location.hash === "#dynasty/qin" && document.querySelector(".dynasty")');
       await check('dynasty');
       for (const [route, selector] of [['calendar','.month'],['games','.game-modes'],['halls','#hall-loader[hidden]']]) {

@@ -230,12 +230,41 @@ function packCallouts(rows, width) {
   }
 }
 
+// Allocate the whole timeline before cropping it. Each side advances only
+// outwards, so a later label cannot backfill a gap under an earlier leader.
+function assignCallouts(items, width, minimum = 44) {
+  const lanes = [[], []]
+  const current = [0, 1]
+  const used = [0, 0]
+  let preferred = 0
+  for (const item of items) {
+    item.w = Math.min(width - 4, Math.max(minimum, item.natural))
+    const cost = item.w + 4
+    // Prefer the innermost available row, alternating sides on ties.
+    const tier = side => Math.floor(current[side] / 2) + Number(used[side] + cost > width)
+    let side = item.side
+    if (item.full) side = tier(preferred) <= tier(1 - preferred) ? preferred : 1 - preferred
+    preferred = 1 - side
+    if (used[side] + cost > width) {
+      current[side] += 2
+      lanes[current[side]] = []
+      used[side] = 0
+    }
+    item.lane = current[side]
+    item.edge = side ? item.blockH : 0
+    lanes[item.lane].push(item)
+    used[side] += cost
+  }
+  if (lanes.length > 2 && minimum > 32) return assignCallouts(items, width, minimum - 4)
+  return lanes
+}
+
 function callout({ center, left, w, lane, edge, compact, origin }) {
   const below = lane % 2
-  const dy = (below ? 1 : -1) * (14 + Math.floor(lane / 2) * 36)
+  const dy = (below ? 1 : -1) * (9 + Math.floor(lane / 2) * 48)
   const dx = left + w / 2 - center
-  return `<i class="leader" style="left:${center-origin}px;top:${edge}px;width:${Math.hypot(dx,dy)}px;transform:rotate(${Math.atan2(dy,dx)}rad)"></i>
-    <span class="callout" style="left:${left-origin}px;width:${w}px;top:${edge+dy+(below ? 16 : -16)}px">${compact}</span>`
+  return `<i class="leader" aria-hidden="true" style="left:${center-origin}px;top:${edge}px;width:${Math.hypot(dx,dy)}px;transform:rotate(${Math.atan2(dy,dx)}rad)"></i>
+    <span class="callout" style="left:${left-origin}px;width:${w}px;top:${edge+dy+(below ? 22 : -22)}px">${compact}</span>`
 }
 
 function periods(view, rows, hero) {
@@ -245,14 +274,14 @@ function periods(view, rows, hero) {
   const lanes = [...new Set(visible.map(r => r.lane))].sort()
   // Even lanes sit above the timeline, odd lanes below. Keep split reigns
   // on their own side so their leaders never run through another block.
-  const callouts = [[], []]
+  const items = []
   const blocks = []
   const height = hero ? (width < 600 ? 44 : 55) : 45
   let html = ''
-  for (const row of visible) {
+  for (const row of hero && !macro ? rows : visible) {
     const { id, color } = row
     const { name, years } = localizeEntry(row)
-    const left = x(row.u0), span = x(row.u1) - left
+    const left = x(row.u0), span = width * zoom * (row.u1 - row.u0)
     const available = Math.min(width, left + span) - Math.max(left, 0)
     const full = hero && !rows.some(r => r !== row && r.u0 < row.u1 && row.u0 < r.u1)
     const blockH = full ? 2 * height : height
@@ -262,28 +291,29 @@ function periods(view, rows, hero) {
     const compact = text.compact[id] ?? name
     const tiny = hero ? compact : text.tiny?.[id] ?? compact
     const prefix = id === 'xia' ? '≈' : ''
-    const size = hero && available >= 70 ? 17 : available >= 28 ? 14 : 12
+    const fit = hero ? span : available
+    const size = hero && fit >= 70 ? 17 : fit >= 28 ? 14 : 12
     // Prefer full → compact → tiny; only keep ≈ when the candidate still fits.
-    const label = [prefix + name, prefix + compact, name, compact, tiny]
-      .find(s => measure(s, size) + 4 <= available)
+    const names = [prefix + name, prefix + compact, name, compact, tiny]
+    const fits = space => names.find(s => measure(s, size) + 4 <= space)
+    // A compact inline name may still fit the slice. Keep the full block's
+    // orientation even when no horizontal name fits the remaining pixels.
+    const label = fits(available) ?? (hero ? fits(fit) : undefined)
     const dates = hero && label && !macro && measure(years, 12) + 8 <= available && available >= 64
-    const offset = `left:${Math.max(0, -left)}px;width:${Math.max(available, 12)}px`
+    // Keep text inside its own block even as its last few pixels scroll away.
+    const labelWidth = Math.max(available, label ? measure(label, size) : 15)
+    const offset = `left:${clamp(-left, 0, span - labelWidth)}px;width:${labelWidth}px`
     let outside, caption = ''
     if (!macro && label) {
       caption = `<span style="font-size:${size}px;${offset}">${label}${dates ? `<small>${years}</small>` : ''}</span>`
-    } else if (!macro && hero && available >= 15 && measure(compact, 12) <= blockH - 10) {
+    } else if (!macro && hero && span >= 15 && measure(compact, 12) <= blockH - 10) {
       caption = `<span class="vertical" style="${offset}">${compact}</span>`
     } else if (!macro && hero) {
-      const center = Math.max(0, left) + available / 2
-      const w = Math.min(width - 4, Math.max(32, measure(compact, 14) + 4))
-      let lane = full ? Number((callouts[0].at(-1)?.center ?? -1) > (callouts[1].at(-1)?.center ?? -1)) : top / height
-      while (callouts[lane].reduce((sum, item) => sum + item.w + 4, w + 4) > width) {
-        lane += 2
-        callouts[lane] ??= []
-      }
-      outside = { center, w, lane, edge: lane % 2 ? blockH : 0, compact, origin: left }
-      callouts[lane].push(outside)
+      outside = { center: left + span / 2, natural: measure(compact, 14) + 4,
+        full, side: row.lane, blockH, compact, origin: left, visible: available > 0 }
+      items.push(outside)
     }
+    if (available <= 0) continue
     if (hero) {
       blocks.push({ open: `<a class="period" data-span="${id}" data-id="${id}" href="#dynasty/${id}"
         aria-current="${active}" aria-label="${name} · ${years}" title="${name} · ${years}" style="${style}">`, caption, outside })
@@ -294,7 +324,8 @@ function periods(view, rows, hero) {
         title="${name} · ${years}" style="${style}">${caption}</button>`
     }
   }
-  packCallouts(callouts, width)
+  const callouts = assignCallouts(items, width)
+  packCallouts(callouts.map(row => row.filter(item => item.visible)), width)
   for (const { open, caption, outside } of blocks) {
     html += open + (outside ? callout(outside) : caption) + '</a>'
   }
@@ -306,14 +337,14 @@ function periods(view, rows, hero) {
     groups.forEach((name, i) => {
       const span = edges[i+1] - edges[i]
       const size = [14, 13, 12].find(px => measure(name, px) + 4 <= span)
-      if (size && edges[i] >= 0 && edges[i+1] <= width + .01) {
+      if (size && edges[i] >= -.01 && edges[i+1] <= width + .01) {
         html += `<strong style="left:${edges[i]+span/2}px;font-size:${size}px">${name}</strong>`
       }
     })
   }
   const margin = side => {
     const last = callouts.findLastIndex((row, i) => row?.length && i % 2 === side)
-    return last < 0 ? 0 : 50 + Math.floor(last / 2) * 36
+    return last < 0 ? 0 : 57 + Math.floor(last / 2) * 48
   }
   return { html, height: hero ? 2 * height : lanes.length * height,
     above: margin(0), below: margin(1) }
