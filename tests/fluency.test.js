@@ -5,11 +5,11 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-async function island() {
+async function island(storage = new Map()) {
   const html = fs.readFileSync(path.join(__dirname, "../www/pinyin-fluency/index.html"), "utf8");
   const textContent = html.split('id="curriculum" type="application/json">')[1].split("</script>")[0];
   const src = html.split('<script type="module">')[1].split("</script>")[0];
-  const frames = new Set(), elements = new Map();
+  const frames = new Set(), elements = new Map(), timers = new Set(), downloads = [];
   function element() {
     return { style: {}, listeners: {}, dataset: {}, append() {}, remove() {}, setAttribute() {},
       addEventListener(type, fn) { this.listeners[type] = fn; },
@@ -23,10 +23,11 @@ async function island() {
     return elements.get(selector);
   }
   get("#modal").classList = { toggle(key, on) { get("#modal")[key] = on; } };
+  get("#toast").classList = { add() {}, remove() {} };
   const buttons = Array.from(html.matchAll(/<button data-move="(\w+)"/g),
     ([, move]) => ({ ...element(), dataset: { move } }));
   get("#movePad").querySelectorAll = () => buttons;
-  const document = { ...element(), getElementById: () => ({ textContent }), querySelector: get, createElement: element };
+  const document = { ...element(), documentElement: {}, getElementById: () => ({ textContent }), querySelector: get, createElement: element };
   const window = element();
   // Exercise the shipped scene, camera, stations and collision code without a GPU.
   const THREE = await import("../www/shared/three/three.module.js");
@@ -38,19 +39,107 @@ async function island() {
     render() { this.count++; }
   }
   const context = { window, document, performance, innerWidth: 390, innerHeight: 844, devicePixelRatio: 2,
-    localStorage: { getItem() {}, setItem() {} }, THREE: { ...THREE, WebGLRenderer },
+    localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) },
+    THREE: { ...THREE, WebGLRenderer },
+    setTimeout(fn) { timers.add(fn); return fn; }, clearTimeout(fn) { timers.delete(fn); },
     requestAnimationFrame(fn) { frames.add(fn); return fn; }, cancelAnimationFrame(fn) { frames.delete(fn); },
   };
   vm.runInNewContext(src.slice(0, src.indexOf("\nrenderHUD();")) + `
     world = new IslandWorld(THREE);
-    globalThis.app = { world, UI, showPage, closePanel, setModalOpen };
+    globalThis.app = { world, UI, showPage, closePanel, setModalOpen, exportSave, importSave, validSave,
+      setLanguage, flStart, flReveal, flRecord, get round() { return flRun; } };
   `, context);
+  context.download = (name, text) => downloads.push({ name, data: JSON.parse(text) });
   context.app.world.clock.getDelta = () => 0.04;
   function tick() {
     for (const fn of [...frames]) { frames.delete(fn); fn(); }
   }
-  return { ...context.app, document, window, get, frames, tick, up: buttons.find(b => b.dataset.move === "ArrowUp") };
+  return Object.assign(context.app, { document, window, get, frames, tick, timers, downloads,
+    up: buttons.find(b => b.dataset.move === "ArrowUp") });
 }
+
+test("exports and backups carry both stores, including self-rated practice and observed checks", async () => {
+  const storage = new Map(), g = await island(storage);
+  g.setLanguage("en");
+  g.showPage("fluency");
+  for (const mode of ["practice", "test"]) {
+    g.get("#fl-observer").checked = true;
+    g.flStart(mode);
+    for (let i = 0; i < g.round.cards.length; i++) {
+      g.flReveal();
+      g.flRecord("correct");
+    }
+  }
+  g.exportSave();
+  const { fluency, ...adventure } = g.downloads[0].data;
+  const key = "dragonword-isles-pinyin-fluency-v1";
+  assert.deepEqual(fluency, JSON.parse(storage.get(key)));
+  assert.ok(Object.keys(fluency.train).length);
+  assert.equal(Object.keys(fluency.seenTransfer).length, 4);
+  assert.deepEqual(fluency.results.map(r => [r.mode, r.coach]), [["practice", false], ["test", true]]);
+
+  const file = data => new Blob([JSON.stringify(data)]);
+  await g.importSave(file({ ...adventure, stars: 7 }));
+  assert.match(g.downloads[1].name, /^dragonword-before-import-/);
+  assert.deepEqual(g.downloads[1].data, g.downloads[0].data);
+  assert.deepEqual(JSON.parse(storage.get(key)), fluency);
+  const fresh = new Map(), other = await island(fresh);
+  await other.importSave(file(g.downloads[0].data));
+  assert.deepEqual(JSON.parse(fresh.get(key)), fluency);
+  assert.deepEqual(JSON.parse(fresh.get("dragonword-isles-v1")), adventure);
+  other.exportSave();
+  assert.deepEqual(other.downloads.at(-1).data, g.downloads[0].data);
+  const reloaded = await island(fresh);
+  assert.equal(reloaded.document.documentElement.lang, "en");
+  reloaded.exportSave();
+  assert.deepEqual(reloaded.downloads[0].data.fluency, fluency);
+
+  const round = fluency.results[0], item = round.items[0];
+  for (const bad of [{ version: 2 }, { train: [] }, { seenTransfer: { unknown: true } },
+    { train: { [item.id]: { level: 3, due: 1, miss: false } } }, { results: [{ ...round, coach: 1 }] },
+    { results: [{ ...round, items: [{ ...item, ms: -1 }] }] }]) {
+    const data = { ...adventure, fluency: { ...fluency, ...bad } };
+    assert.equal(g.validSave(data), false);
+    await g.importSave(file(data));
+  }
+  assert.equal(g.downloads.length, 2);
+  assert.equal(JSON.parse(storage.get("dragonword-isles-v1")).stars, 7);
+  assert.deepEqual(JSON.parse(storage.get(key)), fluency);
+});
+
+test("a failed fluency write restores the previous adventure and keeps both in memory", async () => {
+  const storage = new Map(), g = await island(storage);
+  g.exportSave();
+  const original = g.downloads[0].data;
+  const before = storage.get("dragonword-isles-v1");
+  storage.set = (key, value) => {
+    if (key === "dragonword-isles-pinyin-fluency-v1") throw new Error("quota");
+    return Map.prototype.set.call(storage, key, value);
+  };
+  const changed = { ...original, stars: 5, fluency: { ...original.fluency, seenTransfer: { pyc_0: true } } };
+  assert.ok(g.validSave(changed));
+  await g.importSave(new Blob([JSON.stringify(changed)]));
+  assert.equal(storage.get("dragonword-isles-v1"), before);
+  g.exportSave();
+  assert.deepEqual(g.downloads.at(-1).data, original);
+});
+
+test("atlas navigation and close cancel search and ignore stale callbacks", async () => {
+  const { UI, showPage, closePanel, get, document, timers } = await island();
+  for (const leave of [() => showPage("settings"), closePanel, () => showPage("atlas")]) {
+    showPage("atlas", { track: "en", tab: "library" });
+    const target = { id: "atlasSearch", value: "cat", selectionStart: 3, isConnected: true };
+    document.listeners.input({ target });
+    assert.equal(timers.size, 1);
+    const [queued] = timers;
+    leave();
+    assert.equal(timers.size, 0);
+    const panel = get("#modal").innerHTML;
+    if (UI.page === "atlas") target.isConnected = false;
+    queued();
+    assert.equal(get("#modal").innerHTML, panel);
+  }
+});
 
 test("touch movement reaches the quest station and releases independently of the keyboard", async () => {
   const { world, tick, up, get, window } = await island();
