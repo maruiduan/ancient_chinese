@@ -37,7 +37,7 @@ function face(text, look) {
     rim(30, edge, ['glide', 'silent', 'long', 'slot'].includes(look) ? 13 : 6);
     if (look === 'slot') rim(44, ochre, 3);
     // Center the ink bounds, preserving a shared x-height for ascenders and tails.
-    ctx.font = '700 350px "Lucca Pinyin"';
+    ctx.font = '700 350px "Lucca Pinyin", sans-serif';
     const metrics = ctx.measureText(text);
     const width = metrics.actualBoundingBoxLeft + metrics.actualBoundingBoxRight;
     const height = metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent;
@@ -255,6 +255,10 @@ export async function createStage(canvas, onLost) {
 
   let current, previous, action, began, duration, frame, paused = true, disposed = false;
   let width, height, viewWidth;
+  function viewWidthFor(spread, focus) {
+    if (!width || !height) return 0;
+    return Math.max(spread / .69, (2.17 + .5 * focus) * width / height);
+  }
   function paint(now) {
     frame = 0;
     if (paused || !current || !width || !height || disposed) return;
@@ -267,7 +271,7 @@ export async function createStage(canvas, onLost) {
     const aspect = width / height;
     const focus = mix(+previous.magic, +current.magic, position);
     const center = .41 + .22 * focus;
-    viewWidth = Math.max(spread / .69, (2.17 + .5 * focus) * aspect);
+    viewWidth = viewWidthFor(spread, focus);
     camera.aspect = aspect;
     camera.position.set(0, center + 2.85, 8.8);
     camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(viewWidth / (2 * aspect * Math.hypot(2.85, 8.8))));
@@ -345,6 +349,7 @@ export async function createStage(canvas, onLost) {
     if (paused || disposed) return;
     width = canvas.clientWidth;
     height = canvas.clientHeight;
+    viewWidth = viewWidthFor(current.spread, current.magic);
     if (width && height) {
       const ratio = Math.min(2, 1450 / width);
       renderer.setSize(Math.round(width * ratio), Math.round(height * ratio), false);
@@ -366,10 +371,11 @@ export async function createStage(canvas, onLost) {
       if (paused) {
         paused = false;
         resize();
-      }
+      } else viewWidth = viewWidthFor(current.spread, current.magic);
       schedule();
     },
-    slotAt(fraction) {
+    slotAt(fraction, len = current?.poses.length ?? 1) {
+      if (!current || !viewWidth) return Math.min(len - 1, Math.max(0, Math.floor(fraction * len)));
       const x = (fraction - .5) * viewWidth;
       const index = current.poses.findIndex((pose, i) => {
         const next = current.poses[i + 1];

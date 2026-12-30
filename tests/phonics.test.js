@@ -1,6 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { createHash } = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const folder = path.resolve(__dirname, '../www/phonics');
@@ -102,11 +103,12 @@ test('Phonics uses only local code, Andika and light print styling, without emoj
   assert.match(read('index.html'), /<html lang="zh-CN" class="print">/);
   const ids = [...read('index.html').matchAll(/\bid="([^"]+)"/g)].map(([, id]) => id);
   assert.equal(new Set(ids).size, ids.length, 'Each SVG symbol and interactive control needs a unique ID');
-  assert.ok(read('index.html').includes('/shared/print.css?v=85881fb33155'));
+  const stamp = createHash('sha256').update(read('../shared/print.css')).digest('hex').slice(0, 12);
+  assert.ok(read('index.html').includes('/shared/print.css?v=' + stamp));
   assert.match(read('style.css'), /font-family:\s*var\(--pinyin\)/);
   const source = read('stage3d.js');
   assert.ok(source.includes("import * as THREE from '../shared/three/three.module.js'"));
   assert.match(source, /await document\.fonts\.ready/);
-  assert.match(source, /ctx\.font = .*700 .*"Lucca Pinyin"/);
+  assert.match(source, /ctx\.font = .*700 .*"Lucca Pinyin", sans-serif/);
   assert.match(source, /texture\(512,/);
 });

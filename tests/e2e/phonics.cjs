@@ -39,6 +39,15 @@ async function phonics(send, site, www, mobile) {
   const { evaluate, wait, navigate, click } = controls(send);
   const url = www + '/phonics/';
   const text = selector => evaluate(`document.querySelector('${selector}').innerText`);
+  async function key(code) {
+    const space = code === 'Space' ? { key: ' ', windowsVirtualKeyCode: 32 } : {};
+    for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, code, ...space });
+  }
+  async function press(selector, expected = selector) {
+    await evaluate(`document.querySelector('${selector}').focus()`);
+    await key('Space');
+    assert.ok(await evaluate(`document.activeElement.matches('${expected}')`), 'Expected focus on ' + expected);
+  }
   const record = 'JSON.parse(localStorage.getItem("lucca_phonics_v1"))';
   const inspect = async view => {
     await wait('document.fonts.status === "loaded"');
@@ -62,10 +71,10 @@ async function phonics(send, site, www, mobile) {
     await wait('window.sample().ink > 25 && window.sample().pixels > 1000');
     return evaluate('window.sample()');
   }
-  async function drag(selector) {
+  async function drag(selector, fractions = [.24, .5, .76]) {
     const points = await evaluate(`(() => {
       const {x, y, width, height} = document.querySelector('${selector}').getBoundingClientRect();
-      return [.24, .5, .76].map(t => ({ x: x + width * t, y: y + height / 2 }));
+      return ${JSON.stringify(fractions)}.map(t => ({ x: x + width * t, y: y + height / 2 }));
     })()`);
     for (let i = 0; i <= points.length; i++) {
       const up = i === points.length;
@@ -81,8 +90,9 @@ async function phonics(send, site, www, mobile) {
         });
       }
       if (!up) await wait(`document.querySelector('#track .active')?.dataset.index === '${i}'`);
+      if (!up && i === 3) assert.ok(await evaluate('!!document.querySelector("#track .silent.active")'));
     }
-    await wait('document.querySelectorAll("#track button.passed").length === 3');
+    await wait('!document.querySelector("#track button:not(.passed, .long, .silent)") && document.querySelector("#blend-message strong")');
   }
 
   await send('Storage.clearDataForOrigin', { origin: www, storageTypes: 'all' });
@@ -126,7 +136,7 @@ async function phonics(send, site, www, mobile) {
   await click('summary');
 
   for (const i of [1, 2, 4, 3]) {
-    await click('#stages button[data-index="' + i + '"]');
+    await press('#stages button[data-index="' + i + '"]');
     await inspect('stage ' + (i + 1));
   }
   const beforeMagic = await evaluate('draws');
@@ -137,6 +147,8 @@ async function phonics(send, site, www, mobile) {
   assert.match(await text('#blend-message'), /cape/);
   assert.notEqual((await pixels()).hash, initial.hash);
   await inspect('magic e');
+  await drag('#track', [.2, .4, .6]);
+  await drag('#stage', [.2, .4, .6, .8]);
   await click('[data-lang=en]');
   await wait('document.documentElement.lang === "en" && localStorage.getItem("lucca-lang") === "en"');
   assert.equal(await text('#play-blend'), 'Play Blend');
@@ -151,7 +163,7 @@ async function phonics(send, site, www, mobile) {
   const start = await pixels();
   assert.ok(start.extent > .6 && start.extent < .8, JSON.stringify(start));
   await inspect('chain');
-  await evaluate(`[...document.querySelectorAll('#candidates button')].find(b => b.textContent !== 'h').click()`);
+  await press('#candidates button:not([data-part=h])', '#candidates button:enabled');
   assert.equal(await text('#ladder'), 'cat');
   // Track the intermediate frames of a real flip, not just the updated word.
   await evaluate(`window.framesSeen = new Set();
@@ -162,7 +174,7 @@ async function phonics(send, site, www, mobile) {
     observe();`);
   for (const [letter, word] of [['h','hat'],['o','hot'],['p','hop'],['e','hope'],['r','rope'],
     ['d','rode'],['i','ride'],['h','hide'],['s','side']]) {
-    await click('#candidates [data-part="' + letter + '"]');
+    await press('#candidates [data-part="' + letter + '"]', '#candidates button:enabled');
     assert.equal(await text('#ladder [aria-current=step]'), word);
     if (word === 'hat') {
       await wait('window.framesSeen.size >= 3');
@@ -175,7 +187,8 @@ async function phonics(send, site, www, mobile) {
   assert.equal(await evaluate('document.querySelectorAll("#ladder button").length'), 10);
   await click('#ladder button');
   await inspect('full ladder');
-  await click('#chains button[data-index="4"]');
+  await press('#candidates .repeat', '#candidates button[data-part]');
+  await press('#chains button[data-index="4"]');
   for (const part of ['e', 't', '-']) await click('#candidates [data-part="' + part + '"]');
   assert.equal(await text('#ladder [aria-current=step]'), 'tap');
   await delay(620);
@@ -191,9 +204,10 @@ async function phonics(send, site, www, mobile) {
   }
   const inactive = await evaluate('draws');
   assert.equal(await text('#time'), '1:00');
-  await click('#start');
+  await press('#start');
   await wait('document.querySelector("progress").value < 60');
-  await click('#start');
+  await key('Space');
+  assert.equal(await text('#start'), 'Resume');
   const paused = await text('#time');
   await delay(1100);
   assert.equal(await text('#time'), paused);
@@ -201,21 +215,29 @@ async function phonics(send, site, www, mobile) {
   assert.equal(await text('#time'), '1:00');
   const missed = await text('#card');
   await click('#start');
-  async function key(code) {
-    for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, code });
-  }
+  await evaluate(`window.reads = 0;
+    document.querySelector('#speak-card').addEventListener('click', () => reads++);
+    for (const tag of ['input', 'textarea']) {
+      const field = document.body.appendChild(document.createElement(tag));
+      for (const code of ['Space', 'KeyR']) field.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, code }));
+      field.remove();
+    }
+    document.activeElement.blur();`);
+  assert.equal(await evaluate('reads'), 0);
+  assert.equal(await text('#card'), missed);
   await key('KeyR');
+  assert.equal(await evaluate('reads'), 1);
   await key('ArrowLeft');
   await key('ArrowRight');
   await key('Space');
-  await click('#got');
+  await press('#got');
   assert.deepEqual(await evaluate(record + '.weak'), [missed]);
   // Advance only the page's monotonic reading, after testing real countdown ticks.
   await evaluate('const realNow = performance.now.bind(performance); performance.now = () => realNow() + 61000');
   await wait('document.querySelector("#time").textContent === "0:00"');
   await evaluate('delete performance.now');
   assert.equal(await evaluate(record + '.best[0]'), 3);
-  await click('#decks button[data-index="4"]');
+  await press('#decks button[data-index="4"]');
   assert.equal(await text('#card'), missed);
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'phonics-export-'));
   try {
@@ -226,7 +248,7 @@ async function phonics(send, site, www, mobile) {
     const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
     assert.deepEqual(saved, await evaluate(record));
     await click('#start');
-    await click('#got');
+    await press('#got', '#decks [aria-pressed=true]');
     assert.deepEqual(await evaluate(record + '.weak'), []);
     const { root } = await send('DOM.getDocument');
     const { nodeId } = await send('DOM.querySelector', { nodeId: root.nodeId, selector: '#file' });
@@ -246,6 +268,12 @@ async function phonics(send, site, www, mobile) {
   await evaluate(`(() => {
     const say = speechSynthesis.speak.bind(speechSynthesis);
     window.spoken = [];
+    window.tones = [];
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function(at) {
+      tones.push(at - this.context.currentTime);
+      start.call(this, at);
+    };
     speechSynthesis.speak = voice => {
       spoken.push([voice.text, voice.lang, voice.rate]);
       say(voice);
@@ -256,18 +284,29 @@ async function phonics(send, site, www, mobile) {
   const spoken = await evaluate('window.spoken');
   assert.deepEqual(spoken.map(([word, lang]) => [word, lang]), [['cat', 'en-US'], ['cat', 'en-US']]);
   assert.ok(spoken[0][2] > spoken[1][2]);
+  assert.deepEqual(await evaluate('tones'), []);
   await inspect('builder');
-  const tile = part => evaluate(`[...document.querySelectorAll('#bank button:enabled')].find(b => b.innerText === "${part}").click()`);
+  async function tile(part, onFull = '#next-build') {
+    const index = await evaluate(`[...document.querySelectorAll('#bank button:enabled')]
+      .find(b => b.innerText === "${part}").dataset.index`);
+    const last = await evaluate('document.querySelectorAll("#slots button:empty").length === 1');
+    await press(`#bank button[data-index="${index}"]`, last ? onFull : '#bank button:enabled');
+  }
   await tile('a');
-  await click('#slots button');
+  await tile('c');
+  await tile('t', '#slots .wrong');
+  await press('#slots button', '#bank button:enabled');
+  assert.equal(await evaluate('document.activeElement.textContent'), 'a');
+  await press('#stages button[data-index="0"]');
   await click('#hint');
   assert.equal(await text('#bank .hint'), 'c');
   for (const part of ['c','a','t']) await tile(part);
   assert.match(await text('#streak'), /1/);
   assert.match(await text('#builder-message'), /cat/);
+  assert.ok(await evaluate('tones.length === 1 && tones[0] > .3'));
   await click('#next-build');
   for (const [index, spelling] of ['b l a ck', 'sh i p', 'c a p e', 'r ai n'].entries()) {
-    await click('#stages button[data-index="' + (index + 1) + '"]');
+    await press('#stages button[data-index="' + (index + 1) + '"]');
     for (const part of spelling.split(' ')) await tile(part);
     assert.match(await text('#builder-message'), new RegExp(spelling.replaceAll(' ', '')));
     await inspect('builder ' + index);

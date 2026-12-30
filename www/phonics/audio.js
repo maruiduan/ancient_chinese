@@ -83,18 +83,18 @@ function play(node, at) {
   node.start(at);
 }
 
-export function chime() {
+export function chime(delay = 0) {
   unlock();
   if (!context) return;
-  const now = context.currentTime;
+  const start = context.currentTime + delay;
   const tone = context.createOscillator(), volume = context.createGain();
   tone.frequency.value = 740;
-  volume.gain.setValueAtTime(0, now);
-  volume.gain.linearRampToValueAtTime(.045, now + .012);
-  volume.gain.exponentialRampToValueAtTime(.0001, now + .29);
+  volume.gain.setValueAtTime(0, start);
+  volume.gain.linearRampToValueAtTime(.045, start + .012);
+  volume.gain.exponentialRampToValueAtTime(.0001, start + .29);
   tone.connect(volume).connect(context.destination);
-  play(tone, now);
-  tone.stop(now + .31);
+  play(tone, start);
+  tone.stop(start + .31);
 }
 
 function emit(key, delay = 0, speed = 1) {
@@ -110,7 +110,9 @@ function emit(key, delay = 0, speed = 1) {
 export function stopAudio() {
   run++;
   window.speechSynthesis?.cancel();
-  for (const node of playing) node.stop();
+  for (const node of playing) {
+    try { node.stop(); } catch { /* The source may have already ended. */ }
+  }
   playing.clear();
 }
 

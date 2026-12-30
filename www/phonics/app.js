@@ -4,8 +4,22 @@ import { chime, phoneme, speak, stopAudio, unlock } from './audio.js';
 const $ = selector => document.querySelector(selector);
 const all = selector => [...document.querySelectorAll(selector)];
 const icon = name => `<svg aria-hidden="true"><use href="#icon-${name}"/></svg>`;
-const choice = (label, value, selected, description = '') =>
-  `<button data-index="${value}" aria-pressed="${selected}"${description ? ` aria-label="${description}"` : ''}>${label}</button>`;
+
+// Keep the same focusable nodes while a row's labels or selection change.
+function renderButtons(selector, items, update, separator = '') {
+  const row = $(selector);
+  const buttons = row.getElementsByTagName('button');
+  if (buttons.length !== items.length) {
+    row.innerHTML = items.map((_, i) => `<button data-index="${i}"></button>`).join(separator);
+  }
+  items.forEach((item, i) => update(buttons[i], item, i));
+}
+function focusNextTile(button) {
+  const enabled = [...button.parentElement.querySelectorAll('button:enabled')];
+  const next = enabled.find(tile => +tile.dataset.index > +button.dataset.index);
+  (next || enabled[0])?.focus();
+}
+
 const wrap = (index, length) => (index + length) % length;
 const shuffled = list => {
   const copy = list.slice();
@@ -47,7 +61,7 @@ function language() {
 
 let mode = 'blend';
 const blend = { stage: 0, index: 0, magic: false, active: -1, joined: false };
-const ladder = { chain: 0, step: 0, options: [] };
+const ladder = { chain: 0, step: 0 };
 const build = { stage: 0, index: 0, streak: 0, slots: [] };
 const blendWord = () => {
   const item = stages[blend.stage].words[blend.index];
@@ -91,7 +105,7 @@ async function startStage() {
   } catch { fallback(); }
 }
 function tone(part, index, active, joined, magic) {
-  if (magic && index === 3) return 'silent';
+  if (magic && index === 3) return index === active ? 'silent active' : 'silent';
   if (index === active) return 'active';
   if (magic && index === 1) return 'long';
   if (joined || index < active) return 'passed';
@@ -109,8 +123,10 @@ function lesson(state) {
   const level = stages[state.stage];
   $('#lesson').innerHTML = `${caption(level.lesson)}<small class="${state.stage ? '' : 'cvc'}">${level.pattern}</small>`;
   $('#page').innerHTML = `<strong>${state.index + 1}</strong> / ${level.words.length}`;
-  $('#stages').innerHTML = stages.map((item, i) =>
-    choice(`<b>${i + 1}</b>${caption(item.name)}`, i, state.stage === i)).join('<i></i>');
+  renderButtons('#stages', stages, (button, item, i) => {
+    button.innerHTML = `<b>${i + 1}</b>${caption(item.name)}`;
+    button.ariaPressed = state.stage === i;
+  }, '<i></i>');
 }
 
 const track = $('#track');
@@ -119,9 +135,11 @@ const connector = `<svg viewBox="0 0 100 32" preserveAspectRatio="none" aria-hid
 function renderBlend(motion) {
   lesson(blend);
   const entry = blendWord();
-  track.innerHTML = entry.parts.map((part, i) =>
-    `<button lang="en" data-index="${i}"${entry.magic && i === 3 ? ' aria-label="silent e"' : ''}>${part}</button>`
-  ).join(connector);
+  renderButtons('#track', entry.parts, (button, part, i) => {
+    button.lang = 'en';
+    button.textContent = part;
+    button.ariaLabel = entry.magic && i === 3 ? 'silent e' : null;
+  }, connector);
   $('#toggle-e').hidden = blend.stage !== 3;
   $('#toggle-e').ariaPressed = blend.magic;
   const vowel = entry.parts[1];
@@ -182,7 +200,7 @@ $('#toggle-e').onclick = () => {
 function indexAt(surface, x) {
   const bounds = surface.getBoundingClientRect();
   const fraction = (x - bounds.left) / bounds.width;
-  if (surface === stage && scene) return scene.slotAt(fraction);
+  if (surface === stage && scene) return scene.slotAt(fraction, model.parts.length);
   const boxes = [...surface.querySelectorAll(surface === stage ? 'b' : 'button')]
     .map(tile => tile.getBoundingClientRect());
   return boxes.findIndex((r, i) => !boxes[i + 1] || x < (r.right + boxes[i + 1].left) / 2);
@@ -202,11 +220,16 @@ for (const surface of [stage, track]) {
     if (i === drag.index) return;
     drag.index = i;
     if (i === 0) drag.first = 0;
-    if (!blend.magic || i !== 3) soundAt(i);
+    if (blend.magic && i === blendWord().parts.length - 1) {
+      blend.active = i;
+      updateBlend('blend');
+    } else soundAt(i);
   };
   surface.onlostpointercapture = surface.onpointercancel = surface.onpointerup = event => {
     if (event.pointerId !== drag?.id) return;
-    const complete = event.type === 'pointerup' && drag.first === 0 && drag.index === blendWord().parts.length - 1;
+    const last = blendWord().parts.length - 1;
+    const complete = event.type === 'pointerup' && drag.first === 0 &&
+      (drag.index === last || blend.magic && drag.index === last - 1);
     drag = null;
     timer = setTimeout(() => {
       if (complete) join();
@@ -223,7 +246,10 @@ track.onclick = event => {
   timer = setTimeout(() => { blend.active = -1; updateBlend('blend'); }, 350);
 };
 
-$('#letters').innerHTML = Object.keys(alphabet).map(c => choice(c, c, false)).join('');
+renderButtons('#letters', Object.keys(alphabet), (button, letter) => {
+  button.dataset.index = button.textContent = letter;
+  button.ariaPressed = false;
+});
 $('#letters').onclick = event => {
   const button = event.target.closest('button');
   if (!button) return;
@@ -242,38 +268,60 @@ function alternatives(answer, pool, count) {
 function resetChain(index) {
   ladder.chain = index;
   ladder.step = 0;
-  ladder.options = [];
+  $('#ladder').replaceChildren();
 }
 function renderChain(motion) {
   const { chain, step } = ladder;
   const { name, steps } = chains[chain];
   const now = steps[step], next = steps[step + 1];
   const slot = next ? changeAt(now, next) : -1;
-  $('#chains').innerHTML = chains.map((item, i) =>
-    choice(i + 1, i, chain === i, `${i + 1} · ${caption(item.name)}`)).join('');
+  renderButtons('#chains', chains, (button, item, i) => {
+    button.textContent = i + 1;
+    button.ariaPressed = chain === i;
+    button.ariaLabel = `${i + 1} · ${caption(item.name)}`;
+  });
   $('#lesson').textContent = caption(name);
   $('#score').textContent = tr('第 ' + (step + 1) + ' 步', 'Step ' + (step + 1)) + ' / ' + steps.length;
-  $('#ladder').style.setProperty('--steps', steps.length);
-  $('#ladder').innerHTML = steps.map(({ word }, i) => i > step ?
-    `<li aria-hidden="true" data-step="${i + 1}"></li>` :
-    `<li ${i === step ? 'aria-current="step"' : ''}><button lang="en" data-index="${i}">${word}</button></li>`).join('');
+  const list = $('#ladder');
+  if (!list.childElementCount) {
+    list.style.setProperty('--steps', steps.length);
+    list.innerHTML = steps.map((_, i) => `<li aria-hidden="true" data-step="${i + 1}"></li>`).join('');
+  }
+  const rung = list.children[step];
+  const newStep = !rung.firstElementChild;
+  if (newStep) {
+    rung.previousElementSibling?.removeAttribute('aria-current');
+    rung.removeAttribute('data-step');
+    rung.removeAttribute('aria-hidden');
+    rung.setAttribute('aria-current', 'step');
+    rung.innerHTML = `<button lang="en" data-index="${step}">${now.word}</button>`;
+  }
   draw({ parts: now.parts, chain: true, slot }, motion);
   if (!next) {
     $('#target').innerHTML = icon('tick') + tr('词链完成！', 'Chain complete!');
-    $('#candidates').innerHTML = `<button class="repeat">${icon('reset')}${tr('再来一次', 'Play again')}</button>`;
+    renderButtons('#candidates', [tr('再来一次', 'Play again')], (button, label) => {
+      button.className = 'repeat';
+      button.innerHTML = icon('reset') + label;
+    });
     return;
   }
   const answer = next.parts[slot] || '-';
   const operation = answer === '-' ? tr('去掉一个字母', 'Drop a letter') :
     slot === now.parts.length ? tr('加一个字母', 'Add a letter') : tr('换一块积木', 'Swap a tile');
-  $('#target').innerHTML = operation + tr('，变成', ' to make') +
-    `<button lang="en">${icon('speak')}${next.word}</button>`;
-  if (!ladder.options.length) {
+  const target = $('#target');
+  if (!target.querySelector('button')) target.innerHTML = '<span></span><button lang="en"></button>';
+  target.firstElementChild.textContent = operation + tr('，变成', ' to make');
+  target.lastElementChild.innerHTML = icon('speak') + next.word;
+  if (newStep) {
     const pool = isVowel(answer) ? ['a','e','i','o','u','ai','oa','oo'] : ['b','t','p','sh','ch','m','f','r'];
-    ladder.options = shuffled([answer, ...alternatives([answer, now.parts[slot]], pool, 2)]);
+    const options = shuffled([answer, ...alternatives([answer, now.parts[slot]], pool, 2)]);
+    renderButtons('#candidates', options, (button, part) => {
+      button.disabled = false;
+      button.className = '';
+      button.dataset.part = part;
+      button.textContent = part === '-' ? '− ' + now.parts[slot] : part;
+    });
   }
-  $('#candidates').innerHTML = ladder.options.map(part =>
-    `<button data-part="${part}">${part === '-' ? '− ' + now.parts[slot] : part}</button>`).join('');
 }
 $('#target').onclick = event => {
   if (event.target.closest('button')) speak(chains[ladder.chain].steps[ladder.step + 1]);
@@ -287,21 +335,17 @@ $('#candidates').onclick = event => {
   if (!button) return;
   const { steps } = chains[ladder.chain];
   const now = steps[ladder.step], next = steps[ladder.step + 1];
-  if (!next) {
-    resetChain(ladder.chain);
-    renderChain();
-    return;
-  }
-  const slot = changeAt(now, next);
-  if ((next.parts[slot] || '-') !== button.dataset.part) {
+  const focused = button === document.activeElement;
+  if (!next) resetChain(ladder.chain);
+  else if ((next.parts[changeAt(now, next)] || '-') !== button.dataset.part) {
     button.classList.add('wrong');
     button.disabled = true;
+    if (focused) focusNextTile(button);
     return;
-  }
-  ladder.step++;
-  ladder.options = [];
-  renderChain('swap');
-  speak(next);
+  } else ladder.step++;
+  renderChain(next ? 'swap' : 'cut');
+  if (focused) $('#candidates button').focus();
+  if (next) speak(next);
 };
 
 // Store only completed bests and words that still need practice. A round
@@ -349,17 +393,25 @@ function pause() {
 }
 function renderSight() {
   const running = !!round.clock, card = round.queue[0];
-  $('#decks').innerHTML = [...decks.map((_, i) => tr('第 ' + (i + 1) + ' 组', 'Deck ' + (i + 1))),
-    tr('易错词', 'Weak words') + ' (' + progress.weak.length + ')'].map((name, i) => choice(name, i, round.deck === i)).join('');
+  const labels = decks.map((_, i) => tr('第 ' + (i + 1) + ' 组', 'Deck ' + (i + 1)));
+  labels.push(tr('易错词', 'Weak words') + ' (' + progress.weak.length + ')');
+  renderButtons('#decks', labels, (button, label, i) => {
+    button.textContent = label;
+    button.ariaPressed = round.deck === i;
+  });
   $('#lesson').textContent = tr('1 分钟闪卡', '1-minute cards');
   $('#score').textContent = tr('秒认 ', 'Got ') + round.score + tr(' · 最佳 ', ' · Best ') + progress.best[round.deck];
   $('#start').innerHTML = running ? icon('pause') + tr('暂停', 'Pause') :
     icon('play') + (round.remaining < 60000 && !round.done ? tr('继续', 'Resume') : tr('开始', 'Start'));
+  const focused = document.activeElement;
   $('#start').disabled = !cards().length;
   $('#card').textContent = round.done ? round.score : card || '—';
   $('#card').classList.toggle('long', card?.length > 5);
   $('#speak-card').disabled = !card || round.done;
   $('#again').disabled = $('#got').disabled = !running;
+  if ($('#sight').contains(focused) && focused.disabled) {
+    ($('#start:enabled') || $('#decks [aria-pressed=true]')).focus();
+  }
   $('#round').textContent = round.done ? tr('完成！秒认 ' + round.score + ' 个词。', 'Finished! You got ' + round.score + ' words.') :
     !card ? tr('选择“再练”的词会出现在这里。', 'Choose “Practice again” to add a word here.') :
     tr('左方向键再练，右方向键或空格秒认，R 朗读', 'Left to retry · Right or Space if known · R to speak');
@@ -396,6 +448,9 @@ $('#got').onclick = () => mark(true);
 $('#again').onclick = () => mark(false);
 document.addEventListener('keydown', event => {
   if (mode !== 'sight' || event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
+  const control = event.target?.closest?.('button, a, summary, input, textarea');
+  if (control?.matches('input, textarea')) return;
+  if (event.code === 'Space' && control && control.id !== 'got') return;
   if (event.code === 'KeyR') $('#speak-card').click();
   else if (round.clock && ['ArrowRight', 'ArrowLeft', 'Space'].includes(event.code)) {
     event.preventDefault();
@@ -440,20 +495,21 @@ function renderBuild() {
   lesson(build);
   const entry = buildWord();
   $('#streak').textContent = tr('连续答对 ', 'Streak ') + build.streak;
-  const bank = $('#bank'), slots = $('#slots');
   $('#builder-message').innerHTML = build.done ? badge(entry) : build.error ?
     tr('点一下放错的积木，再试一次', 'Tap a misplaced tile to try again') : build.listened ? badge(entry, false) :
     tr('先听读音，再按顺序选择积木', 'Listen, then tap the tiles in order');
-  slots.innerHTML = build.slots.map((tile, i) => {
+  renderButtons('#slots', build.slots, (button, tile, i) => {
     const part = build.tiles[tile];
-    const style = build.done ? 'correct' : build.error && part !== entry.parts[i] ? 'wrong' : '';
-    return `<button class="${style}" data-index="${i}" ${tile === null || build.done ? 'disabled' : ''}
-      aria-label="${i + 1} ${part || tr('空位', 'empty')}">${part || ''}</button>`;
-  }).join('');
-  bank.innerHTML = build.tiles.map((part, i) =>
-    `<button data-index="${i}" class="${build.hint === i ? 'hint' : ''}"
-      ${build.slots.includes(i) || build.done ? 'disabled' : ''}>${part}</button>`
-  ).join('');
+    button.className = build.done ? 'correct' : build.error && part !== entry.parts[i] ? 'wrong' : '';
+    button.disabled = tile === null || build.done;
+    button.ariaLabel = `${i + 1} ${part || tr('空位', 'empty')}`;
+    button.textContent = part || '';
+  });
+  renderButtons('#bank', build.tiles, (button, part, i) => {
+    button.classList.toggle('hint', build.hint === i);
+    button.disabled = build.slots.includes(i) || build.done;
+    button.textContent = part;
+  });
   $('#hint').disabled = build.done;
   $('#next-build').classList.toggle('ready', build.done);
 }
@@ -461,22 +517,25 @@ for (const id of ['listen', 'slow']) {
   $('#' + id).onclick = () => {
     build.listened = true;
     speak(buildWord(), id === 'slow');
-    chime();
     renderBuild();
   };
 }
 $('#slots').onclick = event => {
   const button = event.target.closest('button:enabled');
   if (!button) return;
+  const focused = button === document.activeElement;
+  const tile = build.slots[button.dataset.index];
   build.slots[button.dataset.index] = null;
   build.error = false;
   build.hint = -1;
   renderBuild();
+  if (focused) $('#bank').children[tile].focus();
 };
 $('#bank').onclick = event => {
   const button = event.target.closest('button:enabled');
   const i = build.slots.indexOf(null);
   if (!button || i === -1) return;
+  const focused = button === document.activeElement;
   const tile = +button.dataset.index;
   build.slots[i] = tile;
   build.hint = -1;
@@ -485,10 +544,19 @@ $('#bank').onclick = event => {
     build.done = entry.parts.every((part, index) => part === build.tiles[build.slots[index]]);
     build.error = !build.done;
     build.streak = build.done ? build.streak + 1 : 0;
-    if (build.done) { speak(entry); chime(); }
+    if (build.done) {
+      speak(entry);
+      // Leave room for up to four synthesized sounds. Replaying cancels the tone.
+      chime(1.1);
+    }
   } else if (entry.parts[i] === build.tiles[tile]) phoneme(entry, i);
   else phoneme({ word: '', parts: [build.tiles[tile]] }, 0);
   renderBuild();
+  if (focused) {
+    if (build.done) $('#next-build').focus();
+    else if (build.error) $('#slots .wrong').focus();
+    else focusNextTile(button);
+  }
 };
 $('#hint').onclick = () => {
   const entry = buildWord();
