@@ -1,11 +1,18 @@
-import { bounds, crossSection, cubeNets } from '../geometry-core.js';
-import { studio } from '../studio.js';
+import { bounds, clamp, crossSection, cubeNets, dot, sub } from '../geometry-core.js';
+import { sound } from '../audio.js';
+import { model } from '../solids.js';
+import { drawSolid } from '../paper.js';
 import { button, el, options, player, range, row, stat, svgNS, t } from '../ui.js';
 
 const solids = {
-  cube: ['正方体', 'Cube', 'cube'], cuboid: ['长方体', 'Cuboid', 'cuboid'],
-  pyramid: ['四棱锥', 'Square pyramid', 'pyramid'], tetrahedron: ['三棱锥', 'Tetrahedron', 'tetrahedron'],
+  cube: ['正方体', 'Cube', 'cube'], prism: ['三棱柱', 'Triangular prism', 'prism'],
+  pyramid: ['四棱锥', 'Square pyramid', 'pyramid'],
   cylinder: ['圆柱', 'Cylinder', 'cylinder'], cone: ['圆锥', 'Cone', 'cone'],
+  cuboid: ['长方体', 'Cuboid', 'cuboid'], tetrahedron: ['三棱锥', 'Tetrahedron', 'tetrahedron'],
+};
+const counts = {
+  cube:[6,12,8], cuboid:[6,12,8], pyramid:[5,8,5], prism:[5,9,6], tetrahedron:[4,6,4],
+  cylinder:[3,2,0], cone:[2,1,1],
 };
 const nets = {
   cross: ['十字', 'Cross'], tee: ['T 形', 'T'], zigzag: ['Z 形', 'Zigzag'], step: ['阶梯', 'Step'],
@@ -19,6 +26,7 @@ const names = {
   empty: ['没切到', 'Missed it'],
 };
 const uses = {
+  prism: ['看看三角形的帐篷，两端形状一样。', 'Look at a tent with matching triangular ends.'],
   cube: ['拆开一个小方盒，找一找哪两面盖起来会挨在一起。', 'Open a little box. Which edges will meet when you close it?'],
   cuboid: ['沿着饼干盒的棱剪开，摊平就能照着做一个新盒子。', 'Open a cereal box flat. Trace its net to make a new box.'],
   pyramid: ['给积木房子搭屋顶，让四个三角形在屋顶尖尖处碰头。', 'Make a roof for a block house. Four triangles meet at the tip.'],
@@ -37,20 +45,23 @@ export function polyhedra({ stage, state: s, controls, read, insight, hint }) {
   s.diagonal ??= false;
   s.yaw ??= 0;
   s.pitch ??= 0;
-  let section, anchor;
+  let section, anchor, bench, glass;
   const shape = options('solid', solids, s.kind, key => {
     motion.stop();
     s.kind = key;
+    sound('snap');
     s.yaw = s.pitch = s.height = s.tilt = 0;
+    s.diagonal = false;
+    for (const b of direction.children) b.setAttribute('aria-pressed',b.id==='direction-edge');
     height.set(0);
     tilt.set(0);
-    motion.set(0);
+    motion.set(1);
   }, 'solids');
   const net = options('net', nets, s.net, key => {
     motion.stop();
     s.net = key;
     s.yaw = s.pitch = 0;
-    motion.set(1);
+    motion.set(0);
   }, 'nets');
   for (const [i,key] of Object.keys(nets).entries()) {
     const cells = cubeNets[key], { left, top, width, height } = bounds(cells);
@@ -62,13 +73,20 @@ export function polyhedra({ stage, state: s, controls, read, insight, hint }) {
     diagram.append(squares);
     net.children[i].prepend(diagram);
   }
-  const motion = player(stage, 'unfold', t('展开', 'Unfold'), t('展开 / 折起', 'Unfold / Fold'),
-    1-s.fold, n => { s.fold = 1-n; update(); }, 2100, true);
+  const motion = player(stage, 'unfold', t('折起', 'Fold'), t('折起 / 展开', 'Fold / Open'),
+    s.fold, n => {
+      const endpoint = n===1 || n===0;
+      const wasEndpoint = s.fold===1 || s.fold===0;
+      if (s.fold!==n && endpoint) sound('clack');
+      s.fold = n;
+      if (endpoint || wasEndpoint) update();
+      else stage.draw();
+    }, 2100, true);
   const sliceLabel = el('span');
   const slicer = button('slice', sliceLabel, () => {
     motion.stop();
     s.slice = !s.slice;
-    update();
+    motion.set(1);
   }, 'toggle', 'slice');
   const height = range('slice-height', t('高度', 'Height'), -90, 90, s.height,
     n => { s.height = n; update(); }, '%');
@@ -96,6 +114,11 @@ export function polyhedra({ stage, state: s, controls, read, insight, hint }) {
   const dimensions = row(height, tilt);
   controls.append(shape, net, direction, motion.slider, dimensions, row(motion.play, slicer));
 
+  function instructions() {
+    if (!s.slice) hint(t('拖动旋转 · 滑块折叠', 'Drag to orbit'));
+    else if (stage.gl) hint(t('拖动玻璃切面', 'Drag the glass to slice'));
+    else hint(t('拖动旋转 · 滑块切割', 'Orbit · Slide to slice'));
+  }
   function update() {
     const box = s.kind === 'cube' || s.kind === 'cuboid';
     net.hidden = s.kind !== 'cube' || s.slice;
@@ -118,17 +141,17 @@ export function polyhedra({ stage, state: s, controls, read, insight, hint }) {
         svg.append(outline);
       }
       read(stat(t('立体','Solid'),solid), inset);
-      hint(t('拖动转 3D · 滑块切面', 'Drag 3D · Slide to slice'));
       insight(section.name === 'empty' ? t('切面跑到外面啦！试试把高度调回 0。', 'The plane missed! Move the height back to 0.') :
         t('切面在 ' + s.height + '%，倾斜 ' + s.tilt + '°，切出了' + shapeName + '。再换个角度试试。',
           'At ' + s.height + '% height and ' + s.tilt + '° tilt, the cut is ' + article + shapeName.toLowerCase() + '. Try a new angle.'), t(...uses[s.kind]));
     } else {
-      const percent = Math.round(100 * (1-s.fold));
-      read(stat(t('立体','Solid'),solid), stat(t('展开','Unfolded'),percent + '%'));
-      hint(t('拖动转 3D · 滑块折纸', 'Drag 3D · Slide to fold'));
+      const [f,e,v] = counts[s.kind];
+      const euler = s.kind==='cone' || s.kind==='cylinder' ? solid : solid+' · V − E + F = '+v+' − '+e+' + '+f+' = 2';
+      read(stat(t('面','Faces'),f),stat(t('棱','Edges'),e),stat(t('顶点','Vertices'),v),el('small','identity',euler));
       const note = s.kind === 'cube' ? t('这张' + t(...nets[s.net]) + '展开图有 6 个一样大的正方形。',
         'The ' + t(...nets[s.net]) + ' net has six equal squares. ') :
         t(...({
+          prism: ['三个长方形把两个三角形连在一起。','Three rectangles join the two triangles. '],
           cuboid: ['长方体相对的两面一样大。', 'Opposite faces of the box match. '],
           pyramid: ['正方形的四条边上各连着一个三角形。', 'Each side of the square holds a triangle. '],
           tetrahedron: ['找一找，一共有四个三角形。', 'Can you find all four triangles? '],
@@ -136,18 +159,50 @@ export function polyhedra({ stage, state: s, controls, read, insight, hint }) {
           cone: ['圆锥的侧面摊开像一把扇子。', 'The side of a cone opens like a fan. '],
         })[s.kind]);
       insight(note + (s.fold === 0 ? t('平平的，像一张纸！', 'Now it lies flat!') :
-        s.fold === 1 ? t('边和边碰到一起啦！', 'The edges meet!') : t('看看哪些边快碰到了。', 'Which edges are about to meet?')), t(...uses[s.kind]));
+        s.fold === 1 ? t('边和边碰到一起啦！', 'The edges meet!') :
+          t('展开图折起了一部分。哪些边会碰到一起？', 'The net is partly folded. Which edges will meet?')), t(...uses[s.kind]));
     }
+    instructions();
     stage.draw();
   }
-  stage.drag(([x,y]) => {
-    const turn = Math.PI / Math.min(420, stage.canvas.clientWidth*.7);
-    anchor = { x, y, yaw:s.yaw, pitch:s.pitch, turn };
-  }, ([x,y]) => {
-    s.yaw = anchor.yaw + (x-anchor.x)*anchor.turn;
-    s.pitch = anchor.pitch + (y-anchor.y)*anchor.turn;
+  stage.onRenderer = instructions;
+  stage.paper = (c,w,h) => {
+    bench = glass = null;
+    drawSolid(c,w,h,s,section);
+  };
+  stage.build = b => {
+    bench = b;
+    const paint = model(b,s);
+    return () => { glass = paint(section); };
+  };
+  stage.keyboard(t('方向键旋转模型。','Use the arrow keys to orbit the model.'),(_,delta) => {
+    if (!delta) return;
+    s.yaw += delta[0]*.16;
+    s.pitch = clamp(s.pitch+delta[1]*.14,-1.14,1);
     stage.draw();
   });
-  studio(stage, s, () => section);
+  stage.drag(([x,y]) => {
+    const turn = Math.PI / Math.min(470,stage.canvas.clientWidth*.83);
+    anchor = { x, y, yaw:s.yaw, pitch:s.pitch, turn };
+    if (s.slice && glass && bench.aim([x,y]).intersectObject(glass,true).length) {
+      const along = sub(bench.project(section.heightVector),bench.project([0,0,0]));
+      // Preserve even short projected spans. Only a normal pointing right
+      // at the viewer has no usable screen direction.
+      anchor.along = dot(along,along)<1e-6 ? [0,-100] : along;
+      anchor.height = s.height;
+    }
+  }, ([x,y]) => {
+    const delta = [x-anchor.x,y-anchor.y];
+    if (anchor.along) {
+      const d = anchor.along;
+      s.height = clamp(Math.round(anchor.height+100*dot(d,delta)/dot(d,d)),-90,90);
+      height.set(s.height);
+      update();
+      return;
+    }
+    s.yaw = anchor.yaw - delta[0]*anchor.turn;
+    s.pitch = clamp(anchor.pitch+delta[1]*anchor.turn,-1.14,1);
+    stage.draw();
+  });
   update();
 }

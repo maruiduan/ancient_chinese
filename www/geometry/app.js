@@ -1,4 +1,5 @@
 import { createStage, t, options } from './ui.js';
+import { studio } from './studio.js';
 import { shapes } from './labs/shapes.js';
 import { area } from './labs/area.js';
 import { polyhedra } from './labs/polyhedra.js';
@@ -11,11 +12,11 @@ const labs = {
   shapes: ['图形与对称', 'Shapes & Mirrors', { shapes }],
   area: ['剪拼面积', 'Cut & Rearrange', { area }],
   polyhedra: ['立体与展开图', '3D Solids & Nets', { polyhedra }],
-  tessellation: ['密铺与七巧板', 'Tiles & Tangrams', { tessellation, tangram }, {
-    tessellation: ['铺地板', 'Tile a floor'], tangram: ['七巧板', 'Tangrams'],
+  tessellation: ['密铺与七巧板', 'Tiles & Tangrams', { tangram, tessellation }, {
+    tangram: ['七巧板', 'Tangram'], tessellation: ['密铺', 'Tiles'],
   }],
   'circle-pi': ['圆与 π', 'Circle & Pi', { roll, pizza }, {
-    roll: ['滚轮子', 'Roll a wheel'], pizza: ['拼披萨', 'Pizza slices'],
+    roll: ['滚轮测 π', 'Wheel'], pizza: ['扇形拼图', 'Sectors'],
   }],
 };
 const states = new Map(), modes = new Map();
@@ -41,17 +42,27 @@ function mount(id, reset = false) {
   }));
   const controls = $('#controls');
   controls.replaceChildren();
+  const reading = $('#reading');
+  const interactive = mode==='tangram' || mode==='shapes';
+  if (interactive) {
+    reading.setAttribute('role','status');
+    reading.setAttribute('aria-atomic','true');
+  } else {
+    reading.removeAttribute('role');
+    reading.removeAttribute('aria-atomic');
+  }
   stage = createStage($('#stage'), t(zh, en) + (choices ? ' · ' + t(...choices[mode]) : ''));
   exhibits[mode]({
     stage, controls, state: states.get(mode),
-    read: (...nodes) => $('#reading').replaceChildren(...nodes),
+    read: (...nodes) => reading.replaceChildren(...nodes),
     hint: text => { $('#hint').textContent = text; },
     insight: (idea, use) => {
       if ($('#idea').textContent !== idea) $('#idea').textContent = idea;
       if ($('#use').textContent !== use) $('#use').textContent = use;
     },
   });
-  stage.draw();
+  if (interactive) stage.canvas.setAttribute('aria-describedby','hint keys reading');
+  studio(stage);
 }
 
 function language(lang) {
@@ -66,6 +77,9 @@ function language(lang) {
       node[key] = t(node.dataset.zh, node.dataset.en);
     }
   }
+  const chinese = $('[data-lang=zh]');
+  chinese.lang = document.documentElement.lang;
+  chinese.setAttribute('aria-label',t('中文','Chinese'));
   $('#home').href = lang === 'en' ? '/?lang=en' : '/';
   for (const b of document.querySelectorAll('[data-lang]')) b.setAttribute('aria-pressed', b.dataset.lang === lang);
   try { localStorage.setItem('lucca-lang', lang); } catch { /* Preserve the language in the URL. */ }

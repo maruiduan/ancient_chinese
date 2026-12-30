@@ -277,6 +277,45 @@ window.CSReading = (() => {
         },
       ],
     },
+    {
+      title: ['栅极隔着一层玻璃，怎么让硅导电？', 'How does a gate switch a silicon channel?'],
+      sections: [
+        {
+          title: ['找一找发光的细线', 'Find the glowing line'],
+          body: ['让孩子拨动红柄，看看哪一小段变亮了。这个模型里，栅极和硅之间隔着绝缘的二氧化硅。栅极相对源极的电压升得足够高，电场就会把电子吸引到硅表面，形成一条沟道。有了源漏之间的电压，电子就能从源极移向漏极。', 'Flip the red lever and look for the narrow strip that lights up. Insulating silicon dioxide separates the gate from the silicon. In this model, raising the gate voltage high enough relative to the source attracts electrons to the surface. They form a channel. A voltage across that channel moves electrons from source to drain.'],
+        },
+        {
+          title: ['一个亮点，三个空圈', 'One bead and three rings'],
+          body: ['发送 8，按 8、4、2、1 的顺序读灯。金色亮点代表高电平，蓝色空圈标出低电平占的那一拍。四拍合起来就是 1000。再试试 5。小圈是帮助我们看时间的标记，真实导线上传递的是电压的变化。', 'Send 8 and read the lamps in order of weight, 8, 4, 2, 1. Gold marks a high voltage. A blue ring marks a time slot at low voltage. Together they spell 1000. Try 5 next. The rings help us count time. A real wire carries changes in voltage.'],
+        },
+      ],
+    },
+    {
+      title: ['芯片里面，谁来算 3 + 5？', 'Who adds 3 + 5 inside the chip?'],
+      sections: [
+        {
+          title: ['跟着金线走', 'Follow the gold wires'],
+          body: ['掀开散热盖，找一找连接硅片和封装的细金线。放大到功能分区，控制单元 CU 取来指令，寄存器 REG 提供 3 和 5，算术逻辑单元 ALU 算出 8。再放大一次，看看搭起这些电路的小开关。每个分区里都有许多晶体管。', 'Lift the heat spreader and find the fine gold bonds between the die and its package. Zoom in. The control unit (CU) fetches the instruction, registers (REG) supply 3 and 5, and the arithmetic logic unit (ALU) adds them to make 8. Zoom again to see a sample of the tiny switches that make up every block.'],
+        },
+        {
+          title: ['为什么还要高速缓存？', 'Why keep a cache?'],
+          body: ['请孩子把最常用的两支笔留在手边，其他笔放回抽屉。哪支拿得最快？L1 和 L2 是两级高速缓存，保存近期可能用到的指令或数据。L1 通常更小、更快。这里的小程序把加法结果存起来，让我们看见数据经过缓存的过程。', 'Leave two favourite pencils on the desk and put the rest away. Which can you reach fastest? L1 and L2 caches keep instructions or data that the processor may need soon. L1 is usually smaller and faster. Our little program stores the sum after adding, so we can see the result reach the cache.'],
+        },
+      ],
+    },
+    {
+      title: ['冯·诺依曼的电脑和 CPU、GPU 赛车', 'Von Neumann’s computer and the CPU–GPU race'],
+      sections: [
+        {
+          title: ['先开机，再按键', 'Power up and press a key'],
+          body: ['在冯·诺依曼的存储程序模型里，内存既能放指令，也能放数据。开机时，主板上的固件先运行，启动程序把操作系统从硬盘装进内存，CPU 读取并执行指令。按一下键，跟着光点看程序怎样改变内存里的图案，让显示器画出爱心。这里省略了中断和显示控制器等细节。', 'In the von Neumann model, memory holds both instructions and data. At power-up, firmware on the board runs first. A loader brings the operating system from disk into RAM. The CPU reads and executes instructions. Press a key and follow the change to the picture in memory and on the screen. Our model leaves out details such as interrupts and the display controller.'],
+        },
+        {
+          title: ['哪一步必须等？', 'Which step has to wait?'],
+          body: ['画 64 格时，每格的颜色都已给出。模型里的 64 个 GPU 小核心可以同时动笔。换成连环加 1，下一步必须等上一步的答案，一个快速的 CPU 核心就占了优势。这里的核心数和速度是演示用的，真实比赛还会受数据搬运、程序写法和硬件影响。', 'All 64 pixel colours are known in advance, so the 64 little GPU cores can paint together. In the chain of additions, each new +1 needs the preceding answer. That gives one fast CPU core the advantage. The core counts and speeds are illustrative. Real timings also depend on data transfers, software and hardware.'],
+        },
+      ],
+    },
   ];
 
   return { stops, library };
