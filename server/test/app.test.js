@@ -326,6 +326,49 @@ test("tablestore adapter round-trips rows through a fake client", async () => {
   assert.equal(await store.getState("u1"), null);
 });
 
+test("a legacy TableStore state row accepts one update without a revision", async t => {
+  // The regression suite runs without npm install. Stub only the adapter's SDK constructors.
+  const sdk = {
+    RowExistenceExpectation: { EXPECT_EXIST: "exists" },
+    ComparatorType: { EQUAL: "=" },
+    Condition: function (rowExistenceExpectation, columnCondition) {
+      return { rowExistenceExpectation, columnCondition };
+    },
+    SingleColumnCondition: function (columnName, columnValue, comparator, passIfMissing) {
+      return { columnName, columnValue, comparator, passIfMissing };
+    },
+  };
+  t.mock.method(require.cache[require.resolve("../src/store")], "require", name => {
+    assert.equal(name, "tablestore");
+    return sdk;
+  });
+  let row = { recent: "[]", read: '{"v01-01":5}' };
+  const store = createTableStore({
+    getRow(params, cb) {
+      cb(null, { row: { primaryKey: params.primaryKey, attributes: Object.entries(row) } });
+    },
+    putRow(params, cb) {
+      assert.equal(params.tableName, "state");
+      assert.equal(params.condition.rowExistenceExpectation, sdk.RowExistenceExpectation.EXPECT_EXIST);
+      const check = params.condition.columnCondition;
+      assert.equal(check.columnName, "revision");
+      assert.equal(check.comparator, sdk.ComparatorType.EQUAL);
+      if (row.revision === undefined ? !check.passIfMissing : row.revision !== check.columnValue) {
+        return cb(Object.assign(new Error("conflict"), { code: "OTSConditionCheckFail" }));
+      }
+      row = Object.assign({}, ...params.attributeColumns);
+      cb(null, {});
+    },
+  });
+  const legacy = await store.getState("u1");
+  assert.equal(legacy.revision, undefined);
+  await store.putState("u1", { read: { ...legacy.read, "v01-02": 6 } }, legacy);
+  const updated = await store.getState("u1");
+  assert.ok(updated.revision);
+  assert.deepEqual(updated.read, { "v01-01": 5, "v01-02": 6 });
+  await assert.rejects(store.putState("u1", legacy, legacy), { code: "OTSConditionCheckFail" });
+});
+
 test("the function entry parses an HTTP event and keeps the bearer body", async () => {
   const store = createMemoryStore();
   const sent = [];
@@ -349,6 +392,27 @@ test("the function entry parses an HTTP event and keeps the bearer body", async 
   assert.equal(sent[0].to, "a@example.com");
   const limit = await store.getLimit("ip:203.0.113.10");
   assert.equal(limit.hourCount, 1);
+});
+
+test("simultaneous state writes from two sessions retain both readers' marks", async () => {
+  const w = world(), email = "sync@example.com";
+  const first = await login(w, email);
+  w.advance(120000);
+  const second = await login(w, email);
+  const auth = token => ({ authorization: "Bearer " + token });
+  const write = (token, id) => call(w.app, {
+    method: "PUT", path: "/state", headers: auth(token), body: { read: { [id]: 1100000 } },
+  });
+  const expected = {};
+  // Race both the initial insert and a subsequent update of an existing row.
+  for (const [a, b] of [["v01-01", "v01-02"], ["v01-03", "v01-04"]]) {
+    const results = await Promise.all([write(first, a), write(second, b)]);
+    assert.deepEqual(results.map(r => r.status), [200, 200]);
+    expected[a] = expected[b] = 1100000;
+    const saved = await call(w.app, { path: "/state", headers: auth(first) });
+    assert.deepEqual(saved.body, { recent: [], read: expected });
+    w.advance(11000);
+  }
 });
 
 test("reading state merges per piece, rate limits writes, and stays behind login", async () => {

@@ -1568,7 +1568,7 @@ h1 {
 .account-page .account-form,
 .account-page .account-list { max-width: 36rem; }
 .account-page h2 { font-size: 1.05rem; font-weight: 650; margin: 22px 0 8px; }
-.account-page label { display: block; margin: 14px 0 6px; color: var(--muted); font-size: 0.88rem; }
+.account-page label:not([hidden]) { display: block; margin: 14px 0 6px; color: var(--muted); font-size: 0.88rem; }
 .account-page input {
   width: 100%;
   max-width: 22rem;
@@ -1945,15 +1945,15 @@ h1 { font-weight: 600; letter-spacing: 0.06em; }
 @font-face{font-family:"GW Serif";font-weight:400;font-display:swap;src:url(fonts/xcz/serif-400-225.woff2) format("woff2");unicode-range:U+5D3F,U+60D4,U+65DF,U+6E68,U+6F3C,U+8653,U+8BDC}
 :root, :root[data-theme="light"] {
   color-scheme: light;
-  --bg: #ffffff; --surface: #ffffff; --ink: #1a1a1a; --ink-soft: #4d4d4d; --muted: #999999;
-  --line: #ededed; --accent: #b8322a; --accent-soft: #f8eae8; --famous: #b8322a; --py: #959595;
+  --bg: #ffffff; --surface: #ffffff; --ink: #1a1a1a; --ink-soft: #4d4d4d; --muted: #707070;
+  --line: #ededed; --accent: #b8322a; --accent-soft: #f8eae8; --famous: #b8322a; --py: #707070;
   --chip: #ffffff; --track: #eeeeee; --meter: #eeeeee; --hover-border: #d6d6d6;
   --header-bg: rgba(255,255,255,.9); --bar-bg: rgba(255,255,255,.94); --on-accent: #fff;
   --card: #f7f7f7; --famous-line: rgba(184,50,42,.38);
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #17181b; --surface: #1f2024; --ink: #dcd8d0; --ink-soft: #a8a49c; --muted: #77777c;
+  --bg: #17181b; --surface: #1f2024; --ink: #dcd8d0; --ink-soft: #a8a49c; --muted: #89898e;
   --line: #2b2c31; --accent: #d8796c; --accent-soft: #33221f; --famous: #e0897d; --py: #85878e;
   --chip: #232428; --track: #2b2c31; --meter: #2b2c31; --hover-border: #3a3b41;
   --header-bg: rgba(23,24,27,.88); --bar-bg: rgba(23,24,27,.94); --on-accent: #17181b;
@@ -1963,7 +1963,7 @@ h1 { font-weight: 600; letter-spacing: 0.06em; }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
     color-scheme: dark;
-    --bg: #17181b; --surface: #1f2024; --ink: #dcd8d0; --ink-soft: #a8a49c; --muted: #77777c;
+    --bg: #17181b; --surface: #1f2024; --ink: #dcd8d0; --ink-soft: #a8a49c; --muted: #89898e;
     --line: #2b2c31; --accent: #d8796c; --accent-soft: #33221f; --famous: #e0897d; --py: #85878e;
     --chip: #232428; --track: #2b2c31; --header-bg: rgba(23,24,27,.88); --bar-bg: rgba(23,24,27,.94);
     --card: #1f2024; --famous-line: rgba(216,121,108,.42);

@@ -1,3 +1,20 @@
+  function setReaderInert(inert) {
+    document.querySelectorAll(".top, .shell, #tabbar, #dock").forEach(function (el) {
+      el.inert = inert;
+    });
+  }
+
+  function popupAnchor() {
+    const anchor = state.popupTok && state.popupTok.anchor;
+    if (!anchor || anchor.isConnected) return anchor;
+    // Late article details can replace the original character button.
+    if (anchor.classList.contains("tz")) return restoreTitleAnchor(anchor);
+    const body = anchor.closest(".body");
+    if (!body) return null;
+    const index = Array.prototype.indexOf.call(body.querySelectorAll(".zi"), anchor);
+    return index >= 0 ? main.querySelectorAll(".body .zi")[index] : null;
+  }
+
   function openPopup(tok, index, anchor) {
     closeFamous();
     if (!state.dict) optionalData("dict").then(function (dict) {
@@ -19,6 +36,11 @@
     const reading = readingOf(tok);
     const syllable = reading.parts[index] || reading.parts[0] || "";
     const dictPy = entry.pending ? "" : normalizePy(entry.py);
+    // A refresh rebuilds the buttons. Retain the control and, for a word, its syllable.
+    const active = document.activeElement;
+    const group = popup.contains(active) ? "." + active.classList[0] : ".speak";
+    const ordinal = Math.max(0, Array.prototype.indexOf.call(popup.querySelectorAll(group), active));
+    if (popup.hidden) setReaderInert(true);
     popup.hidden = false;
     scrim.hidden = false;
     popup.innerHTML = "";
@@ -174,6 +196,8 @@
       popup.insertBefore(jump, popup.firstChild);
     }
     placePopup(anchor);
+    const control = popup.querySelectorAll(group)[ordinal];
+    (control && !control.disabled ? control : close).focus({ preventScroll: true });
   }
 
   function tag(text, kind) {
@@ -202,17 +226,35 @@
   }
 
   function closePopup() {
+    const anchor = popupAnchor();
+    if (!popup.hidden) setReaderInert(false);
     popup.hidden = true;
     scrim.hidden = true;
     popup.innerHTML = "";
     state.popupTok = null;
     closeFamous();
     document.querySelectorAll(".zi.on, .tz.on").forEach(function (el) { el.classList.remove("on"); });
+    if (anchor) {
+      if (anchor.classList.contains("tz")) anchor.tabIndex = -1;
+      anchor.focus({ preventScroll: true });
+    }
   }
 
   scrim.addEventListener("click", closePopup);
   document.addEventListener("keydown", function (event) {
     if (event.key === "Escape") closePopup();
+    if (popup.hidden || event.key !== "Tab") return;
+    const controls = Array.from(popup.querySelectorAll("a[href], button, input, select, textarea, [tabindex]"))
+      .filter(el => el.tabIndex >= 0 && !el.matches(":disabled") && el.getClientRects().length);
+    if (!controls.length) {
+      event.preventDefault();
+      return;
+    }
+    const first = controls[0], last = controls[controls.length - 1];
+    if (!controls.includes(document.activeElement) || document.activeElement === (event.shiftKey ? first : last)) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    }
   });
   document.addEventListener("click", function (event) {
     if (popup.hidden) return;

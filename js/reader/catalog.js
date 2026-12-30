@@ -317,7 +317,7 @@
         empty.textContent = "没有匹配的篇目。";
         box.appendChild(empty);
       }
-      hits.slice(0, 40).forEach(function (art) {
+      hits.forEach(function (art) {
         box.appendChild(pieceLink(art, true));
       });
       wrap.appendChild(box);
