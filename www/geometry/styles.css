@@ -3,7 +3,7 @@ html:lang(en) { --sans: system-ui, sans-serif; --song: serif }
 body {
   margin: 0 auto;
   max-width: 1280px;
-  padding: max(16px, env(safe-area-inset-top)) clamp(14px, 4vw, 52px) max(30px, env(safe-area-inset-bottom));
+  padding: max(16px, env(safe-area-inset-top)) clamp(14px, 4vw, 52px) max(20px, env(safe-area-inset-bottom));
   background: var(--paper);
   color: var(--ink);
   font: 1rem/1.55 var(--sans);
@@ -134,10 +134,11 @@ header { margin-bottom: 12px }
 }
 #stage { position: relative; min-height: clamp(480px, 100svh - 312px, 720px); overflow: hidden }
 #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block }
+#stage canvas:focus-visible { outline-offset: -4px }
 #stage .interactive { cursor: grab; touch-action: none }
 #stage .interactive:active { cursor: grabbing }
-[data-active=polyhedra] #stage { background: radial-gradient(ellipse at 40% 30%, #fffef9, #f9f3e6) }
-[data-active=polyhedra] canvas { filter: drop-shadow(2px 9px 7px #5a3e2029) }
+#stage .interactive.tap { cursor: pointer; touch-action: pan-y }
+
 .rail { container-type: inline-size; min-width: 0; border-left: 1px solid #d3c7b3; background: #f3ede0 }
 #reading {
   background: #efe8d8;
@@ -149,7 +150,17 @@ header { margin-bottom: 12px }
   text-align: center;
 }
 .stat { flex: auto; display: grid; gap: 2px; font-size: .875rem; color: var(--soft) }
+.spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+}
 .stat + .stat { border-left: 1px solid #cfc3ad }
+.identity { width: 100%; color: var(--soft); font-size: .9375rem }
 .stat b { font: 1.6rem/1.25 Georgia, var(--song); color: var(--seal) }
 .formula { font: 1.4rem/1.5 Georgia, var(--song); color: var(--seal); width: 100%; text-wrap: balance }
 #controls { display: grid; gap: 14px; padding: 18px; font-size: .9375rem }
@@ -209,14 +220,15 @@ input[type=range]::-moz-range-thumb {
   background: var(--seal);
   box-shadow: 0 1px 4px #49301a66;
 }
-#reading:has(#section) { flex-wrap: nowrap; font-size: .875rem }
+#reading:has(#section) { font-size: .875rem }
 #reading:has(#section) .stat b { font-size: 1.25rem }
 #section {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  flex: 1 1 60%;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
   border-left: 1px solid #cfc3ad;
   padding-left: 10px;
 }
@@ -271,10 +283,8 @@ aside p { color: var(--soft); text-wrap: pretty }
 @media (max-width: 780px) {
   .bench, aside { grid-template-columns: minmax(0, 1fr) }
   .rail { border-left: none; border-top: 1px solid var(--rule) }
-  #stage { min-height: clamp(310px, min(100vw, 100svh - 490px), 540px) }
-  #lab:is([data-active=area],[data-active=tessellation],[data-active=circle-pi]) #stage {
-    min-height: clamp(320px, min(105vw, 100svh - 455px), 540px);
-  }
+  #stage { min-height: clamp(340px, min(100vw, 100svh - 494px), 540px) }
+  #lab[data-active=shapes] #stage { min-height: clamp(340px, min(100vw, 100svh - 480px), 540px) }
   button { padding-inline: 6px; gap: 6px }
   #controls { gap: 6px; padding: 6px 8px; font-size: .875rem }
   #controls:has(> #play) { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 14px }
@@ -282,14 +292,12 @@ aside p { color: var(--soft); text-wrap: pretty }
   #controls > #play { min-width: 100px }
   #controls .options { gap: 4px }
   .picks button { padding: 2px; font-size: .8125rem }
-  #controls .solids { grid-template-columns: repeat(6, minmax(0,1fr)) }
+  #controls .solids { grid-template-columns: repeat(7, minmax(44px,1fr)) }
   #controls .solids button { min-height: 50px; gap: 0; padding: 4px }
   .solids button svg { width: 32px }
   .solids button span, .museum h2 { display: none }
   .nets button { flex-direction: row; gap: 4px; padding-inline: 2px }
   .nets button svg { width: 24px }
-  #lab[data-active=shapes] .row { display: contents }
-  #lab[data-active=shapes] #controls { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   #lab[data-active=shapes] :is(.range, .options) { grid-column: 1 / -1 }
   #lab[data-active=shapes] .options { grid-template-columns: repeat(3, minmax(min-content, auto)) }
   #lab:is([data-active=area],[data-active=shapes]) .options button {
@@ -298,13 +306,13 @@ aside p { color: var(--soft); text-wrap: pretty }
     padding: 4px 1px;
     font-size: .8125rem;
   }
-  #reading { padding: 7px; font-size: .875rem }
+  .identity { font-size: .8125rem }
+  #reading { padding: 6px; font-size: .875rem }
   [data-mode=tessellation] .formula { width: auto; font-size: 1.1rem }
   .stat { display: flex; align-items: baseline; justify-content: center; gap: 6px }
   .stat b { font-size: 1.25rem }
   #reading:has(#section) .stat { display: grid; gap: 0; text-align: center }
   #reading:has(#section) .stat b { font-size: 1.05rem }
-  #section { flex-basis: auto }
   #section svg { width: 52px; height: 44px }
   .notes-toggle { margin-top: 4px }
   aside { gap: 12px }
@@ -335,21 +343,27 @@ aside p { color: var(--soft); text-wrap: pretty }
   aside p { font-size: .9375rem }
 }
 @media (max-width: 520px) {
-  #controls .nets button { flex-direction: column }
+  #controls .nets button { flex-direction: column; gap: 1px; padding-block: 2px }
+  [data-mode=tangram] #controls .picks button { flex-basis: 20% }
+  [data-mode=tangram] #controls .row { gap: 4px }
+  [data-mode=polyhedra] #controls { gap: 4px }
+}
+@media (max-width: 380px) {
+  #controls .solids { gap: 2px; grid-template-columns: repeat(auto-fit, minmax(44px,1fr)) }
 }
 @media (max-width: 359px) {
   #reset span, .seal { display: none }
-  #controls .solids { gap: 2px }
   #controls .picks button { flex-basis: min-content }
 }
 /* A narrow phone and a desktop rail with enlarged text can both run out of room. */
 @container (width < 20rem) {
+  [data-mode=tangram] #controls .picks button { flex-basis: min-content }
   #lab:is([data-active=area],[data-active=shapes]) .options { grid-template-columns: repeat(2, minmax(min-content, auto)) }
   [data-active=area] .options button:last-child { grid-column: 1 / -1 }
   #controls .options button { flex-direction: column; font-size: .8125rem }
 }
 @container (width < 13rem) {
-  #reading:has(#section), #controls .options { display: flex; flex-wrap: wrap }
+  #controls .options { display: flex; flex-wrap: wrap }
   #controls .options button { flex: 1 1 min-content }
   #lab[data-active=shapes] #controls, #controls:has(> #play) { grid-template-columns: 1fr }
 }
