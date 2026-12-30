@@ -42,7 +42,7 @@ _hmt.push(["_trackPageview", "/"]);
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23a33a2b'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='%23f6f3ec' font-family='serif'%3EL%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="/shared/print.css?v=4dca22df64df">
 <style>
-@font-face{font-family:"Lucca Title Extra";src:url(/shared/fonts/title-extra.8fa12d319fea.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Lucca Title Extra";src:url(/shared/fonts/title-extra.9c26fa98b89a.woff2) format("woff2");font-weight:400;font-display:swap}
 *{box-sizing:border-box}
 body{margin:0;background:var(--paper);color:var(--ink);font:1rem/1.6 var(--sans);
  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
@@ -65,6 +65,7 @@ main{border-top:2px solid var(--ink);border-bottom:1px solid var(--ink);counter-
 .card *{pointer-events:none}
 .name{font-size:1.5rem;letter-spacing:.03em;align-self:end}
 .name:lang(en){letter-spacing:0;line-height:1.5}
+.music-title:lang(en){text-wrap:balance}
 @media (max-width:375px){.name:lang(en){font-size:1.25rem}}
 .desc{margin:0;color:var(--soft);grid-column:2;align-self:start;text-wrap:pretty}
 svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
@@ -97,7 +98,8 @@ footer{font-size:.875rem;color:var(--muted);margin-top:24px}
   .card::before{align-self:center;padding:0}
   .plate{grid-area:1/2}
   .name{grid-column:3;align-self:center}
-  .cs-title:lang(zh){font-size:1.375rem;letter-spacing:.02em}
+  .cs-title:lang(zh),.music-title:lang(zh){font-size:1.375rem;letter-spacing:.02em}
+  .card.music:lang(zh){grid-template-columns:2rem 6.75rem 11.5rem 1fr}
   .desc{grid-column:4;align-self:center}
   .card:lang(en){grid-template-columns:2rem 6rem minmax(0,1fr)}
   .card:lang(en) .plate{grid-row:1/3}
@@ -213,6 +215,23 @@ footer{font-size:.875rem;color:var(--muted);margin-top:24px}
         <path class="paper" d="M10 44q13 16 26 0zM60 44q13 16 26 0z"/>
         <path class="red" d="M18 33h10v11H18zm2 3 6 5m0-5-6 5M68 44v-9h10v9m-6-9v-3h2v3"/>
         <circle class="solid" cx="48" cy="18" r="4"/>
+      </svg>
+    </a>
+    <a class="card live music" href="/music/index.html"><span data-en="Music and Rhythm Math" class="name music-title">音乐与节拍数学馆</span>
+      <p data-en="Play a xylophone, tap out fractions and watch sound waves meet." class="desc">敲木琴，拍出分数，看声波相遇。</p>
+      <svg class="plate" viewBox="0 0 96 72" aria-hidden="true">
+        <g transform="rotate(-9 48 40)">
+          <path class="wash" d="M6 24l81 7v5L6 30zM6 52l81-5v5L6 58z"/>
+          <rect x="11" y="16" width="12" height="49" rx="3" fill="#dc8972"/>
+          <rect x="26" y="19" width="12" height="43" rx="3" fill="#ecae6e"/>
+          <rect x="41" y="21" width="12" height="39" rx="3" fill="#eed38a"/>
+          <rect x="56" y="23" width="12" height="35" rx="3" fill="#b2c4a0"/>
+          <rect x="71" y="26" width="12" height="29" rx="3" fill="#85b8b3"/>
+          <path stroke-width="3" d="M17 27h.1M32 28h.1M47 30h.1M62 31h.1M77 33h.1M17 54h.1M32 53h.1M47 51h.1M62 50h.1M77 48h.1"/>
+        </g>
+        <path class="red" d="M56 17V7l14-3v10M56 10l14-3"/>
+        <g class="solid"><ellipse cx="53" cy="17" rx="4" ry="3"/><ellipse cx="67" cy="14" rx="4" ry="3"/></g>
+        <path d="m64 59 25 8"/><circle class="wash" cx="60" cy="58" r="5"/>
       </svg>
     </a>
   </main>

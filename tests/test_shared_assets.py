@@ -28,6 +28,7 @@ class SharedAssetsTests(unittest.TestCase):
             self.assertFalse(missing, f'{role} is missing {missing}')
             covered.update(glyphs)
         self.assertLessEqual(set('计算机启蒙馆Computing Hall自然拼读Phonics数学启蒙Math Ideas'), covered)
+        self.assertLessEqual(set('音乐与节拍数学馆Music and Rhythm Math'), covered)
 
     def test_pages_use_current_print_css(self):
         version = build_www_fonts.digest(ROOT / 'www/shared/print.css')[:12]
