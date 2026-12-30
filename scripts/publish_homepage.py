@@ -100,13 +100,7 @@ def publish(root: Path, uploader=put_object, opener=urllib.request.urlopen):
     for name, body in bodies.items():
         upload_and_verify(root / name, name, body)
 
-    # A later job under the same lock covers both sites even if it replaced
-    # another pending job. Only stamp the tree whose bytes we just verified.
-    head = subprocess.check_output(
-        ['git', 'ls-remote', '--exit-code', 'origin', 'refs/heads/master'], cwd=root, text=True
-    ).split()[0]
-    if head != sha:
-        print(f'origin/master moved to {head} during upload. Stamping verified checkout {sha}.')
+    # Stamp the verified checkout even if master advanced during the upload.
     with tempfile.TemporaryDirectory() as tmp:
         stamp = Path(tmp) / 'version.json'
         now = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')

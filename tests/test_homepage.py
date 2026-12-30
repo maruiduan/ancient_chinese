@@ -44,16 +44,9 @@ class HomepageTests(unittest.TestCase):
         first = shared_names(ROOT / 'www')[0]
         self.assertEqual(calls, ['oss://lucca-www/' + first])
 
-    def test_both_sites_verified_then_stamp_checkout_even_if_master_moves(self):
+    def test_both_sites_verified_then_stamp_checkout_without_remote_lookup(self):
         calls = []
         uploaded = {}
-
-        def git(command, **kwargs):
-            if command == ['git', 'rev-parse', 'HEAD']:
-                return 'b' * 40 + '\n'
-            self.assertEqual(command, ['git', 'ls-remote', '--exit-code', 'origin', 'refs/heads/master'])
-            calls.append('RECHECK')
-            return 'c' * 40 + '\trefs/heads/master\n'
 
         def upload(path, dest):
             name = dest.removeprefix('oss://lucca-www/')
@@ -71,8 +64,9 @@ class HomepageTests(unittest.TestCase):
             return io.BytesIO(uploaded[name])
 
         start = datetime.now(timezone.utc).replace(microsecond=0)
-        with patch.object(home.subprocess, 'check_output', side_effect=git):
+        with patch.object(home.subprocess, 'check_output', return_value='b' * 40 + '\n') as git:
             home.publish(ROOT / 'www', uploader=upload, opener=read)
+        git.assert_called_once_with(['git', 'rev-parse', 'HEAD'], cwd=ROOT / 'www', text=True)
         shared = shared_names(ROOT / 'www')
         shared_calls = [item for name in shared for item in ('PUT ' + name, 'GET ' + name)]
         pinyin = [p.relative_to(ROOT / 'www').as_posix() for p in home.publish_pinyin.files(ROOT / 'www/pinyin')]
@@ -87,9 +81,9 @@ class HomepageTests(unittest.TestCase):
         self.assertLess(order.index('astro/index.html'), order.index('history/app.js'))
         self.assertLess(order.index('history/app.js'), order.index('history/index.html'))
         pages = [item for name in order for item in ('PUT ' + name, 'GET ' + name)]
-        self.assertEqual(calls, shared_calls + pinyin_calls + pages + ['RECHECK', 'PUT version.json', 'GET version.json'])
+        self.assertEqual(calls, shared_calls + pinyin_calls + pages + ['PUT version.json', 'GET version.json'])
         stamp = json.loads(uploaded['version.json'])
-        self.assertEqual(stamp['sha'], 'b' * 40)  # Trigger was a, checkout b, remote now c.
+        self.assertEqual(stamp['sha'], 'b' * 40)  # Trigger was a, checkout b.
         published = datetime.strptime(stamp['published_at'], '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=timezone.utc)
         self.assertLessEqual(start, published)
         self.assertLessEqual(published, datetime.now(timezone.utc))

@@ -43,12 +43,16 @@ class PublishFreshnessTests(unittest.TestCase):
         cls.subjects = commit('www/subjects/index.html')
         cls.latest = commit('README.md')  # Neither path-filtered publisher runs again.
 
-    def test_each_surviving_job_checks_out_both_changes_even_after_unrelated_push(self):
+    def test_each_queued_job_checks_out_both_changes_even_after_unrelated_push(self):
         for name in ('publish-www.yml', 'publish-pinyin.yml', 'deploy-oss.yml'):
             with self.subTest(workflow=name), tempfile.TemporaryDirectory() as tmp:
                 workflow = (WORKFLOWS / name).read_text()
                 job = workflow.split('\n  publish:\n')[1]
-                self.assertIn('    concurrency:\n      group: lucca-www-publish\n      cancel-in-progress: false', job)
+                self.assertIn("    if: github.ref == 'refs/heads/master'", job.split('steps:')[0])
+                self.assertIn("""    concurrency:
+      group: lucca-www-publish
+      cancel-in-progress: false
+      queue: max""", job)
                 self.assertNotIn('needs:', job)
                 self.assertNotIn('freshness', job)
                 # Exercise the actual pre-upload shell step against a local origin.
@@ -56,7 +60,6 @@ class PublishFreshnessTests(unittest.TestCase):
                 self.assertIn('run: python3 scripts/publish_homepage.py www', upload)
                 script = textwrap.dedent(checkout.split('run: |\n')[1])
                 if name != 'deploy-oss.yml':
-                    self.assertIn("    if: github.ref == 'refs/heads/master'", job.split('steps:')[0])
                     git(tmp, 'init', '-q')
                     git(tmp, 'remote', 'add', 'origin', self.repo.as_uri())
                     git(tmp, 'fetch', '-q', '--depth', '1', 'origin', self.pinyin)
