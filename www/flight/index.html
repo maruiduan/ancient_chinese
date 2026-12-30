@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN" class="print museum">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#fbf8f0">
+  <meta name="color-scheme" content="light">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:">
+  <title data-en="Flight &amp; Sailing Workshop · lucca">飞行与航海工坊 · lucca</title>
+  <meta name="description" content="转动风洞里的机翼，驾驶帆船、潜水艇和热气球，在 3D 工坊里试试风和水的力量。" data-en="Tilt a wing, tack a sailboat, dive a submarine and fly a hot-air balloon in four hands-on 3D experiments.">
+  <link rel="canonical" href="https://www.lucca.top/flight/index.html">
+  <link rel="icon" href="/favicon.ico">
+  <link rel="stylesheet" href="/shared/print.css?v=4dca22df64df">
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="modulepreload" href="../shared/three/three.module.js">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true">
+    <symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6m3-9q6 6 0 12"/></symbol>
+    <symbol id="quiet" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6m0-6-6 6"/></symbol>
+    <symbol id="hand" viewBox="0 0 24 24"><path d="M8 14V6a2 2 0 1 1 4 0v5a2 2 0 0 1 4 0v1a2 2 0 0 1 4 0v5l-3 5H9l-6-8q-1-3 2-2l3 2ZM4 7a6 6 0 0 1 12 0"/></symbol>
+    <symbol id="icon-wind" viewBox="0 0 24 24"><path d="M2 8h10a3 3 0 1 0-3-3M1 12h18a3 3 0 1 0-3-3M3 16h11a3 3 0 1 1-3 3"/></symbol>
+    <symbol id="icon-angle" viewBox="0 0 24 24"><path d="M22 19H2L19 3M10 12q3 3 3 7"/></symbol>
+    <symbol id="sail" viewBox="0 0 24 24"><path d="M13 2v14H3ZM16 7v9h6ZM3 19h18l-3 3H6z"/></symbol>
+    <symbol id="helm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M12 1v9m0 4v9m-11-11h9m4 0h9M4 4l6 6m4 4 6 6M4 20l6-6m4-4 6-6"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="M12 2v15m-6-6 6 6 6-6M2 21q2-2 5 0t5 0q2-2 5 0t5 0"/></symbol>
+    <symbol id="up" viewBox="0 0 24 24"><path d="M12 17V2m-6 6 6-6 6 6M2 21q2-2 5 0t5 0q2-2 5 0t5 0"/></symbol>
+    <symbol id="flame" viewBox="0 0 24 24"><path d="M12 22C1 21 4 11 8 7q0 4 2 4 4-5 2-10c11 9 11 20 0 21Z"/><path d="M12 22q-5-2 1-8 5 7-1 8Z"/></symbol>
+  </svg>
+  <header>
+    <a id="home" href="/" aria-label="返回首页" data-label="Back home">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H3m8-8-8 8 8 8"/></svg>
+      <b>L</b><span>lucca</span>
+    </a>
+    <h1 data-en="Flight &amp; Sailing Workshop">飞行与航海工坊</h1>
+    <button id="mute" aria-label="静音" data-label="Mute"><svg aria-hidden="true"><use href="#speaker"/></svg></button>
+    <div class="language" role="group" aria-label="语言" data-label="Language">
+      <button data-lang="zh" lang="zh-CN">中</button><span>/</span><button data-lang="en" lang="en">EN</button>
+    </div>
+  </header>
+  <main>
+    <nav aria-label="工作台" data-label="Stations">
+      <button data-station="wing" aria-pressed="true">
+        <svg viewBox="0 0 52 44" aria-hidden="true">
+          <path d="M2 12h15c5 0 5-7 1-7-2 0-3 1-3 3M4 16h9M6 34h10c5 0 5 6 1 6" stroke="#328483"/>
+          <path fill="#dfa861" d="M9 23l13-9q7-5 27 5l-12 10z"/><path fill="#ffe8b7" d="M37 29C27 20 9 16 7 24c-2 7 16 2 30 5Z"/>
+          <path d="m16 20 12-7m0 10 10-8" stroke="#995532"/><path d="M39 34h9m-19 4h13M30 5h11" stroke="#328483"/>
+        </svg><span data-en="Wind tunnel">机翼风洞</span>
+      </button>
+      <button data-station="boat">
+        <svg viewBox="0 0 52 44" aria-hidden="true">
+          <path fill="#fff8df" d="M25 6v22H7q12-9 18-22Z"/><path fill="#df6c44" d="M30 10v18h14Z"/>
+          <path fill="#e0aa61" d="M4 31h44l-6 7H10Z"/><path d="M27 31V3l-8 1 8 3M33 20h4"/>
+          <path d="M2 39q3-3 8 0t8 0q4-3 8 0t8 0q4-3 8 0t8 0" stroke="#218682" stroke-width="2.4"/>
+        </svg><span data-en="Sailboat">逆风帆船</span>
+      </button>
+      <button data-station="sub">
+        <svg viewBox="0 0 52 44" aria-hidden="true">
+          <path fill="#dd9052" d="M6 24v-6l5 4v6l-5 4v-6H3v-2zm16-7v-6h11v6M26 11V4h6v3h-3v4"/>
+          <rect x="10" y="16" width="37" height="19" rx="9.5" fill="#f4bd4e"/>
+          <g fill="#a4d6d5"><circle cx="22" cy="25.5" r="4"/><circle cx="35" cy="25.5" r="4"/></g>
+          <path d="M16 39h16m5 0h4" stroke="#328483"/><circle cx="42" cy="10" r="2" stroke="#328483"/>
+        </svg><span data-en="Submarine">潜水艇</span>
+      </button>
+      <button data-station="balloon">
+        <svg viewBox="0 0 52 44" aria-hidden="true">
+          <path fill="#dc6245" d="M19 29C1 13 16 2 26 2s25 11 7 27Z"/>
+          <path fill="#ffe5a2" d="M23 29C11 12 22 2 26 2s15 10 3 27Z"/><path d="M26 2v27m-7 0 4 7m10-7-4 7"/>
+          <path fill="#c89359" d="M21 35h10l-1 7h-8Z"/><path d="M1 27h10m-6-4h3m32 9h10m-6-4h5" stroke="#328483"/>
+        </svg><span data-en="Balloon">热气球</span>
+      </button>
+    </nav>
+    <article aria-labelledby="title">
+      <section id="stage">
+        <canvas></canvas>
+        <div class="heading">
+          <h2 id="title"></h2>
+          <span id="status"></span>
+          <button id="reset" aria-label="重置" data-label="Reset">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8.5 8.5 0 1 1 1.5 7M4 4v6h6"/></svg>
+          </button>
+        </div>
+        <div class="hint"><svg aria-hidden="true"><use href="#hand"/></svg><span id="hint" role="status"></span><span id="timer" hidden aria-hidden="true"></span></div>
+      </section>
+      <section id="controls" aria-label="操控台" data-label="Controls">
+        <div id="instruments"></div>
+        <div id="actions"></div>
+      </section>
+    </article>
+    <details>
+      <summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5q5-2 10 1 5-3 10-1v15q-5-2-10 1-5-3-10-1zM12 6v15"/></svg><span data-en="How it works">原理说明</span></summary>
+      <section data-guide="wing">
+        <p data-en="Air pushes on both sides of the wing. With the nose up a little, the wing turns air down. Air speeds up over the top and the pressure there falls. Together the pressures push the wing up.">空气从两面推机翼。翼头稍稍抬起，机翼把气流向下引。上面的空气流得快，压力变小。上下两面合起来，就把机翼往上推。</p>
+        <p data-en="Try 20 m/s. Tilt from 8° to 24°. When the smoke curls away, lift drops and drag rises. That’s a stall. The scale lifts off its stop above 31.4 N. The colours and forces are a simplified model.">把风速调到 20 m/s，再把迎角从 8° 调到 24°。烟线卷起来时，升力变小，阻力变大，这就是失速。升力超过机翼的重量 31.4 N，它才会离开底座。颜色和数值是模型演示。</p>
+      </section>
+      <section data-guide="boat" hidden>
+        <p data-en="A sailboat can’t sail straight into the wind. Point a little to one side. The sail catches the wind and the water pushes sideways on the keel. Add the two arrows to find the push toward the bow.">船头正对着来风，帆船就走不动。把船头偏一点，帆兜住风，水从侧面推龙骨。把这两支箭头首尾相接，就能看到指向船头的推力。</p>
+        <p data-en="With a north wind and 24° trim, tap each glowing buoy or use Tack to alternate between 48° and −48°. The boat waits at each buoy. Turn the compass to change where the wind comes from.">北风吹来时，把帆角调到 24°。点亮着的浮标，或用换舷键让船头在 48° 和 −48° 之间切换，画出「之」字。船到浮标会等你。转动罗盘能改变风吹来的方向。</p>
+      </section>
+      <section data-guide="sub" hidden>
+        <p data-en="Water pushes up on the hull. Flooding the tanks adds weight without changing the size of the hull. Blow air in to push the water out and the boat gets lighter.">水把艇身往上托。给压载水舱注水，艇身大小不变，潜水艇却变重了。吹气把水挤出去，它又变轻了。</p>
+        <p data-en="The model slows near the yellow line. When the light turns green, let go. The tanks return to half full to balance the forces. Hover within one metre of the line for two seconds.">快到黄线时，模型会减速。绿灯亮就松手，水舱会自动调回半满，让重力和浮力相等。停在黄线上下 1 米内，等两秒就成功了。</p>
+      </section>
+      <section data-guide="balloon" hidden>
+        <p data-en="Warm air takes up more space. Some air flows out through the open neck. Now the air inside is less dense and the balloon can rise. Venting lets hot air escape so the basket descends.">空气受热膨胀，一部分从球口跑出去。球里的空气密度变小，热气球就能上升。打开排气阀，让热空气跑出去，吊篮就能降下来。</p>
+        <p data-en="Low winds push west. The middle layer is calm. Above 62 m the wind blows east. The balloon keeps drifting as it descends. When the light turns green, switch from Heat to Vent. At 22 m, let go to slow down over the striped pad.">低空东风往西吹，中空静风，到了 62 米以上，西风往东吹。降落时气球还会随风飘。烧火到绿灯亮，马上改按排气。降到 22 米时松手，让吊篮慢慢落到灯塔旁的圆垫上。</p>
+      </section>
+    </details>
+  </main>
+</body>
+</html>

@@ -1,12 +1,25 @@
 import { $, all, t, press } from './ui.js';
 import { setMuted, silence } from './audio.js';
+import { cancelStrokes } from './stage3d.js';
 import { xylophone } from './xylophone.js';
 import { rhythm } from './rhythm.js';
 import { waves } from './waves.js';
 
 const labs = { xylophone, rhythm, waves };
+const shortPhone = matchMedia('(max-width: 389px) and (max-height: 655px)');
+function toolbar() {
+  const compact = shortPhone.matches;
+  for (const button of all('[data-lang]')) {
+    button.hidden = compact && button.getAttribute('aria-pressed') === 'true';
+  }
+  $('#slices').hidden = compact;
+  $('#slice-select').hidden = !compact;
+}
+shortPhone.addEventListener('change', toolbar);
+
 let current;
 function stop() {
+  cancelStrokes();
   silence();
   current?.stop();
 }
@@ -33,6 +46,10 @@ function language(lang) {
   }
   $('#home').href = t('/', '/?lang=en');
   press('[data-lang]', button => button.dataset.lang === lang);
+  for (const button of all('#labs button, #restart-song, #modes button')) {
+    button.setAttribute('aria-label', button.textContent.trim());
+  }
+  toolbar();
   try { localStorage.setItem('lucca-lang', lang); } catch { /* Use the URL in private mode. */ }
   show(location.hash.slice(1));
 }

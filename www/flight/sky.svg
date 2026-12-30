@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" preserveAspectRatio="none" fill="none">
+  <defs>
+    <linearGradient id="haze" x2="0" y2="1">
+      <stop stop-color="#699c99" stop-opacity=".36"/>
+      <stop offset="1" stop-color="#739c96" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="bank" x2="0" y2="1">
+      <stop stop-color="#697d66" stop-opacity=".30"/>
+      <stop offset="1" stop-color="#aca580" stop-opacity=".04"/>
+    </linearGradient>
+    <linearGradient id="lake" x2="0" y2="1">
+      <stop stop-color="#73a19e" stop-opacity=".21"/>
+      <stop offset="1" stop-color="#fff0cf" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency=".57" numOctaves="3" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+    </filter>
+    <pattern id="paper" width="120" height="120" patternUnits="userSpaceOnUse">
+      <path d="M0 0h120v120H0z" filter="url(#grain)"/>
+    </pattern>
+    <g id="cloud" fill="#fffdf5" opacity=".88">
+      <path d="M0 40q10-11 30-8 6-15 21-13 19-36 52 0 25-4 32 13 17-2 32 8Z"/>
+      <path d="M35 46h54m9 0h38" stroke="#fffdf5" stroke-width="3" stroke-linecap="round"/>
+    </g>
+  </defs>
+  <use href="#cloud" transform="translate(-28 96)"/>
+  <use href="#cloud" transform="translate(663 54) scale(.83)"/>
+  <use href="#cloud" transform="translate(820 156) scale(.75)"/>
+  <use href="#cloud" transform="translate(250 51) scale(.64)"/>
+  <path d="M0 222l27-27 38 35 12-6 26 16 25-25 17 7 28 40 8-4 6 14 93 36 135 52 161-34 67-41 22 7 43-43 15 2 24-31 36 30 8-11 12 4 43-61 13 5 11-16 30 42v172H0z" fill="url(#haze)"/>
+  <path d="M0 274l45-22 86 38 11-5 14 8 18 2 54 36 227 45 291-46 27-15 12 1 46-45 17 1 27-21 25 6v146H0Z" fill="url(#haze)"/>
+  <path d="M0 301q65 6 90 33l35 4 134 43h453l45-28 31-5 40-29 16 1 56-38v103H0Z" fill="url(#bank)"/>
+  <path d="M0 379h900v118H0z" fill="url(#lake)"/>
+  <path d="M0 387h107m-67 7h122M0 414h51m736-26h113m-66 8h24m20 13h22m-61 15h39" stroke="#fffdf5" stroke-width="2" opacity=".82"/>
+  <g stroke="#85694b" stroke-width="2.1" opacity=".55" stroke-linecap="round">
+    <path d="M589 79q8-1 14 7 5-10 17-12m-57 29q8-1 11 4 4-7 11-8m38-3q6 0 9 4 3-5 9-6"/>
+    <path d="M119 151q8-2 12 3 3-8 12-9m16-6q6-1 9 3 4-6 10-7"/>
+  </g>
+  <path d="M0 0h900v600H0z" fill="url(#paper)" opacity=".105"/>
+</svg>
