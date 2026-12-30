@@ -21,6 +21,7 @@ on:
       - www/music/**
       - www/geometry/**
       - www/biology/**
+      - www/civics/**
       - www/pinyin-fluency/**
       - scripts/publish_shared.py
       - scripts/oss_headers.py
