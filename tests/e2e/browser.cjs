@@ -286,6 +286,12 @@ async function exercise(send, guwen, www, mobile) {
   const settled = () => wait('document.querySelector(".stage:not([aria-busy])")');
   const level = () => evaluate('parseFloat(document.querySelector(".zoom output").value)');
   const checkLabels = async () => {
+    await send('Runtime.evaluate', { expression: 'document.fonts.ready', awaitPromise: true });
+    assert.ok(await evaluate(`(() => {
+      const years = [...document.querySelectorAll('.ruler span')]
+        .map(el => el.getBoundingClientRect()).sort((a,b) => a.left - b.left);
+      return years.length && years.every((box,i) => !i || box.left - years[i-1].right >= 10);
+    })()`), 'Ruler years leave a ten-pixel gap');
     assert.ok(await evaluate(`['.events', '.world-pins', '.ruler'].every(selector => {
       const boxes = [...document.querySelector(selector).querySelectorAll('button,span,b')].map(el => el.getBoundingClientRect());
       return boxes.every((a,i) => boxes.slice(i+1).every(b => a.right <= b.left || b.right <= a.left ||
@@ -307,6 +313,10 @@ async function exercise(send, guwen, www, mobile) {
     assert.equal(await level(), 1);
     await checkLabels();
     await visible('.events [data-id=ai]');
+    await click('[data-preset=dynasties]');
+    await settled();
+    await checkLabels();
+    assert.ok(await evaluate('[...document.querySelectorAll(".ruler span")].some(el => el.textContent === "前221")'));
     await click('[data-era="3"]');
     await settled();
     const classical = await level();

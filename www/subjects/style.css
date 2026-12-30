@@ -48,6 +48,8 @@ small { color:var(--seal); letter-spacing:.12em; font-weight:600 }
   .hall-card:hover,.card:hover { border-color:currentColor; background:var(--tint) }
 }
 .branches { justify-content:center; gap:5vw; margin-top:3vh }
+.branches span { display:flex; align-items:center; gap:6px; color:var(--ink) }
+.branches svg { width:24px; height:24px; color:var(--seal); fill:none; stroke:currentColor; stroke-width:1.65; stroke-linejoin:round; stroke-linecap:round }
 .filters,fieldset { flex-wrap:wrap; gap:8px }
 .grid { margin-top:24px; display:grid; grid-template-columns:repeat(4,1fr); gap:18px }
 .card { display:grid; grid-template-columns:1fr auto; align-content:start; align-items:center; gap:0; padding:12px 10px 20px; color:var(--ink) }
@@ -61,12 +63,16 @@ small { color:var(--seal); letter-spacing:.12em; font-weight:600 }
 .experiment { display:grid; grid-template-columns:3fr 2fr; gap:22px; align-items:start }
 .bench,.experiment > * { min-width:0 }
 .bench { overflow:hidden }
-.frame { position:relative; background:var(--tint) }
+.frame { position:relative; background:var(--tint); container-type:inline-size }
 .viewport { height:clamp(420px,52vh,630px) }
+/* The bench scales with the frame width. Reserve space above and below
+   for the two-line readout, camera buttons and their margins. */
+.viewport:is([data-model=magnet_field],[data-model=gear_train],[data-model=light_shadows]) { min-height:calc(54cqw + 150px) }
 canvas { display:block; width:100%; height:100%; touch-action:none }
 .status { position:absolute; background:var(--surface); font-size:.9rem; top:50%; left:50%; transform:translate(-50%,-50%); padding:12px; border-radius:4px; text-align:center }
 .bench p { padding:18px 20px 0; border-top:1px solid var(--rule) }
 fieldset { min-width:0; border:0; margin:0; padding:12px 20px 20px; gap:10px }
+.bench:has([data-model=gear_train]) fieldset :is(button,select) { padding-inline:9px }
 label { font-weight:600; max-width:100% }
 .slider { flex:1 1 270px; flex-wrap:wrap }
 input { margin:0; height:44px; cursor:pointer }
@@ -111,6 +117,8 @@ details[open] { padding-bottom:18px }
   .hall-card p,.branches,.filters,.pager { font-size:.87rem }
   .hall-card b { font-size:min(.82rem,3.35vw) }
   .branches,.pager { gap:10px }
+  .branches { justify-content:space-around; flex-wrap:wrap }
+  .branches span { flex-direction:column; gap:2px }
   .viewport { height:max(320px,43vh) }
   fieldset,aside section { padding:14px }
   .bench p { padding:14px 14px 0 }

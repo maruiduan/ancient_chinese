@@ -132,7 +132,7 @@ export function prism(root,node,state) {
       const outcome=result.edge ? t('光碰到棱了，转一点','On an edge · turn slightly')
         : result.reflected ? t('全反射','Total internal reflection') : 'Δθ '+result.spread.toFixed(1)+'°'
       hud.text='θ₁ '+result.incidence.toFixed(1)+'°  ·  '+outcome
-      hud.hint=t('棱镜','Prism')+' '+Math.round(state.angle)+'° · '+t('灯','Lamp')+' '+Math.round(state.lampAngle)+'° ↔'
+      hud.hint=t('棱镜','Prism')+' '+Math.round(state.angle)+'° · '+t('灯','Lamp')+' '+Math.round(state.lampAngle)+'°'
     }}
 }
 
