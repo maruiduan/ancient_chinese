@@ -223,7 +223,7 @@ export const binomial = rows => pascal(rows).at(-1).map(n => n / 2 ** rows);
 
 // Galton board in peg-spacing units. A shallow guide between rows keeps
 // each flight in one of the two adjacent channels of an ideal Galton board.
-export const board = { rows: 8, pitch: .84, gravity: 24, ball: .134, peg: .105 };
+export const board = { rows: 8, pitch: .84, gravity: 24, ball: .188, peg: .117 };
 const jitter = random => (random() < .5 ? -1 : 1) * (.02 + random() * .018);
 export function marble(random = Math.random) {
   return { x: jitter(random), y: -1.15, vx: 0, vy: 0, ax: 0, row: 0, pegX: 0 };
