@@ -63,7 +63,11 @@ def publish(root: Path, uploader=put_object, etag=public_etag) -> int:
     www = root.parent
     if (www / 'shared' / 'mc-sprites.js').is_file() and (www / 'index.html').is_file():
         publish_shared(www, uploader=uploader)
+    return publish_files(root, paths, uploader, etag)
 
+
+def publish_files(root: Path, paths: list[Path], uploader, etag) -> int:
+    """Publish validated pinyin files after the caller has verified shared assets."""
     def one(path: Path) -> bool:
         key = PREFIX + path.relative_to(root).as_posix()
         if etag(key) == hashlib.md5(path.read_bytes()).hexdigest():
@@ -75,6 +79,7 @@ def publish(root: Path, uploader=put_object, etag=public_etag) -> int:
     with ThreadPoolExecutor(16) as pool:
         changed = sum(pool.map(one, assets))
     changed += one(entry)
+
     def stale(path: Path) -> bool:
         return etag(PREFIX + path.relative_to(root).as_posix()) != hashlib.md5(path.read_bytes()).hexdigest()
 

@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -191,8 +192,13 @@ def main(args: list[str] | None = None) -> int:
         return 1
     index = index.replace(marker, f'data-build="{build}"', 1)
     index_path.write_text(index, encoding="utf-8")
+    # Keep the reader's content-based build ID stable across commits. The
+    # audited artifact also carries its source commit for deployment ordering.
+    version = {"build": build}
+    if os.environ.get("GITHUB_SHA"):
+        version["sha"] = os.environ["GITHUB_SHA"]
     (root / "version.json").write_text(
-        json.dumps({"build": build}, ensure_ascii=False, separators=(",", ":")) + "\n",
+        json.dumps(version, ensure_ascii=False, separators=(",", ":")) + "\n",
         encoding="utf-8",
     )
     print(f"build {build}")
