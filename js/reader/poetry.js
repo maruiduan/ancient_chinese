@@ -16,6 +16,7 @@
       syncChrome();
       return;
     }
+    selectReadingFonts(id, kind);
     const path = "data/reader/" + kind + "/" + id;
     skeleton("正在打开" + pieceTitle(piece));
     const content = fetchJson(path + ".json");
@@ -71,12 +72,18 @@
     return state.progress.font === "t" ? (node.t || node.s || "") : (node.s || node.t || "");
   }
 
-  function clauseRows(tokens) {
+  function splitRows(tokens, stops) {
     const rows = [];
     let current = [];
     tokens.forEach(function (tok) {
+      // An ending quote often has its own token after a full stop. Include
+      // it in the same call to bindKinsoku as the preceding character.
+      if (!current.length && rows.length && tok.punct && NO_LINE_START.includes(tok.t)) {
+        rows[rows.length - 1].push(tok);
+        return;
+      }
       current.push(tok);
-      if (tok.punct && "，。！？；".indexOf(tok.t) >= 0) {
+      if (tok.punct && stops.includes(tok.t)) {
         rows.push(current);
         current = [];
       }
@@ -85,19 +92,12 @@
     return rows;
   }
 
+  function clauseRows(tokens) {
+    return splitRows(tokens, "，。！？；");
+  }
+
   function sentenceRows(tokens) {
-    const rows = [];
-    let current = [];
-    tokens.forEach(function (tok) {
-      current.push(tok);
-      const shown = tok.s || tok.t || "";
-      if (tok.punct && "。！？".indexOf(shown) >= 0) {
-        rows.push(current);
-        current = [];
-      }
-    });
-    if (current.length) rows.push(current);
-    return rows;
+    return splitRows(tokens, "。！？");
   }
 
   function addVerseLines(parent, tokens) {
@@ -154,49 +154,76 @@
     return body;
   }
 
-  function placeFamousMarks(body) {
-    if (!body) return;
-    body.querySelectorAll(".verse-line").forEach(function (line) {
-      const text = line.querySelector(".verse-text");
-      const mark = line.querySelector(".famous-mark.at-end");
-      if (!text || !mark) return;
-      const lineBox = line.getBoundingClientRect();
-      const anchor = mark._anchor || text;
-      const anchorBox = anchor.getBoundingClientRect();
-      const zi = text.querySelector(".zi");
-      const ziBox = zi ? zi.getBoundingClientRect() : text.getBoundingClientRect();
-      if (!ziBox.height || !lineBox.width) return;
-      const cs = zi ? getComputedStyle(zi) : null;
-      const padTop = cs ? (parseFloat(cs.paddingTop) || 0) : 0;
-      const padBot = cs ? (parseFloat(cs.paddingBottom) || 0) : 0;
-      const glyphTop = ziBox.top + padTop;
-      const glyphH = Math.max(12, ziBox.height - padTop - padBot);
-      let left = anchorBox.right - lineBox.left + 2;
-      const maxLeft = Math.max(0, line.clientWidth - 44);
-      if (left > maxLeft) left = maxLeft;
-      mark.style.left = left + "px";
-      mark.style.top = (glyphTop - lineBox.top + (glyphH - 44) / 2) + "px";
-    });
-  }
-
   function fitVerse(body) {
-    if (!body) return;
-    const lines = body.querySelectorAll(".verse-line");
-    if (!lines.length) return;
-    body.style.fontSize = "";
-    const limit = body.clientWidth;
-    const side = body.querySelector(".famous-mark") ? 48 : 0;
-    let widest = 0;
+    if (!body || !body.classList.contains("verse")) return;
+    const width = body.clientWidth;
+    if (!width) return;
+    const markSpace = 48;
+    const lines = Array.from(body.querySelectorAll(".verse-line"));
+    body.querySelectorAll(".verse-break").forEach(br => br.remove());
     lines.forEach(function (line) {
-      const text = line.querySelector(".verse-text") || line;
-      widest = Math.max(widest, text.scrollWidth);
+      line.style.removeProperty("--cell");
+      line.style.paddingRight = "";
     });
-    const room = Math.max(1, limit - side * 2);
-    if (widest > room + 1) {
-      const current = parseFloat(getComputedStyle(body).fontSize);
-      body.style.fontSize = Math.max(14, current * room / widest) + "px";
-    }
-    placeFamousMarks(body);
+    // Measure at natural width, including each tone mark's actual advance.
+    // Share the grid between regular pentameter/heptameter lines when it fits.
+    const widest = new Map();
+    const marked = new Set();
+    const rows = lines.map(function (line) {
+      const text = line.querySelector(".verse-text");
+      const chars = Array.from(text.querySelectorAll(".zi"));
+      const count = chars.length;
+      const mark = line.querySelector(".famous-mark.at-end");
+      if (mark) marked.add(count);
+      const widths = chars.map(ch => ch.getBoundingClientRect().width);
+      const needed = Math.ceil(Math.max(0, ...widths));
+      const other = Array.from(text.querySelectorAll(".punct, .famous-mark"))
+        .reduce((sum, el) => sum + el.getBoundingClientRect().width, 0);
+      const natural = other + widths.reduce((sum, w) => sum + w, 0);
+      widest.set(count, Math.max(widest.get(count) || 0, needed));
+      return { line, text, chars, count, mark, needed, other, natural };
+    });
+    const margins = new Map();
+    rows.forEach(function (row) {
+      const { line, chars, count, mark, needed, other, natural } = row;
+      // A mark on either line can shift both. Budget for it before deciding
+      // whether to align the cells or break a line into 2+3 or 4+3.
+      const maxWidth = width - (marked.has(count) ? markSpace : 0);
+      const regular = count === 5 || count === 7;
+      if (regular && natural > maxWidth) {
+        const cut = chars[count === 7 ? 4 : 2];
+        const br = document.createElement("br");
+        br.className = "verse-break";
+        (cut.closest(".keep") || cut).before(br);
+        row.broken = true;
+        return;
+      }
+      let span = natural;
+      if (regular && line.classList.contains("with-py")) {
+        const uniform = widest.get(count);
+        const cell = uniform * count + other <= maxWidth ? uniform : needed;
+        if (cell * count + other <= maxWidth) {
+          line.style.setProperty("--cell", cell + "px");
+          span = cell * count + other;
+        }
+      }
+      const shift = span + 2 * markSpace - width;
+      if (mark && shift > 0) {
+        margins.set(count, Math.max(margins.get(count) || 0, Math.min(markSpace, shift)));
+      }
+    });
+    rows.forEach(function ({ line, count, broken }) {
+      if (!broken && margins.has(count)) line.style.paddingRight = margins.get(count) + "px";
+    });
+    rows.forEach(function ({ line, text, mark, chars }) {
+      if (!mark || !chars.length) return;
+      const rect = line.getBoundingClientRect();
+      const end = chars[chars.length - 1].getBoundingClientRect();
+      const anchor = (mark._anchor || text).getBoundingClientRect();
+      const glyphHeight = parseFloat(getComputedStyle(chars[0]).lineHeight) || end.height;
+      mark.style.left = Math.max(0, Math.min(width - 44, anchor.right - rect.left + 2)) + "px";
+      mark.style.top = (end.bottom - rect.top - glyphHeight / 2 - 22) + "px";
+    });
   }
 
   function renderPiece(keepScroll, reason) {
@@ -209,6 +236,8 @@
     const title = pieceTitle(piece);
     const meta = pieceMeta();
     const wrap = document.createElement("article");
+    selectReadingFonts(piece.id, kind);
+    wrap.lang = font === "t" ? "zh-Hant" : "zh-Hans";
     const prose = piece.form === "prose";
     wrap.className = "reader " + (prose ? "prose-reader" : (kind === "tang" || piece.form === "shi" ? "shi-reader" : "ci-reader"));
     const kicker = document.createElement("p");
@@ -220,23 +249,12 @@
     wrap.appendChild(h1);
     const author = meta && authorRecord(meta.author);
     if (author) {
-      const card = document.createElement("button");
-      card.type = "button";
-      card.className = "author-card";
-      const name = document.createElement("strong");
-      name.textContent = font === "t" ? piece.author.t : piece.author.s;
-      const sub = document.createElement("span");
-      sub.textContent = [bi(author.era), author.years, bi(meta.form)].filter(Boolean).join(" · ");
-      const blurb = document.createElement("em");
-      blurb.textContent = bi(author.card);
-      card.appendChild(name);
-      card.appendChild(sub);
-      card.appendChild(blurb);
-      card.addEventListener("click", function () {
-        state.verseTab = state.verseTab === "author" ? "" : "author";
-        refreshReading();
-      });
-      wrap.appendChild(card);
+      appendByline(wrap, bi(piece.author), [bi(author.era), author.years, bi(meta.form)].filter(Boolean).join(" · "));
+    } else if (bi(piece.author)) {
+      const byline = document.createElement("strong");
+      byline.className = "byline";
+      byline.textContent = bi(piece.author);
+      wrap.appendChild(byline);
     }
     const body = renderVerseBody(piece, kind, meta);
     wrap.appendChild(body);
@@ -260,13 +278,13 @@
     pager.appendChild(piecePager(kind, nav.next, "下一" + step));
     wrap.appendChild(pager);
     main.replaceChildren(wrap);
-    fitVerse(body);
+    layoutReading(body);
     document.title = title + " · 古文";
     syncChrome();
     const afterLayout = restoreReadingAnchor(anchor);
     if (document.fonts && document.fonts.status !== "loaded") {
       document.fonts.ready.then(function () {
-        if (body.isConnected) fitVerse(body);
+        if (body.isConnected) layoutReading(body);
         if (afterLayout) afterLayout();
       });
     }

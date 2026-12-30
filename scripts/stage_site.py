@@ -25,6 +25,11 @@ def validate(root: Path) -> None:
     for relative, expected in split_reader_data.files(root):
         if relative not in urls or (root / relative).read_bytes() != expected:
             raise ValueError(f"Missing or stale reader data: {relative}")
+    for key in list(urls):
+        if key.startswith(stamp_assets.FONT_INDEX):
+            urls.update(stamp_assets.index_fonts(json.loads((root / key).read_bytes())))
+    if len(set(urls.values())) + 1 > 10000:
+        raise ValueError("Release exceeds previous_release.cjs resource limit")
     for canonical, hashed in urls.items():
         original, asset = root / canonical, root / hashed
         if not asset.is_file() or asset.read_bytes() != original.read_bytes():
@@ -58,7 +63,9 @@ def active_hashes(previous: Path) -> tuple[str | None, dict[str, bytes]]:
     index = (previous / "index.html").read_text(encoding="utf-8")
     refs = set(urls.values()) | set(re.findall(r'(?:src|href)="([^"#]+)"', index))
     assets = {}
-    for rel in sorted(refs):
+    canonical_by_ref = {value: key for key, value in urls.items()}
+    while refs:
+        rel = refs.pop()
         path = previous / rel
         if Path(rel).is_absolute() or ".." in Path(rel).parts or path.is_symlink():
             raise ValueError(f"Unsafe previous asset: {rel}")
@@ -70,13 +77,24 @@ def active_hashes(previous: Path) -> tuple[str | None, dict[str, bytes]]:
         else:
             # Some historical checkouts omitted a hashed manifest. Recover only
             # from its real canonical bytes and verify the requested digest.
-            canonical = next((key for key, value in urls.items() if value == rel), None)
+            canonical = canonical_by_ref.get(rel)
             if canonical is None or Path(canonical).is_absolute() or ".." in Path(canonical).parts:
                 raise ValueError(f"Previous asset cannot be recovered: {rel}")
-            data = (previous / canonical).read_bytes()
+            original = previous / canonical
+            # The checkout's historical map predates tracking hashed fonts.
+            # Keep its exact original bytes outside the published font tree.
+            if previous == ROOT and build == "89ce83859183" and canonical.startswith("css/fonts/xcz/"):
+                original = ROOT / "sources/fonts/89ce83859183" / original.name
+            data = original.read_bytes()
         if stamp_assets.digest(data) != match["digest"]:
             raise ValueError(f"Previous asset hash disagrees: {rel}")
         assets[rel] = data
+        if rel.startswith(stamp_assets.FONT_INDEX):
+            nested = stamp_assets.index_fonts(json.loads(data))
+            canonical_by_ref.update({value: key for key, value in nested.items()})
+            refs.update(set(nested.values()) - assets.keys())
+            if len(refs) + len(assets) > 10000:
+                raise ValueError("Unexpected previous release size")
     return build, assets
 
 
@@ -98,6 +116,9 @@ def stage(output: Path, previous_site: Path | None = None) -> None:
             shutil.copytree(ROOT / name, site / name, ignore=ignore)
         (site / "js/app.js").write_text(bundle_reader.bundle(ROOT / "js"), encoding="utf-8")
         split_reader_data.generate(site)
+        if (ROOT / "sources/fonts").is_dir():
+            import reader_fonts
+            reader_fonts.generate(site, ROOT / "sources/fonts")
         if stamp_assets.main([str(site)]) != 0:
             raise ValueError("Asset stamping failed")
         for rel, data in previous_assets.items():

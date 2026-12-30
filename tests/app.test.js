@@ -314,6 +314,120 @@ test('continue and recent links restore saved offsets once, after fonts and layo
   }
 });
 
+test('only the active article and script can install faces from a late volume index', async () => {
+  const t = catalogReader(), urls = [], faces = new Set();
+  const paths = id => ({ s: 'css/fonts/kai/' + id + '-s.0123456789ab.woff2',
+    t: 'css/fonts/kai/' + id + '-t.0123456789ab.woff2', title: 'css/fonts/title/s0-0.123456789abc.woff2' });
+  let finish;
+  const delayed = new Promise(resolve => { finish = resolve; });
+  t.window.ASSET_URLS = { 'css/fonts/index/s0.json': 'css/fonts/index/s0.123456789abc.json' };
+  t.context.fetch = async url => { urls.push(url); return { ok: true, json: () => delayed }; };
+  t.context.document.fonts = faces;
+  t.window.FontFace = t.context.FontFace = class {
+    constructor(family, source, options) { Object.assign(this, { family, source, options }); }
+    async load() { return this; }
+  };
+  t.app.selectReadingFonts('s001');
+  t.app.selectReadingFonts('s002');
+  t.app.state.progress.font = 't';
+  t.app.selectReadingFonts('s002');
+  finish({ s001: paths('s001'), s002: paths('s002') });
+  await new Promise(setImmediate);
+  assert.deepEqual(urls, ['css/fonts/index/s0.123456789abc.json']);
+  assert.equal(faces.size, 2);
+  assert.ok([...faces].every(face => face.options.display === 'swap'));
+  assert.ok([...faces].some(face => face.source.includes(paths('s002').t)));
+  assert.ok([...faces].some(face => face.source.includes(paths('s002').title)));
+  t.app.clearReadingFonts();
+  assert.equal(faces.size, 0);
+});
+
+test('a script toggle keeps each unchanged font face registered', async () => {
+  for (const shared of [true, false]) {
+    const t = reader(), faces = new Set();
+    const s = 'css/fonts/kai/t001-s.0123456789ab.woff2';
+    const paths = { s, t: shared ? s : s.replace('-s.', '-t.'), title: 'css/fonts/title/t0-0.0123456789ab.woff2' };
+    t.context.fetch = async () => ({ ok: true, json: async () => ({ t001: paths }) });
+    t.context.document.fonts = faces;
+    t.window.FontFace = t.context.FontFace = class {
+      constructor(family, source) { Object.assign(this, { family, source }); }
+      async load() { return this; }
+    };
+    t.app.selectReadingFonts('t001', 'tang');
+    await new Promise(setImmediate);
+    const title = [...faces].find(face => face.family === 'Lucca Title');
+    const kai = [...faces].find(face => face.family === 'Lucca Kai');
+    t.app.state.progress.font = 't';
+    t.app.selectReadingFonts('t001', 'tang');
+    assert.ok(faces.has(title));
+    await new Promise(setImmediate);
+    assert.equal(faces.size, 2);
+    assert.ok(faces.has(title));
+    assert.equal(faces.has(kai), shared);
+    assert.ok([...faces].some(face => face.source.includes(paths.t)));
+  }
+});
+
+test('late lesson fonts balance prose and anchor the character reached after the skeleton', async () => {
+  const t = reader(), main = t.get('main'), faces = new Set(), breaks = [];
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  t.context.fetch = async () => ({ ok: true, json: async () => ({
+    xiaoshitan: { s: 'css/fonts/kai/xiaoshitan-s.0123456789ab.woff2', title: 'css/fonts/title/ke-0.0123456789ab.woff2' },
+  }) });
+  t.context.document.fonts = faces;
+  t.window.FontFace = t.context.FontFace = class {
+    async load() { await pending; return this; }
+  };
+  t.app.selectReadingFonts('xiaoshitan', 'ke');
+  await new Promise(setImmediate);
+  const chars = Array.from({ length: 7 }, (_, i) => ({
+    getBoundingClientRect: () => ({ top: 70 + (faces.size ? 18 : 0), bottom: i < 6 ? 100 : 150 }),
+    closest: () => null, before: br => breaks.push([i, br.className]),
+  }));
+  const body = { classList: { contains: name => name === 'prose' } };
+  main.querySelector = selector => selector === '.body' ? body : null;
+  main.querySelectorAll = selector => {
+    if (selector === '.body .zi') return chars;
+    if (selector === '.body.prose .orig') return [{ querySelectorAll: () => chars }];
+    return [];
+  };
+  t.get('.top').getBoundingClientRect = () => ({ bottom: 52 });
+  Object.assign(t.window, { scrollY: 400, innerHeight: 800, scrollTo(x, y) { this.scrollY = y; } });
+  release();
+  await new Promise(setImmediate);
+  assert.deepEqual(breaks, [[3, 'balance']]);
+  assert.equal(t.window.scrollY, 418);
+});
+
+test('resume waits for a late font index and keeps a new position on immediate navigation', async () => {
+  const t = catalogReader(), scrolls = [];
+  const id = 'z01-01', key = 'gwgz-history-v1:y:' + id;
+  let finish;
+  const delayed = new Promise(resolve => { finish = resolve; });
+  t.context.fetch = async () => ({ ok: true, json: () => delayed });
+  t.window.FontFace = class {};
+  t.context.document.fonts = { ready: Promise.resolve() };
+  t.context.document.documentElement = { scrollHeight: 20000 };
+  t.window.innerHeight = 844;
+  t.window.scrollTo = (x, y) => { t.window.scrollY = y; scrolls.push(y); };
+  t.localStorage.setItem(key, '720');
+  t.context.sessionStorage.setItem('gwgz-resume', id);
+  Object.assign(t.app.state, { view: 'article', article: { id } });
+  t.app.selectReadingFonts(id);
+  t.app.beginReading();
+  await new Promise(setImmediate);
+  assert.deepEqual(scrolls, []);
+  finish({}); // An unavailable font must also allow the fallback layout to settle.
+  await new Promise(setImmediate);
+  assert.deepEqual(scrolls, [720]);
+  t.window.scrollY = 3200;
+  t.window.listeners.scroll();
+  t.context.location.hash = '#/';
+  await t.app.route();
+  assert.equal(t.localStorage.getItem(key), '3200');
+});
+
 test('a late font load cannot override manual scrolling or navigation', async () => {
   for (const action of ['scroll', 'navigate', 'next']) {
     const t = catalogReader();

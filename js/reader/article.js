@@ -8,6 +8,7 @@
     state.openVol = Number(id.slice(1, 3));
     skeleton("正在打开篇目");
     syncChrome();
+    selectReadingFonts(id);
     const key = bookKey(id);
     const content = Promise.all([
       fetchJson("data/articles/" + id + ".json"), key && optionalData(key),
@@ -45,14 +46,14 @@
     const art = state.article;
     const font = state.progress.font;
     const title = font === "t" ? art.title.t : art.title.s;
-    const book = font === "t" ? art.book.t : art.book.s;
-    const head = font === "t" ? art.sourceHead.t : art.sourceHead.s;
+    selectReadingFonts(art.id);
     const info = proseAuthor(art);
     const list = articleList(art.id);
     const pos = list.findIndex(function (item) { return item.id === art.id; });
     const nav = neighbors(art.id);
     const wrap = document.createElement("article");
     wrap.className = "reader prose-reader";
+    wrap.lang = font === "t" ? "zh-Hant" : "zh-Hans";
     const kicker = document.createElement("p");
     kicker.className = "kicker";
     kicker.textContent = art.volumeTitle + " · " + art.volumeSubtitle;
@@ -61,25 +62,7 @@
     h1.textContent = title;
     wrap.appendChild(kicker);
     wrap.appendChild(h1);
-    const card = document.createElement("button");
-    card.type = "button";
-    card.className = "author-card";
-    const name = document.createElement("strong");
-    name.textContent = info.name;
-    const sub = document.createElement("span");
-    sub.textContent = [book, head, info.years].filter(Boolean).join(" · ");
-    card.appendChild(name);
-    if (sub.textContent) card.appendChild(sub);
-    if (info.card) {
-      const blurb = document.createElement("em");
-      blurb.textContent = info.card;
-      card.appendChild(blurb);
-    }
-    card.addEventListener("click", function () {
-      state.verseTab = state.verseTab === "author" ? "" : "author";
-      refreshReading();
-    });
-    wrap.appendChild(card);
+    appendByline(wrap, info.name, info.years);
     appendSourceLine(wrap, art.id);
     wrap.appendChild(renderProseBody(art));
     wrap.appendChild(readerFoot(art, font, nav));

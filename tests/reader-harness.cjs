@@ -25,13 +25,20 @@ function node(tag = 'div') {
     appendChild(child) { this.children.push(child); return child; },
     replaceChildren(...children) { this.children = children; },
     addEventListener(key, callback) { this.listeners[key] = callback; },
-    querySelectorAll() { return []; }, contains() { return false; },
+    querySelector() { return null; }, querySelectorAll() { return []; }, contains() { return false; },
   };
 }
 
 function reader(localStorage = storage()) {
   const elements = new Map();
   const get = id => { if (!elements.has(id)) elements.set(id, node()); return elements.get(id); };
+  // The real homepage clones its illustrated masthead from index.html.
+  get('frontispiece').content = { cloneNode() {
+    const header = node('header');
+    const heading = header.appendChild(node('h1'));
+    header.querySelector = selector => selector === 'h1' ? heading : null;
+    return header;
+  } };
   const body = node('body');
   const document = { body, getElementById: get, querySelector: get,
     querySelectorAll() { return []; }, createElement: node,
@@ -47,7 +54,7 @@ function reader(localStorage = storage()) {
   const entry = '  startBoot();\n})();';
   assert.equal(source.split(entry).length, 2, 'Expected exactly one app entry point');
   const exposed = `  globalThis.reader = { state, saveProgress, loadProgress, syncStoredProgress,
-    showArticle, route, startBoot, audioPath, playSyllable, loadAudioManifest,
+    showArticle, route, startBoot, audioPath, playSyllable, loadAudioManifest, selectReadingFonts, clearReadingFonts,
     pagerLink, appendSourceLine, appendProvenance, appendGlossCredit, openLineCard,
     analyticsPath, trackPageview,
     beginReading, noteReading, markRead, historySnapshot, mergeHistory, applyHistory, historyRev: historyRevCount,

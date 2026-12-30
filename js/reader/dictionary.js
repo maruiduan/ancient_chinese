@@ -69,6 +69,7 @@
     nameRow.appendChild(speak);
     const pyEl = document.createElement("p");
     pyEl.className = "py";
+    if (syllable) pyEl.lang = "zh-Latn-pinyin";
     if (syllable) pyEl.textContent = syllable;
     else if (entry.pending) pyEl.textContent = "读音载入中";
     else pyEl.textContent = "读音未收";

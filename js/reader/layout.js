@@ -14,96 +14,36 @@
     });
   }
 
-  function rubyUnits(orig) {
-    const units = [];
-    Array.from(orig.children).forEach(function (child) {
-      if (!child.classList) return;
-      if (child.classList.contains("keep") || child.classList.contains("punct")) {
-        units.push(child);
-        return;
-      }
-      if (child.classList.contains("word")) {
-        Array.from(child.children).forEach(function (el) {
-          if (!el.classList) return;
-          if (el.classList.contains("zi") || el.classList.contains("keep") || el.classList.contains("punct")) units.push(el);
-        });
-      }
-    });
-    return units;
-  }
-
-  function hanziOf(el) {
-    if (!el || !el.classList) return 0;
-    if (el.classList.contains("zi")) return 1;
-    return el.querySelectorAll(".zi").length;
-  }
-
-  function hanziSpan(units, start, end) {
-    let n = 0;
-    for (let i = start; i <= end; i++) n += hanziOf(units[i]);
-    return n;
-  }
-
-  function lineGroups(units) {
-    const lines = [];
-    let current = null;
-    let bottom = null;
-    units.forEach(function (el, index) {
-      const rect = el.getBoundingClientRect();
-      if (!rect.width && !rect.height) return;
-      const y = rect.bottom;
-      if (bottom === null || y > bottom + 10) {
-        current = [];
-        lines.push(current);
-        bottom = y;
-      } else if (y > bottom) {
-        bottom = y;
-      }
-      current.push(index);
-    });
-    return lines;
-  }
-
-  function shiftOrphan(orig) {
-    const units = rubyUnits(orig);
-    if (units.length < 4) return false;
-    const lines = lineGroups(units);
-    if (lines.length < 2) return false;
-    const last = lines[lines.length - 1];
-    const prev = lines[lines.length - 2];
-    const lastHan = hanziSpan(units, last[0], last[last.length - 1]);
-    const prevHan = hanziSpan(units, prev[0], prev[prev.length - 1]);
-    if (lastHan >= 3 || prevHan < 4) return false;
-    const total = prevHan + lastHan;
-    let desired = Math.max(3, Math.round(total / 2));
-    if (total - desired < 3) desired = total - 3;
-    if (desired < 3) return false;
-    const need = desired - lastHan;
-    if (need < 1) return false;
-    let breakAt = last[0];
-    let pulled = 0;
-    while (breakAt > prev[0] && pulled < need) {
-      breakAt -= 1;
-      pulled += hanziOf(units[breakAt]);
-    }
-    if (pulled < 1) return false;
-    while (breakAt < last[0] && hanziOf(units[breakAt]) === 0) breakAt += 1;
-    if (hanziSpan(units, prev[0], breakAt - 1) < 3) return false;
-    const br = document.createElement("br");
-    br.className = "balance";
-    units[breakAt].before(br);
-    return true;
-  }
-
-  function balanceOrig(orig) {
-    orig.querySelectorAll("br.balance").forEach(function (br) { br.remove(); });
-    let guard = 0;
-    while (guard < 4 && shiftOrphan(orig)) guard += 1;
+  // The collections route also renders prose lessons.
+  function layoutReading(body) {
+    if (body.classList.contains("verse")) fitVerse(body);
+    else balanceProse(main);
   }
 
   function balanceProse(root) {
     if (!root) return;
-    root.querySelectorAll(".body.prose .orig").forEach(balanceOrig);
+    // The browser balances short lines. For longer paragraphs avoid an
+    // isolated last character without forcing layout after each insertion.
+    root.querySelectorAll("br.balance").forEach(br => br.remove());
+    const breaks = [];
+    root.querySelectorAll(".body.prose .orig").forEach(function (orig) {
+      const chars = orig.querySelectorAll(".zi");
+      if (chars.length < 6) return;
+      const last = chars.length - 1;
+      const bottom = chars[last].getBoundingClientRect().bottom;
+      if (bottom - chars[last - 2].getBoundingClientRect().bottom < 10) return;
+      const previous = chars[last - 2].getBoundingClientRect().bottom;
+      let start = last - 2;
+      while (start > 0 && previous - chars[start - 1].getBoundingClientRect().bottom < 10) start--;
+      if (last - start < 5) return;
+      const cut = chars[start + Math.floor((last - start + 1) / 2)];
+      breaks.push(cut.closest(".keep") || cut);
+    });
+    breaks.forEach(function (cut) {
+      const br = document.createElement("br");
+      br.className = "balance";
+      cut.before(br);
+    });
   }
 
   function readingAnchor(reason) {
@@ -112,7 +52,7 @@
       // Reuse the same character across toggles. A saved offset belongs to the
       // finished layout, so reapply it when late dictionary data adds pinyin.
       const previous = restoredPosition.anchor;
-      if (previous.index != null || reason === "details") return previous;
+      if (previous.index != null || reason === "details" || reason === "fonts") return previous;
     }
     if (!y) return null;
     const chars = main.querySelectorAll(".body .zi");
@@ -152,7 +92,7 @@
     const token = ++balanceToken;
     const run = function () {
       if (token !== balanceToken) return;
-      if (state.view !== "article") return;
+      if (!main.querySelector(".body.prose")) return;
       balanceProse(main);
       if (afterLayout) afterLayout();
     };
@@ -178,6 +118,10 @@
       if (!glueLeft && !glueRight) return;
       const prev = el.previousElementSibling;
       const next = el.nextElementSibling;
+      if (glueLeft && prev && prev.classList.contains("keep")) {
+        prev.appendChild(el);
+        return;
+      }
       const left = glueLeft ? takeEdgeChar(prev, "last") : null;
       const right = glueRight ? takeEdgeChar(next, "first") : null;
       if (!left && !right) return;
@@ -226,6 +170,7 @@
         if (state.progress.pinyin && syllable) {
           const ruby = document.createElement("i");
           ruby.className = "py-ruby";
+          ruby.lang = "zh-Latn-pinyin";
           ruby.textContent = syllable;
           btn.appendChild(ruby);
           // 字格按拼音宽度撑开，长音节不再和邻字的拼音挤在一起。

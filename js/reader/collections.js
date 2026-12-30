@@ -50,8 +50,7 @@
     const data = state.collections[kind];
     const font = state.progress.font;
     const meta = POETRY[kind];
-    const wrap = document.createElement("article");
-    wrap.className = "home";
+    const wrap = catalogPage(kind);
     const h1 = document.createElement("h1");
     h1.textContent = font === "t" ? data.title.t : data.title.s;
     const lead = document.createElement("p");
@@ -147,8 +146,7 @@
     const pieces = data.pieces.filter(function (item) {
       return item.author.s === name || item.author.t === name;
     }).filter(function (item) { return gradeMatches(item.id) && famousMatches(item.id); });
-    const wrap = document.createElement("article");
-    wrap.className = "home";
+    const wrap = catalogPage(kind);
     const font = state.progress.font;
     const h1 = document.createElement("h1");
     h1.textContent = pieces[0]

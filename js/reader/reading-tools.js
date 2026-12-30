@@ -181,6 +181,35 @@
     return VERSE_TABS.filter(function (item) { return item[0] !== "vernacular"; });
   }
 
+  function appendByline(wrap, name, detail) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "author-card";
+    const bio = document.createElement("section");
+    bio.id = "author-detail";
+    bio.hidden = true;
+    button.setAttribute("aria-expanded", "false");
+    button.setAttribute("aria-controls", bio.id);
+    const author = document.createElement("strong");
+    author.textContent = name;
+    button.appendChild(author);
+    if (detail) {
+      const sub = document.createElement("span");
+      sub.textContent = detail;
+      button.appendChild(sub);
+    }
+    button.addEventListener("click", function () {
+      if (!bio.childElementCount) {
+        if (state.view === "article") fillArticlePanel(bio, "author");
+        else fillVersePanel(bio, "author");
+      }
+      bio.hidden = !bio.hidden;
+      button.setAttribute("aria-expanded", String(!bio.hidden));
+    });
+    wrap.appendChild(button);
+    wrap.appendChild(bio);
+  }
+
   function appendReadingBar(wrap) {
     const bar = document.createElement("nav");
     bar.className = "verse-bar";
@@ -190,6 +219,8 @@
       btn.type = "button";
       btn.textContent = item[1];
       btn.classList.toggle("on", state.verseTab === item[0]);
+      btn.setAttribute("aria-expanded", String(state.verseTab === item[0]));
+      btn.setAttribute("aria-controls", "reading-panel");
       btn.addEventListener("click", function () {
         state.verseTab = state.verseTab === item[0] ? "" : item[0];
         refreshReading();
@@ -199,6 +230,7 @@
     wrap.appendChild(bar);
     const panel = document.createElement("section");
     panel.className = "verse-panel";
+    panel.id = "reading-panel";
     panel.hidden = !state.verseTab;
     if (state.verseTab) {
       if (state.view === "article") fillArticlePanel(panel, state.verseTab);
@@ -380,6 +412,7 @@
       sub.textContent = [info.years, book, head].filter(Boolean).join(" · ");
       panel.appendChild(h);
       if (sub.textContent) panel.appendChild(sub);
+      if (info.card) panel.appendChild(sheetP(info.card));
       panel.appendChild(sheetP(info.bio || ("选本题「" + art.author + "」。")));
       appendProvenance(panel, art.id);
       return;

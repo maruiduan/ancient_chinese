@@ -2,18 +2,35 @@
 
 按原书次序读经典。先读《古文观止》：十二卷、二百二十二篇，从卷一《郑伯克段于鄢》开始。点开字，看带声调的拼音、《说文解字》本义和本句意思；卷一十八篇另有系统讲解。接着是唐诗三十六首、宋词二十三首，从《静夜思》和《水调歌头》读起。学习进度记在浏览器本地。
 
-这是一个纯静态网站，不需要构建工具就能打开。手机上从底部切换典籍、观止、唐诗和宋词；读文章或诗词时，底部是上一篇和下一篇。
+发布后是纯静态网站。首页按书目选书，阅读时点署名可以展开作者介绍，底部可以查注释、赏析、背景和作者。
 
 ## 本地运行
 
 先生成隔离的预览目录，再启动静态服务器。仓库内首页可能还引用上一版哈希；直接服务原目录不会展示未发布的源码修改。不要直接双击 `index.html`，否则浏览器会拦截 `fetch` 本地文件。
 
 ```bash
+python3 -m pip install -r scripts/requirements-fonts.txt
 python3 scripts/stage_site.py /tmp/dianji-preview
 python3 -m http.server 8765 --directory /tmp/dianji-preview
 ```
 
 打开 <http://127.0.0.1:8765/> 。电脑上读《古文观止》的某一卷时，这一卷的篇目在左侧。
+
+## 阅读字体
+
+首页只预载刊名和九本书名所用的宋体字。各书目录按书加载 Noto Serif SC 子集，涵盖卷名、篇名和作者索引。相邻六篇共用一份小型篇题子集，首页有「继续读」时复用上次的篇题字体。打开文章后，按卷读取带版本号的字体索引，按当前简繁加载霞鹜文楷。拼音和罕字分别按需取 Andika 和 Plangothic。译注用系统黑体。所有浏览器字体请求均在本站，详见[版权、许可及私用区字形](css/fonts/licenses/README.md)。
+
+常规构建离线使用 `sources/fonts/{kai,title}.woff2`，从正文、诗行和表格提取用字，在预览目录生成按篇子集。简繁字集相同时共用同一文件。早期资源表缺少哈希字体副本，`sources/fonts/89ce83859183/` 保留该版实际引用的原件，供构建时验证和恢复。不要在工作树根目录运行 `stamp_assets.py`。
+
+修改正文、字典、目录或界面后运行以下检查。第一条核对实际字形、CSS 范围和全站用字，第二条额外核对打戳后的每一篇和简繁索引。第三条在 Chrome 中核对实际渲染的字体、注音间距、查字和罕字回退。
+
+```bash
+python3 scripts/font_slices.py
+python3 scripts/font_slices.py --site /tmp/dianji-preview
+node tests/e2e/reader-fonts.cjs /tmp/dianji-preview
+```
+
+若新增字超出已收录字库，按 `scripts/fonts.lock.json` 下载四份原版字体，解压 Andika，按锁文件中的文件名放在同一目录。运行 `python3 scripts/build_fonts.py /path/to/ttfs` 刷新字库、固定分片和 CSS，然后重新检查、在新目录预览。原版 TTF 和预览目录中的逐篇字体、索引、哈希副本均无需提交。锁文件分别记录上游许可和统一行尾后的许可摘要。
 
 ## 怎么读
 

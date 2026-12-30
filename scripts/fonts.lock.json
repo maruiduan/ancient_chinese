@@ -1,0 +1,31 @@
+{
+  "LXGWWenKai-Regular.ttf": {
+    "url": "https://github.com/lxgw/LxgwWenKai/releases/download/v1.530/LXGWWenKai-Regular.ttf",
+    "sha256": "2d73eea94ad808999d90c0000c239a84a33b09d4bc6ab6c5b8bbf1eda8a7fc8b",
+    "license": "https://raw.githubusercontent.com/lxgw/LxgwWenKai/v1.530/OFL.txt",
+    "license_sha256": "1a25e35da1031c6c3436fde545bb9cb5aca954e9873afe510c834b8b79bd21a0",
+    "license_file_sha256": "4248ee53f0c37edaf4cfabe67ef620f8eef50cb2700d090c59337919d6539f1b"
+  },
+  "NotoSerifSC.ttf": {
+    "url": "https://raw.githubusercontent.com/google/fonts/8b0a1d0f5983c89bc2b93f1b5fb55f9e252744b5/ofl/notoserifsc/NotoSerifSC%5Bwght%5D.ttf",
+    "sha256": "050080d9255a86808f2945bffac582b31ef32bc36411ce29563b4961670c66f9",
+    "license": "https://raw.githubusercontent.com/google/fonts/8b0a1d0f5983c89bc2b93f1b5fb55f9e252744b5/ofl/notoserifsc/OFL.txt",
+    "license_sha256": "5e0da210fb04058a8c0087985d2d456b931c2579811a49655721d3cf0c36b6d6"
+  },
+  "Andika-Regular.ttf": {
+    "url": "https://github.com/silnrsi/font-andika/releases/download/v6.101/Andika-6.101.zip",
+    "archive_sha256": "8595a879054a540b24fa942a2621efcd194a9f6468d9cf2541ae693e496b8dd4",
+    "member": "Andika-6.101/Andika-Regular.ttf",
+    "sha256": "202b96b1f174a4a43baefe885b40dacacb81786755efd08ed4b7704e79c45515",
+    "license": "Andika-6.101/OFL.txt",
+    "license_sha256": "43ee152fcd7be0c6eb3468f3012e776cb75bf88f5dec548be0aa4619bf438f9e",
+    "license_file_sha256": "854a86b0716d0615b6bbf3f2f0bf7b17289c076dfa36cf1f46469cbc9882fb74"
+  },
+  "PlangothicP1-Regular.ttf": {
+    "url": "https://github.com/Fitzgerald-Porthmouth-Koenigsegg/Plangothic_Project/releases/download/V2.9.5795/PlangothicP1-Regular.ttf",
+    "sha256": "550b5d0775b15405946b18f4843df439a51e69508d7e6778d94c1f7a53dc5ad6",
+    "license": "https://raw.githubusercontent.com/Fitzgerald-Porthmouth-Koenigsegg/Plangothic_Project/V2.9.5795/LICENSE-OFL.txt",
+    "license_sha256": "e564f06d018e7b95bc3594c96a17f1d41865af4038c375e7aa974dd69df38602",
+    "license_file_sha256": "fe4ddef88d2705569740a4b6c59e1a73315e1a55fb0a0d054bd791977681f8cb"
+  }
+}
