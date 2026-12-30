@@ -122,9 +122,11 @@ async function watchStage() {
       return x===renderer.domElement.clientWidth && y===renderer.domElement.clientHeight;
     };
     window.viewDirection=camera.getWorldDirection(direction);
+    window.part=name=>scene.getObjectByName(name);
     window.projected=(...names)=>{
       const p=new T.Vector3(), box=new T.Box2();
-      for(const name of names) scene.getObjectByName(name).traverseVisible(mesh=>{
+      const parts=names.length ? names.map(name=>scene.getObjectByName(name)) : [scene];
+      for(const part of parts) part.traverseVisible(mesh=>{
         if(!mesh.isMesh || !mesh.material.visible || mesh.isInstancedMesh) return;
         const pos=mesh.geometry.attributes.position;
         for(let i=0;i<pos.count;i++) {
@@ -170,7 +172,9 @@ async function subjects(send, guwen, www, mobile) {
     console.error('CSP', e.effectiveDirective, e.blockedURI))`);
   await send('Emulation.setEmulatedMedia', {features:[{name:'prefers-reduced-motion',value:'reduce'}]});
   let stars = 0;
-  const totalExhibits = 8;
+  const { HALLS } = await import('../../www/subjects/data/halls.js');
+  const halls = HALLS.filter(h => h.available);
+  const totalExhibits = halls.reduce((total,h) => total + h.exhibits.length, 0);
   for(const route of ['physics/doppler_siren','physics/newton_cradle','physics/eye_lens_focus',
     'chemistry/density_rainbow','chemistry/lemon_battery']) {
     await evaluate('location.hash='+JSON.stringify(route));
@@ -179,23 +183,31 @@ async function subjects(send, guwen, www, mobile) {
   await evaluate("location.hash='tree'");
   await wait('document.querySelector("[data-hall]")');
   await audit('#tree');
-  for (const [hall, room, roomCount, hallCount] of [['physics','optics',1,6], ['chemistry','reactions',2,2]]) {
+  for (const {id:hall, rooms, exhibits} of halls) {
+    const hallCount = exhibits.length;
     await click('[data-hall="' + hall + '"]');
     await wait('document.querySelectorAll(".card").length === ' + hallCount);
     await wait('[...document.querySelectorAll(".card img")].every(img=>img.complete)');
     assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".card img"),img=>img.naturalWidth)'),
       Array(hallCount).fill(560), hall + ' live stage previews');
+    assert.ok(await evaluate(`[...document.querySelectorAll('.card img')].every(img=>{
+      const ctx=document.createElement('canvas').getContext('2d');
+      ctx.drawImage(img,0,0,48,32);
+      const pixels=new Uint32Array(ctx.getImageData(0,0,48,32).data.buffer);
+      return img.naturalHeight===396 && new Set(pixels).size>150;
+    })`), hall + ' thumbnails contain rendered scenes');
     await audit('#' + hall);
-    const rooms = await evaluate('Array.from(document.querySelectorAll("[data-room]"), b => b.dataset.room)');
-    for (const filter of rooms.filter(Boolean)) {
+    assert.deepEqual(await evaluate('Array.from(document.querySelectorAll("[data-room]"), b => b.dataset.room)'),
+      ['', ...rooms.map(room => room.id)]);
+    for (const {id:filter} of rooms) {
       await click('[data-room="' + filter + '"]');
+      assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".card"), a=>a.hash)'),
+        exhibits.filter(e => e.room === filter).map(e => '#' + hall + '/' + e.id));
       await audit('#' + hall + '/' + filter);
     }
-    await click('[data-room="' + room + '"]');
-    assert.equal(await evaluate('document.querySelectorAll(".card").length'), roomCount);
     if (hall==='physics') {
       await click('[data-room="circuits"]');
-      assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".card"), a=>a.hash)'), ['#physics/circuit_board']);
+      assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".card"), a=>a.hash)'), ['#physics/circuit_board','#physics/magnet_field']);
     }
     await click('[data-room=""]');
     if (!stars) assert.deepEqual(await evaluate(`performance.getEntriesByType('resource')
@@ -229,7 +241,8 @@ async function subjects(send, guwen, www, mobile) {
       await wait('window.projected && stageSized()');
       const center=name=>evaluate('projected('+JSON.stringify(name)+').center');
       const beakerHeight=hash.endsWith('chem_lab') && await evaluate('projected("BeakerGlass").height');
-      if(mobile) {
+      const workshop=/magnet_field|gear_train|light_shadows/.test(hash);
+      if(mobile || workshop) {
         assert.ok(await evaluate('savedCanvas.width<=savedCanvas.clientWidth && savedCanvas.height<=savedCanvas.clientHeight'),
           hash+' software drawing buffer exceeds the viewport');
         const subjects={
@@ -239,6 +252,9 @@ async function subjects(send, guwen, www, mobile) {
           circuit_board:['BatteryPack','KnifeSwitch','BulbGlass_0','BulbGlass_1','Post_0_2','Post_1_2'],
           pulley_hoist:['TopBeam','Post_-165','Post_165','CargoCrate','PullHandle'],
           buoyancy_tank:['WaterTank','SpecimenTray'],
+          magnet_field:['MagnetA','MagnetB','Compass0','Compass1','Clip0','Clip1','Clip2'],
+          gear_train:['AxleA','AxleB'],
+          light_shadows:['ScreenFrame','LampStand','Cat'],
           flame_colors:['SaltTray','WireLoop','BellJar','BunsenBurner'],
           chem_lab:['BeakerGroup','ReagentShelf']
         };
@@ -248,10 +264,35 @@ async function subjects(send, guwen, www, mobile) {
         if(hash.endsWith('lever_balance')) {
           await waitAnimation('projected("Weight_4kg").center[1]-projected("Weight_1kg").center[1]>.14');
         }
-        const {width,height,center:[x,y]}=await evaluate('projected(...'+JSON.stringify(names)+')');
-        assert.ok(width>.65 && width<.85 && height>.25,hash+' size '+[width,height]);
-        assert.ok(x-width/2>.03 && x+width/2<.97 && y-height/2>.13 && y+height/2<.85,
-          hash+' framing '+[x,y,width,height]);
+        const checkFit=async()=>{
+          const {width,height,center:[x,y]}=await evaluate('projected(...'+JSON.stringify(names)+')');
+          assert.ok(width>(workshop ? .68 : .65) && width<.85 && height>.25,hash+' size '+[width,height]);
+          assert.ok(x-width/2>.03 && x+width/2<.97 && y-height/2>.13 && y+height/2<.85,
+            hash+' framing '+[x,y,width,height]);
+          if(workshop) {
+            // Include the bench, rail ends and field lines in the clearance
+            // check, but keep the size check specific to the working parts.
+            const gaps=await evaluate(`(()=>{
+              const canvas=savedCanvas.getBoundingClientRect();
+              const {width,height,center:[x,y]}=projected();
+              return [(x-width/2)*canvas.width,(1-x-width/2)*canvas.width,
+                canvas.top+(y-height/2)*canvas.height-document.querySelector('.pill').getBoundingClientRect().bottom,
+                document.querySelector('.camera').getBoundingClientRect().top-canvas.top-(y+height/2)*canvas.height];
+            })()`);
+            assert.ok(Math.min(...gaps)>=4,hash+' bench clearance in px (left, right, top, bottom) '+gaps);
+          }
+        };
+        await checkFit();
+        if(workshop) {
+          for(const size of [[390,844],[820,1180],[1180,820],[1366,768]]) {
+            if(size[0]===original[0]) continue;
+            await resize(...size);
+            await wait('stageSized()');
+            await checkFit();
+          }
+          await resize(...original);
+          await wait('stageSized()');
+        }
       }
       if (/pulley_hoist|chem_lab/.test(hash)) {
         await checkOrbit(send, evaluate, wait, hash);
@@ -302,12 +343,79 @@ async function subjects(send, guwen, www, mobile) {
         await dragObject(send,evaluate,bulb,await center('Post_1_1'),mobile);
         await current(.25);
         await click('[name=short]');
-        await wait('document.querySelector(".readout.danger")?.textContent.includes("⚠")');
+        await wait('/短路啦|Short circuit/.test(document.querySelector(".readout.danger")?.textContent)');
         await click('[name=power]');
         await current(0);
         assert.equal(await evaluate('!!document.querySelector(".danger")'),false);
       }
       const readout='document.querySelector(".readout").textContent';
+      const select = (name,value) => evaluate(`(()=>{
+        const el=document.querySelector('select[name="${name}"]');
+        el.value="${value}";
+        el.dispatchEvent(new Event('input',{bubbles:true}));
+      })()`);
+      if(hash.endsWith('magnet_field')) {
+        assert.ok(await evaluate('part("Field").visible && part("FieldLines").geometry.drawRange.count>0'));
+        await dragObject(send,evaluate,await center('Clip0'),await center('PoleAS'),mobile);
+        await wait('/吸住|Stuck/.test(document.querySelector(".hint").textContent)');
+        await dragObject(send,evaluate,await center('Compass1'),await center('PoleBN'),mobile);
+        await wait('Math.abs(part("Compass1").position.x-1.71)>.35');
+        for(const [key,name] of [['clips','Clip0'],['compasses','Compass1'],['field','Field']]) {
+          await click('[name='+key+']');
+          await wait('!part("'+name+'").visible');
+        }
+        await click('[name=reset]');
+        await wait('part("Compass1").visible && part("Clip0").visible && part("Field").visible');
+        const a=await center('MagnetA');
+        const gap='(part("MagnetB").position.x-part("MagnetA").position.x)';
+        await dragObject(send,evaluate,a,[a[0]+.08,a[1]],mobile);
+        await waitAnimation(gap+'<2.14');
+        await click('[name=flip]');
+        await waitAnimation(gap+'>2.95 && part("PoleBN").position.x>0');
+        await wait('/相斥|repel/.test('+readout+')');
+        await click('[name=reset]');
+        await wait('part("PoleBN").position.x<0');
+        const b=await center('MagnetB');
+        await dragObject(send,evaluate,b,[b[0]-.085,b[1]],mobile);
+        await waitAnimation(gap+'<2.14 && part("MagnetB").position.x<1.2');
+      }
+      if(hash.endsWith('gear_train')) {
+        const [x,y]=await center('GearA');
+        await dragObject(send,evaluate,[x+.12,y],[x,y-.14],mobile);
+        await wait('part("GearA").rotation.y>1 && part("GearB").rotation.y< -1');
+        const turns=await evaluate(readout+'.match(/[0-9]+[.][0-9]+/g).map(Number)');
+        assert.ok(Math.abs(turns[0]*2-turns[1])<.02,'B turns twice for each turn of A');
+        await click('[name=idler]');
+        await select('driver','8');
+        await select('driven','24');
+        await click('[name=auto]');
+        await waitAnimation('part("GearA").rotation.y<-.4 && part("GearB").rotation.y<-.1 && part("GearMiddle").rotation.y>.7');
+        await click('[name=auto]');
+        assert.ok(await evaluate('part("AxleMiddle").visible && part("GearA8").visible && part("GearB24").visible'));
+        await wait('document.querySelector(".hint").textContent.includes("3 ∶ 1")');
+        await audit(hash+' with idler');
+        await click('[name=reset]');
+        await wait('!part("AxleMiddle").visible && part("GearA16").visible && part("GearB8").visible');
+      }
+      if(hash.endsWith('light_shadows')) {
+        const head=await center('LampHead');
+        const initial=await evaluate('projected("ShadowCat")');
+        await dragObject(send,evaluate,head,[head[0]+.08,head[1]-.12],mobile);
+        await wait('part("LampStand").position.z<1.35 && part("LampHead").position.y>1.3');
+        assert.ok(await evaluate('projected("ShadowCat").width')>initial.width,'closer lamp enlarges the silhouette');
+        await click('[name=noon]');
+        await waitAnimation('part("LampHead").position.y>2.31');
+        assert.ok(await evaluate('projected("ShadowCat").height')<initial.height*.78,'short noon shadow');
+        await click('[name=evening]');
+        await waitAnimation('part("LampStand").position.x>1.54');
+        assert.ok(initial.center[0]>.5 && await evaluate('projected("ShadowCat").center[0]')<.5,'evening reverses shadow');
+        for(const figure of ['Robot','Pine']) {
+          await select('figure',figure);
+          await wait('part("Shadow'+figure+'").visible && !part("Cat").visible && !part("ShadowCat").visible');
+        }
+        await click('[name=reset]');
+        await wait('part("Cat").visible && part("ShadowCat").visible && part("LampStand").position.x< -1.54');
+      }
       if (hash.endsWith('pulley_hoist')) {
         // Start just outside the brass, where a near miss used to orbit the camera.
         await dragObject(send,evaluate,mobile?[.562,.402]:[.55,.38],[.56,.70],mobile);
@@ -344,6 +452,10 @@ async function subjects(send, guwen, www, mobile) {
         await waitAnimation('/(烟花|Fireworks).*(钾|Potassium)/.test('+readout+')');
       }
       if (hash.endsWith('chem_lab')) {
+        const {substances}=await import('../../www/subjects/data/reactions.js');
+        const labels=await evaluate(`Array.from(document.querySelectorAll('.chips button'),b=>b.ariaLabel)`);
+        assert.deepEqual(labels,substances.map(s=>s.labOnly ?
+          s.name[mobile?'en':'zh']+' · '+(mobile?'Lab only':'仅限实验室') : null));
         await dragObject(send,evaluate,await center('vinegar'),await center('BeakerGlass'),mobile);
         await wait('document.querySelector("[name=vinegar]").getAttribute("aria-pressed")==="true"');
         await click('[name=clear]');
@@ -465,7 +577,8 @@ async function subjects(send, guwen, www, mobile) {
   await wait('document.querySelector("[data-hall]")');
   await send('Page.reload');
   await wait('document.querySelector(".score")?.textContent === "★ ' + totalExhibits + ' / ' + totalExhibits + '"');
-  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll("[data-hall] strong"), e=>e.textContent)'), ['★ 6 / 6','★ 2 / 2']);
+  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll("[data-hall] strong"), e=>e.textContent)'),
+    halls.map(({exhibits}) => `★ ${exhibits.length} / ${exhibits.length}`));
   console.log('Science Halls passed', mobile ? 'phone' : 'tablet');
 }
 

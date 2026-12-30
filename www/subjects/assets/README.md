@@ -1,10 +1,23 @@
 # Science Halls models
 
-The current gallery uses eight Blender models. Preserve their names, pivots and Y-up transforms. Each active exhibit has a 560 × 396 WebP preview captured from its live WebGL canvas in Chrome. Capture the experiment in action so the ropes, water, light and reactions appear as they do on the bench. Both languages share one thumbnail. Hide translated label sprites during capture and exclude the HTML readout and camera controls. Update the exhibit revision in `../assets.js` when replacing a preview or model.
+The current gallery uses eleven Blender models. Preserve their names, pivots and Y-up transforms. Each active exhibit has a 560 × 396 WebP preview captured from its live WebGL canvas in Chrome. Capture the experiment in action so the ropes, water, light and reactions appear as they do on the bench. Both languages share one thumbnail. Hide translated label sprites during capture and exclude the HTML readout and camera controls. Update the exhibit revision in `../assets.js` when replacing a preview or model.
 
 - [Studio Small 09](https://polyhaven.com/a/studio_small_09) by Poly Haven, CC0. The local `env/studio_small_09_256.hdr` is a reduced copy of `studio_small_09_1k.hdr`.
 - [cannon-es](https://github.com/pmndrs/cannon-es), MIT. The coaster imports `/shared/physics/cannon-es.js`. The license is in `www/shared/physics/LICENSE`.
 - The Knowledge Tree is an original SVG illustration.
+
+## Magnets, gears and shadow theatre
+
+From the repository root with Blender 4.2.9 and glTF Transform 4.5.1 on `PATH`, run
+
+```sh
+blender -b -t 4 --python-exit-code 1 -P scripts/physics_workshops.py
+node scripts/physics_previews.cjs www
+```
+
+The first command exports and compresses `magnet_field`, `gear_train` and `light_shadows`. The second captures their live canvases at twice the preview resolution. Pass one of those IDs after `www` to recapture a single exhibit.
+
+Keep the magnetic poles and compass needles on independent pivots. All gear variants use a common module of 0.16, with the rotation axis along Y. The projection screen faces +Z at −1.16. The lamp travels along the two brass rails, and the viewer projects the selected puppet and pedestal onto the screen and table.
 
 The following batch notes document the historical collection, including retired models.
 

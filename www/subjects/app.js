@@ -48,7 +48,8 @@ function tree() {
       <h2>${pick(chemistry)}</h2>
       <strong>${counter(idsOf(chemistry))}</strong><p>${t(`${chemistry.exhibits.length} 件 3D 化学魔术`,`${chemistry.exhibits.length} chemistry tricks`)}</p>
       <b>${t('进入化学馆','Explore chemistry')} →</b></a></div>
-    <div class="branches">${BRANCHES.map(b => `<span>${b.icon} ${pick(b)}</span>`).join('')}</div>`
+    <div class="branches">${BRANCHES.map(b => `<span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${b.icon}"/></svg>${pick(b)}</span>`).join('')}</div>`
 }
 
 function preview(id) {
@@ -57,7 +58,7 @@ function preview(id) {
 
 function menu() {
   main.innerHTML = `<a href="#tree">← ${t('知识树','Knowledge Tree')}</a>
-    <h1>${hall.id === 'chemistry' ? '🧪' : '⚛'} ${pick(hall)}</h1><div class="filters">
+    <h1>${pick(hall)}</h1><div class="filters">
     ${[{id:'',zh:'全部',en:'All'}, ...hall.rooms].map(r =>
       `<button data-room="${r.id}" aria-pressed="${room === r.id}">${pick(r)}</button>`).join('')}</div>
     <div class="grid">${hall.exhibits.map(({id,name,room:r},i) => room && r !== room ? '' :
@@ -99,7 +100,7 @@ function exhibit() {
   main.innerHTML = `<div class="pager"><a href="#${hall.id}">← ${t('返回'+pick(hall),'Back to Hall')}</a>
     <span class="pages"><a href="${link(-1)}">‹ ${t('上一个','Prev')}</a>${number(i)} / ${ids.length}<a href="${link(1)}">${t('下一个','Next')} ›</a></span></div>
     <h1>${pick(name)}</h1><div class="experiment">
-    <section class="bench"><div class="frame"><div class="viewport stage"></div>
+    <section class="bench"><div class="frame"><div class="viewport stage" data-model="${id}"></div>
       <div class="camera"><button id="in" aria-label="${t('放大','Zoom in')}">+</button><button id="out" aria-label="${t('缩小','Zoom out')}">−</button>
       <button id="reset">↺ ${t('重置视角','Reset view')}</button></div>
       <div class="status" ${loading || failed ? '' : 'hidden'}>${failed ?

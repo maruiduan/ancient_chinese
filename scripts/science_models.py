@@ -360,7 +360,8 @@ def battery():
     save('lemon_battery')
 
 
-cradle()
-eye()
-density()
-battery()
+if __name__ == '__main__':
+    cradle()
+    eye()
+    density()
+    battery()
