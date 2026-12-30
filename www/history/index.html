@@ -1,11 +1,12 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" class="print museum">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; connect-src 'self' blob:; script-src 'self' 'sha256-UlhC4R/EGW/Qgy9qJzKUhQ4pmF68aJidKuln03S/dyc=' 'sha256-5sWv8SAY4Y4i5vaLYPGSh7AaK3YbLmBNsb3VOCJU0Lg=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'" />
     <title>Lucca 时间长河 · 从宇宙大爆炸到今天</title>
     <meta name="description" content="从宇宙诞生到今天，沿六个时代发现同时代的世界，走进十二座 3D 展厅。" />
+    <link rel="stylesheet" href="/shared/print.css?v=85881fb33155" />
     <link rel="icon" href="/favicon.ico" />
     <script type="importmap">
       { "imports": { "three": "/shared/three/three.module.js" } }
@@ -15,14 +16,14 @@
     <link rel="modulepreload" href="./data/catalogue.js" />
     <link rel="preload" href="./style.css" as="style" />
     <style>
-      #boot-loader{position:fixed;inset:0;z-index:100;display:grid;place-content:center;justify-items:center;text-align:center;background:radial-gradient(ellipse at 50% 40%,#fffdf6,#faf5ec 60%,#f3ede2);color:#a33a2b;transition:opacity .35s;font:15px/1.6 sans-serif}
+      #boot-loader{position:fixed;inset:0;z-index:100;display:grid;place-content:center;justify-items:center;text-align:center;background:var(--paper);color:#a33a2b;transition:opacity .35s;font:1rem/1.6 var(--sans)}
       #boot-loader.done{opacity:0;pointer-events:none}
       #boot-loader[hidden]{display:none}
       #boot-loader a{position:absolute;top:12px;right:3vw;padding:10px;text-decoration:none;color:#5a5348}
-      #boot-loader b{font:bold 26px Georgia,'Songti SC',serif;letter-spacing:3px}
+      #boot-loader b{font:400 1.625rem/1.35 Georgia,var(--song);letter-spacing:.02em}
       #boot-loader small{color:#5a5348;font-size:14px}
       #boot-loader [role=progressbar]{width:min(70vw,280px);height:5px;background:#e6e0d3;border-radius:6px;margin:22px 0 12px}
-      #boot-progress-bar{display:block;transform-origin:left;transform:scaleX(var(--loaded,0));height:100%;background:linear-gradient(90deg,#b8842f,#a33a2b);border-radius:inherit;transition:transform .18s}
+      #boot-progress-bar{display:block;transform-origin:left;transform:scaleX(var(--loaded,0));height:100%;background:var(--seal);border-radius:inherit;transition:transform .18s}
       #loader-pct{font-variant-numeric:tabular-nums;margin-left:8px;color:#a33a2b}
       .time-facts{display:grid;width:min(88vw,420px);margin:24px 0 5vh;color:#514637}
       .time-facts span{grid-area:1/1;opacity:0;animation:time-fact 25s linear infinite}
@@ -31,9 +32,7 @@
       .time-facts span:nth-child(4){animation-delay:15s}
       .time-facts span:nth-child(5){animation-delay:20s}
       .flow{animation:flow 2s linear infinite}
-      .time-star{transform-origin:140px 52px;animation:orbit 5s linear infinite}
       @keyframes flow{from{stroke-dashoffset:112}}
-      @keyframes orbit{to{transform:rotate(360deg)}}
       @keyframes time-fact{0%,18%,100%{opacity:1}20%,98%{opacity:0}}
       @media(prefers-reduced-motion:reduce){
         #boot-loader,#boot-loader *{animation:none;transition:none}
@@ -46,20 +45,18 @@
     <div id="boot-loader">
       <a href="/" data-en="← Home">← 返回首页</a>
       <svg viewBox="0 0 280 112" width="280" height="112" aria-hidden="true">
-        <defs><linearGradient id="stream"><stop stop-color="#cf9a3b"/><stop offset="1" stop-color="#a33a2b"/></linearGradient></defs>
-        <g fill="none" stroke="url(#stream)">
+        <g fill="none" stroke="currentColor">
           <circle cx="140" cy="52" r="42" opacity=".4"/>
           <path d="M5 56Q54 22 134 58T275 53M18 68Q68 36 135 66T264 66"/>
           <path class="flow" d="M5 61Q65 30 135 62T275 58" stroke-width="4" stroke-dasharray="65 12 25 10"/>
         </g>
-        <path class="time-star" fill="#b8842f" d="M140 0q1 9 10 10-9 1-10 10-1-9-10-10 9-1 10-10"/>
       </svg>
       <b data-en="Lucca's River of Time">Lucca 时间长河</b>
       <small data-en="From the Big Bang to Today">从宇宙大爆炸到今天</small>
       <div role="progressbar" aria-label="载入进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
         <i id="boot-progress-bar"></i>
       </div>
-      <small role="status"><span id="boot-status" data-en="Unfolding the timeline…">正在展开时光画卷…</span><span id="loader-pct">0%</span></small>
+      <small role="status"><span id="boot-status" data-en="Loading the timeline…">正在加载年表…</span><span id="loader-pct">0%</span></small>
       <div class="time-facts">
         <span data-en="The universe is about 13.8 billion years old. Our solar system is about 4.6 billion years old.">宇宙约 138 亿岁，太阳系诞生于约 46 亿年前。</span>
         <span data-en="About 540 million years ago, the Cambrian Explosion filled the seas with strange new animals.">约 5.4 亿年前，寒武纪大爆发让海洋里出现了许多新奇的动物。</span>
@@ -94,7 +91,6 @@
               <path d="M3 31C18 17 30 35 47 20M5 36C20 22 31 40 49 24" stroke="#b8842f" stroke-width="2"/>
             </g>
             <path fill="currentColor" d="M16 12H31Q30 16 24 21Q18 17 16 12M15 43Q23 32 32 43Z"/>
-            <path fill="#b8842f" d="M44 1Q45 9 52 10Q45 11 44 19Q43 11 36 10Q43 9 44 1"/>
           </svg>
           <h1>Lucca 时间长河</h1>
           <div class="search">

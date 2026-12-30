@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" class="print museum">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
@@ -21,6 +21,7 @@
     <link rel="preload" href="./language.js" as="script" />
     <link rel="modulepreload" href="./i18n.js" />
     <script type="module" src="./boot.js"></script>
+    <link rel="stylesheet" href="/shared/print.css?v=85881fb33155" />
     <style>
       #loader {
         position: fixed;
@@ -31,8 +32,8 @@
         justify-items: center;
         text-align: center;
         color: #30291f;
-        background: radial-gradient(ellipse at 50% 41%, #fffdf6, #f7f3eb 66%, #f3ede2);
-        font: 16px/1.6 'PingFang SC', 'Microsoft YaHei', sans-serif;
+        background: var(--paper);
+        font: 1rem/1.6 var(--sans);
         transition: opacity .45s ease .15s;
       }
       /* Keep the illustration visible while the small language script loads. */
@@ -55,7 +56,7 @@
       #loader svg { width: min(90vw, 460px, 78vh); display: block }
       #loader strong {
         color: inherit;
-        font: bold clamp(26px, 6vw, 36px)/1.4 Georgia, 'Songti SC', 'Noto Serif CJK SC', serif;
+        font: 400 clamp(1.5rem, 6vw, 2rem)/1.35 Georgia, var(--song);
         letter-spacing: .04em;
         margin: 6px 0 20px;
       }
@@ -64,7 +65,7 @@
       .loading-meter i {
         display: block;
         height: 100%;
-        background: linear-gradient(90deg, #993d2b, #db8943);
+        background: var(--seal);
         transform-origin: left;
         transform: scaleX(var(--loaded, 0));
         transition: transform .2s ease;
@@ -79,10 +80,7 @@
       .sky-facts span:nth-child(5) { animation-delay: 20s }
       .orbit-dot { animation: revolve var(--period) linear var(--phase) infinite }
       .orbit-dot > g > g { animation: revolve var(--period) linear var(--phase) infinite reverse }
-      .twinkle { animation: pulse 2.6s ease-in-out infinite alternate }
-      .sun-glow { animation: pulse 3.5s ease-in-out infinite alternate-reverse }
       @keyframes revolve { to { transform: rotate(360deg) } }
-      @keyframes pulse { from { opacity: .38 } to { opacity: 1 } }
       @keyframes fact { 0%, 18% { opacity: 1 } 20%, 98% { opacity: 0 } 100% { opacity: 1 } }
       @keyframes scan {
         from { transform: translateX(-35%) scaleX(.35) }
@@ -105,24 +103,11 @@
             <stop stop-color="#ffe9a1"/><stop offset=".6" stop-color="#ffb539"/>
             <stop offset="1" stop-color="#e76a24"/>
           </radialGradient>
-          <radialGradient id="sunlight">
-            <stop stop-color="#ffc24a"/><stop offset="1" stop-color="#ffc24a" stop-opacity="0"/>
-          </radialGradient>
           <radialGradient id="shadow" cx=".28" cy=".23" r=".8">
             <stop stop-color="white" stop-opacity=".67"/><stop offset=".48" stop-opacity="0"/>
             <stop offset="1" stop-color="#231429" stop-opacity=".58"/>
           </radialGradient>
-          <path id="spark" d="M0 -8 Q1 -1 7 0 Q1 1 0 8 Q-1 1 -7 0 Q-1 -1 0 -8"/>
         </defs>
-        <g fill="#ae803e">
-          <use href="#spark" x="-134" y="-60" class="twinkle"/>
-          <use href="#spark" x="141" y="67"/>
-          <use href="#spark" x="72" y="-108" class="twinkle" style="animation-delay:-1.4s"/>
-          <circle cx="-165" cy="89" r="2"/><circle cx="-78" cy="-85" r="1.6"/>
-          <circle cx="185" cy="36" r="2"/><circle cx="-34" cy="98" r="1.5"/>
-          <circle cx="-197" cy="-19" r="1.5"/><circle cx="96" cy="89" r="1.5"/>
-        </g>
-        <circle r="85" fill="url(#sunlight)" class="sun-glow"/>
         <g transform="rotate(-16)">
           <g fill="none" stroke="#a98658" stroke-opacity=".58">
             <ellipse rx="75" ry="30"/><ellipse rx="131" ry="52.4"/>
@@ -183,16 +168,15 @@
               <path d="M9 22a26 7 0 1 0 32 0" stroke="#f6f3ec" stroke-width="5" />
               <path d="M9 22a26 7 0 1 0 32 0" stroke="currentColor" stroke-width="2" />
             </g>
-            <path fill="currentColor" d="M41 0q0 7 7 7-7 0-7 7 0-7-7-7 7 0 7-7" />
           </svg>
-          <h1 data-en="Lucca 3D Space Museum">Lucca 3D 天文馆</h1>
+          <h1><span>Lucca 3D </span><span data-en="Space Museum">天文馆</span></h1>
           <div class="language" role="group" aria-label="语言" data-en="Language">
             <button data-lang="zh" aria-label="切换到中文" data-en="Switch to Chinese">中</button>
             <button data-lang="en" aria-label="Switch to English">EN</button>
           </div>
           <div class="museum-links">
-            <a href="/history/index.html" data-en="River of Time →">时间长河 →</a>
-            <a href="/" data-en="← Home">← 返回首页</a>
+            <a href="/history/index.html" data-en="River of Time">时间长河</a>
+            <a href="/" data-en="Home">首页</a>
           </div>
         </div>
         <nav aria-label="展馆" data-en="Museum halls"></nav>

@@ -1249,10 +1249,10 @@ function quizPage() {
         <path d="M42 91L17 151L42 139L55 159L81 103L106 159L119 139L144 151L118 91" fill="#973725"/>
         <circle cx="80" cy="71" r="66" fill="#d2a055"/><circle cx="80" cy="71" r="60" fill="#fff5d6" stroke="#b87830" stroke-width="2"/>
         <circle cx="80" cy="71" r="53" fill="none" stroke="#bb853e" stroke-width="3" stroke-dasharray="1 5"/>
-        <circle cx="80" cy="61" r="24" fill="#cb8341"/>
-        <ellipse cx="80" cy="61" rx="40" ry="9" transform="rotate(-24 80 61)" fill="none" stroke="#fff5d6" stroke-width="7"/>
-        <ellipse cx="80" cy="61" rx="40" ry="9" transform="rotate(-24 80 61)" fill="none" stroke="#9f3827" stroke-width="3"/>
-        <text x="80" y="105" text-anchor="middle" font-size="20" fill="#a33a2b">${total >= 10 ? '★★★' : total >= 7 ? '★★' : '★'}</text></svg><h2>` +
+        <circle cx="80" cy="71" r="24" fill="#cb8341"/>
+        <ellipse cx="80" cy="71" rx="40" ry="9" transform="rotate(-24 80 71)" fill="none" stroke="#fff5d6" stroke-width="7"/>
+        <ellipse cx="80" cy="71" rx="40" ry="9" transform="rotate(-24 80 71)" fill="none" stroke="#9f3827" stroke-width="3"/>
+        </svg><h2>` +
         total +
         ' / 12 · ' +
         (total >= 10 ? tr('天文研究员') : total >= 7 ? tr('星空观测员') : tr('星图探索者')) +
