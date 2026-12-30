@@ -112,6 +112,8 @@ def check(site=None):
     require(home, faces["GW Serif"], "home")
     if faces["GW Serif"] != home:
         raise ValueError("Homepage slice includes unrelated characters")
+    for book, points in reader.catalog_titles():
+        require(points, faces[f"Lucca Index {book}"], f"{book} catalog")
     letters = readings()
     required = reader.site_chars()
     require(required, set.union(*faces.values()), "site")

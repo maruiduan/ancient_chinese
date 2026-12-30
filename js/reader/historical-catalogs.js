@@ -28,8 +28,7 @@
     state.view = "zztj";
     state.article = null;
     const data = state.zztj;
-    const wrap = document.createElement("article");
-    wrap.className = "home";
+    const wrap = catalogPage("zztj");
     const h1 = document.createElement("h1");
     h1.textContent = "资治通鉴";
     const articles = zztjArticles();
@@ -118,8 +117,7 @@
     state.view = "shiji";
     state.article = null;
     const data = state.shiji;
-    const wrap = document.createElement("article");
-    wrap.className = "home";
+    const wrap = catalogPage("shiji");
     const h1 = document.createElement("h1");
     h1.textContent = "史记";
     const articles = shijiArticles();
@@ -186,8 +184,7 @@
     state.article = null;
     state.openVol = num;
     const vol = state.zztj && state.zztj.volumes.find(function (item) { return item.volume === num; });
-    const wrap = document.createElement("article");
-    wrap.className = "home";
+    const wrap = catalogPage("zztj");
     if (!vol) {
       const p = document.createElement("p");
       p.className = "empty";

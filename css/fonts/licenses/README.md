@@ -5,7 +5,7 @@
 | 字体与许可 | 版权 | 用途及改动 |
 | --- | --- | --- |
 | [LXGW WenKai 1.530](wenkai/OFL.txt) | Copyright 2021–2026 LXGW. Copyright 2020 The Klee Project Authors. | Lucca Kai。按篇、简繁切分。查字用同一字库的 Lucca Lookup 分片。另附下列两个字形映射。 |
-| [Noto Serif SC 2.003](noto/OFL.txt) | (c) 2017–2024 Adobe (http://www.adobe.com/). Copyright 2012 Google Inc. All Rights Reserved. | Lucca Title。将可变字体固定为 400，分成刊名与书名、篇题两类。另保留上一版实际使用的 Noto Serif SC 分片供旧标签页读取。 |
+| [Noto Serif SC 2.003](noto/OFL.txt) | (c) 2017–2024 Adobe (http://www.adobe.com/). Copyright 2012 Google Inc. All Rights Reserved. | Lucca Title。将可变字体固定为 400，分别为刊名与书名、各书目录和篇题制作子集。另保留上一版实际使用的 Noto Serif SC 分片供旧标签页读取。 |
 | [Andika 6.101](andika/OFL.txt) | Copyright (c) 2004–2022 SIL International | Lucca Pinyin。保留拼音字母、声调字母、分解音标和组合定位。 |
 | [Plangothic P1 2.9.5795](plangothic/OFL.txt) | Copyright (c) 2024 by Fitzgerald P. Köeingsegg. All rights reserved. | Lucca Rare。只取正文和附属材料缺少的罕字。 |
 

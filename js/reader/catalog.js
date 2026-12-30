@@ -95,6 +95,13 @@
     ];
   }
 
+  function catalogPage(book) {
+    const wrap = document.createElement("article");
+    wrap.className = "home";
+    if (book) wrap.dataset.book = book;
+    return wrap;
+  }
+
   function showHub() {
     loadToken += 1;
     closePopup();
@@ -108,14 +115,15 @@
       });
     }
     const last = state.progress.last ? findArticleMeta(state.progress.last) : null;
-    const wrap = document.createElement("article");
-    wrap.className = "home";
+    const wrap = catalogPage();
     const cover = document.getElementById("frontispiece").content.cloneNode(true);
     cover.querySelector("h1").textContent = (state.books && state.books.title) || "古文";
     wrap.appendChild(cover);
     prependSyncTip(wrap);
 
     if (last) {
+      // Reuse the small, usually cached heading instead of the whole catalog.
+      selectReadingFonts(last.id, null, { titleOnly: true });
       const resume = document.createElement("a");
       resume.className = "resume";
       resume.href = "#/read/" + last.id;
@@ -141,7 +149,7 @@
       wrap.appendChild(resume);
     }
 
-    const list = document.createElement("div");
+    const list = document.createElement("nav");
     list.className = "book-list";
     list.setAttribute("aria-label", "书目");
     bookList().forEach(function (book) {
@@ -170,8 +178,7 @@
     state.article = null;
     const data = which === "daode" ? state.daode : state.lunyu;
     const title = which === "daode" ? "道德经" : "论语";
-    const wrap = document.createElement("article");
-    wrap.className = "home";
+    const wrap = catalogPage(which);
     const h1 = document.createElement("h1");
     h1.textContent = title;
     const lead = document.createElement("p");
@@ -243,8 +250,7 @@
       (state.progress.lastGwgz || (recent && recent.id));
     const last = articles.find(function (art) { return art.id === lastId; });
     const first = state.catalog.volumes[0].articles[0];
-    const wrap = document.createElement("article");
-    wrap.className = "home";
+    const wrap = catalogPage("catalog");
     const h1 = document.createElement("h1");
     h1.textContent = "古文观止";
     const lead = document.createElement("p");
@@ -375,8 +381,7 @@
     state.article = null;
     state.openVol = num;
     const vol = state.catalog.volumes.find(function (item) { return item.volume === num; });
-    const wrap = document.createElement("article");
-    wrap.className = "home";
+    const wrap = catalogPage("catalog");
     if (!vol) {
       const p = document.createElement("p");
       p.className = "empty";
@@ -421,8 +426,7 @@
     state.view = "renjian";
     state.article = null;
     const articles = renjianArticles();
-    const wrap = document.createElement("article");
-    wrap.className = "home";
+    const wrap = catalogPage("renjian");
     const h1 = document.createElement("h1");
     h1.textContent = "人间词话";
     const lead = document.createElement("p");

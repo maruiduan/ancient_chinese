@@ -25,7 +25,7 @@ function node(tag = 'div') {
     appendChild(child) { this.children.push(child); return child; },
     replaceChildren(...children) { this.children = children; },
     addEventListener(key, callback) { this.listeners[key] = callback; },
-    querySelectorAll() { return []; }, contains() { return false; },
+    querySelector() { return null; }, querySelectorAll() { return []; }, contains() { return false; },
   };
 }
 

@@ -48,13 +48,35 @@ def homepage(root=ROOT):
     return set(map(ord, books["title"] + "".join(b["title"] for b in books["books"])))
 
 
+def catalog_titles(root=ROOT):
+    """One face per book covers its index, volume headings and resume links."""
+    data = root / "data"
+    for book in ("catalog", "zztj", "shiji", "daode", "lunyu", "renjian"):
+        index = json.loads((data / f"{book}.json").read_text())
+        labels = [index["title"]]
+        for volume in index["volumes"]:
+            labels.append(volume["title"])
+            if book == "catalog":
+                labels.append(" · " + volume["subtitle"])
+            labels.extend(item["title"] for item in volume["articles"])
+            labels.extend(item["title"] for item in volume.get("entries", []))
+        yield book, set(map(ord, "".join(labels)))
+    for kind, name in (("tang", "tang"), ("ci", "songci"), ("ke", "ke")):
+        index = json.loads((data / f"{name}.json").read_text())
+        labels = list(index["title"].values())
+        for piece in index["pieces"]:
+            labels.extend(piece["title"].values())
+            labels.extend(piece["author"].values())
+        yield kind, set(map(ord, "".join(labels)))
+
+
 def works(root=ROOT):
     data = root / "data"
     for path in sorted((data / "articles").glob("*.json")):
         if not HASHED.search(path.name):
             article = json.loads(path.read_text())
             key = article["id"]
-            yield key[:2] if key.startswith("s") else key.split("-")[0], article
+            yield key[:2] if re.fullmatch("s[0-9]{3}", key) else key.split("-")[0], article
     for kind, name in (("tang", "tang"), ("ci", "songci"), ("ke", "ke")):
         for piece in json.loads((data / f"{name}.json").read_text())["pieces"]:
             key = piece["id"]

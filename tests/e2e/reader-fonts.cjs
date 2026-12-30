@@ -3,6 +3,28 @@
 const assert = require('node:assert/strict');
 const { run, controls } = require('./browser.cjs');
 
+// Place one line just inside the marked width and its partner just outside.
+// Exercise the real resize handler, including a mark without a cached anchor.
+function checkCouplet(count) {
+  const body = document.querySelector('.body.verse');
+  body.style.width = (count * 40 + 50) + 'px';
+  const line = (width, marked) => {
+    const chars = ('<button class="zi" style="width:' + width + 'px">月</button>').repeat(count);
+    return '<p class="orig verse-line with-py"><span class="verse-text">' + chars + '</span>' +
+      (marked ? '<button class="famous-mark at-end"></button>' : '') + '</p>';
+  };
+  const fit = (first, second) => {
+    body.innerHTML = line(first, false) + line(second, true);
+    window.dispatchEvent(new Event('resize'));
+    return [...body.children].map(row => {
+      const br = row.querySelector('br.verse-break');
+      return [br ? [...row.querySelector('.verse-text').children].indexOf(br) : 0,
+        parseFloat(getComputedStyle(row).paddingRight)];
+    });
+  };
+  return [fit(41, 40), fit(40, 41), fit(40, 40)];
+}
+
 async function verify(send, origin, www, mobile) {
   const { wait, navigate, click, evaluate } = controls(send);
   await send('Emulation.setDeviceMetricsOverride',
@@ -25,6 +47,18 @@ async function verify(send, origin, www, mobile) {
   await wait('document.querySelectorAll(".book-row").length === 9 && document.fonts.status === "loaded"');
   await rendered('.book-row strong', 'LuccaTitle-Regular');
   assert.deepEqual(await requests(), [await evaluate('new URL(document.querySelector("link[as=font]").href).pathname')]);
+  assert.ok(await evaluate('document.querySelector("nav.book-list")?.getAttribute("aria-label") === "书目"'));
+  await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
+  await wait('document.documentElement.dataset.theme === "dark"');
+  const paper = 'getComputedStyle(document.body).backgroundColor';
+  await evaluate('document.documentElement.removeAttribute("data-theme")');
+  assert.equal(await evaluate(paper), 'rgb(32, 32, 29)');
+  await click('#theme-toggle');
+  assert.equal(await evaluate(paper), 'rgb(251, 248, 240)');
+  assert.equal(await evaluate('document.querySelector(\'meta[name="theme-color"][media*="dark"]\').content'), '#fbf8f0');
+  await click('#theme-toggle');
+  await click('#theme-toggle');
+  await send('Emulation.setEmulatedMedia', { features: [] });
 
   await evaluate('location.hash = "#/read/s001"');
   const ready = `document.querySelector('.body .py-ruby') && document.fonts.status === 'loaded' &&
@@ -44,6 +78,13 @@ async function verify(send, origin, www, mobile) {
   await click('.close-x');
 
   if (mobile) {
+    assert.ok(await evaluate(`(() => {
+      const buttons = [...document.querySelectorAll('#read-tools button')];
+      return buttons.length === 4 && buttons.every(b => b.offsetWidth >= 44 && b.offsetHeight >= 44) &&
+        getComputedStyle(document.querySelector('#read-tools .tool-seg')).display === 'flex' &&
+        getComputedStyle(buttons[0]).fontSize === getComputedStyle(buttons[1]).fontSize &&
+        getComputedStyle(buttons[0], '::after').content === 'none';
+    })()`), 'mobile controls must have full touch targets and a single script label');
     await evaluate('document.documentElement.style.fontSize = "24px"');
     assert.ok(await evaluate(`(() => {
       const box = selector => document.querySelector(selector).getBoundingClientRect();
@@ -72,6 +113,14 @@ async function verify(send, origin, www, mobile) {
       return '';
     })()`);
     assert.equal(bad, '', route + ' misplaced ruby ' + bad);
+    if (route === 'tang/t236') {
+      for (const count of [5, 7]) {
+        const cut = count === 5 ? 2 : 4;
+        assert.deepEqual(await evaluate('(' + checkCouplet + ')(' + count + ')'), [
+          [[cut, 0], [0, 46]], [[0, 0], [cut, 0]], [[0, 46], [0, 46]],
+        ]);
+      }
+    }
   }
   await click('#tool-font');
   await wait("document.querySelector('article[lang=zh-Hant]') && " + ready);
@@ -88,6 +137,34 @@ async function verify(send, origin, www, mobile) {
   await wait(`document.querySelector('.body .zi[data-han="𡾊"]') && ` + ready);
   await rendered('.body .zi[data-han="𡾊"]', 'LuccaRare-Regular');
   assert.equal(await evaluate('document.querySelector(\'.body .zi[data-han="𡾊"]\').textContent'), '𡾊');
+  await evaluate('location.hash = "#/"');
+  await wait(`document.querySelector('.resume h2') && [...document.fonts].some(f =>
+    f.family.includes('Lucca Title') && f.status === 'loaded')`);
+  await rendered('.resume h2', 'LuccaTitle-Regular');
+  assert.ok(await evaluate(`![...document.fonts].some(f => f.family.includes('Lucca Kai'))`));
+  for (const [route, selector] of [['shiji', '.shiji-item b'], ['gwgz', '.resume h2'], ['gwgz/1', '.piece .title']]) {
+    await evaluate('location.hash = ' + JSON.stringify('#/' + route));
+    await wait(`document.querySelector('${selector}')?.offsetWidth && document.fonts.status === 'loaded'`);
+    await rendered(selector, 'LuccaTitle-Regular');
+    await rendered('main h1', 'LuccaTitle-Regular');
+  }
+  if (mobile) {
+    await evaluate('location.hash = "#/read/z19-01"');
+    await wait('document.querySelector(".crumb.long") && ' + ready);
+    assert.equal(await evaluate('document.querySelector(".brand").offsetWidth'), 0);
+    await evaluate('document.querySelector(".top").style.width = "360px"');
+    assert.ok(await evaluate(`(() => {
+      const box = selector => document.querySelector(selector).getBoundingClientRect();
+      return box('.brand').width > 0 && box('#read-tools').top >= box('.crumb').bottom &&
+        getComputedStyle(document.querySelector('#crumb a:last-child'), '::before').display !== 'none' &&
+        box('#crumb a:last-child').right <= box('.crumb').right + 1;
+    })()`), 'a long breadcrumb should regain the brand and separator once tools wrap');
+    await evaluate('document.querySelector(".top").style.width = ""');
+    await evaluate('location.hash = "#/read/s016"');
+    await wait('document.querySelector(".biao-tabs button") && ' + ready);
+    assert.ok(await evaluate(`[...document.querySelectorAll('.biao-tabs button')].every(b => b.offsetHeight >= 44) &&
+      getComputedStyle(document.querySelector('.biao thead th')).fontSize === getComputedStyle(document.querySelector('table.biao')).fontSize`));
+  }
   await send('CSS.disable');
   await send('DOM.disable');
   await navigate('about:blank');

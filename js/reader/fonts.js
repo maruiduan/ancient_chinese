@@ -1,41 +1,53 @@
   // A small index per volume keeps the thousands of article URLs off the
-  // homepage. Only the active article owns faces in the document font set.
+  // homepage. The resume link can reuse just the last article's heading.
   const fontIndices = new Map();
   let readingFonts = null;
 
-  function selectReadingFonts(id, kind) {
+  function selectReadingFonts(id, kind, { titleOnly = false } = {}) {
     if (!window.FontFace || !document.fonts) return;
-    const side = state.progress.font;
+    const side = titleOnly ? "title" : state.progress.font;
     const group = /^[stc]\d{3}$/.test(id) ? id.slice(0, 2) : (kind || id.split("-")[0]);
-    const key = group + "/" + id + "/" + side;
-    if (readingFonts && readingFonts.key === key) return;
-    clearReadingFonts();
-    const current = readingFonts = { key: key, faces: [] };
+    const work = group + "/" + id;
+    if (readingFonts && readingFonts.work !== work) clearReadingFonts();
+    if (readingFonts && readingFonts.side === side) return;
+    // A script change often needs only a different body face, sometimes none.
+    const faces = readingFonts ? readingFonts.faces : new Map();
+    const current = readingFonts = { work, side, faces };
     if (!fontIndices.has(group)) {
       fontIndices.set(group, fetchJson("css/fonts/index/" + group + ".json").catch(function () {
         fontIndices.delete(group);
         return null;
       }));
     }
-    current.ready = fontIndices.get(group).then(function (index) {
+    current.ready = fontIndices.get(group).then(async function (index) {
       if (current !== readingFonts || !index || !index[id]) return;
       const paths = index[id];
-      for (const [family, path] of [["Lucca Kai", paths[side]], ["Lucca Title", paths.title]]) {
+      for (const [path, face] of faces) {
+        if (path === paths[side] || path === paths.title) continue;
+        document.fonts.delete(face);
+        faces.delete(path);
+      }
+      const wanted = [["Lucca Title", paths.title]];
+      if (!titleOnly) wanted.push(["Lucca Kai", paths[side]]);
+      for (const [family, path] of wanted) {
+        if (faces.has(path)) continue;
         if (!/^css\/fonts\/(kai|title)\/[a-z0-9-]+\.[a-f0-9]{12}\.woff2$/.test(path)) continue;
         const face = new FontFace(family, 'url("' + path + '") format("woff2")', { display: "swap" });
-        document.fonts.add(face);
-        current.faces.push(face);
+        faces.set(path, face);
       }
-      // Registration can happen after the first document.fonts.ready. Keep
-      // the existing local type if the network fails, without blocking text.
-      const anchor = readingAnchor("fonts");
-      const afterLayout = anchor && restoreReadingAnchor(anchor);
-      return Promise.allSettled(current.faces.map(face => face.load())).then(function () {
-        if (current !== readingFonts) return;
-        if (kind) fitVerse(main.querySelector(".body.verse"));
-        else balanceProse(main);
-        if (afterLayout) afterLayout();
+      // Download off-document. Capture the current character just before the
+      // swap, after any scrolling or replacement of the loading skeleton.
+      const pending = Array.from(faces.values()).filter(face => !document.fonts.has(face));
+      if (!pending.length) return;
+      const results = await Promise.allSettled(pending.map(face => face.load()));
+      if (current !== readingFonts) return;
+      const body = main.querySelector(".body");
+      const anchor = body && readingAnchor("fonts");
+      results.forEach(result => {
+        if (result.status === "fulfilled") document.fonts.add(result.value);
       });
+      if (body) layoutReading(body);
+      if (anchor) restoreReadingAnchor(anchor);
     });
   }
 

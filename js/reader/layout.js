@@ -14,6 +14,12 @@
     });
   }
 
+  // The collections route also renders prose lessons.
+  function layoutReading(body) {
+    if (body.classList.contains("verse")) fitVerse(body);
+    else balanceProse(main);
+  }
+
   function balanceProse(root) {
     if (!root) return;
     // The browser balances short lines. For longer paragraphs avoid an
@@ -86,7 +92,7 @@
     const token = ++balanceToken;
     const run = function () {
       if (token !== balanceToken) return;
-      if (state.view !== "article") return;
+      if (!main.querySelector(".body.prose")) return;
       balanceProse(main);
       if (afterLayout) afterLayout();
     };

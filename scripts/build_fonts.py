@@ -11,7 +11,7 @@ from pathlib import Path
 from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
 
-from reader_fonts import ROOT, PRIVATE, PINYIN, homepage, repertoire, site_chars, subset_font, works
+from reader_fonts import ROOT, PRIVATE, PINYIN, catalog_titles, homepage, repertoire, site_chars, subset_font, works
 
 FONTS = ROOT / "css/fonts"
 SOURCES = ROOT / "sources/fonts"
@@ -86,6 +86,16 @@ def build(directory):
     serif = prepare(noto, "Lucca Title", titles | homepage())
     save(serif, SOURCES / "title.woff2")
     face("GW Serif", "xcz/serif-400-01.woff2", serif, homepage())
+
+    # A catalog can list hundreds of works. Avoid fetching all their individual
+    # title packs, or putting the entire title repertoire on the homepage.
+    catalogs = dict(catalog_titles())
+    noto = source(directory, "NotoSerifSC.ttf", "noto")
+    catalog = prepare(noto, "Lucca Title", set.union(*catalogs.values()))
+    for book, points in catalogs.items():
+        family = f"Lucca Index {book}"
+        face(family, f"catalog/{book}.woff2", catalog, points)
+        faces.append(f'.home[data-book="{book}"]{{--title-font:"{family}",var(--serif)}}')
 
     latin = source(directory, "Andika-Regular.ttf", "andika")
     letters = set(map(ord, PINYIN))

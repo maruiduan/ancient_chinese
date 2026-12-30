@@ -156,34 +156,50 @@
 
   function fitVerse(body) {
     if (!body || !body.classList.contains("verse")) return;
+    const width = body.clientWidth;
+    if (!width) return;
+    const markSpace = 48;
     const lines = Array.from(body.querySelectorAll(".verse-line"));
     body.querySelectorAll(".verse-break").forEach(br => br.remove());
     lines.forEach(function (line) {
       line.style.removeProperty("--cell");
       line.style.paddingRight = "";
     });
-    const width = body.clientWidth;
     // Measure at natural width, including each tone mark's actual advance.
     // Share the grid between regular pentameter/heptameter lines when it fits.
     const widest = new Map();
+    const marked = new Set();
     const rows = lines.map(function (line) {
       const text = line.querySelector(".verse-text");
       const chars = Array.from(text.querySelectorAll(".zi"));
       const count = chars.length;
       const mark = line.querySelector(".famous-mark.at-end");
-      const maxWidth = width - (mark ? 48 : 0);
+      if (mark) marked.add(count);
       const widths = chars.map(ch => ch.getBoundingClientRect().width);
       const needed = Math.ceil(Math.max(0, ...widths));
       const other = Array.from(text.querySelectorAll(".punct, .famous-mark"))
         .reduce((sum, el) => sum + el.getBoundingClientRect().width, 0);
       const natural = other + widths.reduce((sum, w) => sum + w, 0);
       widest.set(count, Math.max(widest.get(count) || 0, needed));
-      return { line, chars, count, mark, maxWidth, needed, other, natural };
+      return { line, text, chars, count, mark, needed, other, natural };
     });
     const margins = new Map();
-    rows.forEach(function ({ line, chars, count, mark, maxWidth, needed, other, natural }) {
+    rows.forEach(function (row) {
+      const { line, chars, count, mark, needed, other, natural } = row;
+      // A mark on either line can shift both. Budget for it before deciding
+      // whether to align the cells or break a line into 2+3 or 4+3.
+      const maxWidth = width - (marked.has(count) ? markSpace : 0);
+      const regular = count === 5 || count === 7;
+      if (regular && natural > maxWidth) {
+        const cut = chars[count === 7 ? 4 : 2];
+        const br = document.createElement("br");
+        br.className = "verse-break";
+        (cut.closest(".keep") || cut).before(br);
+        row.broken = true;
+        return;
+      }
       let span = natural;
-      if (line.classList.contains("with-py") && (count === 5 || count === 7)) {
+      if (regular && line.classList.contains("with-py")) {
         const uniform = widest.get(count);
         const cell = uniform * count + other <= maxWidth ? uniform : needed;
         if (cell * count + other <= maxWidth) {
@@ -191,28 +207,21 @@
           span = cell * count + other;
         }
       }
-      if (natural > maxWidth && (count === 5 || count === 7)) {
-        const cut = chars[count === 7 ? 4 : 2];
-        const br = document.createElement("br");
-        br.className = "verse-break";
-        (cut.closest(".keep") || cut).before(br);
-      }
-      if (mark && span + 96 > width) {
-        // Reserve the same margin for both halves of a couplet, even when
-        // only one line has a commentary button.
-        margins.set(count, Math.max(margins.get(count) || 0, Math.min(48, span + 96 - width)));
+      const shift = span + 2 * markSpace - width;
+      if (mark && shift > 0) {
+        margins.set(count, Math.max(margins.get(count) || 0, Math.min(markSpace, shift)));
       }
     });
-    rows.forEach(function ({ line, count }) {
-      if (margins.has(count)) line.style.paddingRight = margins.get(count) + "px";
+    rows.forEach(function ({ line, count, broken }) {
+      if (!broken && margins.has(count)) line.style.paddingRight = margins.get(count) + "px";
     });
-    rows.forEach(function ({ line, mark, chars }) {
+    rows.forEach(function ({ line, text, mark, chars }) {
       if (!mark || !chars.length) return;
       const rect = line.getBoundingClientRect();
       const end = chars[chars.length - 1].getBoundingClientRect();
-      const anchor = mark._anchor.getBoundingClientRect();
-      const glyphHeight = parseFloat(getComputedStyle(chars[0]).lineHeight);
-      mark.style.left = Math.min(width - 44, anchor.right - rect.left + 2) + "px";
+      const anchor = (mark._anchor || text).getBoundingClientRect();
+      const glyphHeight = parseFloat(getComputedStyle(chars[0]).lineHeight) || end.height;
+      mark.style.left = Math.max(0, Math.min(width - 44, anchor.right - rect.left + 2)) + "px";
       mark.style.top = (end.bottom - rect.top - glyphHeight / 2 - 22) + "px";
     });
   }
@@ -269,13 +278,13 @@
     pager.appendChild(piecePager(kind, nav.next, "下一" + step));
     wrap.appendChild(pager);
     main.replaceChildren(wrap);
-    fitVerse(body);
+    layoutReading(body);
     document.title = title + " · 古文";
     syncChrome();
     const afterLayout = restoreReadingAnchor(anchor);
     if (document.fonts && document.fonts.status !== "loaded") {
       document.fonts.ready.then(function () {
-        if (body.isConnected) fitVerse(body);
+        if (body.isConnected) layoutReading(body);
         if (afterLayout) afterLayout();
       });
     }

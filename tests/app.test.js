@@ -342,6 +342,64 @@ test('only the active article and script can install faces from a late volume in
   assert.equal(faces.size, 0);
 });
 
+test('a script toggle keeps each unchanged font face registered', async () => {
+  for (const shared of [true, false]) {
+    const t = reader(), faces = new Set();
+    const s = 'css/fonts/kai/t001-s.0123456789ab.woff2';
+    const paths = { s, t: shared ? s : s.replace('-s.', '-t.'), title: 'css/fonts/title/t0-0.0123456789ab.woff2' };
+    t.context.fetch = async () => ({ ok: true, json: async () => ({ t001: paths }) });
+    t.context.document.fonts = faces;
+    t.window.FontFace = t.context.FontFace = class {
+      constructor(family, source) { Object.assign(this, { family, source }); }
+      async load() { return this; }
+    };
+    t.app.selectReadingFonts('t001', 'tang');
+    await new Promise(setImmediate);
+    const title = [...faces].find(face => face.family === 'Lucca Title');
+    const kai = [...faces].find(face => face.family === 'Lucca Kai');
+    t.app.state.progress.font = 't';
+    t.app.selectReadingFonts('t001', 'tang');
+    assert.ok(faces.has(title));
+    await new Promise(setImmediate);
+    assert.equal(faces.size, 2);
+    assert.ok(faces.has(title));
+    assert.equal(faces.has(kai), shared);
+    assert.ok([...faces].some(face => face.source.includes(paths.t)));
+  }
+});
+
+test('late lesson fonts balance prose and anchor the character reached after the skeleton', async () => {
+  const t = reader(), main = t.get('main'), faces = new Set(), breaks = [];
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  t.context.fetch = async () => ({ ok: true, json: async () => ({
+    xiaoshitan: { s: 'css/fonts/kai/xiaoshitan-s.0123456789ab.woff2', title: 'css/fonts/title/ke-0.0123456789ab.woff2' },
+  }) });
+  t.context.document.fonts = faces;
+  t.window.FontFace = t.context.FontFace = class {
+    async load() { await pending; return this; }
+  };
+  t.app.selectReadingFonts('xiaoshitan', 'ke');
+  await new Promise(setImmediate);
+  const chars = Array.from({ length: 7 }, (_, i) => ({
+    getBoundingClientRect: () => ({ top: 70 + (faces.size ? 18 : 0), bottom: i < 6 ? 100 : 150 }),
+    closest: () => null, before: br => breaks.push([i, br.className]),
+  }));
+  const body = { classList: { contains: name => name === 'prose' } };
+  main.querySelector = selector => selector === '.body' ? body : null;
+  main.querySelectorAll = selector => {
+    if (selector === '.body .zi') return chars;
+    if (selector === '.body.prose .orig') return [{ querySelectorAll: () => chars }];
+    return [];
+  };
+  t.get('.top').getBoundingClientRect = () => ({ bottom: 52 });
+  Object.assign(t.window, { scrollY: 400, innerHeight: 800, scrollTo(x, y) { this.scrollY = y; } });
+  release();
+  await new Promise(setImmediate);
+  assert.deepEqual(breaks, [[3, 'balance']]);
+  assert.equal(t.window.scrollY, 418);
+});
+
 test('resume waits for a late font index and keeps a new position on immediate navigation', async () => {
   const t = catalogReader(), scrolls = [];
   const id = 'z01-01', key = 'gwgz-history-v1:y:' + id;

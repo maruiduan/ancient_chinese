@@ -18,7 +18,7 @@ python3 -m http.server 8765 --directory /tmp/dianji-preview
 
 ## 阅读字体
 
-首页只预载刊名和九本书名所用的宋体字。打开文章后，按卷读取带版本号的字体索引，按当前简繁加载霞鹜文楷。相邻六篇共用一份 Noto Serif SC 篇题子集。拼音和罕字分别按需取 Andika 和 Plangothic。译注用系统黑体。所有浏览器字体请求均在本站，详见[版权、许可及私用区字形](css/fonts/licenses/README.md)。
+首页只预载刊名和九本书名所用的宋体字。各书目录按书加载 Noto Serif SC 子集，涵盖卷名、篇名和作者索引。相邻六篇共用一份小型篇题子集，首页有「继续读」时复用上次的篇题字体。打开文章后，按卷读取带版本号的字体索引，按当前简繁加载霞鹜文楷。拼音和罕字分别按需取 Andika 和 Plangothic。译注用系统黑体。所有浏览器字体请求均在本站，详见[版权、许可及私用区字形](css/fonts/licenses/README.md)。
 
 常规构建离线使用 `sources/fonts/{kai,title}.woff2`，从正文、诗行和表格提取用字，在预览目录生成按篇子集。简繁字集相同时共用同一文件。早期资源表缺少哈希字体副本，`sources/fonts/89ce83859183/` 保留该版实际引用的原件，供构建时验证和恢复。不要在工作树根目录运行 `stamp_assets.py`。
 
