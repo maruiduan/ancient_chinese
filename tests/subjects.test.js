@@ -14,17 +14,18 @@ test('Science Halls follows River of Time on the homepage', () => {
   assert.match(page, /href="\/history\/index.html"[^]*?<\/a>\s*<a class="card live" href="\/subjects\/index.html">/)
 })
 
-test('Eight interactive exhibits have bilingual copy, safe lab labels and controls', async () => {
+test('Eleven interactive exhibits have bilingual copy, safe lab labels and controls', async () => {
   const { HALLS } = await catalogue
   const all = await exhibits
   assert.deepEqual(HALLS.map(h => h.id), ['physics', 'chemistry'])
-  assert.equal(new Set(all.map(x => x.id)).size, 8)
-  assert.deepEqual(all.map(e=>e.id), ['prism_rainbow','marble_coaster','lever_balance','circuit_board','pulley_hoist','buoyancy_tank','chem_lab','flame_colors'])
+  assert.equal(new Set(all.map(x => x.id)).size, 11)
+  assert.deepEqual(all.map(e=>e.id), ['prism_rainbow','marble_coaster','lever_balance','circuit_board','pulley_hoist','buoyancy_tank','magnet_field','gear_train','light_shadows','chem_lab','flame_colors'])
+  assert.deepEqual(HALLS[0].rooms.find(r=>r.id==='circuits'),{id:'circuits',zh:'电磁',en:'Electricity & Magnetism'})
   for (const hall of HALLS) {
     assert.equal(hall.available, true)
-    assert.equal(hall.exhibits.length, hall.id === 'physics' ? 6 : 2)
+    assert.equal(hall.exhibits.length, hall.id === 'physics' ? 9 : 2)
     assert.deepEqual(hall.rooms.map(room => hall.exhibits.filter(x => x.room === room.id).length),
-      hall.id === 'physics' ? [1,4,1] : [2])
+      hall.id === 'physics' ? [2,5,2] : [2])
   }
   for (const exhibit of all) {
     const { id, name, question, tryPrompt, answer, parentNote, homeLab, controls } = exhibit
@@ -59,7 +60,12 @@ test('every exhibit GLB is a compact binary glTF 2 model', async () => {
     assert.equal(preview.toString('ascii', 0, 4), 'RIFF', id)
     assert.equal(preview.readUInt32LE(4) + 8, preview.length, id)
     assert.equal(preview.toString('ascii', 8, 12), 'WEBP', id)
-    assert.match(preview.toString('ascii', 12, 16), /^VP8[ LX]$/, id)
+    const type = preview.toString('ascii', 12, 16)
+    assert.match(type, /^VP8[ LX]$/, id)
+    const size = type === 'VP8X' ? [preview.readUIntLE(24,3)+1,preview.readUIntLE(27,3)+1]
+      : type === 'VP8L' ? [(preview.readUInt16LE(21)&16383)+1,((preview.readUInt32LE(21)>>>14)&16383)+1]
+      : [preview.readUInt16LE(26)&16383,preview.readUInt16LE(28)&16383]
+    assert.deepEqual(size, [560,396], id)
     const file = fs.readFileSync(path.join(models, id + '.glb'))
     assert.ok(file.length < 1500000, id)
     assert.equal(file.toString('ascii', 0, 4), 'glTF')
@@ -68,6 +74,8 @@ test('every exhibit GLB is a compact binary glTF 2 model', async () => {
     assert.equal(file.toString('ascii', 16, 20), 'JSON')
     const end = 20 + file.readUInt32LE(12)
     const model = JSON.parse(file.toString('utf8', 20, end))
+    assert.equal(model.asset.version, '2.0', id)
+    assert.equal(file.toString('ascii', end+4, end+8), 'BIN\0', id)
     for (const asset of [...model.buffers, ...(model.images || [])]) {
       assert.ok(!asset.uri || asset.uri.startsWith('data:'), id)
     }
@@ -90,6 +98,7 @@ test('Science Halls uses local modules and styles under a strict CSP', () => {
   assert.match(page, /script-src 'self' 'sha256-wwWbWCnBG2hOgAdmqloXLlsUMvbjubi7EebO72NN99U=' 'wasm-unsafe-eval';/)
   assert.doesNotMatch(page, /<script(?![^>]+(?:src=|type="importmap"))|<style\b|\s(?:style|on\w+)=|unsafe-inline/i)
   for (const file of ['index.html', 'app.js', 'style.css', 'scenes/physics-scenes.js', 'data/physics.js', 'scenes/chemistry-scenes.js', 'data/chemistry.js',
+    'scenes/magnet.js','scenes/gears.js','scenes/shadows.js',
     'scenes/lever.js', 'scenes/circuit.js', 'scenes/labels.js', 'scenes/pulley.js', 'scenes/tank.js', 'scenes/flame.js']) {
     const source = fs.readFileSync(path.join(dir, file), 'utf8')
     assert.doesNotMatch(source, /https?:\/\/|<style\b|\sstyle=["']/i, file)
@@ -618,4 +627,210 @@ test('switch, bulb removal, brightness and short warning follow the circuit', as
   knife.onEnd({cancelled:true})
   advance(30)
   assert.ok(!sim.hud.danger && node('SwitchBlade').rotation.z>1)
+})
+
+test('Science Halls uses drawn branch icons and emoji-free controls and captions', async () => {
+  const {BRANCHES}=await catalogue
+  assert.equal(BRANCHES.length,4)
+  for(const branch of BRANCHES) assert.match(branch.icon,/^M[0-9]/)
+  const dir=path.join(www,'subjects')
+  for(const file of fs.readdirSync(dir,{recursive:true}).filter(file=>/\.(css|js|html|svg)$/.test(file))) {
+    const source=fs.readFileSync(path.join(dir,file),'utf8')
+    assert.doesNotMatch(source,/[\p{Emoji_Presentation}\uFE0F]|(?=\p{Emoji})\p{Extended_Pictographic}/u,file)
+    if(file.endsWith('tree.svg')) assert.doesNotMatch(source,/spark|#f4b637/)
+  }
+})
+
+async function tableDrag(item,x,z) {
+  const {Ray,Vector3}=await import('../www/shared/three/three.module.js')
+  item.onStart({hit:{point:item.object.position.clone()}})
+  item.onDrag({ray:new Ray(new Vector3(x,3,z),new Vector3(0,-1,0))})
+  item.onEnd()
+}
+
+test('both magnets snap, bounce, repel, stay on the bench and redraw the field',async()=>{
+  const {sim,node,action,advance,state}=await loadPhysics('magnet_field')
+  const [a,b]=sim.getGrabbables()
+  const gap=()=>b.object.position.x-a.object.position.x
+  advance(60)
+  assert.ok(Math.abs(gap()-3.04)<1e-5)
+  const lines=node('FieldLines').geometry
+  assert.ok(node('Field').visible && lines.drawRange.count>1000)
+  const before=lines.attributes.position.version
+  await tableDrag(a,-.94,0)
+  let bounce=false, previous=gap()
+  for(let i=0;i<100;i++) {
+    advance(1,1/120)
+    assert.ok(gap()>=2.12-1e-6,'solid bars')
+    if(gap()>previous+.001) bounce=true
+    previous=gap()
+  }
+  assert.ok(bounce && Math.abs(gap()-2.12)<1e-5,'impact rebound and capture')
+  assert.ok(lines.attributes.position.version>before)
+  assert.match(sim.hud.text,/异极相吸/)
+  action('flip')
+  advance(20,.05)
+  assert.ok(gap()>3.1 && node('PoleBN').position.x>0)
+  assert.match(sim.hud.text,/同极相斥/)
+  assert.ok(lines.attributes.position.array.every(Number.isFinite))
+  assert.ok(lines.attributes.color.array.every(Number.isFinite))
+  const x=a.object.position.x
+  await tableDrag(b,.68,0)
+  advance(30)
+  assert.ok(gap()>2.8 && a.object.position.x<=x)
+  await tableDrag(b,9,-9)
+  advance(1)
+  assert.ok(b.object.position.x<=1.78 && b.object.position.z>=-1.31)
+  action('field')
+  advance(1)
+  assert.ok(!node('Field').visible)
+  action('reset')
+  advance(60)
+  assert.ok(node('Field').visible && state.field && !state.flipped && Math.abs(gap()-3.04)<1e-5)
+})
+
+test('needles follow the field and accessories jump, stick, come off and reset',async()=>{
+  const {sim,node,action,advance}=await loadPhysics('magnet_field')
+  const [a,,compass,,clip]=sim.getGrabbables()
+  const needle=node('Needle0')
+  advance(60)
+  const angle=needle.rotation.y
+  await tableDrag(compass,0,1.05)
+  advance(60)
+  assert.ok(Math.abs(Math.sin(needle.rotation.y-angle))>.3)
+  await tableDrag(clip,-.46,.32)
+  advance(3)
+  assert.ok(clip.object.position.y>.06)
+  advance(20)
+  const offset=clip.object.position.clone().sub(a.object.position)
+  await tableDrag(a,-1.54,-.36)
+  advance(20)
+  assert.ok(clip.object.position.clone().sub(a.object.position).distanceTo(offset)<.001)
+  await tableDrag(clip,0,1.25)
+  advance(40)
+  assert.equal(clip.object.position.z,1.25)
+  await tableDrag(compass,-2.43,-.44)
+  advance(30)
+  assert.match(sim.hud.hint,/吸住/)
+  action('compasses')
+  action('clips')
+  advance(1)
+  assert.equal(sim.getGrabbables().length,2)
+  action('reset')
+  advance(30)
+  assert.equal(sim.getGrabbables().length,7)
+  assert.ok(Math.abs(compass.object.position.x+1.74)<.001)
+  // Three clips dropped on one end remain separately grabbable.
+  const clips=sim.getGrabbables().slice(-3)
+  for(const item of clips) {
+    await tableDrag(item,2.46,.16)
+    advance(20)
+  }
+  for(const item of clips) {
+    const p=item.object.position
+    assert.ok(Math.abs(p.x)<2.57 && Math.abs(p.z)<1.41)
+    for(const other of clips) if(item!==other) assert.ok(p.distanceTo(other.object.position)>.6)
+  }
+})
+
+test('all gear sizes share a pitch, reverse at every mesh and keep exact turns',async()=>{
+  const {sim,state,action,node,advance}=await loadPhysics('gear_train')
+  for(const idler of [false,true]) {
+    if(idler) action('idler')
+    for(const a of [8,16,24]) for(const b of [8,16,24]) {
+      state.driver=String(a)
+      state.driven=String(b)
+      action('driver')
+      assert.equal(node('AxleMiddle').visible,idler)
+      const scale=node('GearA').scale.x
+      assert.equal(node('GearB').scale.x,scale)
+      const distance=node('AxleB').position.x-node('AxleA').position.x
+      assert.ok(Math.abs(distance-scale*.08*(a+b+(idler?16:0)))<1e-6)
+      assert.ok(node('GearA'+a).visible && node('GearB'+b).visible)
+      action('auto')
+      advance(1,0)
+      const initial=node('GearB').rotation.y
+      advance(300)
+      assert.ok(Math.abs(node('GearB').rotation.y-initial-(idler?-1:1)*2*Math.PI*a/b)<1e-9)
+      if(idler) assert.ok(node('GearMiddle').rotation.y>0)
+      assert.ok(sim.hud.text.includes((a/b).toFixed(2)))
+      action('auto')
+      const stopped=node('GearA').rotation.y
+      advance(5)
+      assert.equal(node('GearA').rotation.y,stopped)
+    }
+  }
+  action('reset')
+  advance(1)
+  assert.match(sim.hud.hint,/1 ∶ 2/)
+  assert.equal(node('GearA').rotation.y,0)
+  assert.ok(!state.auto && !state.idler && node('GearA16').visible && node('GearB8').visible)
+})
+
+test('a continuous circular touch unwraps a full turn, including across the seam',async()=>{
+  const {Ray,Vector3}=await import('../www/shared/three/three.module.js')
+  const {sim,node,action,advance,state}=await loadPhysics('gear_train')
+  const [handle]=sim.getGrabbables()
+  const ray=t=>({ray:new Ray(new Vector3(node('AxleA').position.x+Math.cos(t),2,-Math.sin(t)),new Vector3(0,-1,0))})
+  action('auto')
+  handle.onStart(ray(0))
+  for(let i=1;i<=16;i++) handle.onDrag(ray(i*Math.PI/8))
+  advance(1)
+  assert.ok(!state.auto)
+  assert.match(sim.hud.text,/A +1.00 圈.*逆时针\nB +2.00 圈.*顺时针/)
+  handle.onDrag(ray(-.2))
+  advance(1)
+  assert.match(sim.hud.text,/A .*顺时针\nB .*逆时针/)
+})
+
+test('lamp projects the selected mesh onto the wall and table, including at both ends of its travel',async()=>{
+  const {Ray,Vector3,Box3}=await import('../www/shared/three/three.module.js')
+  const {sim,state,action,node,advance}=await loadPhysics('light_shadows')
+  const [lamp]=sim.getGrabbables()
+  const box=()=>new Box3().setFromBufferAttribute(node('Shadow'+state.figure).geometry.attributes.position)
+  const size=()=>box().getSize(new Vector3())
+  advance(1)
+  const morning=size()
+  assert.ok(box().min.x>0 && morning.y>2.5 && morning.z===0)
+  action('noon')
+  advance(45)
+  assert.ok(size().y<morning.y*.78 && node('LampHead').position.y>2)
+  action('evening')
+  advance(45)
+  assert.ok(box().getCenter(new Vector3()).x<-.8 && Math.abs(morning.y-size().y)<1e-4)
+  const head=node('LampHead').getWorldPosition(new Vector3())
+  lamp.onStart({hit:{point:head}})
+  const move=(x,y)=>lamp.onDrag({ray:new Ray(new Vector3(x,y,5),new Vector3(0,0,-1))})
+  move(1.09,1.1)
+  advance(1)
+  const near=size().x
+  move(1.78,1.1)
+  advance(1)
+  assert.ok(size().x<near)
+  const low=size().y
+  move(1.78,2.6)
+  advance(1)
+  assert.ok(size().y<low)
+  assert.ok(!state.morning && !state.noon && !state.evening)
+  const counts=new Set()
+  for(const key of ['Robot','Pine','Cat']) {
+    state.figure=key
+    action('figure')
+    for(const name of ['Robot','Pine','Cat']) {
+      assert.equal(node(name).visible,name===key)
+      assert.equal(node('Shadow'+name).visible,name===key)
+      assert.equal(node('Footprint'+name).visible,name===key)
+    }
+    const positions=node('Shadow'+key).geometry.attributes.position
+    counts.add(positions.count)
+    for(const [x,y] of [[-20,0],[0,4],[20,1.2]]) {
+      move(x,y)
+      const {min,max}=box()
+      assert.ok(min.y>0 && max.y<=3.21 && min.x>=-2.76 && max.x<=2.76)
+      assert.ok(positions.array.every(Number.isFinite))
+    }
+  }
+  assert.equal(counts.size,3)
+  action('reset')
+  assert.ok(state.morning && state.figure==='Cat' && size().distanceTo(morning)<1e-4)
 })

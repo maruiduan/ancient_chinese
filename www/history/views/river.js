@@ -134,9 +134,9 @@ function metrics() {
   }
 }
 
-function place(lanes, x, width, limit) {
+function place(lanes, x, width, limit, gap = 4) {
   const left = clamp(x - width / 2, 2, limit - width - 2)
-  const lane = lanes.findIndex(ranges => ranges.every(([a, b]) => left + width + 4 <= a || left >= b + 4))
+  const lane = lanes.findIndex(ranges => ranges.every(([a, b]) => left + width + gap <= a || left >= b + gap))
   if (lane < 0) return
   lanes[lane].push([left, left + width])
   return { left, lane }
@@ -173,7 +173,7 @@ function ruler({ x, width, text, measure }) {
     const px = x(ageToU(age))
     if (px < -.01 || px > width + .01) continue
     const label = rulerDate(age)
-    const slot = place(occupied, px, measure(label, 12), width)
+    const slot = place(occupied, px, measure(label, 12), width, 10)
     html += `<i style="left:${px}px"></i>`
     if (slot) html += `<span style="left:${slot.left}px">${label}</span>`
   }

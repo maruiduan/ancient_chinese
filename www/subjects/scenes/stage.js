@@ -180,6 +180,7 @@ export function openStage(createScene,host,id,next,state,progress,onChange) {
     activeScene=await createScene(id,root,state,onChange)
     const map=await environment
     if(disposed) return activeScene.dispose?.()
+    if(activeScene.fov) camera.fov=activeScene.fov
     if(activeScene.polarRange) [controls.minPolarAngle,controls.maxPolarAngle]=activeScene.polarRange
     scene=studio(activeScene.boutique || activeScene.darkStage)
     scene.environment=map
@@ -283,7 +284,7 @@ function finishes(root) {
     if (!o.isMesh) return
     const m=o.material
     const peel=m.name==='FFB600'
-    if (!peel && m.name!=='803D23') return
+    if (!peel && !['803D23','BA713E','E79A4F','633621'].includes(m.name)) return
     if (o.geometry.attributes.uv) return
     const pos=o.geometry.attributes.position, uv=[]
     for (let i=0;i<pos.count;i++) {
@@ -291,6 +292,7 @@ function finishes(root) {
       uv.push(peel ? .5+Math.atan2(y,x)/(2*Math.PI) : .5+x*.49, .5+z*.49)
     }
     o.geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+    if (m.map) return
     const size=peel ? 128 : 512, data=new Uint8Array(size*size*4)
     for (let j=0;j<size;j++) for (let i=0;i<size;i++) {
       let value

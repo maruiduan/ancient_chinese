@@ -213,7 +213,7 @@ export function circuit(root,node) {
         if(dragging) draw(modes[key])
       }
       hud.danger=hot
-      hud.text=hot?t('⚠ 短路啦！电流太大，电池会发烫！快断开开关！','⚠ Short circuit! Too much current — open the switch!'):
+      hud.text=hot?t('短路啦！电流太大，电池会发烫！快断开开关！','Short circuit! Too much current — open the switch!'):
         modes[mode]+' · '+(contact?t('已合上','Closed'):t('已断开','Open'))+' · '+current[0]+' A'
       hud.hint=hot?t('快断开！','Open switch!'):t('亮灯 ','Bulbs lit ')+current.slice(1).filter(Boolean).length+' / 2'
     }}

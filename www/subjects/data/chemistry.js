@@ -17,7 +17,7 @@ const saltNames = Object.values(FLAME_SALTS)
 
 export const CHEMISTRY_EXHIBITS = [
   {
-    id:'chem_lab', room:'reactions',icon:'⚗',
+    id:'chem_lab', room:'reactions',
     name:text('化学实验台','Chemistry lab'),
     tagline:text('两种物质，二十四种发现','Two ingredients, twenty-four discoveries'),
     question:text('气泡是从哪里来的？','Where do the bubbles come from?'),
@@ -25,10 +25,10 @@ export const CHEMISTRY_EXHIBITS = [
     answer:text('醋里的酸和小苏打反应，生成二氧化碳。气体聚成小泡，跑到液面上。','Acid in vinegar reacts with baking soda to form carbon dioxide. The gas gathers into bubbles and escapes.'),
     parentNote:text('分子视图突出变化的部分，有些旁观离子未画出。泡沫为放大示意，颜色和速度会变化，酸碱指示剂的色调随浓度变化。','Models highlight changing groups and may omit spectator ions. Foam is exaggerated. Timing and colours are illustrative. Indicator shades depend on concentration.'),
     homeLab:lab(false,text('纸上连连看','Match on paper'),text('只在屏幕上混合。在纸上画出你发现的三对搭档。','Mix only on screen. Draw three pairs you discovered on paper.')),
-    controls:[button('clear',text('清空烧杯','Clear beaker')),button('molecules',text('🔬 放大看分子','🔬 Molecular view'))]
+    controls:[button('clear',text('清空烧杯','Clear beaker')),button('molecules',text('放大看分子','Molecular view'))]
   },
   {
-    id:'flame_colors',room:'reactions',icon:'🕯',
+    id:'flame_colors',room:'reactions',
     name:text('彩色火焰与蜡烛','Flame colours & candle'),
     tagline:text('烟花的颜色，蜡烛的呼吸','Firework colours and a breathing candle'),
     question:text('烟花怎么变色？罩住蜡烛会怎样？','What colours fireworks? What happens under the jar?'),
