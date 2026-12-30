@@ -31,10 +31,11 @@ class HomepageTests(unittest.TestCase):
         music = {p.relative_to(root).as_posix() for p in (root / 'music').rglob('*') if p.is_file()}
         geometry = {p.relative_to(root).as_posix() for p in (root / 'geometry').rglob('*') if p.is_file()}
         biology = {p.relative_to(root).as_posix() for p in (root / 'biology').rglob('*') if p.is_file()}
+        civics = {p.relative_to(root).as_posix() for p in (root / 'civics').rglob('*') if p.is_file()}
         engineering = {p.relative_to(root).as_posix() for p in (root / 'engineering').rglob('*') if p.is_file()}
         bodies = home.validate(root)
         self.assertEqual(set(bodies), set(home.FILES) | astro | astrophysics | history | subjects
-                         | cs | phonics | math | music | geometry | biology | engineering)
+                         | cs | phonics | math | music | geometry | biology | civics | engineering)
         self.assertTrue({'astrophysics/' + name for name in (
             'index.html', 'app.js', 'styles.css', 'physics-core.js', 'draw.js', 'i18n.js', 'ui.js',
             'labs/orbits.js', 'labs/stars.js', 'labs/black-hole.js', 'labs/eclipses-seasons.js',
@@ -51,11 +52,15 @@ class HomepageTests(unittest.TestCase):
             'index.html', 'app.js', 'styles.css', 'biology-core.js', 'audio.js', 'studio.js',
             'shapes.js', 'canvas.js', 'sunlight.svg', 'grain.svg', 'labs/tree-of-life.js',
             'labs/cell-factory.js', 'labs/dna-heredity.js', 'labs/virus-immune.js')} <= biology)
+        self.assertTrue({'civics/index.html', 'civics/civics-core.js', 'civics/styles.css',
+                         'civics/stations/trade.js'} <= civics)
+        self.assertTrue({'engineering/index.html', 'engineering/app.js', 'engineering/studio.js',
+                         'engineering/station-catapult.js'} <= engineering)
         order = list(bodies)
         for module, files in [('astro', astro), ('astrophysics', astrophysics), ('history', history),
                               ('subjects', subjects), ('cs', cs), ('phonics', phonics), ('math', math),
                               ('music', music), ('geometry', geometry), ('biology', biology),
-                              ('engineering', engineering)]:
+                              ('civics', civics), ('engineering', engineering)]:
             entry = module + '/index.html'
             self.assertIn('/' + entry, home.MODULE_URLS)
             self.assertEqual(bodies['sitemap.xml'].count(f'<loc>https://www.lucca.top/{entry}</loc>'.encode()), 1)
@@ -69,6 +74,7 @@ class HomepageTests(unittest.TestCase):
         sitemap = root / 'sitemap.xml'
         for module, copies in [('astrophysics', 0), ('astrophysics', 2), ('music', 2),
                                ('geometry', 0), ('geometry', 2), ('biology', 0), ('biology', 2),
+                               ('civics', 0), ('civics', 2),
                                ('engineering', 0), ('engineering', 2)]:
             entry = f'<url><loc>https://www.lucca.top/{module}/index.html</loc></url>'.encode()
             invalid = read(sitemap).replace(entry, entry * copies)
@@ -93,6 +99,7 @@ class HomepageTests(unittest.TestCase):
                       'music/audio.js', 'music/music-core.js', 'music/index.html',
                       'geometry/labs/polyhedra.js', 'geometry/geometry-core.js', 'geometry/index.html',
                       'biology/labs/cell-factory.js', 'biology/biology-core.js', 'biology/index.html',
+                      'civics/civics-core.js', 'civics/stations/budget.js', 'civics/index.html',
                       'engineering/station-gears.js', 'engineering/index.html',
                       'subjects/scenes/rgbe.js', 'subjects/assets/env/studio_small_09_256.hdr'):
             with self.subTest(asset=asset), patch.object(
@@ -148,6 +155,9 @@ class HomepageTests(unittest.TestCase):
         self.assertLess(order.index('music/index.html'), order.index('history/app.js'))
         self.assertLess(order.index('geometry/index.html'), order.index('biology/app.js'))
         self.assertLess(order.index('biology/index.html'), order.index('history/app.js'))
+        self.assertLess(order.index('biology/index.html'), order.index('civics/app.js'))
+        self.assertLess(order.index('civics/index.html'), order.index('engineering/app.js'))
+        self.assertLess(order.index('engineering/index.html'), order.index('history/app.js'))
         self.assertLess(order.index('subjects/index.html'), order.index('history/app.js'))
         self.assertLess(order.index('astro/index.html'), order.index('history/app.js'))
         self.assertLess(order.index('history/app.js'), order.index('history/index.html'))
@@ -193,6 +203,7 @@ class HomepageTests(unittest.TestCase):
                        'subjects/index.html', 'cs/app.js', 'cs/index.html', 'phonics/app.js', 'phonics/index.html',
                        'math/app.js', 'math/labs/balance.js', 'math/index.html', 'music/audio.js', 'music/index.html',
                        'geometry/app.js', 'geometry/index.html', 'biology/app.js', 'biology/index.html',
+                       'civics/app.js', 'civics/index.html',
                        'engineering/app.js', 'engineering/index.html',
                        'history/app.js', 'history/index.html'):
             with self.subTest(failed=failed):
@@ -223,6 +234,8 @@ class HomepageTests(unittest.TestCase):
                     self.assertNotIn('oss://lucca-www/biology/index.html', uploaded)
                 if failed in (three, 'geometry/app.js'):
                     self.assertNotIn('oss://lucca-www/geometry/index.html', uploaded)
+                if failed in (three, 'civics/app.js'):
+                    self.assertNotIn('oss://lucca-www/civics/index.html', uploaded)
                 if failed in (home.FLUENCY_PAGE, 'astro/app.js'):
                     self.assertNotIn('oss://lucca-www/astro/index.html', uploaded)
                 if failed in (three, 'astrophysics/app.js', 'astrophysics/labs/stars.js'):
@@ -240,7 +253,7 @@ class HomepageTests(unittest.TestCase):
 
     def test_all_workflows_use_fail_visible_publisher(self):
         publish = (ROOT / '.github/workflows/publish-www.yml').read_text()
-        for module in ('astrophysics', 'cs', 'math', 'music', 'geometry', 'biology', 'engineering', 'phonics', 'shared'):
+        for module in ('astrophysics', 'cs', 'math', 'music', 'geometry', 'biology', 'civics', 'engineering', 'phonics', 'shared'):
             self.assertIn(f'- www/{module}/**', publish)
         for name in ['publish-www.yml', 'publish-pinyin.yml', 'deploy-oss.yml']:
             workflow = (ROOT / '.github/workflows' / name).read_text()
