@@ -481,7 +481,63 @@ function mine() {
     $('#judge').classList.remove('off'); q.t0 = performance.now();
   }, 70);
 }
-function fitCard() { var p = $('#card .py'); if (!p) return; p.style.fontSize = ''; var w = $('#card').clientWidth; if (p.offsetWidth > w * .9) p.style.fontSize = Math.floor(parseFloat(getComputedStyle(p).fontSize) * w * .9 / p.offsetWidth) + 'px'; }
+// Measure at the CSS size first. Canvas widths are independent of the pop and
+// press transforms, which can still be running when the font arrives.
+var measure;
+function insets(node) {
+  var css = getComputedStyle(node);
+  return parseFloat(css.paddingLeft) + parseFloat(css.paddingRight) +
+    parseFloat(css.borderLeftWidth) + parseFloat(css.borderRightWidth);
+}
+function available(node) { return node.offsetWidth - insets(node); }
+function fittingSize(node, width) {
+  if (!measure) measure = document.createElement('canvas').getContext('2d');
+  var css = getComputedStyle(node), size = parseFloat(css.fontSize);
+  measure.font = css.fontWeight + ' ' + size + 'px ' + css.fontFamily;
+  var natural = measure.measureText(node.textContent).width;
+  return natural > width ? Math.floor(size * width / natural) : size;
+}
+function fitPrompt(node) {
+  if (!node || !node.offsetWidth) return;
+  node.style.fontSize = '';
+  var parent = node.parentNode, speaker = $('.speaker', parent);
+  var width = available(parent) - insets(node);
+  if (speaker && !speaker.hidden) width -= speaker.offsetWidth + parseFloat(getComputedStyle(parent).columnGap);
+  node.style.fontSize = Math.max(48, fittingSize(node, width - 4)) + 'px';
+}
+function fitCard() { fitPrompt($('#card .py')); }
+function fitOral() {
+  var board = $('#oralCard');
+  if (!board.offsetWidth || board.firstElementChild) return;
+  board.style.fontSize = '';
+  board.style.fontSize = Math.max(48, fittingSize(board, available(board) - 12)) + 'px';
+}
+function fitChoices(grid, selector, ores) {
+  if (!grid || !grid.offsetWidth) return;
+  grid.classList.remove('single');
+  var labels = $$(selector, grid);
+  if (!labels.length) return;
+  function commonSize() {
+    var size = Infinity;
+    labels.forEach(function (label) {
+      label.style.fontSize = '';
+      var width = available(label.parentNode) - insets(label) - (ores ? 18 : 6);
+      size = Math.min(size, fittingSize(label, width));
+    });
+    return size;
+  }
+  var size = commonSize();
+  if (size < 24) {
+    grid.classList.add('single');
+    size = commonSize();
+  }
+  labels.forEach(function (label) { label.style.fontSize = Math.max(24, size) + 'px'; });
+}
+function fitRound() {
+  if (cur === 'play') { fitCard(); fitPy(); }
+  if (cur === 'game') fitOpts();
+  if (cur === 'oral') fitOral();
+}
 function hear() {
   var q = G && G.q; if (!q) return;
   if (q.t === 'f') { speak(q.k).catch(audioErr); return; }
@@ -533,17 +589,20 @@ function renderFind(q, st) {
   st.innerHTML = '<div class="find-prompt">' + (q.t === 'i' ? '<span class="pic-plate"><img src="' + WART[q.word.pic]() + '" alt=""><span class="pic-word hz">' + q.word.w + '</span></span>' : P ? '<span class="hz-plate hz">' + q.c + '</span>' : speakerHTML('btnSpeak') + '<span class="py-plate">' + label(q.k) + '</span>') + '</div><div id="ores" class="ores"></div><div class="ledge" aria-hidden="true"></div>';
   var box = $('#ores'), seed = rnd(1e6), names = shuffle(ORE_NAMES.slice());
   q.opts.forEach(function (o, i) {
-    var b = el('button', 'ore'); b.type = 'button'; b.style.setProperty('--d', (i * .37) + 's');
+    var b = el('button', 'ore'); b.type = 'button';
     b.innerHTML = '<span class="face" style="background-image:url(' + oreTex(names[i], seed + i) + ')"></span><span class="lab ' + (P ? 'pyo' : 'hz') + '">' + (P ? o.l : o.c) + '</span>';
     var cr = makeCanvas(); cr.className = 'crack'; $('.face', b).appendChild(cr);
     b.addEventListener('pointerdown', function (ev) { ev.preventDefault(); pickChar(i, b); });
     box.appendChild(b);
   });
   if (!P) $('#btnSpeak').onclick = function () { hear(); };
-  if (P) fitPy();
+  fitPy();
   later(function () { if (G && G.q === q) { q.t0 = performance.now(); if (!P) speak(q.k).catch(audioErr); } }, 450);
 }
-function fitPy() { fitAll($$('#ores .lab.pyo')); }
+function fitPy() {
+  fitChoices($('#ores'), '.lab.pyo', true);
+  fitPrompt($('.py-plate'));
+}
 function pickChar(i, btn) {
   var q = G && G.q; if (!q || q.done) return;
   if (q.t0 == null) q.t0 = performance.now();
@@ -855,7 +914,6 @@ function nextCampQ() {
   var box = $('#qOpts'); box.innerHTML = '';
   q.opts.forEach(function (o, i) {
     var b = el('button', 'qopt ' + (q.type === 'f' ? 'hz' : 'py'), '<span class="qk">' + (i + 1) + '</span><span class="ql">' + o.l + '</span>'); b.type = 'button';
-    b.style.animationDelay = (i * .05) + 's';
     b.addEventListener('pointerdown', function (e) { e.preventDefault(); campAnswer(i, b); });
     box.appendChild(b);
   });
@@ -866,8 +924,10 @@ function nextCampQ() {
   sceneQ(q);
   (q.word ? q.word.ks : [q.k]).forEach(function (k) { loadBuf(k).catch(function () {}); });
 }
-function fitAll(ls) { var f = 1e9; ls.forEach(function (l) { l.style.fontSize = ''; }); ls.forEach(function (l) { var w = l.parentNode.clientWidth * .86, cur = parseFloat(getComputedStyle(l).fontSize); f = Math.min(f, l.offsetWidth > w ? Math.floor(cur * w / l.offsetWidth) : cur); }); if (f < 1e9) ls.forEach(function (l) { l.style.fontSize = f + 'px'; }); }
-function fitOpts() { fitAll($$('#qOpts .ql')); }
+function fitOpts() {
+  fitChoices($('#qOpts'), '.py .ql', false);
+  fitPrompt($('#qPrompt.py'));
+}
 function stopTimer() { var bar = $('#qTimer'); bar.style.width = getComputedStyle(bar).width; bar.style.transition = 'none'; }
 function campAnswer(i, b) {
   var q = A && A.q; if (!q || q.done || b.classList.contains('no')) return;
@@ -1057,7 +1117,7 @@ function oralCard() {
     var b = $('#oralDone') || el('button', 'mc-btn wide primary', '<i class="ic" data-ic="house"></i>回首页'); b.id = 'oralDone'; drawIcons(b); b.onclick = function () { b.remove(); show('home'); }; $('.oral-btns').appendChild(b); return;
   }
   $('#oralOk').hidden = $('#oralBad').hidden = $('#oralListen').hidden = false;
-  var k = O.list[O.i]; $('#oralCard').textContent = label(k); $('#oralCount').textContent = (O.i + 1) + ' / ' + O.list.length;
+  var k = O.list[O.i]; $('#oralCard').textContent = label(k); fitOral(); $('#oralCount').textContent = (O.i + 1) + ' / ' + O.list.length;
 }
 function oralMark(ok) {
   var k = O.list[O.i], r = S.oral[k] || (S.oral[k] = { ok: 0, bad: 0 }), t = today();
@@ -1202,7 +1262,7 @@ function renderParent() {
     '字库：读音取自 Unihan 的 kTGHZ2013（《通用规范汉字字典》），多音字只在常用读音占九成以上时才用（依据 kHanyuPinlu 频次），字形相近的干扰字依据 kPhonetic 声旁分组，常用字范围依据 kTGH（《通用规范汉字表》一级字）。' +
     '本站对录音做了裁静音和音量统一，改动后的音频同样按 CC BY-SA 提供。</p>' +
     '<p>每个录音都用两套语音识别和声调曲线分析做了自动核对。以下音节没通过核对，暂时不出题：<span class="py" style="font-size:15px">' + Object.keys(ex).map(function (k) { return mark(k.slice(0, -1), +k.slice(-1)); }).join('　') + '</span>。轻声、ê、m、n、ng 等叹词音节也不在题库里。</p>' +
-    '<p>拼音字体：基于 SIL 的 Andika 字体做了子集，改名为 LuccaPinyin，许可 <a href="fonts/OFL.txt" target="_blank" rel="noopener">SIL Open Font License 1.1</a>。界面像素字体：<a href="https://github.com/TakWolf/fusion-pixel-font" target="_blank" rel="noopener">Fusion Pixel Font</a>（TakWolf），做了子集并改名为 LuccaPixel，许可 <a href="fonts/OFL-fusion.txt" target="_blank" rel="noopener">SIL Open Font License 1.1</a>。像素图案和音效都由本页程序生成，与 Mojang 无关。</p></div>';
+    '<p>拼音字体：基于 SIL 的 Andika 字体做了子集，改名为 Lucca Pinyin，许可 <a href="/shared/fonts/licenses/andika/OFL.txt" target="_blank" rel="noopener">SIL Open Font License 1.1</a>。界面像素字体：<a href="https://github.com/TakWolf/fusion-pixel-font" target="_blank" rel="noopener">Fusion Pixel Font</a>（TakWolf），做了子集并改名为 LuccaPixel，许可 <a href="fonts/OFL-fusion.txt" target="_blank" rel="noopener">SIL Open Font License 1.1</a>。像素图案和音效都由本页程序生成，与 Mojang 无关。</p></div>';
   body.appendChild(p7);
   var back = el('a', 'site-link', '← 回到 lucca.top'); back.href = 'https://www.lucca.top/'; body.appendChild(back);
 }
@@ -1280,7 +1340,14 @@ function init() {
   $('#oralListen').onclick = function () { speak(O.list[O.i]).catch(function () {}); };
   $$('[data-go]').forEach(function (b) { b.onclick = function () { show(b.dataset.go); }; });
   $('#modal').addEventListener('click', function (e) { if (e.target.id === 'modal' || e.target.closest('.modal-x')) { stopHow(); closeModal(); } });
-  window.addEventListener('resize', function () { if (cur === 'play') { fitCard(); fitPy(); } if (cur === 'game') { fitOpts(); if (A && A.ch.id === 1) placeMiner(true); } });
+  window.addEventListener('resize', function () {
+    fitRound();
+    if (cur === 'game' && A && A.ch.id === 1) placeMiner(true);
+  });
+  if (document.fonts) {
+    document.fonts.ready.then(fitRound);
+    document.fonts.addEventListener('loadingdone', fitRound);
+  }
   document.addEventListener('keydown', function (e) {
     if (!$('#modal').hidden) return;
     var n = +e.key;
