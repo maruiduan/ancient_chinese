@@ -632,7 +632,8 @@ async function exercise(send, unused, base, mobile) {
     await view('lamps');
     await focus('#guide');
     await space();
-    await wait('document.querySelector("#library").open');
+    // The drawer's opening transform moves the articles even at maximum scroll.
+    await wait('document.querySelector("#library[open]")?.getAnimations().length === 0');
     assert.equal(await count('#library details'), 8);
     assert.equal(await count('#library article'), 8);
     assert.equal(await count('#reading-3 h3'), 8);
@@ -655,7 +656,13 @@ async function exercise(send, unused, base, mobile) {
     assert.equal(await count('#library details[open]'), 8);
     assert(await evaluate(`CSReading.library.every((article,i) =>
       document.querySelector('#reading-' + i + ' summary').textContent.includes(article.title[${other === 'en' ? 1 : 0}]))`));
-    assert(await evaluate('document.querySelector("#reading-7").getBoundingClientRect().top < innerHeight'));
+    const gap = await evaluate(`(() => {
+      const library = document.querySelector('#library');
+      return library.scrollHeight - library.clientHeight - library.scrollTop;
+    })()`);
+    assert(Math.abs(gap) < 2, `${width}px ${lang} to ${other} left the library ${gap}px from the bottom`);
+    assert(await evaluate('document.querySelector("#reading-7").getBoundingClientRect().top < innerHeight'),
+      `${width}px ${lang} to ${other} left the last article below the viewport`);
     await click('#library [data-lang=' + lang + ']');
     if (lang === 'en') await key('Escape', 'Escape', 27);
     else await click('#close');
