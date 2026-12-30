@@ -302,7 +302,7 @@ toggle.onclick = async () => {
   }
 }
 async function start() {
-  const [catalogue, translations] = await Promise.all([import('./data/index.js'), ensureEnData().catch(async error => {
+  const [catalogue, translations] = await Promise.all([import('./data/catalogue.js'), ensureEnData().catch(async error => {
     console.error(error)
     await setLang('zh')
   })])
