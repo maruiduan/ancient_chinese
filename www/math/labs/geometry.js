@@ -1,97 +1,189 @@
-import { t, el, span, note, button, choices, range, reduced, icon } from '../ui.js';
+import { t, el, span, button, choices, range, setRange, reduced, icon } from '../ui.js';
 import { clamp, mix, ease, angles, dissection, volume, polygonArea } from '../math-core.js';
 import { path, line, rect, label, dot, paint, jade, gold, red, wheat, mint, coral, paper, ink, rule } from '../draw.js';
-import { THREE, studio, wood, bevel, group } from '../studio.js';
+import { THREE, studio, wood, bevel } from '../studio.js';
+import { sound } from '../sound.js';
 
-export function blocks({ stage, state, controls, read, hint, insight }) {
-  insight(t('数一层有几块，再乘层数，就知道整个积木有多大。', 'Count the blocks in one layer and multiply by the number of layers to find the volume.'),
-    t('盖房子前，可以先算好要买多少块砖。', 'Estimate how many bricks to buy before building a house.'));
-  state.dims ??= [4, 3, 2];
-  state.yaw ??= .64;
-  state.elevation ??= .52;
-  state.split ??= false;
-  const { scene, camera, draw, frame, contact } = studio(stage);
-  const shadow = contact(0, 1, 1, .22);
-  const model = group(scene);
-  const translation = new THREE.Matrix4();
-  const geo = bevel(.975, .975, .975, .066);
-  const materials = [wood('#ca7447', '#8f3a20'), wood('#e7b36f', '#a96b28'), wood('#509581', '#215244')];
-  const layers = Array.from({ length: 6 }, (_, i) => {
-    const cubes = new THREE.InstancedMesh(geo, materials[i % 3], 36);
+const finishes = [['#a55d36','#482417'], ['#3f9984','#144538'], ['#efb872','#aa6721']];
+const views = [[.64,.55], [0,.006], [0,Math.PI/2-.001]];
+
+function woodenLayers(room) {
+  const geo = bevel(.983,.983,.983,.088);
+  const materials = finishes.map(colors => wood(...colors));
+  const matrix = new THREE.Matrix4(), tint = new THREE.Color();
+  const layers = Array.from({ length:6 }, (_,i) => {
+    const cubes = new THREE.InstancedMesh(geo, materials[i%3], 36);
     cubes.castShadow = cubes.receiveShadow = true;
-    model.add(cubes);
+    room.scene.add(cubes);
     return cubes;
   });
+  const shadow = room.contact(0, 1, 1, .34);
+  return {
+    resize(a,b) {
+      shadow.scale.set(a*1.85,b*1.85,1);
+      layers.forEach((cubes,i) => {
+        cubes.count = a*b;
+        for (let k=0;k<a*b;k++) {
+          const n = i*19+k*13;
+          matrix.makeRotationY((n%4)*Math.PI/2).setPosition(k%a-(a-1)/2,0,Math.floor(k/a)-(b-1)/2);
+          cubes.setMatrixAt(k,matrix);
+          cubes.setColorAt(k,tint.setScalar(.86 + .03*(n%8)));
+        }
+        cubes.instanceMatrix.needsUpdate = cubes.instanceColor.needsUpdate = true;
+        cubes.computeBoundingSphere();
+      });
+    },
+    render({ sx, sz, up, r, height, width, extent, seats }) {
+      layers.forEach((cubes,i) => {
+        const seat = seats[i];
+        cubes.visible = !!seat;
+        if (!seat) return;
+        cubes.position.y = seat.y;
+        cubes.scale.set(1,seat.scale,1);
+      });
+      room.frame(width,extent);
+      room.camera.position.set(sx*r*30,up*30+height/2,sz*r*30);
+      room.camera.lookAt(0,height/2,0);
+      room.draw();
+    },
+  };
+}
+
+// Orthographic face projection for devices without WebGL.
+function drawLayers(ctx,w,h,{ a,b,sx,sz,r,up,width,height,extent,seats }) {
+  const unit = Math.min(w/width,h/extent);
+  const cubes = [];
+  for (const [i,seat] of seats.entries()) for (let k=0;k<a*b;k++) {
+    const x = k%a-(a-1)/2, z = Math.floor(k/a)-(b-1)/2;
+    cubes.push({ x,z,i,...seat,depth:(x*sx+z*sz)*r+seat.y*up });
+  }
+  cubes.sort((a,b) => a.depth-b.depth);
+  for (const { x,y,z,i,scale } of cubes) {
+    const project = (u,v,d) => {
+      const X = x+u*.486, Y = y+v*.486*scale-height/2, Z = z+d*.486;
+      return [w/2+unit*(X*sz-Z*sx), h/2-unit*(Y*r-(X*sx+Z*sz)*up)];
+    };
+    const [face,edge] = finishes[i%3];
+    const l = Math.sign(sx)||1, f = Math.sign(sz)||1;
+    for (const [p,q,shade] of [[l,0,edge],[0,f,face]]) {
+      path(ctx,[[p||1,1,q||1],[p||-1,1,q||-1],[p||-1,-1,q||-1],[p||1,-1,q||1]]
+        .map(v => project(...v)),shade,paper,1);
+    }
+    path(ctx,[project(-1,1,-1),project(1,1,-1),project(1,1,1),project(-1,1,1)],['#da9964','#75bba3','#ffd095'][i%3],paper,1);
+  }
+}
+
+export function blocks({ stage, state, controls, read, hint, insight }) {
+  insight(t('先数一层，再乘层数，就知道一共有多少块！', 'Count one layer, then multiply by the number of layers!'),
+    t('砌墙之前，就能算好要买多少块砖。', 'That tells you how many bricks to buy for a wall.'));
+  state.dims ??= [4,3,2];
+  state.shown ??= state.dims[2];
+  state.split ??= false;
+  state.yaw ??= views[0][0];
+  state.elevation ??= views[0][1];
+  state.view ??= 0;
+  const room = studio(stage);
+  const model = room && woodenLayers(room);
+  let yaw = state.yaw, elevation = state.elevation, separation = +state.split;
+  let visible = state.shown, bounce = 1;
   const presets = [[4,4,1],[3,3,3],[4,3,2]];
-  const ranges = el('div', 'stack ranges');
-  const preset = choices('solid', [t('平方', 'Square'), t('立方', 'Cube'), t('长方体', 'Cuboid')], 2, i => {
+  const ranges = el('div','stack ranges');
+  const preset = choices('solid', [t('平方','Square'), t('立方','Cube'), t('长方体','Cuboid')], 2, i => {
     state.dims = presets[i].slice();
+    state.shown = state.dims[2];
     sliders();
     update();
   });
-  const split = button('layers', t('分层切开', 'Slice Layers'), () => {
+  const split = button('layers', t('分层','Spread layers'), () => {
     state.split = !state.split;
     update();
   }, 'action', 'layers');
-  controls.append(preset, ranges, split);
+  const layerCount = n => n + ' / ' + state.dims[2];
+  const slice = range('layer-slice',t('切层','Layer slice'),1,state.dims[2],state.shown,n => {
+    state.shown = n;
+    update();
+  }, layerCount);
+  const view = choices('view',[t('立体','3D'), t('正面','Front'), t('俯视','Top')],state.view,i => {
+    const [y,e] = views[i];
+    state.view = i;
+    state.yaw = yaw + Math.atan2(Math.sin(y-yaw), Math.cos(y-yaw));
+    state.elevation = e;
+    sound.wood();
+    stage.invalidate();
+  });
+  controls.append(slice, split, preset, ranges, view);
   function sliders() {
-    const labels = [t('长 a', 'Length a'), t('宽 b', 'Width b'), t('高 c', 'Height c')];
-    ranges.replaceChildren(...labels.map((text, i) => range('abc'[i], text, 1, 6, state.dims[i], n => {
+    const labels = [t('长','Length'), t('宽','Width'), t('高','Height')];
+    ranges.replaceChildren(...labels.map((text,i) => range('abc'[i],text,1,6,state.dims[i],n => {
       state.dims[i] = n;
+      if (i === 2) state.shown = n;
       update();
     })));
   }
-  function update() {
-    const [a, b, c] = state.dims, { layer, total, power } = volume(a, b, c);
-    shadow.scale.set(a * 1.8, b * 1.8, 1);
-    read(span([a,b,c].join(' × ')), '=', ...(power ? [span(a + (power === 2 ? '²' : '³'), 'red'), '='] : []),
-      span(String(total), 'green'));
-    hint(t('拖动旋转 · 每层 ' + layer + ' 块，共 ' + c + ' 层', 'Drag to turn · ' + layer + ' per layer × ' + c + (c === 1 ? ' layer' : ' layers')), 'drag');
-    split.disabled = c === 1;
-    split.setAttribute('aria-pressed', state.split && c > 1);
-    presets.forEach((v, i) => preset.children[i].setAttribute('aria-pressed', v.every((n, j) => state.dims[j] === n)));
-    layers.forEach((cubes, i) => {
-      cubes.visible = i < c;
-      if (!cubes.visible) return;
-      cubes.count = layer;
-      for (let k = 0; k < layer; k++) {
-        cubes.setMatrixAt(k, translation.makeTranslation(k % a - (a-1)/2, 0, Math.floor(k/a) - (b-1)/2));
-      }
-      cubes.instanceMatrix.needsUpdate = true;
-      cubes.computeBoundingSphere();
-    });
+  function update(snap = true) {
+    const [a,b,c] = state.dims, { shown } = state, { layer,total,power } = volume(a,b,shown);
+    if (snap) { sound.wood(); bounce = 0; }
+    read(span([a,b,shown].join(' × ')), '=', ...(power ? [span(a+(power===2?'²':'³'),'red'),'='] : []),
+      span(String(total),'green'));
+    hint(t('拖动旋转 · 每层 ' + layer + ' 块', 'Drag to turn · ' + layer + ' per layer'), 'drag');
+    const input = slice.querySelector('input');
+    input.max = c;
+    input.disabled = c === 1;
+    setRange(slice,shown,layerCount(shown));
+    split.disabled = shown === 1;
+    split.setAttribute('aria-pressed', state.split && shown>1);
+    presets.forEach((v,i) => preset.children[i].setAttribute('aria-pressed',v.every((n,j) => state.dims[j] === n)));
+    model?.resize(a,b);
     stage.invalidate();
   }
   sliders();
-  update();
-  let lastX, lastY, separation = +state.split;
-  stage.drag((x, y) => { lastX = x; lastY = y; }, (x, y) => {
-    state.yaw -= (x - lastX) * .012;
-    state.elevation = clamp(state.elevation + (y - lastY) * .009, .035, 1.55);
-    lastX = x;
-    lastY = y;
+  update(false);
+  let lastX,lastY;
+  stage.drag((x,y) => { lastX=x; lastY=y; }, (x,y) => {
+    state.yaw -= (x-lastX)*.013;
+    state.elevation = clamp(state.elevation+(y-lastY)*.009,.006,1.569);
+    lastX=x;
+    lastY=y;
+    if (state.view !== -1) {
+      state.view = -1;
+      for (const b of view.children) b.setAttribute('aria-pressed',false);
+    }
   });
-  stage.render(dt => {
-    separation = reduced() ? +state.split : separation + clamp(+state.split - separation, -dt*2, dt*2);
-    const [a,b,c] = state.dims;
-    const gap = .78 * ease(separation), height = c + gap * (c - 1);
-    layers.forEach((cubes, i) => { cubes.position.y = .5 + (1 + gap) * i; });
-    const { yaw, elevation } = state;
-    const sx = Math.sin(yaw), sz = Math.cos(yaw), r = Math.cos(elevation);
-    const width = a * Math.abs(sz) + b * Math.abs(sx);
-    const depth = a * Math.abs(sx) + b * Math.abs(sz);
-    frame(width * 1.3, (height * r + depth * Math.sin(elevation)) * 1.17);
-    camera.position.set(sx*r*30, 30*Math.sin(elevation) + height/2, sz*r*30);
-    camera.lookAt(0, height/2, 0);
-    draw();
-    return separation !== +state.split;
-  });
+  function step(dt,ctx) {
+    const instant = reduced();
+    const approach = (a,b) => instant || Math.abs(a-b)<.001 ? b : mix(a,b,1-Math.exp(-dt*(stage.dragging?36:15)));
+    yaw = approach(yaw,state.yaw);
+    elevation = approach(elevation,state.elevation);
+    separation = approach(separation,+state.split);
+    visible = instant ? state.shown : visible + clamp(state.shown-visible,-dt*7,dt*7);
+    bounce = instant ? 1 : Math.min(1,bounce+dt*3.4);
+    const [a,b] = state.dims;
+    const gap = .84*ease(separation);
+    const height = visible + gap*(visible-1);
+    const seats = Array.from({ length:Math.ceil(visible) },(_,i) => {
+      const scale = ease(Math.min(1,visible-i));
+      const lift = .12*Math.abs(Math.sin(bounce*Math.PI*2))*(1-bounce);
+      return { scale, y: .5+(1+gap)*i + lift + (1-scale)*.32 };
+    });
+    const sx = Math.sin(yaw), sz = Math.cos(yaw), r = Math.cos(elevation), up = Math.sin(elevation);
+    const depth = a*Math.abs(sx)+b*Math.abs(sz);
+    const width = (a*Math.abs(sz)+b*Math.abs(sx))*1.15;
+    const extent = (height*r+depth*up)*1.16;
+    const pose = { a,b,width,extent,height,seats,sx,sz,r,up };
+    if (model) model.render(pose);
+    else drawLayers(ctx,stage.width,stage.height,pose);
+    return bounce<1 || separation !== +state.split || yaw !== state.yaw ||
+      elevation !== state.elevation || visible !== state.shown;
+  }
+  if (model) stage.render(dt => step(dt));
+  else stage.draw2D((ctx,w,h,dt) => step(dt,ctx));
 }
 
 function transition(controls, state, stage, id, go, back, describe) {
   state.target ??= 0;
   let p = state.target;
   const toggle = button(id, '', () => {
+    sound.wood();
     state.target = 1 - state.target;
     sync();
   }, 'primary action');
@@ -104,7 +196,7 @@ function transition(controls, state, stage, id, go, back, describe) {
   controls.append(toggle);
   sync();
   return {
-    reset() { state.target = 0; p = 0; sync(); },
+    reset() { sound.wood(); state.target = 0; p = 0; sync(); },
     step(dt) {
       p = reduced() ? state.target : p + clamp(state.target - p, -dt * .85, dt * .85);
       return ease(p);
@@ -126,7 +218,9 @@ export function pythagoras({ stage, state, controls, read, hint, insight }) {
     update();
   });
   controls.append(preset, ranges);
-  const anim = transition(controls, state, stage, 'pour', t('倾倒拼合', 'Pour & Fit'), t('拼回去', 'Put back'));
+  const anim = transition(controls, state, stage, 'pour', t('倾倒拼合', 'Pour & fit'), t('拼回去', 'Put back'));
+  stage.canvas.classList.add('tap');
+  stage.canvas.addEventListener('click', () => controls.querySelector('#pour').click());
   function sliders() {
     ranges.replaceChildren(...['a', 'b'].map((letter, i) =>
       range('leg-' + letter, t('直角边 ', 'Leg ') + letter, 2, 12, state.legs[i], n => {
@@ -140,7 +234,7 @@ export function pythagoras({ stage, state, controls, read, hint, insight }) {
     model = dissection(a,b);
     const c = Number.isInteger(model.c) ? String(model.c) : '√' + model.c2;
     read(span(a + '²', 'green'), '+', span(b + '²', 'gold'), '=', span('c² = ' + model.c2, 'red'));
-    hint(t('斜边 ', 'Long side ') + 'c = ' + c + '  ·  ' + a*a + ' + ' + b*b + ' = ' + model.c2, 'split');
+    hint(t('点一下拼图', 'Tap to fit') + ' · c = ' + c, 'split');
     presets.forEach(([u,v], i) => preset.children[i].setAttribute('aria-pressed', u === a && v === b));
     stage.invalidate();
   }
@@ -152,7 +246,17 @@ export function pythagoras({ stage, state, controls, read, hint, insight }) {
     const scale = Math.min((w - 32) / (a + 2*b), (h - 24) / (2*a + b));
     const ox = (w - a*scale)/2, oy = (h - b*scale)/2;
     const xy = ([x,y]) => [ox + x * scale, oy + y * scale];
-    const fill = ['#8bc2ac', '#e8b76b'], edge = [jade, gold];
+    const glaze = (top, bottom, light, base, shade) => {
+      const gradient = ctx.createLinearGradient(0, top, 0, bottom);
+      gradient.addColorStop(0, light);
+      gradient.addColorStop(.5, base);
+      gradient.addColorStop(1, shade);
+      return gradient;
+    };
+    const fill = [
+      glaze(oy-a*scale, oy, '#b0ddc5', '#8bc2ac', '#61a38a'),
+      glaze(oy, oy+b*scale, '#ffdb96', '#e8b76b', '#d79740'),
+    ], edge = [jade, gold];
     for (const square of squares) path(ctx, square.map(xy), '#faf6ec', rule, 1.5);
     path(ctx, target.map(xy), '#fff4ec', red, 2.4);
     path(ctx, [[0,0], [a,0], [0,b]].map(xy), paper, ink, 2);
@@ -164,7 +268,11 @@ export function pythagoras({ stage, state, controls, read, hint, insight }) {
       const t = ease(clamp((p - i * .032) / (1 - (pieces.length-1)*.032), 0, 1));
       ctx.save();
       ctx.translate(dx*scale*t, dy*scale*t - 14*Math.sin(t*Math.PI));
-      path(ctx, poly.map(xy), fill[side], edge[side], 1.4);
+      ctx.shadowColor = '#54341650';
+      ctx.shadowOffsetY = 5;
+      ctx.shadowBlur = 6;
+      path(ctx, poly.map(xy), fill[side], edge[side], 1.6);
+      ctx.shadowColor = 'transparent';
       ctx.clip();
       const limit = side ? b : a;
       for (let j = -limit; j <= limit; j++) {
@@ -193,12 +301,9 @@ export function triangle({ stage, state, controls, read, hint, insight }) {
     t('设计桥梁时，工程师用三角形固定钢架的形状。', 'Engineers use triangles to hold a bridge frame in shape.'));
   state.points ??= [[.48,.17],[.17,.79],[.83,.73]];
   const colors = [jade,gold,red], fills = [mint,wheat,coral];
-  const totals = el('div', 'angle-list');
-  controls.append(note(t('把三角形拉得又长又瘦，三个角加起来会变吗？',
-    'Make a long, thin triangle. Does the sum of the angles change?')), totals);
   const anim = transition(controls, state, stage, 'fold', t('折角拼成一条线', 'Fold into 180°'),
     t('放回三个角', 'Put the angles back'), folded => {
-      if (folded) hint(t('三个角拼成一条直线，点一下再试试', 'Tap the half-circle to try another shape'));
+      if (folded) hint(t('点一下再试试', 'Tap to unfold'));
       else hint(t('拖动任意一个顶点', 'Drag any corner'), 'drag');
     });
   const coords = () => state.points.map(([x,y]) => [x * stage.width, y * stage.height]);
@@ -216,13 +321,12 @@ export function triangle({ stage, state, controls, read, hint, insight }) {
   stage.drag((x,y) => {
     if (state.target) { anim.reset(); return; }
     active = coords().findIndex(([u,v]) => Math.hypot(x-u, y-v) <= 29);
-  }, move, () => { active = -1; });
+  }, move, () => { if (active >= 0) sound.wood(); active = -1; });
   stage.draw2D((ctx, w, h, dt) => {
     const p = anim.step(dt), points = coords(), arcs = angles(points);
     const degrees = arcs.map(a => a.degrees + '°');
     if (previous !== degrees.join()) {
       read(span(degrees[0], 'green'), '+', span(degrees[1], 'gold'), '+', span(degrees[2], 'red'), '= 180°');
-      totals.replaceChildren(...degrees.map((n, i) => span('∠' + 'ABC'[i] + '  ' + n, ['green', 'gold', 'red'][i])));
       previous = degrees.join();
     }
     const radius = Math.min(51, w * .12, h * .15, ...points.map(([x, y], i) => {
@@ -270,7 +374,10 @@ export function triangle({ stage, state, controls, read, hint, insight }) {
       }
     }
     if (!p) points.forEach(([x,y],i) => {
-      dot(ctx, x, y, active === i ? 20 : 16, colors[i], paper, 2.5);
+      dot(ctx, x+1, y+3, 21, '#46362436');
+      dot(ctx, x, y, active === i ? 22 : 20, colors[i], paper, 2.5);
+      dot(ctx, x, y-1, 16, null, '#ffeca2a8', 1.5);
+      dot(ctx, x-7, y-10, 2, '#ffffffaa');
       label(ctx, 'ABC'[i], x,y,paper,15);
     });
     return p !== state.target;
