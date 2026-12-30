@@ -23,6 +23,7 @@ on:
       - www/biology/**
       - www/civics/**
       - www/hanzi/**
+      - www/engineering/**
       - www/chemistry/**
       - www/pinyin-fluency/**
       - scripts/publish_shared.py

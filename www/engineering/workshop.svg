@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="660" viewBox="0 0 1440 660">
+  <defs>
+    <linearGradient id="wall" x2=".2" y2="1">
+      <stop stop-color="#f3debc"/><stop offset=".6" stop-color="#fff2d5"/><stop offset="1" stop-color="#c79761"/>
+    </linearGradient>
+    <linearGradient id="sky" x2=".1" y2="1">
+      <stop stop-color="#fafdff"/><stop offset=".6" stop-color="#fffbe0"/><stop offset="1" stop-color="#c0cb81"/>
+    </linearGradient>
+    <linearGradient id="pot">
+      <stop stop-color="#f2ab71"/><stop offset=".7" stop-color="#bb5936"/><stop offset="1" stop-color="#803922"/>
+    </linearGradient>
+    <filter id="focus" x="-15%" y="-30%" width="130%" height="160%">
+      <feGaussianBlur stdDeviation="8"/>
+    </filter>
+    <g id="plant" fill="#79924f">
+      <path d="M2 4Q-58-41-35-156 32-129 2 4M-3 4Q-7-54-122-87-98-13-3 4M7 17Q92 2 109-99 37-83 7 17"/>
+      <path d="M0 20Q-82 25-114-25-60-44 0 20M0 21Q21-62 125-47 125 7 0 21" fill="#4a7040"/>
+      <path d="M-6 16Q-47-67 46-143 63-74-6 16" fill="#94ad64"/>
+    </g>
+  </defs>
+  <path fill="url(#wall)" d="M0 0h1440v660H0z"/>
+  <g filter="url(#focus)">
+    <path fill="url(#sky)" stroke="#ca9251" stroke-width="22" d="M-50-60h518v362H-50z"/>
+    <path stroke="#e7bf83" stroke-width="23" d="M118-60v361M303-60v361M0 122h466"/>
+    <path stroke="#fff7da" stroke-width="16" d="M110-60v361M294-60v361M0 112h466"/>
+    <path d="M526-10 854 442H529L229-10Zm52 0h106l328 440H899Z" fill="#fffdeb" opacity=".73"/>
+    <path fill="#be8146" d="M-20 318h560v24H-20zm986-102h600v33H966zm-760 170h1290v95H206z"/>
+    <path fill="#f2bb72" d="M-20 297h560v22H-20zm986-92h600v21H966z"/>
+    <g transform="translate(1240 191) rotate(-10)">
+      <rect x="-43" y="-145" width="36" height="152" rx="5" fill="#ae4a31"/>
+      <rect x="-76" y="-156" width="34" height="166" rx="5" fill="#f8cb8b"/>
+      <rect x="-138" y="-132" width="60" height="146" rx="5" fill="#497974"/>
+      <path d="M-136-97H-8M-136-15H-7" stroke="#ffd790" stroke-width="8"/>
+    </g>
+    <g transform="translate(1380 112)">
+      <use href="#plant"/>
+      <path d="M-74 0H74L58 95H-56Z" fill="url(#pot)"/>
+    </g>
+    <g transform="translate(61 236) scale(.9)">
+      <use href="#plant"/>
+      <path d="M-74 0H74L58 95H-56Z" fill="#fff1cf"/>
+    </g>
+    <g transform="translate(1230 280)">
+      <rect width="256" height="183" rx="8" fill="#996030"/>
+      <rect x="6" y="6" width="234" height="80" rx="4" fill="#d89950"/>
+      <rect x="6" y="93" width="234" height="80" rx="4" fill="#d89950"/>
+      <circle cx="124" cy="48" r="16" fill="#63371f"/>
+    </g>
+    <path fill="#f8ca90" d="M-40 425h1540v270H-40z"/>
+  </g>
+  <path fill="#ffefd2" opacity=".38" d="M0 0h1440v660H0z"/>
+</svg>
