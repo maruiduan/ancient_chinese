@@ -1,4 +1,5 @@
 import { t, choices, icon, createStage } from './ui.js';
+import { setupSound } from './sound.js';
 import { balance } from './labs/balance.js';
 import { rectangles, pairUp, figurate } from './labs/number-theory.js';
 import { crossing, fractions, equationJumps } from './labs/number-line.js';
@@ -10,15 +11,52 @@ import { galton } from './labs/galton.js';
 const $ = selector => document.querySelector(selector);
 const tabs = [...document.querySelectorAll('[data-lab]')];
 const saved = new Map();
+const speak = $('#speak');
+const mute = $('#mute');
+const synth = window.speechSynthesis;
+let narration;
+setupSound(mute);
+
+function stopVoice() {
+  if (!narration) return;
+  narration = null;
+  speak.setAttribute('aria-pressed', 'false');
+  synth.cancel?.();
+}
+
+speak.disabled = !synth?.speak || !window.SpeechSynthesisUtterance;
+speak.addEventListener('click', () => {
+  if (narration) return stopVoice();
+  if (document.hidden) return;
+  const text = [$('#idea'), $('#use')].map(p => p.textContent).join(' ');
+  const voice = new SpeechSynthesisUtterance(text);
+  voice.lang = t('zh-CN', 'en-US');
+  voice.rate = .96;
+  voice.pitch = 1.08;
+  // A cancelled utterance may finish after its replacement has started.
+  const finish = () => {
+    if (narration !== voice) return;
+    narration = null;
+    speak.setAttribute('aria-pressed', 'false');
+  };
+  voice.addEventListener('end', finish);
+  voice.addEventListener('error', finish);
+  narration = voice;
+  speak.setAttribute('aria-pressed', 'true');
+  try {
+    synth.cancel?.();
+    synth.speak(voice);
+  } catch { finish(); }
+});
 let current, stage, announcement;
 const labs = {
   balance: [['代数', 'Algebra'], ['天平解方程', 'Balance equations'], [balance]],
   'number-theory': [['方块数论', 'Number theory'], ['拼数工坊', 'Number Blocks'], [rectangles, pairUp, figurate],
-    [['因数与矩形', 'Rectangles'], ['奇偶找朋友', 'Odd & even'], ['形状数', 'Shapes']]],
+    [['因数矩形', 'Rectangles'], ['奇与偶', 'Odd & even'], ['形状数', 'Shapes']]],
   'number-line': [['数与位置', 'Numbers'], ['魔法数轴', 'Magic number line'], [crossing, fractions, equationJumps],
     [['穿过零点', 'Cross zero'], ['分数放大镜', 'Fractions'], ['方程跳一跳', 'Jumps']]],
   integral: [['微积分 · 积分', 'Calculus · Integral'], ['切细再拼起来', 'Slice and fit'], [circle, hill],
-    [['切圆变长方形', 'Circle to rectangle'], ['曲线下的方块', 'Area under a hill']]],
+    [['切圆拼图', 'Circle slices'], ['山坡面积', 'Hill area']]],
   derivative: [['微积分 · 导数', 'Calculus · Derivative'], ['山坡小车与切线', 'Cart and tangent'], [derivative]],
   geometry: [['几何', 'Geometry'], ['立体与平面', 'Exploring shapes'], [blocks, pythagoras, triangle],
     [['3D 积木', '3D blocks'], ['勾股拼图', 'Pythagoras'], ['三角形变形', 'Triangles']]],
@@ -29,7 +67,7 @@ const labs = {
 // the live region, grouping rapid input from a slider into one change.
 function preview(...nodes) {
   clearTimeout(announcement);
-  $('#reading').replaceChildren(...nodes);
+  if (nodes.length) $('#reading').replaceChildren(...nodes);
 }
 function read(...nodes) {
   preview(...nodes);
@@ -48,8 +86,10 @@ function revealLab() {
 }
 
 function mount(id, reset = false) {
+  stopVoice();
   stage?.dispose();
   clearTimeout(announcement);
+  $('#reading').replaceChildren();
   $('#announcement').textContent = '';
   current = Object.hasOwn(labs, id) ? id : 'balance';
   const [topic, title, modes, names] = labs[current];
@@ -79,6 +119,7 @@ function mount(id, reset = false) {
     read, preview,
     hint: (message, glyph = 'tap') => $('figcaption').replaceChildren(icon(glyph), message),
     insight: (idea, use) => {
+      stopVoice();
       $('#idea').textContent = idea;
       $('#use').textContent = use;
     },
@@ -95,7 +136,9 @@ function language(lang) {
     if (key === 'aria-label') el.setAttribute(key, value);
     else el[key] = value;
   }
-  $('#reset').title = $('#reset').getAttribute('aria-label');
+  for (const b of document.querySelectorAll('.heading button')) b.title = b.getAttribute('aria-label');
+  if (speak.disabled) speak.title = t('此设备不支持朗读', 'Speech unavailable');
+  if (mute.disabled) mute.title = t('此设备不支持音效', 'Sound effects unavailable');
   $('#home').href = english ? '/?lang=en' : '/';
   for (const b of document.querySelectorAll('[data-lang]')) b.setAttribute('aria-pressed', b.dataset.lang === lang);
   try { localStorage.setItem('lucca-lang', lang); } catch { /* The query string also works privately. */ }
@@ -119,7 +162,9 @@ for (const b of tabs) b.addEventListener('click', () => {
 $('#reset').addEventListener('click', () => mount(current, true));
 window.addEventListener('hashchange', () => mount(location.hash.slice(1)));
 window.addEventListener('resize', revealLab);
+document.addEventListener('visibilitychange', () => { if (document.hidden) stopVoice(); });
 window.addEventListener('pagehide', () => {
+  stopVoice();
   clearTimeout(announcement);
   stage?.dispose();
 });
