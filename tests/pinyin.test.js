@@ -83,7 +83,7 @@ test("fluency accepts a generated replacement task and rejects invalid nested fi
   const html = read("www/pinyin-fluency/index.html");
   const textContent = html.split('id="curriculum" type="application/json">')[1].split("</script>")[0];
   const src = html.split('<script type="module">')[1].split("</script>")[0];
-  const context = { document: { getElementById() { return { textContent }; } }, localStorage: { getItem() {}, setItem() {} } };
+  const context = { document: { documentElement: {}, getElementById() { return { textContent }; } }, localStorage: { getItem() {}, setItem() {} } };
   vm.runInNewContext(src.slice(0, src.indexOf("function adaptDiagnostic")) + `
     const q = taskSpec("en_magic_a", "replace");
     const t = { ...q, id:uid(), help:0, errors:[], tries:0, solved:false, created:1, transfer:true,
