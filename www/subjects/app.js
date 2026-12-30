@@ -133,6 +133,12 @@ main.addEventListener('click', ({target}) => {
   if (target.matches('fieldset button')) {
     unlockAudio()
     stage?.action(target.name)
+    // On a phone the last rows of ingredients can be a full screen below
+    // the glass. Bring the pour into view as soon as the pair is complete.
+    if (target.closest('.chips') && state.selected.length===2) {
+      main.querySelector('.frame').scrollIntoView({block:'nearest',
+        behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
+    }
   }
   if (target.id === 'reveal') {
     if (lightStar(current.id)) playGentleChime()

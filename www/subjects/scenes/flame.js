@@ -144,7 +144,8 @@ export function flameColors(root,node,state,onChange) {
       }
     }
   }]
-  return {boutique:true,view:[5.8,4.15,.82,.035,.39],hud,getGrabbables:()=>items,
+  return {boutique:true,view:[5.8,4.15,.82,.035,.39],
+    portrait:[5.24,4.1,.87,.035,.49,-.09],hud,getGrabbables:()=>items,
     action(key) {
       if(key==='cover') cover(!state.cover)
       else if(key==='clean') {
@@ -171,7 +172,7 @@ export function flameColors(root,node,state,onChange) {
       const entry=salts[sample], active=hot && entry
       salt.visible=!!entry
       if(entry) salt.material.color.setHex(entry[0])
-      fire(time,active?entry[0]:0x208aff,active?1.28:.76)
+      fire(time,active?entry[0]:0x208aff,active?1.45:.95)
       sparks.visible=!!active
       if(active) {
         sparks.material.color.setHex(entry[0]).multiplyScalar(3)

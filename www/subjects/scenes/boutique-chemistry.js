@@ -15,8 +15,9 @@ function bottleLabel(object,s) {
   const map=new T.CanvasTexture(canvas)
   map.colorSpace=T.SRGBColorSpace
   map.anisotropy=4
-  const face=new T.Mesh(new T.PlaneGeometry(.27,.16),new T.MeshBasicMaterial({map}))
-  face.position.set(0,.18,.146)
+  const face=new T.Mesh(new T.PlaneGeometry(.31,.18),new T.MeshBasicMaterial({map}))
+  face.position.set(0,.19,.16)
+  face.rotation.x=-.22
   object.add(face)
   return ()=>{
     ctx.fillStyle='#fff6d9'
@@ -193,14 +194,25 @@ function effects(beaker,nail,wire) {
     parent.add(object)
     return object
   }
-  const shell=mesh(beaker,new T.SphereGeometry(.2,28,16,0,2*Math.PI,1.92,1.22),
-    {color:0xfff2d3,side:T.DoubleSide})
-  const ribbon=mesh(beaker,new T.BoxGeometry(.14,.61,.027),{color:0xe6f2ff,metalness:.78,roughness:.21})
+  const shell=mesh(beaker,new T.SphereGeometry(.21,28,16,0,2*Math.PI,1.84,1.3),
+    {color:0xe5a366,side:T.DoubleSide,roughness:.7})
+  const ribbon=mesh(beaker,new T.BoxGeometry(.14,.61,.027,10),{color:0xdce8ef,metalness:.57,roughness:.28,emissive:0x151e2b})
+  // Bow the metal slightly across its width so the studio strip lights
+  // reflect off a narrow band even when the ribbon faces the camera.
+  const strip=ribbon.geometry.attributes.position
+  for(let i=0;i<strip.count;i++) strip.setZ(i,strip.getZ(i)+.013*(1-(strip.getX(i)/.07)**2))
+  ribbon.geometry.computeVertexNormals()
+  ribbon.material.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+      float reflection = 1.-smoothstep(.01,.21,abs(normal.x+.19));
+      outgoingLight = .48*outgoingLight + vec3(.66,.75,.88)*reflection;
+      #include <opaque_fragment>`)
+  }
   ribbon.rotation.z=-.32
-  const straw=mesh(beaker,new T.CylinderGeometry(.036,.036,1.21,20,1,true),
+  const straw=mesh(beaker,new T.CylinderGeometry(.036,.036,1,20,1,true),
     {color:0xc0f5ff,transparent:true,opacity:.52,side:T.DoubleSide,roughness:.12})
   straw.rotation.z=-.29
-  straw.position.x=.15
+  straw.position.x=.12
   const solids={iron_nail:nail,copper_wire:wire,eggshell:shell,magnesium:ribbon,co2_breath:straw}
   const sediment=mesh(beaker,new T.CylinderGeometry(.35,.35,1,48),{roughness:.86})
   const dot=new T.Object3D(), sphere=new T.SphereGeometry(1,12,8), quad=new T.PlaneGeometry(2,2)
@@ -214,7 +226,7 @@ function effects(beaker,nail,wire) {
     batches.push(particles)
     return particles
   }
-  function stamp(batch,x,y,z,w,h=w,d=w,angle=0,yaw=0) {
+  function stamp(batch,x,y,z,w,h=w,d=w,angle=0,yaw=0,color) {
     // Three divides by squared instance scales to transform normals. Keep
     // zero-sized particles out of the HDR buffer and the bloom mip chain.
     if(!(Math.min(w,h,d)>.0001)) return
@@ -222,22 +234,45 @@ function effects(beaker,nail,wire) {
     dot.rotation.set(0,yaw,angle,'YXZ')
     dot.scale.set(w,h,d)
     dot.updateMatrix()
+    if(color) batch.setColorAt(batch.count,color)
     batch.setMatrixAt(batch.count++,dot.matrix)
   }
   const bubbles=batch(beaker,quad,billboard(`
+    uniform float contrast;
+    uniform bool metal;
     void main() {
       float r = length(p);
-      float rim = smoothstep(.61,.9,r);
-      float glint = 1.0-smoothstep(.06,.31,length(p-vec2(-.36,.5)));
-      vec3 color = mix(vec3(.04,.18,.25),vec3(.78,1.12,1.3),rim) + 2.4*glint;
-      float alpha = min(1.0, .11+.54*rim+.88*glint)*(1.0-smoothstep(.91,1.0,r));
-      gl_FragColor = vec4(color,alpha);
-    }`),220)
+      float aa = min(.25,fwidth(r));
+      float rim = smoothstep(.52,.87,r);
+      float glint = 1.0-smoothstep(.06,.32,length(p-vec2(-.36,.48)));
+      float bounce = smoothstep(.25,.91,dot(p,vec2(.52,-.85)));
+      vec3 edge = mix(vec3(.012,.045,.086),vec3(.63,.98,1.25),.5+p.y*.5);
+      vec3 color = mix(vec3(.012,.04,.09),edge,rim) + 3.8*glint + bounce*vec3(.39,.8,.94);
+      float alpha = min(1.0,.1+.68*rim+glint+.25*bounce);
+      // A dark inner reflection separates gas from a bright chalk cloud.
+      float band = contrast*smoothstep(.32,.57,r)*(1.0-smoothstep(.57,.82,r));
+      color = mix(color,vec3(.012,.04,.09)+3.8*glint,band);
+      alpha = max(alpha,band);
+      if (metal) {
+        // A strip of reflected sky and a smaller catchlight survive even
+        // on the tiny bubbles still clinging to the metal.
+        float strip = smoothstep(.42,.86,dot(p,vec2(-.48,.88)));
+        color = mix(vec3(.003,.015,.04),vec3(.46,.91,1.27),rim)
+          + 2.4*strip + 4.5*glint + bounce*vec3(.38,.78,1.2);
+        alpha = min(1.,.14+.8*smoothstep(.27,.56,r)+glint);
+      }
+      gl_FragColor = vec4(color,alpha*(1.0-smoothstep(.97-aa,1.0,r)));
+    }`,{uniforms:{contrast:{value:0},metal:{value:false}}}),220)
   bubbles.renderOrder=3
   bubbles.name='GasBubbles'
-  const foam=batch(beaker,sphere,{color:0xc8d9e8,roughness:.68},480)
+  const foam=batch(beaker,sphere,{color:0xe2edf6,roughness:.41},480)
   foam.name='Foam'
   foam.castShadow=foam.receiveShadow=true
+  const tint=new T.Color()
+  for(let i=0;i<foam.instanceMatrix.count;i++) {
+    const shade=.59+.41*(i*.618%1)
+    foam.setColorAt(i,tint.setRGB(shade,shade,shade))
+  }
   const flocks=batch(beaker,new T.IcosahedronGeometry(1,0),{roughness:.8},360)
   flocks.name='Precipitate'
   const haze=batch(beaker,quad,billboard(`
@@ -249,69 +284,148 @@ function effects(beaker,nail,wire) {
     }`,{uniforms:{tint:{value:new T.Color()},opacity:{value:0}}}),96)
   haze.renderOrder=2
   haze.name='Haze'
-  const coating=parent=>batch(parent,new T.IcosahedronGeometry(1,0),{},155)
-  const flakes=coating(nail), crystals=coating(ribbon)
+  const flakes=batch(nail,flocks.geometry,{color:0xd5460f,metalness:.8,roughness:.32,emissive:0x701302},155)
+  // Break up the regular icosahedron silhouette. Identical vertices on
+  // adjoining triangles get identical relief, keeping the surface closed.
+  const grain=new T.IcosahedronGeometry(1,1), pos=grain.attributes.position, point=v()
+  for(let i=0;i<pos.count;i++) {
+    const p=point.fromBufferAttribute(pos,i)
+    const r=.93+.18*Math.sin(19*p.x+31*p.y+23*p.z)
+    pos.setXYZ(i,r*p.x,r*p.y,r*p.z)
+  }
+  grain.computeVertexNormals()
+  const oxide=batch(nail,grain,{roughness:.96},155)
+  const debris=batch(beaker,flocks.geometry,{roughness:.91},128)
+  oxide.name='RustCrust'
+  debris.name='RustSediment'
   const shaft=nail.getObjectByName('NailShaft')
+  nail.position.x=-.018
   shaft.scale.x=shaft.scale.z=1.42
+  nail.getObjectByName('NailHead').scale.set(1.27,1.35,1.27)
   shaft.material.setValues({color:0x86a1c2,roughness:.31,metalness:.82})
   const plate=mesh(nail,new T.CylinderGeometry(.038,.038,1,28),
     {color:0xd73d10,metalness:.8,roughness:.27,emissive:0x721100})
   plate.name='CopperCoat'
+  const skin=mesh(ribbon,new T.BoxGeometry(.152,1,.058),
+    {color:0xa53111,metalness:.63,roughness:.38,emissive:0x370900})
+  skin.name='RibbonCoat'
+  const crystals=batch(ribbon,grain,{metalness:.54,roughness:.36,emissive:0x3d0900},155)
+  crystals.name='CopperCrystals'
   wire.position.x=0
-  const coils=wire.children.slice(), copper=coils[0].material
-  copper.setValues({color:0xe1652b,emissive:0x762302,metalness:.82})
-  const patina=new T.MeshStandardMaterial({color:0x04c795,metalness:.19,roughness:.64,emissive:0x006754})
-  const silver=batch(wire,new T.CylinderGeometry(.15,1,1,6),{color:0xe3efff,metalness:.86,roughness:.21,
-    emissive:0x8197b5},272)
-  const mist=batch(beaker,sphere,{transparent:true,opacity:.12,depthWrite:false},80)
-  mist.renderOrder=2
+  // Each ring has a UV seam. Lift the seam by one pitch and line the
+  // five rings up with the stem to make a single continuous winding.
+  const coils=wire.children.filter(o=>o.name.startsWith('CopperCoil'))
+  const pitch=coils[1].position.y-coils[0].position.y
+  const offset=(u,z)=>(u-.5)*pitch+.12*z
+  for(const coil of coils) {
+    coil.rotation.set(0,Math.PI,0)
+    const {position,uv}=coil.geometry.attributes
+    for(let i=0;i<position.count;i++) {
+      position.setY(i,position.getY(i)+offset(uv.getX(i),-position.getZ(i)))
+    }
+    coil.geometry.computeVertexNormals()
+    coil.geometry.computeBoundingBox()
+    coil.geometry.computeBoundingSphere()
+  }
+  const stem=wire.getObjectByName('CopperStem')
+  stem.scale.y=.82
+  stem.position.y=.279
+  const copper=stem.material
+  copper.setValues({color:0xf1702d,emissive:0x752000,metalness:.76,roughness:.24})
+  const verdigris=batch(wire,grain,{roughness:.9,emissive:0x00211a},180)
+  verdigris.name='Verdigris'
+  const silver=batch(wire,new T.ConeGeometry(1,1,4),
+    {color:0xe0eeff,metalness:.54,roughness:.19,flatShading:true,emissive:0x253045},272)
+  silver.name='SilverBranches'
+  // The square needles reflect a bright studio strip from one facet and
+  // the dark surroundings from the next, even at only a few pixels wide.
+  silver.material.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+      float strip = max(0.,dot(normal,normalize(vec3(-.25,.86,.41))));
+      outgoingLight *= .27+.4*strip;
+      outgoingLight += vec3(.45,.54,.65)*smoothstep(.39,.97,strip);
+      #include <opaque_fragment>`)
+  }
   const glints=batch(wire,quad,billboard(`
     void main() {
       vec2 uv = abs(p);
-      float star = max(0.0,1.0-uv.x-uv.y-12.0*uv.x*uv.y);
-      gl_FragColor = vec4(vec3(3.1,4.2,5.0),star*star);
+      float star = max(0.0,1.0-uv.x-uv.y-23.0*uv.x*uv.y);
+      gl_FragColor = vec4(vec3(3.1,4.2,5.0),star+.021*max(0.,1.-length(p)));
     }`,{blending:T.AdditiveBlending}),16)
   glints.renderOrder=4
   const warm=sprite(beaker,1.1,true)
   warm.material.color.set(0xff9828)
   warm.material.depthTest=true
-  const point=v()
   // Stable variation across frames and replays, without random calls during animation.
   let seed=413
   const noise=Array.from({length:420},()=> (seed=seed*16807%2147483647)/2147483647)
+  function metalBubbles(solid,time,surface) {
+    const iron=solid===nail
+    const rise=smoothstep(time,.12,.85)
+    // Small seeds grow in place along the shaft. Give the larger bubbles
+    // room to separate into streams before they reach the meniscus.
+    if(iron) for(let i=0;i<44;i++) {
+      const a=i*2.4, size=(.012+.013*noise[i])*(.87+.13*Math.sin(i+time*4))*rise
+      const r=.034+.55*size
+      point.set(r*Math.sin(a),-.29+.46*(i*.56984%1),r*Math.cos(a))
+        .applyQuaternion(nail.quaternion).add(nail.position)
+      stamp(bubbles,point.x,point.y,point.z,size)
+    }
+    for(let i=0;i<(iron?54:12);i++) {
+      const stream=i%6, side=i%2?1:-1
+      const f=(time*(.42+.033*stream)+i*.61803)%1
+      const size=(.015+.02*noise[i]+.004*f)*(iron?1:.58)*rise*smoothstep(f,0,.09)
+      const height=-.281+.063*stream
+      point.set((iron?.04:.08)*side,height,.018+.028*Math.sin(7*stream))
+        .applyQuaternion(solid.quaternion).add(solid.position)
+      const drift=(.136+.051*side+.074*Math.sin(stream*2.4))*Math.sqrt(f)
+      const x=point.x+side*drift+.018*Math.sin(9*f+stream+time)+.04*(noise[i+54]-.5)
+      stamp(bubbles,x,lerp(point.y,surface-size,f),point.z+.086*f*Math.cos(stream),size)
+    }
+  }
   function fizz(fx,time,surface) {
-    const count=fx.breath?36:fx.bubbles<.2?18:fx.silverTree || fx.precipitate?70:220
-    const strength=Math.sqrt(fx.bubbles||1)*smoothstep(time,0,.26)
+    const metal=bubbles.material.uniforms.metal
+    metal.value=fx.bubbles<.2 || !!fx.copperPlating
+    if(metal.value) return metalBubbles(nail.visible?nail:ribbon,time,surface)
+    bubbles.material.uniforms.contrast.value=fx.breath && fx.precipitate?.86:.22
+    const count=fx.breath?58:fx.silverTree?42:fx.precipitate?90:fx.shell||fx.warm?145:205
+    const strength=(fx.silverTree?.74:fx.breath?1.2:1)*smoothstep(time,0,.2)
     for(let i=0;i<count;i++) {
-      const f=(time*(.63+i%5*.12)+i*.75488)%1
-      const a=i*2.4+.27*Math.sin(time*3+i), seed=i*.56984%1
-      if(fx.shell && i<36) {
-        point.set(.18*Math.cos(a),-.09,.18*Math.sin(a)).applyQuaternion(shell.quaternion).add(shell.position)
-        stamp(bubbles,point.x,point.y,point.z,(.022+.014*f)*strength)
+      const f=(time*(.67+i%5*.12)*(fx.warm?1.5:1)+i*.75488)%1
+      const a=i*2.4+.31*Math.sin(time*3+i), u=i*.56984%1
+      const size=(.012+.023*noise[i]+.01*f)*strength
+      if(fx.shell && i<30) {
+        point.set(.2*Math.cos(a),-.065,.2*Math.sin(a)).applyQuaternion(shell.quaternion).add(shell.position)
+        stamp(bubbles,point.x,point.y,point.z,size)
+      } else if(fx.warm) {
+        // Nucleate along the immersed length of the metal, then detach.
+        point.set(.078*Math.sin(a),(u*.41-.28)*ribbon.scale.y,.043*Math.cos(a))
+          .applyQuaternion(ribbon.quaternion).add(ribbon.position)
+        const drift=.24*f
+        stamp(bubbles,point.x+drift*Math.sin(a),lerp(point.y,surface,f),point.z+drift*Math.cos(a),size)
       } else {
-        const r=fx.breath?.018+.064*f:fx.warm?.04+.13*f:.31*Math.sqrt(seed)
+        const r=fx.breath?.03+.135*f:.315*Math.sqrt(u)
         const y=lerp(fx.breath?.15:.07,surface,f)
-        const size=(.009+.021*noise[i]+.012*f)*strength
-        stamp(bubbles,r*Math.sin(a),y,r*Math.cos(a),size)
+        stamp(bubbles,r*Math.sin(a),y,r*Math.cos(a)+(fx.breath?.08:0),size)
       }
     }
   }
   function froth(fx,time,surface) {
     const tall=fx.foam>1
     const rise=smoothstep(time,fx.shell?1.3:.08,fx.shell?2.65:tall?1.85:1.35)
-    const height=fx.foam*rise*(tall?1:1-.85*smoothstep(time,3.6,6))
+    const height=fx.foam*rise*(tall?1:1-.64*smoothstep(time,4.6,8))
     if(height<.001) return
-    const count=tall?420:225
+    const count=tall?420:400
     // The mass climbs through the neck, then folds out over the lip.
     for(let i=0;i<count;i++) {
-      const f=(i*.75488+time*.19)%1, a=i*2.4+time*.34
+      const f=(i*.75488+time*.13)%1, a=i*2.4+time*.26
       const y=surface+height*f, free=smoothstep(y,.87,1.15)
-      const width=tall?.237+free*(.076+.045*Math.sin(f*13-time*2)):.286
-      const radius=width*Math.sqrt((i*.56984%1)*(1-smoothstep(f,.65,1)))
+      const width=tall?.242+free*(.076+.045*Math.sin(f*13-time*2)):.305
+      const radius=width*Math.sqrt((i*.56984%1)*(1-smoothstep(f,.69,1)))
       const curl=tall?.14*free*Math.sin(6*f-time*1.25):.024*f*Math.cos(time)
-      const size=(tall?.059:.03)+noise[i]*(tall?.069:.048)
+      const size=(tall?.046:.018)+noise[i]*(tall?.074:.05)
       const s=size*Math.min(1,rise*4)*(.52+.48*smoothstep(1-f,0,.15))
-      stamp(foam,curl+radius*Math.cos(a),y,radius*Math.sin(a),s,s*.9,s)
+      stamp(foam,curl+radius*Math.cos(a),y,radius*Math.sin(a),s,s*.94,s)
     }
     if(!tall) return
     const spill=smoothstep(time,.74,2.4)
@@ -325,8 +439,8 @@ function effects(beaker,nail,wire) {
     // Three trails of warm vapour curl away from the moving crest.
     const {tint,opacity}=haze.material.uniforms
     warm.position.y=surface+height
-    tint.value.setRGB(1.65,.77,.31)
-    opacity.value=.066*rise
+    tint.value.setRGB(.9,.86,.82)
+    opacity.value=.037*rise
     for(let i=0;i<96;i++) {
       const f=(i/32+time*.64)%1, strand=Math.floor(i/32)-1
       const x=.14*Math.sin(6-time*1.25)+strand*.15+.19*f*Math.sin(8*f+strand*2-time*2)
@@ -336,9 +450,10 @@ function effects(beaker,nail,wire) {
   }
   function precipitate(fx,time,surface) {
     const {tint,opacity}=haze.material.uniforms
+    const snow=fx.texture==='snow', milky=fx.texture==='milk'
     tint.value.set(fx.color)
-    opacity.value=.24*smoothstep(time,0,.66)*(1-smoothstep(time,1.7,5))
-    flocks.material.color.copy(tint.value).multiplyScalar(.68)
+    opacity.value=(fx.breath?.15:snow?.13:milky?.51:.32)*smoothstep(time,0,.66)*(1-smoothstep(time,1.7,5))
+    flocks.material.color.copy(tint.value).multiplyScalar(.72)
     sediment.material.color.copy(tint.value).multiplyScalar(.4)
     sediment.scale.y=Math.max(.0002,.092*smoothstep(time,.8,5.5))
     sediment.position.y=.035+sediment.scale.y/2
@@ -348,75 +463,154 @@ function effects(beaker,nail,wire) {
       const seed=i*.75488%1, size=i*.56984%1
       const formed=smoothstep(time,.62*seed,.62*seed+.43)
       const fall=smoothstep(time,.7+seed,6.2-2.3*size)
-      const a=i*2.4+spin*(.64+seed), r=.318*Math.sqrt(noise[i])
+      const a=i*2.4+spin*(.64+seed), r=.315*Math.sqrt(noise[i])
       const start=.1+seed*(surface-.155)+.036*Math.sin(a*2)
       const y=lerp(start,.035+sediment.scale.y+.012*Math.cos(i),fall)
-      const x=r*Math.sin(a), z=r*Math.cos(a), s=(.012+.023*size)*formed
-      stamp(flocks,x,y,z,s,s*.42,s*.78,a*(1-fall),a)
+      const x=r*Math.sin(a), z=r*Math.cos(a)
+      const s=(.008+.022*size)*formed*(snow?1.38:milky?.53:1)
+      stamp(flocks,x,y,z,s,s*(snow?.22:.48),s*.78,a*(1-fall),a)
       if(i%4===0 && opacity.value>0) {
-        const w=Math.min(.36-r,.135)*formed
+        const w=Math.min(.36-r,.16)*formed
         stamp(haze,x,y,z,w,w*.86)
       }
     }
   }
-  function silverTree(kind,time) {
+  const greens=[0x00574f,0x00776a,0x05998c,0x00c29c,0x42dfba,0x1cbea1]
+  function patinate(time) {
+    // Wrap the deposits around the wire. Patches merge on the lower
+    // turns and leave islands of bare copper higher up.
+    for(let i=0;i<180;i++) {
+      const turn=i%4, u=i*.61803%1, a=2*Math.PI*u
+      const patch=.5+.5*Math.sin(3*a+turn*5)
+      const start=.32+.32*turn+.36*noise[i]
+      const growth=smoothstep(time,start,start+.59)
+      const cover=smoothstep(patch+.32*noise[i],.29*turn-.42,.29*turn+.15)
+      const s=(.017-.002*turn+.01*noise[i+180])*growth*cover
+      const side=i*1.7, r=.075+.012*Math.cos(side)
+      const z=-r*Math.sin(a), y=coils[turn].position.y+offset(u,z)+.012*Math.sin(side)
+      const color=tint.setHex(greens[Math.floor(noise[i]*greens.length)])
+      stamp(verdigris,r*Math.cos(a),y,z,s*1.15,s*.84,s,a,side,color)
+    }
+    const {tint:cloud,opacity}=haze.material.uniforms
+    cloud.value.set(0x00c79c)
+    opacity.value=.07*smoothstep(time,.72,2.3)
+    for(let i=0;i<14;i++) {
+      stamp(haze,.14*Math.sin(i*3),.12+i*.021,-.08,.115+.021*Math.cos(i+time),.092)
+    }
+  }
+  const ochres=[0x2e1006,0x4a1b05,0x762708,0xa83908,0xc84b0d,0xe97b21]
+  function rust(time) {
+    const {tint:cloud,opacity}=haze.material.uniforms
+    cloud.value.set(0x814014)
+    opacity.value=.14*smoothstep(time,.57,2.2)
+    for(let i=0;i<8;i++) {
+      point.set(0,.13-.053*i,-.09).applyQuaternion(nail.quaternion).add(nail.position)
+      stamp(haze,point.x,point.y,point.z,.144,.102)
+    }
+    for(let i=0;i<155;i++) {
+      const f=i/155, a=i*2.4+noise[i], patch=Math.sin(21*f+1.4*Math.sin(a*3))
+      const start=.26+.59*f+.4*noise[i+155]
+      const s=(.013+.021*noise[i]+.004*patch)*smoothstep(time,start,start+.72)
+      const shade=.32*(1+patch)+.36*noise[i+155]
+      const color=tint.setHex(ochres[Math.floor(shade*ochres.length)])
+      stamp(oxide,.035*Math.cos(a),-.296+.48*f,.035*Math.sin(a),s,s*1.23,s*.85,a,2*a,color)
+    }
+    // Flakes start on the tilted shaft, drift outwards and collect on
+    // the glass floor. The smaller grains stay suspended for longer.
+    for(let i=0;i<128;i++) {
+      const a=i*2.4, size=noise[i], start=.71+noise[i+128]*1.24
+      const fall=smoothstep(time,start,start+3.26-2.68*size)
+      const s=(.004+.012*size)*smoothstep(time,start-.26,start+.3)
+      point.set(.051*Math.sin(a),-.255+.42*noise[i+256],.051*Math.cos(a))
+        .applyQuaternion(nail.quaternion).add(nail.position)
+      const spread=.208*Math.sqrt(fall)*(.35+.65*noise[i+128])
+      const x=point.x+Math.sin(a)*spread+.032*Math.sin(fall*7+i)*fall
+      const z=point.z+Math.cos(a)*spread
+      const y=lerp(point.y,.042+.012*noise[i+256],fall)
+      const color=tint.setHex(ochres[i%ochres.length])
+      stamp(debris,x,y,z,s,s*.49,s*.82,a*(1-fall),a,color)
+      if(i%4===0) stamp(haze,x,y,z-.04,.152,.128-.059*fall)
+    }
+  }
+  const reds=[0x9f2d10,0xe55317,0xfa7b36,0xcd3a0a,0x8e1b07,0xe3450e]
+  function plateRibbon(time) {
+    const growth=smoothstep(time,1.02,2.08)
+    skin.visible=growth>0
+    if(!skin.visible) return
+    skin.scale.y=.526*growth
+    skin.position.y=-.308+skin.scale.y/2
+    // Grow across both broad faces, with larger copper grains out at
+    // the edges. Leave the dry end of the ribbon silver-grey.
+    for(let i=0;i<155;i++) {
+      const f=i/155, x=(i*.56984%1-.5)*.142
+      const s=(.015+.018*noise[i]+.09*Math.abs(x))*smoothstep(growth,.8*f,.8*f+.19)
+      const color=tint.setHex(reds[Math.floor(noise[i+155]*reds.length)])
+      stamp(crystals,x,-.29+.49*f,i%2?.03:-.03,s,s*1.18,s*.65,i*2.4,i*.7,color)
+    }
+  }
+  function silverTree(kind,time,surface) {
     const frost=kind==='frost', rapid=kind==='rapid'
     const parent=frost?nail:rapid?ribbon:wire
     if(silver.parent!==parent) parent.add(silver,glints)
     const elapsed=time*(rapid?2.8:frost?1.45:1)
     for(let i=0;i<16;i++) {
-      // Attach to the five coil turns, fanning out around the wire in 3D.
-      const turn=i%5, sign=i%2?1:-1
-      const yaw=i<10?.24*Math.sin(i*4):sign*(i===15?1.67:-1.13)
+      // Four long fans on either side, with shorter sprays growing
+      // towards and away from the viewer in the spaces between them.
+      const turn=Math.floor(i/2)%4, sign=i%2?1:-1, main=i<8
+      const yaw=main?.31*Math.sin(i*4):(turn%2?1:-1)*(1.08+.37*noise[i])
       const cos=Math.cos(yaw), sin=Math.sin(yaw)
-      const radius=frost?.025:rapid?.057:.075
-      const y=kind==='wire'?-.18+.075*turn:-.24+i*.025
-      const angle=-sign*(.78+turn*.112+.15*Math.sin(i*8))
-      const grow=smoothstep(elapsed,i*.028,i*.028+.95)
-      const len=(frost?.115:.26-.033*Math.cos(i*5))*grow
+      const radius=frost?.031:.075
+      const x=sign*(rapid?(main?.068:.036):radius*cos)
+      const z=-sign*(rapid?.014*Math.sign(sin):radius*sin)
+      const u=(sign>0?1:.5)+yaw/(2*Math.PI)
+      const y=kind==='wire'?coils[turn].position.y+offset(u,z):-.24+turn*.095+(main?0:.047)
+      const angle=-sign*(1.38-turn*.15+.085*Math.sin(i*7)-(main?0:.26))
+      const grow=smoothstep(elapsed,i*.032,i*.032+1.07)
+      // Limit growth in beaker space, including the slope of a tilted ribbon.
+      const origin=point.set(x,y,z).applyQuaternion(parent.quaternion).y+parent.position.y
+      const direction=-Math.sin(angle)
+      const slope=point.set(direction*cos,Math.cos(angle),-direction*sin).applyQuaternion(parent.quaternion).y
+      const reach=(surface-.014-origin)/Math.max(.001,slope)
+      const len=Math.min(reach,(frost?.163:.253)*(main?1:.72)*(.89+.19*noise[i]))*grow
       if(len<.001) continue
-      const dx=-Math.sin(angle)*len, dy=Math.cos(angle)*len, x=radius*sign
-      const trunk=x+dx/2
-      stamp(silver,trunk*cos,y+dy/2,-trunk*sin,.015,len,.015,angle,yaw)
+      const dx=direction*len, dy=Math.cos(angle)*len
+      const width=(main?.022:.013)*grow
+      stamp(silver,x+dx*cos/2,y+dy/2,z-dx*sin/2,width,len,width,angle,yaw)
       for(let j=1;j<=8;j++) {
-        const f=j/10, fork=angle+(j%2?.72:-.72)
-        const h=len*(.48-.29*f)*smoothstep(grow,.1*f,.87)
+        const f=.11+.087*j, fork=angle+(j%2?1:-1)*(.65+.27*noise[8*i+j])
+        const bud=smoothstep(grow,.13+.42*f,.91)
+        const h=len*(.38-.21*f)*bud
+        if(h<.001) continue
         const bx=-h*Math.sin(fork), by=h*Math.cos(fork)
-        const mid=x+dx*f+bx/2
-        stamp(silver,mid*cos,y+dy*f+by/2,-mid*sin,.009,h,.009,fork,yaw)
-        const tip=mid+bx*.12+dx*.062
-        stamp(silver,tip*cos,y+dy*f+by*.62+dy*.062,-tip*sin,.005,len*.124,.005,angle,yaw)
+        const mid=dx*f+bx/2, w=width*(.66-.24*f)*bud
+        stamp(silver,x+mid*cos,y+dy*f+by/2,z-mid*sin,w,h,w,fork,yaw)
+        const tip=mid+bx*.08+dx*.069*bud
+        stamp(silver,x+tip*cos,y+dy*f+by*.58+dy*.069*bud,z-tip*sin,w*.6,len*.138*bud,w*.6,angle,yaw)
       }
-      const sparkle=.092*grow*Math.max(0,Math.cos(time*4.2+i*7))**8
-      stamp(glints,(x+dx)*cos,y+dy,-(x+dx)*sin,sparkle)
+      const sparkle=(main?.083:.055)*grow*Math.max(0,Math.cos(time*4.2+i*7))**5
+      stamp(glints,x+dx*cos,y+dy,z-dx*sin,sparkle)
     }
   }
   function update(fx={},time=0,level=0) {
     for(const b of batches) b.count=0
-    for(const part of coils) part.material=fx.patina && time>.7+part.position.y*2?patina:copper
     const rise=smoothstep(time,0,1.15)
+    const patina=fx.patina?rise:0
+    wire.scale.set(1+.7*patina,1+.27*patina,1+.7*patina)
+    if(fx.patina) patinate(time)
+    if(fx.rust) rust(time)
     warm.visible=!!fx.warm || fx.foam>1
     warm.position.y=.42
     warm.material.opacity=.29*rise
     if(fx.warm) ribbon.scale.y=1-.8*smoothstep(time,0,9)
     if(fx.shell) {
-      shell.position.y=.35+.16*Math.sin(time*3)
-      shell.rotation.z=.49*Math.sin(time*4)
+      shell.position.y=.38+.1*Math.sin(time*3)
+      shell.rotation.z=.59*Math.sin(time*4)
       shell.rotation.y=time
     }
     const surface=.03+level
-    if(fx.bubbles || fx.breath) fizz(fx,time,surface)
+    const swap=fx.copperPlating && ribbon.visible
+    if(fx.bubbles || fx.breath || swap) fizz(fx,time,surface)
     if(fx.foam) froth(fx,time,surface)
-    if((fx.wave || fx.instant) && time<2.8) {
-      mist.material.color.set(fx.color)
-      mist.material.emissive.set(fx.color).multiplyScalar(fx.instant?0:1.3)
-      mist.material.opacity=fx.instant?.9:.43
-      const size=(fx.instant?.155:.08)*Math.min(1,time*9)*(1-smoothstep(time,.7,2.8))
-      for(let i=0;i<75;i++) {
-        const a=i*.2+time*3, r=fx.instant?.2*Math.sin(i*13+time):.27
-        stamp(mist,r*Math.cos(a),.12+i/185,r*Math.sin(a),size,size*1.42,size)
-      }
-    }
     sediment.visible=!!fx.precipitate
     if(fx.precipitate) precipitate(fx,time,surface)
     // Grow a continuous metallic skin up to the waterline. The dry collar
@@ -425,31 +619,74 @@ function effects(beaker,nail,wire) {
     if(plate.visible) {
       plate.scale.y=.52*rise
       plate.position.y=-.31+plate.scale.y/2
-    }
-    if(fx.copperPlating || fx.rust) {
-      const deposit=ribbon.visible?crystals:flakes
-      const m=deposit.material
-      m.color.set(fx.rust?0xc85416:0xc9370a)
-      m.metalness=fx.rust?.05:.8
-      m.roughness=fx.rust?.89:.32
-      m.emissive.set(fx.rust?0x321000:0x701302)
       for(let i=0;i<155;i++) {
-        const f=i/155,a=i*2.4,r=ribbon.visible?.071:.034
-        const s=(fx.rust?.025:ribbon.visible?.019:.006)*(1+.54*noise[i])*smoothstep(time,f*.85,f*.85+.33)
-        stamp(deposit,r*Math.cos(a),-.29+.49*f,(ribbon.visible?.014:r)*Math.sin(a),s,s*1.45,s,a)
+        const f=i/155,a=i*2.4+noise[i]
+        const s=.009*(.47+noise[i])*smoothstep(time,f*.85,f*.85+.33)
+        stamp(flakes,.036*Math.cos(a),-.29+.49*f,.036*Math.sin(a),s,s*1.35,s,a)
       }
     }
-    if(fx.silverTree) silverTree(fx.silverTree,time)
+    skin.visible=false
+    if(swap) plateRibbon(time)
+    if(fx.silverTree) silverTree(fx.silverTree,time,surface)
     for(const b of batches) {
       b.visible=b.count>0
       if(b.visible) b.instanceMatrix.needsUpdate=true
+      if(b.visible && b.instanceColor && b!==foam) b.instanceColor.needsUpdate=true
     }
   }
-  function dispose() {
-    for(const part of coils) part.material=copper
-    patina.dispose()
+  return {solids,update}
+}
+
+function glassware(beaker,liquid) {
+  // Keep the physical highlights. Move a diffuse mixing front down the
+  // liquid in object space, including the fading opacity of brown iodine.
+  const front={value:1}, start={value:new T.Color()}, strength={value:.94}
+  liquid.material.onBeforeCompile=shader=>{
+    Object.assign(shader.uniforms,{front,start,strength})
+    shader.vertexShader='varying vec3 samplePoint;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>','#include <begin_vertex>\n samplePoint=position;')
+    shader.fragmentShader=`
+      varying vec3 samplePoint;
+      uniform float front;
+      uniform vec3 start;
+      uniform float strength;
+    `+shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      float depth = .5-samplePoint.y/.56;
+      float swirl = .09*sin(13.*samplePoint.x+front*6.)*cos(17.*samplePoint.z+depth*5.);
+      float mixed = smoothstep(-.22,.22,1.7*front-.35-depth+swirl);
+      diffuseColor = mix(vec4(start,strength),diffuseColor,mixed);
+      diffuseColor.rgb *= 1.-.42*depth;
+    `)
   }
-  return {solids,update,dispose}
+  // A curved meniscus picks up a narrow highlight, even for a clear solution.
+  const rim=new T.Mesh(new T.TorusGeometry(.362,.005,8,72),new T.MeshStandardMaterial({
+    transparent:true,opacity:.56,roughness:.17,depthWrite:false}))
+  rim.rotation.x=Math.PI/2
+  rim.renderOrder=2
+  beaker.add(rim)
+  // White enamel graduations follow the cylinder, so they foreshorten as
+  // the beaker is turned. Only paint a short arc outside the reaction area.
+  const ticks=new T.InstancedMesh(new T.CylinderGeometry(.401,.401,.006,12,1,true,-.05,.18),
+    new T.MeshBasicMaterial({color:0xc8e3ef,transparent:true,opacity:.67,depthWrite:false}),13)
+  const matrix=new T.Matrix4()
+  for(let i=0;i<ticks.count;i++) {
+    matrix.makeRotationY(-.91).setPosition(0,.13+i*.055,0)
+    if(i%3) matrix.scale(v(.58,.62,1))
+    ticks.setMatrixAt(i,matrix)
+  }
+  ticks.renderOrder=5
+  beaker.add(ticks)
+  const white=new T.Color(0xffffff)
+  return (level,fx,base,progress,swap)=>{
+    front.value=fx?.clears || fx?.wave || fx?.instant || swap ? progress : 1
+    strength.value=swap?.57:.94
+    if(front.value<1) start.value.copy(base)
+    rim.visible=liquid.visible
+    rim.position.y=.03+level
+    rim.material.color.copy(liquid.material.color).lerp(white,.37)
+    if(swap) rim.material.color.lerp(base,1-progress)
+  }
 }
 
 export function chemLab(root,node,state,onChange) {
@@ -459,31 +696,61 @@ export function chemLab(root,node,state,onChange) {
   // Composite the colour over the glass transmission pass, keeping submerged solids visible.
   liquid.material.transmission=0
   liquid.renderOrder=1
-  // Bring the cup forward so the label row stays reachable through the lip.
-  for(const part of [beaker,node('CoasterMat'),node('CoasterBrassRim')]) part.position.z+=.28
-  node('CoasterMat').material.color.set(0x415364)
-  const target=beaker.getWorldPosition(v()).add(v(0,.5,0))
+  const meniscus=glassware(beaker,liquid)
+  const counter=node('CounterTop').material, mat=node('CoasterMat').material, glass=node('BeakerGlass').material
+  counter.setValues({color:0x13253d,metalness:.15,roughness:.71})
+  glass.opacity=.28
+  // The cup fits the brass coaster throughout the shot. Keep the rim clear
+  // of the bottom row of reagents, including when picking with a finger.
+  const scale=1.23
+  beaker.scale.setScalar(scale)
+  for(const part of [beaker,node('CoasterMat'),node('CoasterBrassRim')]) part.position.z=.69
+  mat.color.set(0x132b42)
+  const dim={value:0}
+  counter.onBeforeCompile=shader=>{
+    shader.uniforms.dim=dim
+    shader.vertexShader='varying vec2 benchPoint;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>','#include <begin_vertex>\n benchPoint=position.xz;')
+    shader.fragmentShader='varying vec2 benchPoint; uniform float dim;\n'+shader.fragmentShader.replace(
+      '#include <opaque_fragment>',`
+      float falloff = smoothstep(.49,1.72,length(benchPoint-vec2(0.,.69)));
+      outgoingLight = mix(outgoingLight,vec3(.001,.002,.006),dim*(.37+.63*falloff));
+      #include <opaque_fragment>`)
+  }
+  const target=beaker.getWorldPosition(v()).add(v(0,.5*scale,0))
+  const focus={amount:0}
+  let travel=0, close=false, metal=false
+  function pushIn(fx) {
+    // Leave space for the fountain and the straw. The other reactions are
+    // viewed almost side-on so the surface won't obscure the submerged solid.
+    metal=fx.patina || fx.rust || fx.bubbles<.2 || fx.silverTree || (fx.copperPlating && solids.magnesium.visible)
+    const [span,y]=fx.foam>1?[3.52,1.1]:fx.breath?[1.91,.53]:metal?[1.64,.384]:[1.64,.395]
+    focus.view=[1.34*scale,span*scale,beaker.position.y+y*scale,.04,metal?.2:.28,0,target.z]
+    close=true
+  }
   const shelfHeights=[0,1].map(i=>new T.Box3().setFromObject(node('ShelfPlank_'+i),true).max.y)
+  shelf.scale.x=.935
+  shelf.position.z=-.94
   const bottles=substances.map((s,i)=>{
     const object=proto.clone()
     object.name=s.id
     root.add(object)
     object.scale.setScalar(.92)
-    object.position.set((i%9-4)*.44,shelfHeights[Math.floor(i/9)],shelf.getWorldPosition(v()).z)
+    object.position.set((i%9-4)*.41,shelfHeights[Math.floor(i/9)],shelf.getWorldPosition(v()).z)
     const fill=object.getObjectByName('BottleLiquid')
     fill.material=fill.material.clone()
     fill.material.color.set(s.color)
-    fill.material.emissive.set(s.color).multiplyScalar(.22)
+    fill.material.emissive.set(s.color).multiplyScalar(.49)
     return {s,object,home:object.position.clone(),label:bottleLabel(object,s),cork:object.getObjectByName('BottleCork')}
   })
   proto.visible=false
   const stream=new T.Mesh(new T.CylinderGeometry(.022,.03,1,12),new T.MeshStandardMaterial())
   root.add(stream)
-  const {solids,update:particles,dispose}=effects(beaker,nail,wire)
+  const {solids,update:particles}=effects(beaker,nail,wire)
   // Slide the rack out of the close-up so the labels do not shine through the glass.
   const rack=new T.Group()
   root.add(rack)
-  rack.add(shelf,...bottles.map(b=>b.object))
+  rack.add(shelf,...bottles.map(b=>b.object),node('TestTubeRack'))
   const bench=new T.Group()
   bench.add(...root.children)
   root.add(bench)
@@ -499,13 +766,29 @@ export function chemLab(root,node,state,onChange) {
       if(r.id) discovered.add(r.id)
     }
   } catch { /* Local storage is optional. */ }
+  function setTravel(value) {
+    travel=T.MathUtils.clamp(value,0,1)
+    focus.amount=smoothstep(travel,0,1)
+    // Keep the bright bench and refracted glass from veiling fine metalwork.
+    dim.value=metal?focus.amount:0
+    mat.roughness=.35+.49*dim.value
+    mat.metalness=.52*dim.value
+    glass.opacity=.28-.11*dim.value
+    const slide=smoothstep(travel,.48,.94)
+    rack.position.x=-7*slide
+    rack.visible=slide<1
+  }
   function view(show) {
     clock=0
     state.micro=show
     bench.visible=!show
     micro.group.visible=show
+    // Frame the whole molecule. Returning to a close-up starts the push-in
+    // from this wide view, with the shelf and camera moving together.
+    if(show) setTravel(0)
   }
   function restore(bottle) {
+    if(bottle.object.parent!==rack) rack.add(bottle.object)
     bottle.object.position.copy(bottle.home)
     bottle.object.rotation.z=0
     bottle.cork.visible=true
@@ -523,9 +806,8 @@ export function chemLab(root,node,state,onChange) {
     solids.magnesium.scale.y=1
     solids.eggshell.rotation.set(0,0,0)
     liquid.material.opacity=liquidOpacity
-    beaker.scale.setScalar(1)
-    rack.position.x=0
-    rack.visible=true
+    liquid.material.emissive.set(0)
+    close=false
     view(false)
     particles()
   }
@@ -549,7 +831,7 @@ export function chemLab(root,node,state,onChange) {
     const {object,from,s,cork,index}=bottle
     const time=bottle.time+=dt*1.4, amount=smoothstep(time,.42,.93)
     const tilt=smoothstep(time,.24,.49)-smoothstep(time,.91,1.1)
-    object.position.lerpVectors(from,v(-.46,1.49,target.z),smoothstep(time,0,.35))
+    object.position.lerpVectors(from,v(-.46,1.75,target.z),smoothstep(time,0,.35))
     object.position.lerp(bottle.home,smoothstep(time,1,1.35))
     object.rotation.z=-1.96*tilt
     cork.visible=tilt<.2
@@ -558,7 +840,7 @@ export function chemLab(root,node,state,onChange) {
     if(amount>0) {
       if(solid) {
         solid.visible=true
-        solid.position.y=({iron_nail:.38,co2_breath:.74,eggshell:.25}[s.id]??.36)+1.15*(1-amount)
+        solid.position.y=({iron_nail:.38,co2_breath:.63,eggshell:.25}[s.id]??.36)+1.15*(1-amount)
       } else {
         const fillLevel=index===1 && !solids[state.selected[1]] ? .31 : .56
         level=lerp(index===1?0:bottle.initialLevel,fillLevel,amount)
@@ -566,7 +848,7 @@ export function chemLab(root,node,state,onChange) {
         liquid.scale.y=level/.56
         liquid.position.y=.03+level/2
         stream.material.color.set(s.color)
-        const lip=cork.getWorldPosition(v()), bottom=.055+level
+        const lip=cork.getWorldPosition(v()), bottom=beaker.position.y+scale*(.03+level)
         stream.position.set(lip.x,(lip.y+bottom)/2,lip.z)
         stream.scale.y=lip.y-bottom
         if(index===1 || !bottle.initialLevel) liquid.material.color.set(s.color)
@@ -580,6 +862,7 @@ export function chemLab(root,node,state,onChange) {
         }
         state.reacting=true
         fx=result.vfx
+        pushIn(fx)
         age=0
         base=liquid.material.color.clone()
         if(fx.clears) base.set('#612006')
@@ -587,7 +870,8 @@ export function chemLab(root,node,state,onChange) {
         if(fx.instant) base.set('#fff6d9')
         if(fx.copperPlating) base.set('#0047cc')
         if(fx.silverTree || fx.rust) base.set('#ddf5ff')
-        liquid.material.opacity=fx.instant || fx.wave ? (fx.breath?.72:.95) : fx.precipitate ? .2 : .38
+        liquid.material.opacity=fx.instant || fx.wave ? (fx.breath?.7:.96) :
+          fx.patina || fx.rust || fx.shell ? .18 : .26
         product=new T.Color(fx.color)
       }
     }
@@ -610,8 +894,10 @@ export function chemLab(root,node,state,onChange) {
       else restore(bottle)
     }
   }))
-  return {dispose,boutique:true,darkStage:true,view:[5.6,4.25,.6,.02,.63],hud,
-    getGrabbables:()=>state.micro || state.selected.length===2 ? [] : items.filter(i=>!state.selected.includes(i.object.name)),
+  return {boutique:true,darkStage:true,view:[5.6,4.25,.6,.02,.88],
+    portrait:[5.2,4.1,.64,.02,1.02],focus,hud,
+    resetView(){if(!state.micro) close=false},
+    getGrabbables:()=>state.micro || travel>0 || state.selected.length===2 ? [] : items.filter(i=>!state.selected.includes(i.object.name)),
     action(key){
       if(dragging) return
       if(key==='clear') clear()
@@ -635,22 +921,32 @@ export function chemLab(root,node,state,onChange) {
       if(state.micro) return
       if(queue.length) {
         const next=queue[0]
-        if(!next.time) {next.initialLevel=level;next.initialColor=liquid.material.color.clone()}
+        if(!next.time) {
+          // A new pour can start while the rack is sliding back after clear.
+          bench.attach(next.object)
+          next.from.copy(next.object.position)
+          next.initialLevel=level
+          next.initialColor=liquid.material.color.clone()
+        }
         pour(next,dt)
       }
+      let progress
+      const swap=fx?.copperPlating && solids.magnesium.visible
       if(fx) {
         age+=dt
-        const progress=smoothstep(age,0,fx.instant?.06:fx.copperPlating?1.55:1.3)
-        liquid.material.color.lerpColors(base,product,progress)
-        if(fx.copperPlating) liquid.material.opacity=lerp(.76,solids.magnesium.visible?.13:.19,progress)
-        if(fx.silverTree) liquid.material.opacity=lerp(.14,.29,progress)
-        if(fx.precipitate) liquid.material.opacity=lerp(.26,.08,smoothstep(age,2,5))
-        if(fx.clears) liquid.material.opacity=lerp(.97,.11,progress)
-        const focus=smoothstep(age,.49,1.05)
-        rack.position.x=-7*focus
-        rack.visible=focus<1
-        beaker.scale.setScalar(lerp(1,fx.foam>1?1:fx.foam?1.85:2.02,focus))
+        progress=swap?smoothstep(age,.8,2.46):smoothstep(age,fx.instant?0:.32,fx.instant?.12:fx.clears?2.05:1.62)
+        if(fx.wave || fx.instant || fx.clears || swap) liquid.material.color.copy(product)
+        else liquid.material.color.lerpColors(base,product,progress)
+        liquid.material.emissive.copy(liquid.material.color).multiplyScalar(fx.wave?.18:fx.instant?.09:0)
+        if(fx.copperPlating) liquid.material.opacity=swap?.036:lerp(.76,.19,progress)
+        if(fx.silverTree) liquid.material.opacity=lerp(.021,fx.silverTree==='wire'?.092:.04,progress)
+        if(fx.patina || fx.rust) liquid.material.opacity=.042
+        if(fx.bubbles<.2) liquid.material.opacity=.09
+        if(fx.precipitate) liquid.material.opacity=lerp(.23,.075,smoothstep(age,2,5))
+        if(fx.clears) liquid.material.opacity=.065
         particles(fx,age,level)
       }
+      meniscus(level,fx,base,progress,swap)
+      setTravel(travel+(close?dt:-dt*1.25))
     }}
 }

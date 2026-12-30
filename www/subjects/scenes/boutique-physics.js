@@ -123,7 +123,8 @@ export function prism(root,node,state) {
     onDrag({dx,width}){ state.angle=clamp(initial+180*dx/width,-55,55); draw() }},
     {object:lamp,onStart(){initial=state.lampAngle},
       onDrag({dx,dy,width}){state.lampAngle=clamp(initial+(dy+dx)*100/width,-26,26); draw() }}]
-  return {boutique:true,darkStage:true,view:[5.45,4.46,.1,-.74,.83],hud,getGrabbables:()=>items,
+  return {boutique:true,darkStage:true,view:[5.45,4.46,.1,-.74,.83],
+    portrait:[4.64,4.1,.27,-.68,.87,.14],hud,getGrabbables:()=>items,
     action(key){if(key==='sweet') sweet()},
     update(dt,time){
       grip.material.emissiveIntensity=grabbed?.12:.55+.42*Math.sin(time*3)
@@ -214,7 +215,8 @@ export async function coaster(root,node,state) {
     }
   }))
   items.push({object:marble,onStart:unlockAudio,onDrag(){},onEnd({cancelled}){if(!cancelled)release()}})
-  return {boutique:true,darkStage:true,view:[6.6,4.15,1.13,-.12,.35],hud,getGrabbables:()=>items,
+  return {boutique:true,darkStage:true,view:[6.6,4.15,1.13,-.12,.35],
+    portrait:[6.43,4.8,1.15,.52,.55,.32],hud,getGrabbables:()=>items,
     action(key){ if(key==='release') release(); if(key==='ready') reset() },
     update(dt){
       const {ball}=sim

@@ -8,6 +8,8 @@ import { UnrealBloomPass } from '/shared/three/addons/postprocessing/UnrealBloom
 import { OutputPass } from '/shared/three/addons/postprocessing/OutputPass.js'
 import { readRGBE } from './rgbe.js'
 import { bindDrag } from './drag.js'
+import { framing } from './framing.js'
+import { layoutLabels } from './labels.js'
 
 let renderer, environment, software, hdr
 async function panorama() {
@@ -82,20 +84,34 @@ export function openStage(createScene,host,id,next,state,progress,onChange) {
   const controls=new OrbitControls(camera,canvas)
   controls.enableDamping=true
   controls.enablePan=false
+  controls.minPolarAngle=.24
+  controls.maxPolarAngle=Math.PI/2-.055
   let root, scene, activeScene, composer, frame, observer, unbind, disposed=false
   let elapsed=0,last=0,width,height,frames=0,total=0
-  let ratio=software?.95:Math.min(devicePixelRatio,2)
-  function resetCamera() {
-    if(!activeScene) return
-    const [w,h,y,x=.24,elevation=.38]=activeScene.view
-    controls.enableDamping=false
-    controls.update()
-    controls.enableDamping=true
-    controls.target.set(0,y,0)
-    const distance=Math.max(h,w/camera.aspect)/(2*Math.tan(Math.PI/10))
-    controls.minDistance=distance*.34
-    controls.maxDistance=distance*3
-    camera.position.set(x,elevation,1).setLength(distance).add(controls.target)
+  let ratio=software?1:Math.min(devicePixelRatio,2), home, focusAmount, labels
+  function reframe(reset=false) {
+    const next=framing(activeScene,camera.aspect,camera.fov)
+    focusAmount=activeScene.focus?.amount
+    const orbit=next.orbit.clone()
+    if(reset || !home) {
+      // Drain pending inertia before restoring the canonical view.
+      controls.enableDamping=false
+      controls.update()
+      controls.enableDamping=true
+    } else {
+      // Preserve manual orbit and relative zoom as the focal plane moves.
+      orbit.theta+=controls.getAzimuthalAngle()-home.orbit.theta
+      orbit.theta=T.MathUtils.euclideanModulo(orbit.theta+Math.PI,2*Math.PI)-Math.PI
+      orbit.phi+=controls.getPolarAngle()-home.orbit.phi
+      orbit.radius*=controls.getDistance()/home.orbit.radius
+    }
+    // Crossing a pole would reverse the azimuth before OrbitControls can clamp it.
+    orbit.phi=T.MathUtils.clamp(orbit.phi,controls.minPolarAngle,controls.maxPolarAngle)
+    home=next
+    controls.target.copy(home.target)
+    controls.minDistance=home.orbit.radius*.54
+    controls.maxDistance=home.orbit.radius*2.3
+    camera.position.setFromSpherical(orbit).add(controls.target)
     controls.update()
     camera.updateMatrixWorld()
   }
@@ -106,6 +122,7 @@ export function openStage(createScene,host,id,next,state,progress,onChange) {
     composer?.setSize(width,height)
   }
   function resize() {
+    labels?.measure()
     const {clientWidth:w,clientHeight:h}=host
     if(!w || !h || (width===w && height===h)) return
     width=w
@@ -113,7 +130,7 @@ export function openStage(createScene,host,id,next,state,progress,onChange) {
     resolution()
     camera.aspect=w/h
     camera.updateProjectionMatrix()
-    resetCamera()
+    reframe(true)
   }
   function measureFrame(ms) {
     if(software || ms>120 || ratio<=.68) return
@@ -144,7 +161,12 @@ export function openStage(createScene,host,id,next,state,progress,onChange) {
       if(hint.textContent!==hud.hint) hint.textContent=hud.hint
       if(hud.energy) hud.energy.forEach((value,i)=>meters[i].value=value)
     }
-    controls.update()
+    if(focusAmount!==activeScene.focus?.amount) reframe()
+    else controls.update()
+    if(labels) {
+      camera.updateMatrixWorld()
+      labels.arrange(camera,width,height)
+    }
     if(composer) composer.render(dt)
     else renderer.render(scene,camera)
     frame=requestAnimationFrame(animate)
@@ -177,6 +199,7 @@ export function openStage(createScene,host,id,next,state,progress,onChange) {
       composer.addPass(new OutputPass())
     }
     if(activeScene.getGrabbables) unbind=bindDrag({canvas,camera,controls,getGrabbables:activeScene.getGrabbables})
+    observer=new ResizeObserver(resize)
     if(activeScene.hud) {
       const pill=document.createElement('div')
       pill.className='pill'
@@ -189,19 +212,29 @@ export function openStage(createScene,host,id,next,state,progress,onChange) {
       }
       host.append(pill)
       host.parentElement.querySelector('.camera').prepend(hint)
+      labels=layoutLabels(root,pill,hint)
+      if(labels) {
+        observer.observe(pill)
+        observer.observe(hint)
+      }
     }
-    observer=new ResizeObserver(resize)
     observer.observe(host)
     resize()
     animate(performance.now())
     progress(1,{})
     if(next) prefetchGLB(asset(next))
   })
-  return {ready,resetCamera,
+  return {ready,
+    resetCamera() {
+      if(!activeScene) return
+      activeScene.resetView?.()
+      reframe(true)
+    },
     zoom(factor) {
       const delta=camera.position.clone().sub(controls.target)
       camera.position.copy(controls.target).addScaledVector(delta,factor)
       controls.update()
+      camera.updateMatrixWorld()
     },
     action(key){activeScene?.action?.(key)},
     dispose(){
