@@ -61,6 +61,10 @@ small { color:var(--seal); letter-spacing:.12em; font-weight:600 }
 .pager { flex-wrap:wrap }
 .pager a:first-child { margin-right:auto }
 .pages { display:flex; align-items:center; gap:inherit; white-space:nowrap }
+.exhibit-title { display:flex; align-items:center; gap:12px; margin:10px 0 20px }
+.exhibit-title h1 { margin:0 }
+#listen { display:grid; place-items:center; padding:0; color:var(--seal); border-radius:50% }
+#listen svg { width:23px; height:23px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; stroke-linecap:round }
 .experiment { display:grid; grid-template-columns:3fr 2fr; gap:22px; align-items:start }
 .bench,.experiment > * { min-width:0 }
 .bench { overflow:hidden }
@@ -140,7 +144,7 @@ details[open] { padding-bottom:18px }
   .branches { justify-content:space-around; flex-wrap:wrap }
   .branches span { flex-direction:column; gap:2px }
   .viewport { height:max(320px,43vh) }
-  main:has([data-model=seed_sprout],[data-model=pulley_system]) h1:lang(en) { line-height:1.55; text-wrap:balance }
+  .exhibit-title h1:lang(en) { line-height:1.55; text-wrap:balance }
   fieldset,aside section { padding:14px }
   .bench p { padding:14px 14px 0 }
   .experiment { gap:14px }
@@ -168,7 +172,7 @@ details[open] { padding-bottom:18px }
 .hint { margin-right:auto; min-width:0; text-wrap:balance }
 @container (max-width:350px) {
   .viewport[data-model=seed_sprout] .pill { font-size:clamp(.75rem,4cqw,.82rem); padding-inline:7px }
-  .viewport:is([data-model=pulley_system],[data-model=sound_waves],[data-model=seed_sprout]) + .camera #reset span { display:none }
+  .viewport:is([data-model=pulley_system],[data-model=sound_waves],[data-model=seed_sprout],[data-model=inclined_plane],[data-model=buoyancy_tank],[data-model=optical_prism],[data-model=circuit_lab_v2]) + .camera #reset span { display:none }
 }
 meter { width:48%; margin-right:2%; height:10px }
 meter::-webkit-meter-optimum-value { background:var(--ochre) }
@@ -195,3 +199,32 @@ fieldset button:disabled:not([aria-pressed=true]) { color:var(--muted); backgrou
 .bench:has(.chips) fieldset > button { order:-1 }
 .pill:has(.danger) { color:var(--seal); border-color:var(--seal); font-weight:800 }
 fieldset button[aria-pressed=true] { background:var(--jade); color:var(--surface); border-color:var(--jade) }
+
+/* Leave the full travel of the ramp, droplets and raised bulb in view. */
+.viewport:is([data-model=inclined_plane],[data-model=buoyancy_tank],[data-model=optical_prism],[data-model=circuit_lab_v2]) {
+  min-height:max(61vh,calc(var(--work-height,68cqw) + 146px))
+}
+.viewport[data-model=optical_prism] { --work-height:76cqw }
+.bench:has([data-model=inclined_plane],[data-model=buoyancy_tank],[data-model=optical_prism],[data-model=circuit_lab_v2]) fieldset {
+  display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:7px
+}
+.bench:has([data-model=inclined_plane],[data-model=buoyancy_tank],[data-model=optical_prism],[data-model=circuit_lab_v2]) fieldset > * {
+  grid-column:span 2; padding-inline:4px; line-height:1.55
+}
+.bench:has([data-model=inclined_plane],[data-model=optical_prism]) fieldset .slider,
+.bench:has([data-model=optical_prism]) fieldset [name=lens] { grid-column:1/-1 }
+.bench:is(:has([data-model=inclined_plane]),:has([data-model=buoyancy_tank])) fieldset button:nth-last-child(-n+2),
+.bench:has([data-model=circuit_lab_v2]) fieldset button[name] { grid-column:span 3 }
+@media(max-width:520px) {
+  .exhibit-title { margin:4px 0 10px }
+  .exhibit-title h1 { font-size:1.55rem }
+  .bench:has([data-model=inclined_plane],[data-model=buoyancy_tank],[data-model=optical_prism],[data-model=circuit_lab_v2]) :is(p,fieldset) {
+    padding:8px 10px; font-size:.92rem
+  }
+  .bench:has([data-model=inclined_plane],[data-model=buoyancy_tank],[data-model=optical_prism],[data-model=circuit_lab_v2]) p { padding-bottom:0 }
+}
+@media(max-width:370px) {
+  .bench:has([data-model=inclined_plane],[data-model=buoyancy_tank]) fieldset button[name] {
+    font-size:.84rem; padding-inline:2px
+  }
+}
