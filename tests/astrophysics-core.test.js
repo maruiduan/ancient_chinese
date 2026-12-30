@@ -6,6 +6,7 @@ import {
   circularSpeed, escapeSpeed, hohmann, phaseAfter, marsTransfer, starAt, remnant,
   lifetime, luminosity, blackbody, lightRay, clockRate, B_CRIT, schwarzschild,
   lunarGeometry, seasonAt, PERIHELION, scales, logScale, scaleMetres, routes, pulseAt, lightSeconds,
+  rocketFlight, rocketPresets, rocketOrbit, giantAt, giants, assistFlight, HOST_RADIUS, transitAt, transitPeriod,
 } from '../www/astrophysics/physics-core.js';
 
 function near(actual, expected, tolerance) {
@@ -180,4 +181,141 @@ test('logarithmic zoom and six light routes use actual light speed', () => {
     assert.equal(pulseAt(i,8).fraction,1);
   }
   assert.equal(pulseAt(0,1).speed,1);
+});
+
+test('rocket consumes propellant at thrust/exhaust speed and conserves velocity through dry-mass drops', () => {
+  const flight = rocketFlight(rocketPresets.escape);
+  const { path,separations,burnout } = flight;
+  assert.deepEqual(path[0].state,[0,EARTH_RADIUS,0,0]);
+  near(path[0].mass,6000+27000+5800+1500+.79*400000,1e-8);
+  near(path[0].mass-path[1].mass,6400/3.12,1e-8);
+  near(path[1].state[3],3.12*Math.log(path[0].mass/path[1].mass)-EARTH_MU/EARTH_RADIUS**2,1e-7);
+  assert.equal(separations.length,3);
+  for (const [i,event] of separations.entries()) {
+    const after = path.find(p=>p.time===event.time);
+    assert.equal(after.stage,i+1);
+    near(event.mass-after.mass,event.dry,1e-6);
+    assert.deepEqual(after.state,event.state);
+  }
+  near(path[burnout].mass,6000,1e-6);
+  assert.ok(path[35].angle > path[20].angle);
+  assert.ok(path[burnout-1].angle > 85*DEG);
+});
+
+test('rocket presets reach their outcomes by energy and perigee, including an unpowered orbit', () => {
+  for (const [kind,config] of Object.entries(rocketPresets)) {
+    const {path,burnout,energy,perigee} = rocketFlight(config);
+    const cutoff = path[burnout].state, end = path.at(-1).state;
+    assert.equal(rocketOrbit(cutoff).kind,kind);
+    near(orbitalEnergy(end),energy,1e-6);
+    if (kind==='orbit') {
+      near(Math.hypot(...cutoff.slice(2)),7.9,.02);
+      assert.ok(energy<0 && perigee>EARTH_RADIUS+200);
+      end.forEach((n,i)=>near(n,cutoff[i],.001));
+    } else if (kind==='escape') {
+      near(Math.hypot(...cutoff.slice(2)),11.2,.02);
+      assert.ok(energy>0 && Math.hypot(end[0],end[1])>=5*EARTH_RADIUS);
+    } else {
+      assert.ok(energy<0 && perigee<EARTH_RADIUS);
+      near(Math.hypot(end[0],end[1]),EARTH_RADIUS,1e-7);
+    }
+  }
+});
+
+test('fuel, steering and losing a stage change the flight even at the same launch site', () => {
+  for (const settings of [{stages:1},{pitch:0},{fuel:40}])
+    assert.equal(rocketFlight({...rocketPresets.orbit,...settings}).kind,'fall');
+  const r = EARTH_RADIUS+350;
+  assert.equal(rocketOrbit([0,r,0,circularSpeed(r)]).kind,'fall');
+  assert.equal(rocketOrbit([0,r,circularSpeed(r),0]).kind,'orbit');
+  assert.equal(rocketOrbit([0,r,0,escapeSpeed(r)+.01]).kind,'escape');
+});
+
+test('powered impacts end on the attached stage without a final separation or coast', () => {
+  for (const [fuel,released] of [[100,0],[92,1]]) {
+    const {kind,path,burnout,separations} = rocketFlight({stages:3,fuel,pitch:18});
+    const impact = path.at(-1);
+    assert.equal(kind,'fall');
+    near(Math.hypot(...impact.state.slice(0,2)),EARTH_RADIUS,1e-7);
+    assert.equal(burnout,path.length-1);
+    assert.equal(separations.length,released);
+    assert.equal(impact.stage,released);
+    assert.equal(impact.stage,path.at(-2).stage);
+    near(impact.angle,path.at(-2).angle,DEG);
+  }
+});
+
+test('giants follow circular solar orbits and flyby energy is nearly invariant in the planet frame', () => {
+  for (const [target,boost,brake] of [['jupiter',10,36],['saturn',5,20]]) {
+    const { mu,orbit,radius } = giants[target];
+    const [x,y,vx,vy] = giantAt(target,DAY*30);
+    near(Math.hypot(x,y),orbit,1e-5);
+    near(Math.hypot(vx,vy),circularSpeed(orbit,SUN_MU),1e-9);
+    near(x*vx+y*vy,0,.00001);
+    for (const angle of [boost,brake]) {
+      const {path,closest,encounter,impact,deltaV} = assistFlight({target,angle,speed:21});
+      assert.ok(!impact && closest>radius && closest<600000);
+      assert.ok(path.at(-1).planet[1]>path[0].planet[1]+1e6);
+      const [px,py,pvx,pvy] = encounter.planet;
+      const side = (encounter.x-px)*pvx+(encounter.y-py)*pvy;
+      assert.ok(angle===boost ? side<0 && deltaV>5 : side>0 && deltaV < -6);
+      near(deltaV,path.at(-1).speed-path[0].speed,1e-10);
+      const relative = p=>orbitalEnergy([p.x-p.planet[0],p.y-p.planet[1],p.vx-p.planet[2],p.vy-p.planet[3]],mu);
+      near(relative(path.at(-1)),relative(path[0]),.01);
+      near(relative(encounter),relative(path[0]),.01);
+    }
+  }
+});
+
+test('free aim can hit Jupiter, miss widely, or make a second encounter with Saturn', () => {
+  const hit = assistFlight({target:'jupiter',speed:21,angle:22});
+  assert.ok(hit.impact && hit.closest<=giants.jupiter.radius);
+  const miss = assistFlight({target:'jupiter',speed:12,angle:-25});
+  assert.ok(!miss.impact && miss.closest>2e6);
+  const tour = assistFlight({target:'both',speed:21,angle:10});
+  assert.ok(tour.closest<600000 && !tour.impact);
+  const outer = tour.path.reduce((a,b)=>a.outer<b.outer?a:b);
+  assert.ok(outer.outer<350000 && outer.outer>giants.saturn.radius);
+  assert.ok(outer.time>300*DAY && outer.time<YEAR);
+  assert.equal(tour.encounter.distance,Math.min(...tour.path.map(p=>p.distance)));
+  assert.ok(tour.encounter.time < outer.time && tour.encounter.distance > outer.outer);
+  assert.equal(tour.closest,outer.outer);
+  assert.ok(tour.deltaV>6);
+});
+
+test('a Saturn impact counts as the closest pass after clearing Jupiter', () => {
+  const {path,encounter,impact,closest} = assistFlight({target:'both',speed:12.5,angle:19.5});
+  assert.ok(encounter.distance>giants.jupiter.radius && encounter.time<path.at(-1).time);
+  assert.ok(impact && closest<=giants.saturn.radius);
+  assert.equal(closest,path.at(-1).outer);
+});
+
+test('transit depth follows projected area, with one foreground passage per Kepler period', () => {
+  near(transitPeriod(8)/transitPeriod(4),Math.sqrt(8),1e-12);
+  near(transitPeriod(5)/3600,12.43,.01);
+  for (const radius of [1,3.9,11.2,15]) {
+    const front = transitAt(0,radius,5,0), back = transitAt(Math.PI,radius,5,0);
+    near(front.depth,(radius*EARTH_RADIUS/HOST_RADIUS)**2,1e-12);
+    near(front.flux+front.depth,1,1e-12);
+    assert.equal(back.flux,1);
+    assert.equal(transitAt(Math.PI/2,radius,5,0).flux,1);
+    near(transitAt(2*Math.PI,radius,5,0).flux,front.flux,1e-12);
+    assert.ok(front.z>0 && back.z<0);
+  }
+});
+
+test('partial overlap is continuous at both contacts and tilted misses stay flat', () => {
+  const k = transitAt(0,11.2,5,0).k;
+  const dip = b=>transitAt(0,11.2,5,Math.asin(b/5)/DEG).depth;
+  near(dip(1-k+1e-6),k*k,1e-8);
+  near(dip(1+k-1e-6),0,1e-8);
+  assert.ok(dip(1)>0 && dip(1)<k*k/2);
+  for (let i=1;i<20;i++) assert.ok(dip(1-k+i*k/10)<dip(1-k+(i-1)*k/10));
+  for (let i=0;i<=360;i++) {
+    const p = transitAt(i*DEG,11.2,5,24);
+    assert.equal(p.flux,1);
+    near(Math.hypot(p.x,p.y,p.z),5,1e-12);
+  }
+  assert.ok(transitAt(0,1,4,12).depth>0);
+  assert.equal(transitAt(0,1,7,12).depth,0);
 });
