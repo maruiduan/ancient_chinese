@@ -72,6 +72,7 @@ export function pulley(root,node,state,onChange) {
   grip.position.y=-.1
   handle.add(grip)
   const gripMesh=node('HandleGrip'), brass=gripMesh.material, restEmissive=brass.emissive.clone()
+  gripMesh.scale.setScalar(1.2)
   const items=[{object:handle,cursor:'ns-resize',onStart({camera,height}){
     gripMesh.material.emissive.setHex(0xff940d)
     initial=goal=pulled
@@ -80,7 +81,8 @@ export function pulley(root,node,state,onChange) {
     pulled=goal=T.MathUtils.clamp(initial+dy/pixels,0,ratio())
     draw()
   },onEnd(){brass.emissive.copy(restEmissive)}}]
-  return {boutique:true,view:[5.05,4.15,1.38,.08,.14],polarRange:[.55,Math.PI/2-.04],hud,getGrabbables:()=>items,
+  return {boutique:true,view:[5.05,4.15,1.38,.08,.14],
+    portrait:[4.88,4.48,1.41,.085,.155],polarRange:[.55,Math.PI/2-.04],hud,getGrabbables:()=>items,
     action(key) {
       if(key==='pull') goal=Math.min(ratio(),goal+1)
       if(key==='lower') goal=0
