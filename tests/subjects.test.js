@@ -14,17 +14,17 @@ test('Science Halls follows River of Time on the homepage', () => {
   assert.match(page, /href="\/history\/index.html"[^]*?<\/a>\s*<a class="card live" href="\/subjects\/index.html">/)
 })
 
-test('Nine interactive exhibits have bilingual copy, safe lab labels and controls', async () => {
+test('Eight interactive exhibits have bilingual copy, safe lab labels and controls', async () => {
   const { HALLS } = await catalogue
   const all = await exhibits
   assert.deepEqual(HALLS.map(h => h.id), ['physics', 'chemistry'])
-  assert.equal(new Set(all.map(x => x.id)).size, 9)
-  assert.deepEqual(all.map(e=>e.id), ['prism_rainbow','marble_coaster','newton_cradle','eye_lens_focus','lever_balance','circuit_board','chem_lab','density_rainbow','lemon_battery'])
+  assert.equal(new Set(all.map(x => x.id)).size, 8)
+  assert.deepEqual(all.map(e=>e.id), ['prism_rainbow','marble_coaster','lever_balance','circuit_board','pulley_hoist','buoyancy_tank','chem_lab','flame_colors'])
   for (const hall of HALLS) {
     assert.equal(hall.available, true)
-    assert.equal(hall.exhibits.length, hall.id === 'physics' ? 6 : 3)
+    assert.equal(hall.exhibits.length, hall.id === 'physics' ? 6 : 2)
     assert.deepEqual(hall.rooms.map(room => hall.exhibits.filter(x => x.room === room.id).length),
-      hall.id === 'physics' ? [2,3,1] : [2,1])
+      hall.id === 'physics' ? [1,4,1] : [2])
   }
   for (const exhibit of all) {
     const { id, name, question, tryPrompt, answer, parentNote, homeLab, controls } = exhibit
@@ -43,6 +43,7 @@ test('Nine interactive exhibits have bilingual copy, safe lab labels and control
         copy.push(...Object.values(c.options))
       }
       copy.push(c.label)
+      if(c.activeLabel) copy.push(c.activeLabel)
     }
     for (const field of copy) {
       assert.match(field.zh, /\p{Script=Han}/u, id)
@@ -54,13 +55,12 @@ test('Nine interactive exhibits have bilingual copy, safe lab labels and control
 
 test('every exhibit GLB is a compact binary glTF 2 model', async () => {
   for (const { id } of await exhibits) {
-    const fileID = id==='newton_cradle'?'newtons_cradle':id
-        const preview = fs.readFileSync(path.join(models, '../previews', fileID + '.webp'))
+    const preview = fs.readFileSync(path.join(models, '../previews', id + '.webp'))
     assert.equal(preview.toString('ascii', 0, 4), 'RIFF', id)
     assert.equal(preview.readUInt32LE(4) + 8, preview.length, id)
     assert.equal(preview.toString('ascii', 8, 12), 'WEBP', id)
     assert.match(preview.toString('ascii', 12, 16), /^VP8[ LX]$/, id)
-    const file = fs.readFileSync(path.join(models, fileID + '.glb'))
+    const file = fs.readFileSync(path.join(models, id + '.glb'))
     assert.ok(file.length < 1500000, id)
     assert.equal(file.toString('ascii', 0, 4), 'glTF')
     assert.equal(file.readUInt32LE(4), 2)
@@ -72,7 +72,7 @@ test('every exhibit GLB is a compact binary glTF 2 model', async () => {
       assert.ok(!asset.uri || asset.uri.startsWith('data:'), id)
     }
     assert.ok(model.meshes.length && model.scenes[model.scene].nodes.length, id)
-    if(!['prism_rainbow','marble_coaster','lever_balance','circuit_board','chem_lab'].includes(id)) assert.ok(model.extensionsUsed.includes('EXT_meshopt_compression'), id)
+    assert.match(model.asset.generator, /Blender/, id)
     assert.equal(file.readUInt32LE(end) + end + 8, file.length)
   }
 })
@@ -80,7 +80,7 @@ test('every exhibit GLB is a compact binary glTF 2 model', async () => {
 test('exhibit links lead to existing history entries', async () => {
   const { CARD_MAP } = await import('../www/history/data/index.js')
   const linked = (await exhibits).filter(x => x.historyLink)
-  assert.equal(linked.length, 2)
+  assert.equal(linked.length, 1)
   for (const { historyLink } of linked) assert.ok(Object.hasOwn(CARD_MAP, historyLink.id), historyLink.id)
 })
 
@@ -89,8 +89,8 @@ test('Science Halls uses local modules and styles under a strict CSP', () => {
   const page = fs.readFileSync(path.join(dir, 'index.html'), 'utf8')
   assert.match(page, /script-src 'self' 'sha256-wwWbWCnBG2hOgAdmqloXLlsUMvbjubi7EebO72NN99U=' 'wasm-unsafe-eval';/)
   assert.doesNotMatch(page, /<script(?![^>]+(?:src=|type="importmap"))|<style\b|\s(?:style|on\w+)=|unsafe-inline/i)
-  for (const file of ['index.html', 'app.js', 'style.css', 'scenes/physics-scenes.js',
-    'scenes/lever.js', 'scenes/circuit.js', 'scenes/labels.js', 'data/physics.js', 'scenes/chemistry-scenes.js', 'data/chemistry.js']) {
+  for (const file of ['index.html', 'app.js', 'style.css', 'scenes/physics-scenes.js', 'data/physics.js', 'scenes/chemistry-scenes.js', 'data/chemistry.js',
+    'scenes/lever.js', 'scenes/circuit.js', 'scenes/labels.js', 'scenes/pulley.js', 'scenes/tank.js', 'scenes/flame.js']) {
     const source = fs.readFileSync(path.join(dir, file), 'utf8')
     assert.doesNotMatch(source, /https?:\/\/|<style\b|\sstyle=["']/i, file)
   }
@@ -107,12 +107,12 @@ async function loadScene(id, hall) {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   // Node has no browser image decoder. Keep the actual meshes and transforms.
   loader.register(() => ({ name:'EXT_texture_webp', loadTexture:() => Promise.resolve(null) }))
-  const data = fs.readFileSync(path.join(models, (id==='newton_cradle'?'newtons_cradle':id) + '.glb'))
+  const data = fs.readFileSync(path.join(models, id + '.glb'))
   const { scene } = await loader.parseAsync(Uint8Array.from(data).buffer, '')
   const { controls } = (await exhibits).find(e => e.id === id)
   const state = Object.fromEntries(controls.map(c => [c.key, c.value]))
   const changes = []
-  const sim = create(id, scene, state, key => changes.push(key))
+  const sim = await create(id, scene, state, key => changes.push(key))
   let elapsed = 0
   function advance(frames, dt = 1/60) {
     for (let i = 0; i < frames; i++) {
@@ -123,64 +123,77 @@ async function loadScene(id, hall) {
   return { sim, state, changes, advance, action: sim.action, node: name => scene.getObjectByName(name) }
 }
 
-test('each object settles at its density boundary', async () => {
-  const tower = await loadChemistry('density_rainbow')
-  for (const [object,height] of [['grape',.69],['lego',.97],['bolt',.25],['cork',1.57]]) {
-    tower.state.object = object
-    tower.advance(140)
-    assert.equal(tower.node('DropObject').position.y, height)
-    if (object === 'bolt') {
-      const { Box3 } = await import('../www/shared/three/three.module.js')
-      const nut = tower.node('Nut')
-      nut.updateWorldMatrix(true, true)
-      const bottom = new Box3().setFromObject(nut, true).min.y
-      assert.ok(Math.abs(bottom - .135) < .001, `Nut bottom ${bottom} should touch the inner floor`)
-    }
-  }
+test('same work lifts the crate in either mode', async () => {
+  const {sim,node,advance,action}=await loadPhysics('pulley_hoist')
+  const crate=node('CargoCrate'), handle=node('PullHandle')
+  const start=crate.position.y, top=handle.position.y
+  action('pull')
+  advance(60)
+  const lift=crate.position.y-start
+  assert.ok(lift>0)
+  assert.match(sim.hud.text,/10 N.*1.00 m.*1.00 m/)
+  assert.equal(node('MovablePulley').visible,false)
+  action('double')
+  action('pull')
+  advance(60)
+  assert.match(sim.hud.text,/5 N.*1.00 m.*0.50 m/)
+  assert.equal(node('MovablePulley').visible,true)
+  assert.ok(Math.abs(crate.position.y-start-lift/2)<1e-6)
+  action('pull')
+  advance(60)
+  assert.ok(Math.abs(top-handle.position.y-2*lift)<1e-6)
+  assert.ok(Math.abs(crate.position.y-start-lift)<1e-6)
+  assert.ok(node('FP_Wheel').rotation.z<0 && node('MP_Wheel').rotation.z>0)
 })
 
-test('series cells brighten the LED', async () => {
-  const battery = await loadChemistry('lemon_battery')
-  let previous = 0
-  for (let i = 1; i <= 4; i++) {
-    battery.state.lemons = i
-    battery.advance(60)
-    const brightness = battery.node('LEDBulb').material.emissiveIntensity
-    assert.ok(brightness > previous)
-    assert.equal(battery.node('Lemon_4').visible,i === 4)
-    previous = brightness
-  }
+test('buoyancy, floor contact, salt and reshaping clay change actual positions',async()=>{
+  const {sim,node,advance,action}=await loadPhysics('buoyancy_tank')
+  for(const key of ['cork','wood','apple','ice','clay','nut']) action(key)
+  advance(15)
+  const ice=node('Obj_ice'), clay=node('Obj_clay')
+  assert.ok(ice.position.y>1.2)
+  advance(300)
+  assert.ok(Math.abs(clay.position.y-.22)<.002)
+  assert.ok(Math.abs(node('Obj_nut').position.y-.14)<.002)
+  assert.ok(node('Obj_cork').position.y>node('Obj_wood').position.y)
+  assert.ok(node('Obj_apple').position.y>1 && ice.position.y>1)
+  const fresh=ice.position.y
+  action('salt')
+  advance(300)
+  assert.ok(ice.position.y>fresh+.03)
+  action('boat')
+  advance(300)
+  assert.ok(clay.position.y>1.1 && node('ClayBoat').visible && !node('ClayBall').visible)
+  assert.match(sim.hud.text,/1.25.*浮/)
+  action('boat')
+  advance(300)
+  assert.ok(Math.abs(clay.position.y-.22)<.002)
 })
 
-test('the cradle transfers the selected number of balls to the opposite side', async () => {
-  const {state,action,advance,node} = await loadPhysics('newton_cradle')
-  const pivots = [1,2,3,4,5].map(i=>node('BallPivot_'+i))
-  const raised = () => pivots.filter(p=>Math.abs(p.rotation.z)>.1)
-  for (let count=1;count<=3;count++) {
-    state.ballsCount=count
-    action('release')
-    advance(1)
-    assert.deepEqual(raised(),pivots.slice(0,count))
-    advance(40)
-    assert.deepEqual(raised(),pivots.slice(-count))
+test('all six samples reach the burner and the candle relights when uncovered',async()=>{
+  const {sim,node,advance,action}=await loadChemistry('flame_colors')
+  const burner=node('BunsenBurner').getObjectByProperty('type','PointLight')
+  for(const [key,name,color] of [
+    ['Na','钠',0xffbe0b],['Cu','铜',0x10b981],['K','钾',0xc084fc],
+    ['Sr','锶',0xf43f5e],['Ba','钡',0xa3e635],['Li','锂',0xec4899]
+  ]) {
+    action(key)
+    advance(25)
+    assert.match(sim.hud.text,/已蘸/)
+    advance(60)
+    assert.equal(burner.color.getHex(),color)
+    assert.ok(sim.hud.text.includes(name) && sim.hud.text.includes('烟花'))
   }
-})
-
-test('the eye focuses before or behind the retina until corrected', async () => {
-  const {state,advance,node} = await loadPhysics('eye_lens_focus')
-  const retina=node('Retina').position
-  for (const [vision,side] of [['normal',0],['near',-1],['far',1]]) {
-    for (const glasses of [false,true]) {
-      Object.assign(state,{vision,glasses})
-      advance(1)
-      assert.equal(node('GlassesLens').visible,glasses)
-      const shapes = ['Diverging','Plano','Converging']
-      assert.deepEqual(shapes.filter(name=>node(name).visible),[shapes[side+1]])
-      const focus=node('FocalDot').position
-      assert.equal(Math.sign(focus.x-retina.x),glasses ? 0 : side)
-      assert.equal(focus.y,retina.y)
-    }
-  }
+  const light=node('CandleStation').getObjectByProperty('type','PointLight')
+  action('cover')
+  advance(90)
+  assert.ok(light.intensity>0)
+  advance(165)
+  assert.equal(light.intensity,0)
+  assert.ok(node('RisingWater').scale.y>.18)
+  action('cover')
+  advance(40)
+  assert.ok(light.intensity>0 && !node('RisingWater').visible)
 })
 
 test('updated models and menu thumbnails use matching cache revisions', async () => {

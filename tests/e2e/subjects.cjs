@@ -89,23 +89,35 @@ async function checkOrbit(send, evaluate, wait, hash) {
   assert.notEqual(await evaluate('afterDrag'), await evaluate('stillFrame'), 'OrbitControls drag ' + hash);
 }
 
-async function dragObject(send,evaluate,from,to) {
+async function dragObject(send,evaluate,from,to,touch=false) {
   const rect=await evaluate(`(()=>{
     savedCanvas.scrollIntoView({block:'center',behavior:'instant'});
     const {x,y,width,height}=savedCanvas.getBoundingClientRect();
     return {x,y,width,height};
   })()`);
   for(const [type,f] of [['mousePressed',0],['mouseMoved',.5],['mouseMoved',1],['mouseReleased',1]]) {
-    await send('Input.dispatchMouseEvent',{
-      type,button:'left',buttons:type==='mouseReleased'?0:1,
-      x:rect.x+rect.width*(from[0]+(to[0]-from[0])*f),
-      y:rect.y+rect.height*(from[1]+(to[1]-from[1])*f),
+    const x=rect.x+rect.width*(from[0]+(to[0]-from[0])*f);
+    const y=rect.y+rect.height*(from[1]+(to[1]-from[1])*f);
+    if(touch) {
+      const phase={mousePressed:'touchStart',mouseMoved:'touchMove',mouseReleased:'touchEnd'};
+      await send('Input.dispatchTouchEvent',{type:phase[type],touchPoints:type==='mouseReleased'?[]:[{x,y}]});
+    } else await send('Input.dispatchMouseEvent',{
+      type,button:'left',buttons:type==='mouseReleased'?0:1,x,y
     });
   }
 }
 
 async function subjects(send, guwen, www, mobile) {
   const { evaluate, wait, click, navigate } = controls(send);
+  // The stage caps simulation time per frame. Give software WebGL enough
+  // frames for multi-second animations even on a busy CI runner.
+  async function waitAnimation(condition) {
+    const deadline=Date.now()+60000;
+    while(Date.now()<deadline && !await evaluate(condition)) {
+      await send('Runtime.evaluate',{expression:'new Promise(resolve=>requestAnimationFrame(resolve))',awaitPromise:true});
+    }
+    await wait(condition);
+  }
   const resize = (width, height) => send('Emulation.setDeviceMetricsOverride', {
     width, height, deviceScaleFactor: 1, mobile: true,
   });
@@ -127,13 +139,16 @@ async function subjects(send, guwen, www, mobile) {
     console.error('CSP', e.effectiveDirective, e.blockedURI))`);
   await send('Emulation.setEmulatedMedia', {features:[{name:'prefers-reduced-motion',value:'reduce'}]});
   let stars = 0;
-  const totalExhibits = 9;
-  await evaluate("location.hash='physics/doppler_siren'");
-  await wait('location.hash==="#physics" && document.querySelector(".card")');
+  const totalExhibits = 8;
+  for(const route of ['physics/doppler_siren','physics/newton_cradle','physics/eye_lens_focus',
+    'chemistry/density_rainbow','chemistry/lemon_battery']) {
+    await evaluate('location.hash='+JSON.stringify(route));
+    await wait('location.hash==="#'+route.split('/')[0]+'" && document.querySelector(".card")');
+  }
   await evaluate("location.hash='tree'");
   await wait('document.querySelector("[data-hall]")');
   await audit('#tree');
-  for (const [hall, room, roomCount, hallCount] of [['physics','optics',2,6], ['chemistry','reactions',2,3]]) {
+  for (const [hall, room, roomCount, hallCount] of [['physics','optics',1,6], ['chemistry','reactions',2,2]]) {
     await click('[data-hall="' + hall + '"]');
     await wait('document.querySelectorAll(".card").length === ' + hallCount);
     await audit('#' + hall);
@@ -154,6 +169,7 @@ async function subjects(send, guwen, www, mobile) {
 
     const ids = await evaluate('Array.from(document.querySelectorAll(".card"), a => a.hash)');
     for (const hash of ids) {
+      console.log('Checking',hash);
       await click('a[href="' + hash + '"]');
       await wait('document.querySelector("fieldset:enabled") && document.querySelector("canvas")');
       await evaluate(`(() => {
@@ -169,7 +185,7 @@ async function subjects(send, guwen, www, mobile) {
       })()`);
       await wait('beforeFrame && savedCanvas.getContext("webgl2")');
       await audit(hash);
-      if (/newton_cradle|chem_lab/.test(hash)) {
+      if (/pulley_hoist|chem_lab/.test(hash)) {
         await checkOrbit(send, evaluate, wait, hash);
         await click('#reset');
         await evaluate('window.beforeFrame = null; requestAnimationFrame(() => window.beforeFrame = sample())');
@@ -224,6 +240,36 @@ async function subjects(send, guwen, www, mobile) {
         await current(0);
         assert.equal(await evaluate('!!document.querySelector(".danger")'),false);
       }
+      const readout='document.querySelector(".readout").textContent';
+      if (hash.endsWith('pulley_hoist')) {
+        await dragObject(send,evaluate,mobile?[.617,.402]:[.595,.38],[.60,.70],mobile);
+        await wait('/10 N.*1[.]00 m/.test('+readout+')');
+        await click('[name=double]');
+        await click('[name=pull]');
+        await waitAnimation('/5 N.*1[.]00 m.*0[.]50 m/.test('+readout+')');
+      }
+      if (hash.endsWith('buoyancy_tank')) {
+        await dragObject(send,evaluate,mobile?[.702,.643]:[.705,.721],[.36,.4],mobile);
+        await wait('/0[.]24/.test('+readout+')');
+        await click('[name=clay]');
+        await wait('/沉|Sinks/.test('+readout+')');
+        await click('[name=boat]');
+        await click('[name=salt]');
+        await wait('/1[.]25.*(浮|Floats)/.test('+readout+')');
+      }
+      if (hash.endsWith('flame_colors')) {
+        const dish=mobile?[.339,.651]:[.349,.716];
+        await dragObject(send,evaluate,mobile?[.301,.515]:[.315,.521],dish,mobile);
+        await wait('/铜|Copper/.test('+readout+')');
+        await dragObject(send,evaluate,dish,mobile?[.388,.447]:[.396,.426],mobile);
+        await wait('/烟花|Fireworks/.test('+readout+')');
+        await dragObject(send,evaluate,mobile?[.722,.362]:[.707,.305],[.71,.64],mobile);
+        await waitAnimation('/火灭了|Out/.test(document.querySelector(".hint").textContent)');
+        await click('[name=cover]');
+        await wait('/罩住|Cover/.test(document.querySelector(".hint").textContent)');
+        await click('[name=K]');
+        await waitAnimation('/(烟花|Fireworks).*(钾|Potassium)/.test('+readout+')');
+      }
       if (hash.endsWith('chem_lab')) {
         if(!mobile) {
           await dragObject(send,evaluate,[.27,.46],[.5,.59]);
@@ -235,8 +281,7 @@ async function subjects(send, guwen, www, mobile) {
         if (!mobile) await resize(440,844);
         await click('[name=vinegar]');
         await click('[name=baking_soda]');
-        // Two pours need at least 14 rendered frames even on slow software WebGL.
-        await wait('savedCanvas.dataset.reacting==="true"', 1000);
+        await waitAnimation('savedCanvas.dataset.reacting==="true"');
         await wait('/CO₂|二氧化碳/.test(document.querySelector(".reaction").textContent)');
         await audit(hash + ' macro reaction');
       }
@@ -250,7 +295,6 @@ async function subjects(send, guwen, www, mobile) {
             el.dispatchEvent(new Event('input', { bubbles:true }));
           }
         }
-        document.querySelector('fieldset [name=ballsCount]') && document.querySelector('[name=release]').click();
         return Array.from(document.querySelectorAll('fieldset input, select'), el => [el.value, el.checked]);
       })()`);
       await evaluate(`window.changed = false;
@@ -266,7 +310,7 @@ async function subjects(send, guwen, www, mobile) {
         await wait('/Reactants|反应物/.test(document.querySelector(".readout").textContent)');
         assert.equal(await evaluate('document.querySelectorAll(".cpk circle").length'),3);
         assert(await evaluate('document.querySelector(".cpk").textContent.includes("CO₂")'));
-        await audit(hash + " molecular");
+        await audit(hash + ' molecular');
         if (!mobile) await resize(1180,820);
         assert(await evaluate('document.documentElement.scrollWidth <= innerWidth'));
         if (!mobile) {
@@ -340,7 +384,7 @@ async function subjects(send, guwen, www, mobile) {
   await wait('document.querySelector("[data-hall]")');
   await send('Page.reload');
   await wait('document.querySelector(".score")?.textContent === "★ ' + totalExhibits + ' / ' + totalExhibits + '"');
-  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll("[data-hall] strong"), e=>e.textContent)'), ['★ 6 / 6','★ 3 / 3']);
+  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll("[data-hall] strong"), e=>e.textContent)'), ['★ 6 / 6','★ 2 / 2']);
   console.log('Science Halls passed', mobile ? 'phone' : 'tablet');
 }
 
