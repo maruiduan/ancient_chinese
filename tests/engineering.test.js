@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const { T, kit, radians } = require('../www/engineering/models.js');
 const { gears, pitchRadius, gearProfile, train } = require('../www/engineering/station-gears.js');
 const { engine, motion } = require('../www/engineering/station-engine.js');
+const { bridges } = require('../www/engineering/station-bridges.js');
 const { catapult, trajectory } = require('../www/engineering/station-catapult.js');
 
 const tau = Math.PI * 2;
@@ -33,10 +34,15 @@ function workshop(t, station) {
   };
   for (const key of ['#driver', '#driven']) $(key).children = teeth.map(element);
   $('#strokes').children = ['intake', 'compression', 'power', 'exhaust'].map(element);
+  $('#structure').children = ['beam', 'arch', 'truss'].map(element);
   $('#mass').children = [1, 2, 3, 4, 5].map(element);
   $('#targets').children = ['near', 'mid', 'far'].map(element);
-  const build = station({ $, pressed() {}, transport() {}, badge(value) { $('#badge').textContent = value; } });
-  const scene = { $, rebuild };
+  const scene = { $, rebuild, reset };
+  let build;
+  function reset() {
+    build = station({ $, pressed() {}, transport() {}, badge(value) { $('#badge').textContent = value; } });
+    rebuild();
+  }
   function rebuild() {
     scene.root = new T.Group();
     scene.model = build({ root: scene.root, parts, compact: true, rebuild,
@@ -44,7 +50,7 @@ function workshop(t, station) {
     scene.model.refresh();
     scene.model.update(0);
   }
-  rebuild();
+  reset();
   return scene;
 }
 
@@ -131,6 +137,29 @@ test('The compact crate and both straps clear the driven gear from stop to stop 
   }
 });
 
+test('All six trucks clear the truss crossbars during placement and overload wobble', t => {
+  globalThis.matchMedia = () => ({ matches: false });
+  t.after(() => { delete globalThis.matchMedia; });
+  const { $, root, model } = workshop(t, bridges);
+  const bars = root.getObjectsByProperty('name', 'Truss crossbar');
+  assert.equal(bars.length, 4);
+  $('#clear').click();
+  for (let load = 1; load <= 6; load++) {
+    $('#add').click();
+    for (let frame = 0; frame <= 90; frame++) {
+      model.update(frame ? 1 / 60 : 0);
+      const beams = bars.map(bar => new T.Box3().setFromObject(bar));
+      for (let i = 1; i <= load; i++) {
+        const truck = root.getObjectByName('Truck ' + i);
+        assert.ok(truck.visible);
+        const bounds = new T.Box3().setFromObject(truck, true);
+        assert.ok(!beams.some(beam => beam.intersectsBox(bounds)),
+          `truck ${i} touching crossbar at load ${load}, frame ${frame}`);
+      }
+    }
+  }
+});
+
 test('The wrist pin stays on the slider and each valve opens for just one stroke', () => {
   for (let degrees = -720; degrees <= 720; degrees++) {
     const p = motion(degrees * tau / 360);
@@ -195,6 +224,157 @@ test('A full pull can reach all three towers and gravity is independent of the w
       assert.ok(trajectory(degrees, mass, .5).vx < arc.vx);
     }
   }
+});
+
+test('The basket and axle clear the launcher frame and wheels throughout the longest pull', t => {
+  const { $, root, model } = workshop(t, catapult);
+  $('#mass').children[4].click();
+  $('#angle').value = 25;
+  $('#angle').input();
+  root.updateMatrixWorld(true);
+  const frame = root.getObjectByName('Launcher frame').children.map(part => new T.Box3().setFromObject(part));
+  const basket = root.getObjectByName('Counterweight basket');
+  const axle = root.getObjectByName('Basket axle');
+  const drag = model.grab({ x: -6, y: 2 });
+  // The lowest launch setting sweeps through all the other stops on its way to 207°.
+  for (let step = 0; step <= 92; step++) {
+    drag.move({ x: -6 - 1.7 * step / 92, y: 2 });
+    model.update(0);
+    for (const part of [axle, basket]) {
+      part.updateWorldMatrix(true, true);
+      const bounds = new T.Box3().setFromObject(part, true);
+      assert.ok(!frame.some(box => box.intersectsBox(bounds)), part.name + ' interference at ' + (115 + step) + '°');
+    }
+  }
+});
+
+function fire({ $ }, mass, angle) {
+  $('#mass').children[mass - 1].click();
+  $('#angle').value = angle;
+  $('#angle').input();
+  $('#fire').click();
+}
+
+test('With three intact towers, two weights at 25° hit the middle then rebound into the near tower', t => {
+  const scene = workshop(t, catapult);
+  const { $, root, model } = scene;
+  const targets = $('#targets').children;
+  const hits = () => targets.filter(el => el.classList.has('hit')).map(el => el.textContent);
+  const near = root.getObjectByName('Castle flag 1');
+  const y = near.position.y;
+  assert.deepEqual(hits(), []);
+  t.mock.method(Math, 'random', () => .5);
+  fire(scene, 2, 25);
+  let range;
+  for (let frame = 0; frame < 480; frame++) {
+    if (!model.update(1 / 60)) break;
+    if (!range && hits().length) {
+      assert.deepEqual(hits(), ['mid']);
+      range = $('#distance').textContent;
+    }
+  }
+  assert.deepEqual(hits(), ['near', 'mid']);
+  assert.ok(near.position.y < y - .5, 'the second tower must physically topple');
+  assert.ok(Number(range) > 8);
+  assert.equal($('#distance').textContent, range);
+  assert.equal($('#fire').disabled, false);
+});
+
+test('Slow frames neither extend the rebound nor skip a second hit', t => {
+  const scene = workshop(t, catapult);
+  function result(mass, angle, dt) {
+    scene.reset();
+    const { $, model } = scene;
+    fire(scene, mass, angle);
+    for (let frame = 0; frame < 360 && $('#fire').disabled; frame++) model.update(dt);
+    assert.equal($('#fire').disabled, false);
+    return {
+      hits: $('#targets').children.filter(el => el.classList.has('hit')).map(el => el.textContent),
+      range: $('#distance').textContent
+    };
+  }
+  for (const [mass, angle] of [[2, 25], [3, 40]]) {
+    const normal = result(mass, angle, 1 / 60);
+    assert.deepEqual(result(mass, angle, .32), normal);
+  }
+});
+
+test('No full-draw shot or rebound overlaps a standing castle block at any of the 205 settings', t => {
+  const scene = workshop(t, catapult);
+  for (let mass = 1; mass <= 5; mass++) for (let angle = 25; angle <= 65; angle++) {
+    scene.reset();
+    const { $, root, model } = scene;
+    const ball = root.getObjectByName('Projectile');
+    const sphere = new T.Sphere(ball.position, ball.scale.x);
+    const targets = $('#targets').children.map((el, i) => {
+      assert.equal(el.classList.has('hit'), false);
+      const tower = root.getObjectByName('Castle ' + (i + 1));
+      // Read the rendered blocks independently of the game's collision detection.
+      tower.updateMatrixWorld(true);
+      const blocks = tower.children.map(node => new T.Box3().setFromObject(node.children[0]));
+      assert.equal(blocks.length, 12);
+      return { el, blocks };
+    });
+    fire(scene, mass, angle);
+    for (let frame = 0; frame < 360 && $('#fire').disabled; frame++) {
+      model.update(1 / 60);
+      for (const { el, blocks } of targets) {
+        if (el.classList.has('hit')) continue;
+        assert.ok(!blocks.some(box => sphere.intersectsBox(box)),
+          `${mass} weights at ${angle}° crossed the ${el.textContent} tower on frame ${frame}`);
+      }
+    }
+    assert.equal($('#fire').disabled, false, 'shot did not finish');
+    assert.ok(Number($('#distance').textContent) > 0);
+  }
+});
+
+test('The middle flagpole stops a four-weight 28° shot before the far castle', t => {
+  const scene = workshop(t, catapult);
+  const { $, root, model } = scene;
+  const ball = root.getObjectByName('Projectile');
+  fire(scene, 4, 28);
+  for (let frame = 0; frame < 240 && !$('#targets').children[1].classList.has('hit'); frame++) {
+    model.update(1 / 60);
+  }
+  assert.ok($('#targets').children[1].classList.has('hit'));
+  assert.ok(ball.position.y > 2.7, 'impact must be above the battlements');
+  assert.equal($('#targets').children[2].classList.has('hit'), false);
+});
+
+test('Taps, tiny pulls and cancelled drags keep the range, hit badge and both trails until release', t => {
+  const scene = workshop(t, catapult);
+  const { $, root, model } = scene;
+  for (const mass of [1, 3]) {
+    fire(scene, mass, 45);
+    for (let frame = 0; frame < 100 && $('#fire').disabled; frame++) model.update(.08);
+  }
+  const readings = () => ({
+    range: $('#distance').textContent,
+    badge: $('#badge').textContent,
+    trails: root.children.filter(obj => obj.isInstancedMesh)
+      .map(obj => obj.instanceMatrix.array.slice(0, obj.count * 16))
+  });
+  const saved = readings();
+  assert.ok(Number(saved.range) > 9 && saved.badge);
+  assert.equal(saved.trails.length, 2);
+  assert.notDeepEqual(saved.trails[0], saved.trails[1]);
+  const start = { x: -6, y: 2 };
+  for (const [pull, ok] of [[0, true], [.08, true], [2, false]]) {
+    const drag = model.grab(start);
+    if (pull) drag.move({ x: start.x - pull, y: start.y });
+    model.update(.016);
+    drag.end(ok);
+    model.update(.016);
+    assert.deepEqual(readings(), saved);
+    assert.equal($('#fire').disabled, false);
+  }
+  const drag = model.grab(start);
+  drag.move({ x: -8, y: 2 });
+  drag.end(true);
+  assert.equal($('#distance').textContent, '0.0');
+  assert.equal($('#badge').textContent, '');
+  assert.deepEqual(readings().trails[1], saved.trails[0]);
 });
 
 test('A one-weight 60° shot knocks down the near tower on its first rebound', t => {

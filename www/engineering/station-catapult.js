@@ -4,6 +4,7 @@ import { sound } from './audio.js';
 import { t } from './i18n.js';
 
 const g = 9.81, pivot = -5.65, height = 1.77, armLength = 1.92, radius = .204;
+const tick = 1 / 120;
 const distances = [-.35, 2.9, 6.15];
 const flags = [0xc73b21, 0x008975, 0xf5a013];
 
@@ -63,7 +64,9 @@ function courtyard(root, parts) {
 
 function launcher(root, parts) {
   const { box, disk, ring, cyl, mesh, screw, rod, bar, brass, gold, bronze, walnut, oak, red, teal, iron, shadow } = parts;
-  const base = group(root, pivot, 0, 0);
+  const machine = group(root, pivot, 0, 0);
+  const base = group(machine);
+  base.name = 'Launcher frame';
   shadow(base, 4.87, 2.6, 0, 0, 0);
   for (const z of [-.54, .54]) {
     box(base, walnut, 3.02, .249, .255, 0, .416, z);
@@ -80,36 +83,45 @@ function launcher(root, parts) {
     }
     disk(base, bronze, .25, .3, 0, height, z);
     disk(base, gold, .164, .36, 0, height, z, 8);
-    screw(base, 0, height, z + .19);
+    if (z < 0) screw(base, 0, height, z + .19);
   }
-  disk(base, iron, .142, 1.47, 0, height, 0);
+  disk(base, iron, .142, 1.72, 0, height, .125);
   for (const z of [-.346, .346]) {
     for (let i = -2; i <= 2; i++) ring(base, brass, .164, .032, 0, height, z + i * .06);
   }
-  const stop = group(base, 0, height);
+  const stop = group(machine, 0, height);
   for (const z of [-.37, .37]) box(stop, teal, .795, .118, .124, .407, 0, z);
   disk(stop, gold, .108, .98, .8, 0, 0);
-  const arm = group(base, 0, height);
-  box(arm, walnut, 2.72, .205, .234, .416, 0, 0, .042);
-  box(arm, oak, 2.58, .102, .242, .433, 0, 0);
-  for (const x of [-.88, -.28, .281, 1.45]) box(arm, brass, .119, .252, .283, x, 0, 0);
+  const arm = group(machine, 0, height);
+  box(arm, walnut, 2.1, .205, .234, .726, 0, 0, .042);
+  box(arm, oak, 2.04, .102, .242, .703, 0, 0);
+  for (const x of [-.28, .281, 1.45]) box(arm, brass, .119, .252, .283, x, 0, 0);
   const cup = group(arm, armLength - .046, 0, 0);
   const scoop = new T.SphereGeometry(.311, 24, 12, 0, tau, Math.PI / 2, Math.PI / 2);
   const shell = mesh(cup, scoop, parts.material(0xa64921, { side: T.DoubleSide }));
   shell.scale.y = .76;
   ring(cup, brass, .306, .038, 0, 0, 0).rotation.x = Math.PI / 2;
-  // Hang the basket outside the A-frame so the individual weights stay visible.
-  disk(arm, iron, .076, 1.27, -.87, 0, .56);
-  const basket = group(arm, -.87, 0, 1.16);
-  disk(basket, gold, .105, .72, 0, 0, 0);
+  // Drive the short crank from the main pivot outside the A-frame. Its pin
+  // never sweeps through a brace and the tray hangs beyond the wheel hubs.
+  const crank = group(arm, 0, 0, .895);
+  box(crank, walnut, .8, .2, .17, -.4, 0, 0);
+  disk(crank, bronze, .18, .19, 0, 0, 0);
+  disk(crank, gold, .13, .205, 0, 0, 0, 8);
+  screw(crank, 0, 0, .107);
+  disk(crank, brass, .118, .205, -.8, 0, 0);
+  disk(crank, iron, .076, .64, -.8, 0, .265).name = 'Basket axle';
+  const basket = group(crank, -.8, 0, .5);
+  basket.name = 'Counterweight basket';
+  disk(basket, gold, .094, .74, 0, 0, 0);
+  const tray = group(basket, 0, -.17, 0);
   for (const s of [-1, 1]) {
-    rod(basket, iron, .029, [0,0,.34], [s * .42,-.38,.34]);
-    box(basket, bronze, .066, .266, .68, s * .461, -.322, 0);
+    for (const z of [-.34, .34]) rod(basket, iron, .029, [0,0,z], [s * .42,-.55,z]);
+    box(tray, bronze, .066, .266, .68, s * .461, -.322, 0);
   }
-  box(basket, iron, 1, .098, .72, 0, -.445, 0);
+  box(tray, iron, 1, .098, .72, 0, -.445, 0);
   const weights = [];
   for (let i = 0; i < 5; i++) {
-    const weight = group(basket);
+    const weight = group(tray);
     box(weight, brass, .152, .44, .58, 0, -.176, 0, .022);
     box(weight, gold, .116, .064, .609, 0, -.075, 0);
     weights.push(weight);
@@ -136,12 +148,14 @@ function castles(root, parts, hits) {
   const active = [];
   const towers = distances.map((center, i) => {
     if (hits.has(i)) return null;
-    const blocks = [];
+    const tower = group(root);
+    tower.name = 'Castle ' + (i + 1);
+    const blocks = [], solids = [];
     const color = flags[i];
     const shade = shadow(root, 3.1, 1.85, center, 0, 0);
     function block(x, y, w, h, finish, d = .82) {
-      const node = group(root, center + x, y, 0);
-      box(node, finish, w, h, d, 0, 0, 0, .035);
+      const node = group(tower, center + x, y, 0);
+      solids.push(box(node, finish, w, h, d, 0, 0, 0, .035));
       const half = new C.Vec3(w / 2, h / 2, d / 2);
       blocks.push({ node, half });
       return node;
@@ -161,19 +175,23 @@ function castles(root, parts, hits) {
     block(0, 1.689, 1.639, .158, maple, .912);
     flag.name = 'Castle flag ' + (i + 1);
     for (let j = 0; j < 3; j++) disk(target, j === 1 ? 0xfff8cf : color, .357 - .116 * j, .045, 0, 0, .496 + .044 * j);
-    cyl(flag, walnut, .036, .828, 0, .5, 0, 10);
-    cyl(flag, brass, .064, .093, 0, .914, 0, 10);
-    const shape = new T.Shape();
-    shape.moveTo(0, 0); shape.lineTo(.655, -.137); shape.lineTo(0, -.407); shape.closePath();
-    mesh(flag, new T.ExtrudeGeometry(shape, { depth: .05, bevelEnabled: false }), color, 0, .862, 0);
-    return { center, blocks, shade };
+    solids.push(cyl(flag, walnut, .036, .72, 0, .44, 0, 10));
+    solids.push(cyl(flag, brass, .064, .093, 0, .8, 0, 10));
+    const corners = [new T.Vector2(0, 0), new T.Vector2(.48, -.153), new T.Vector2(0, -.39)];
+    const cloth = mesh(flag, new T.ExtrudeGeometry(new T.Shape(corners), { depth: .05, bevelEnabled: false }), color, 0, .748, 0);
+    // Only standing castles are targets. Cache their solid bounds and the
+    // actual triangular pennant so a shot can skim its sloping edge.
+    tower.updateMatrixWorld(true);
+    const bounds = solids.map(part => new T.Box3().setFromObject(part));
+    const pennant = new T.Triangle(...corners.map(({ x, y }) => cloth.localToWorld(new T.Vector3(x, y, 0))));
+    return { center, blocks, shade, bounds, pennant };
   });
+  const closest = new T.Vector3();
   function collide(p) {
-    return towers.findIndex((tower, i) => !hits.has(i) && tower.blocks.some(({ node, half }) => {
-      const dx = Math.max(0, Math.abs(p.x - node.position.x) - half.x);
-      const dy = Math.max(0, Math.abs(p.y - node.position.y) - half.y);
-      return dx * dx + dy * dy <= radius * radius;
-    }));
+    return towers.findIndex((tower, i) => !hits.has(i) && (
+      tower.bounds.some(box => box.distanceToPoint(p) <= radius) ||
+      tower.pennant.closestPointToPoint(p, closest).distanceTo(p) <= radius
+    ));
   }
   function topple(index, impact, speed) {
     const tower = towers[index];
@@ -194,7 +212,7 @@ function castles(root, parts, hits) {
         body.velocity.set(.55 * kick, 1.4, 3.8 * Math.sign(p.x - tower.center));
       } else {
         const spread = Math.random() - .5;
-        body.velocity.set(.55 * kick + (p.x - tower.center) * 1.65, 3 + .35 * kick, 4 * spread);
+        body.velocity.set(.55 * kick + (p.x - tower.center) * 1.65, 3 + .35 * Math.abs(kick), 4 * spread);
         body.angularVelocity.set(6 * spread, 3 * Math.random(), -kick);
       }
       world.addBody(body);
@@ -204,7 +222,7 @@ function castles(root, parts, hits) {
   return {
     collide, topple,
     step(dt) {
-      world.step(1 / 120, dt, 40);
+      world.step(tick, dt, 40);
       for (const { node, body } of active) {
         node.position.copy(body.position);
         node.quaternion.copy(body.quaternion);
@@ -238,7 +256,7 @@ function trail(root, parts, faint) {
 export function catapult({ $, pressed, badge }) {
   let angle = 45, mass = 3;
   const hits = new Set();
-  let hit = -1, elapsed = 0, shot, distance = 0, prior;
+  let scored = false, elapsed = 0, shot, distance = 0, prior;
   return ({ root, parts, on }) => {
     courtyard(root, parts);
     const pose = launcher(root, parts);
@@ -257,7 +275,7 @@ export function catapult({ $, pressed, badge }) {
     const slider = $('#angle');
     const weights = [...$('#mass').children];
     let phase = 'ready', arm = endAngle(), time = 0, draw = 0, settle = 0;
-    let vx = 0, vy = 0;
+    let vx = 0, vy = 0, pending = 0;
     function refresh() {
       const locked = phase !== 'ready';
       status.forEach((flag, i) => flag.classList.toggle('hit', hits.has(i)));
@@ -270,7 +288,7 @@ export function catapult({ $, pressed, badge }) {
         b.ariaLabel = t('黄铜配重 ' + (i + 1) + ' 块', (i + 1) + ' brass weight' + (i ? 's' : ''));
         pressed(b, mass === i + 1);
       });
-      badge(hit >= 0 ? t('命中目标！', 'Direct Hit!') + '  ★' : '');
+      badge(scored ? t('命中目标！', 'Direct Hit!') + '  ★' : '');
       $('#distance').textContent = distance.toFixed(1);
     }
     function aim() {
@@ -283,25 +301,26 @@ export function catapult({ $, pressed, badge }) {
     }
     function begin(next) {
       phase = next;
-      time = draw = distance = 0;
-      hit = -1;
-      aim();
-      elapsed = 0;
+      time = draw = 0;
+      refresh();
     }
     on(slider, 'input', () => { angle = Number(slider.value); aim(); });
     weights.forEach((b, i) => on(b, 'click', () => { mass = i + 1; aim(); }));
     on($('#fire'), 'click', () => begin('pull'));
     function release() {
       phase = 'swing';
-      time = 0;
+      time = distance = 0;
+      scored = false;
+      aim();
+      elapsed = 0;
       sound('release');
     }
     function land(index) {
       const speed = phase === 'flight' ? shot.vx : vx;
-      hit = index;
       phase = 'fall';
       time = 0;
       if (index >= 0) {
+        scored = true;
         targets.topple(index, ball.position, speed);
         sound('clatter');
         settle = 3.4;
@@ -310,48 +329,48 @@ export function catapult({ $, pressed, badge }) {
       vy = index >= 0 ? 2.35 : Math.abs(shot.vy - g * elapsed) * .32;
       refresh();
     }
-    function fly(dt) {
-      // Sample the exact parabola in short intervals so even a slow frame
-      // cannot step across the thinnest battlement.
-      const end = Math.min(shot.time, elapsed + dt);
-      while (elapsed < end) {
-        elapsed = Math.min(end, elapsed + 1 / 120);
-        ball.position.copy(shot.position(elapsed));
-        distance = ball.position.x - shot.start.x;
+    function advanceBall(dt) {
+      // Use the same short steps for the parabola and every rebound. A slow
+      // frame must neither skip a block nor extend the time allowed to bounce.
+      const flying = phase === 'flight';
+      pending += dt;
+      while (pending >= tick) {
+        pending -= tick;
+        if (flying) {
+          elapsed = Math.min(shot.time, elapsed + tick);
+          ball.position.copy(shot.position(elapsed));
+          distance = ball.position.x - shot.start.x;
+        } else {
+          time += tick;
+          ball.position.x += vx * tick;
+          ball.position.y += vy * tick - g * tick * tick / 2;
+          vy -= g * tick;
+          if (ball.position.y < radius) {
+            ball.position.y = radius;
+            vy *= -.36;
+            vx *= .72;
+          }
+        }
         const index = targets.collide(ball.position);
-        if (index >= 0 || elapsed === shot.time) { land(index); break; }
-      }
-      trace(shot, elapsed);
-      $('#distance').textContent = distance.toFixed(1);
-    }
-    function fall(dt) {
-      // A short shot can still strike the base of a tower on the rebound.
-      while (dt > 0) {
-        const step = Math.min(dt, 1 / 120);
-        dt -= step;
-        ball.position.x += vx * step;
-        ball.position.y += vy * step - g * step * step / 2;
-        vy -= g * step;
-        if (ball.position.y < radius) {
-          ball.position.y = radius;
-          vy *= -.36;
-          vx *= .72;
+        if (index >= 0 || (flying && elapsed === shot.time)) {
+          land(index);
+          break; // Render the impact and carry any remaining time into the rebound.
         }
-        if (hit < 0) {
-          const index = targets.collide(ball.position);
-          if (index >= 0) { land(index); break; }
+        if (!flying && time >= .88) {
+          phase = 'ready';
+          ball.position.copy(tip(arm));
+          refresh();
+          break;
         }
       }
-      if (time >= .88) {
-        phase = 'ready';
-        // The studio renders this update even when it is the last frame.
-        ball.position.copy(tip(arm));
-        refresh();
+      if (flying) {
+        trace(shot, elapsed);
+        $('#distance').textContent = distance.toFixed(1);
       }
     }
     return {
       responsiveView(compact) {
-        return { w: compact ? 14.47 : 16.86, h: 8.73, y: 3.08, x: -.22,
+        return { w: compact ? 14.47 : 16.86, h: compact ? 8.73 : 9.3, y: 3.08, x: -.22,
           yaw: compact ? -.65 : -.078, pitch: compact ? .455 : .215,
           top: compact ? 62 : 0, bottom: compact ? 46 : 0 };
       },
@@ -367,12 +386,16 @@ export function catapult({ $, pressed, badge }) {
           },
           end(ok) {
             if (ok && draw > .07) release();
-            else { phase = 'ready'; refresh(); }
+            else {
+              phase = 'ready';
+              if (shot) trace(shot, elapsed);
+              refresh();
+            }
           }
         };
       },
       update(dt) {
-        time += dt;
+        if (phase === 'pull' || phase === 'swing') time += dt;
         if (phase === 'pull') {
           draw = Math.min(1, time * 1.68);
           if (draw === 1) { sound('gear'); release(); }
@@ -380,21 +403,21 @@ export function catapult({ $, pressed, badge }) {
         if (phase === 'swing' && time >= .196) {
           shot = trajectory(angle, mass, draw);
           phase = 'flight';
-          time = elapsed = 0;
+          time = elapsed = pending = 0;
+          ball.position.copy(shot.start);
         }
         if (phase === 'ready' || phase === 'hand' || phase === 'pull' || phase === 'swing') {
           const pulled = phase === 'ready' ? 0 : draw;
           const swing = phase === 'swing' ? 1 - (time / .196) ** 2 : 1;
           arm = endAngle() + (drawn - endAngle()) * pulled * swing;
           ball.position.copy(tip(arm));
-          if (!shot) {
+          if (!shot || pulled > 0) {
             const preview = trajectory(angle, mass, pulled || 1);
             trace(preview, Math.min(.64, preview.time));
           }
         } else {
           arm = endAngle();
-          if (phase === 'flight') fly(dt);
-          else fall(dt);
+          advanceBall(dt);
           ball.rotation.z -= 9 * dt;
         }
         pose(arm, angle, mass);

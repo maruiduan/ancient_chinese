@@ -149,6 +149,10 @@ progress::-moz-progress-bar { background: currentColor; border-radius: inherit }
 #targets span:nth-child(2)::before { background: var(--teal) }
 #targets span:nth-child(3)::before { background: #d69724 }
 #targets .hit::before { content: "✓"; color: var(--green); background: none !important; clip-path: none; line-height: 1; font-weight: 900 }
+/* Steep shots peak on the left of the wide, side-on view. */
+@media (min-width:981px) {
+  [data-active=catapult] #instruments { justify-content: flex-end; gap: 12px }
+}
 #hint { left: 22px; bottom: 18px; gap: 7px; padding: 8px 15px; border-radius: 26px }
 #hint svg { color: var(--red) }
 #badge, #unavailable { left: 50%; top: 12%; transform: translateX(-50%); padding: 8px 18px; color: var(--green); font-size: 1.2rem; white-space: nowrap }

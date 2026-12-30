@@ -53,6 +53,7 @@ function canyon(root, parts) {
 function truck(root, parts, i) {
   const { box, disk, brass, iron, steel, maple, walnut } = parts;
   const p = group(root);
+  p.name = 'Truck ' + (i + 1);
   const color = [0xdb452a, 0xf2a829, 0x228578, 0x568ac1, 0xd87029, 0xb64649][i];
   box(p, iron, 1, .145, .59, 0, .21, 0);
   box(p, color, .42, .55, .62, .25, .5, 0, .052);
@@ -103,6 +104,7 @@ function structure(root, parts, type) {
   function beam(m, w, d, a, b) {
     const part = bar(root, m, w, d, a, b);
     members.push(bend => link(part, [a[0], a[1] + bend(a[0]), a[2]], [b[0], b[1] + bend(b[0]), b[2]]));
+    return part;
   }
   function pin(x, y, z) {
     const part = disk(root, gold, .089, .077, x, y, z, 12);
@@ -145,7 +147,7 @@ function structure(root, parts, type) {
         if (i < 8) beam(oak, .17, .165, [x, y, z], [x + run, i % 2 ? bottom : top, z]);
         if (i % 2 && i < 7) beam(red, .197, .2, [x, top, z], [x + 2 * run, top, z]);
         pin(x, y, z + .11);
-        if (i % 2 && z > 0) beam(brass, .089, .09, [x, top, -z], [x, top, z]);
+        if (i % 2 && z > 0) beam(brass, .089, .09, [x, top, -z], [x, top, z]).name = 'Truss crossbar';
       }
     }
     for (const x of [-half, half]) box(root, brass, .38, .31, .39, x, level - .34, z);
@@ -171,6 +173,8 @@ export function bridges({ $, pressed, badge }) {
     const bridge = structure(root, parts, type);
     const vehicles = Array.from({ length: 6 }, (_, i) => truck(root, parts, i));
     const capacity = capacities[type];
+    // Lower trucks from under the truss, leaving room for deck tilt and wobble.
+    const dropScale = type === 2 ? .42 : 2.4;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     let drop = 0, wobble = 0;
     const overloaded = () => load > capacity;
@@ -236,7 +240,7 @@ export function bridges({ $, pressed, badge }) {
           truck.visible = i < load;
           if (!truck.visible) return;
           const x = (i - (load - 1) / 2) * 1.275;
-          const bounce = i === load - 1 ? Math.abs(drop * (drop - .24)) * 2.4 : 0;
+          const bounce = i === load - 1 ? Math.abs(drop * (drop - .24)) * dropScale : 0;
           truck.position.set(x, level + bend(x) + bounce, 0);
           truck.rotation.z = Math.atan(bend(x + .5) - bend(x - .5));
         });
