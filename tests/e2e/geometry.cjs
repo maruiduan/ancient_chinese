@@ -125,6 +125,12 @@ async function geometry(send, site, www, mobile) {
       assert.deepEqual(issues,[],width+' '+name+' '+issues.join(', '));
       await wait('true'); // Includes CDP errors, network failures and CSP violations.
     };
+    // Exercise wider labels even when the local system font is narrow.
+    async function checkWideControls(name) {
+      await evaluate('document.querySelector("#controls").style.fontFamily = "DejaVu Sans, monospace"');
+      await check(name+' with wide controls');
+      await evaluate('document.querySelector("#controls").style.removeProperty("font-family")');
+    }
     async function notes(open,lang) {
       const state = await evaluate(`(() => {
         const notes = document.querySelector('details.notes-toggle');
@@ -193,8 +199,10 @@ async function geometry(send, site, www, mobile) {
     await notes(true,'en');
     await click('.notes-toggle summary');
     await notes(false,'en');
+    await checkWideControls('English shapes');
 
     await lab('area');
+    await checkWideControls('English area');
     for (const proof of ['parallelogram','triangle','trapezoid']) {
       await click('#proof-'+proof);
       await slide('base',7);
@@ -214,6 +222,7 @@ async function geometry(send, site, www, mobile) {
     await wait('document.querySelector("#slide").value==="100"');
     await click('[data-lang=zh]');
     await check('Chinese area');
+    await checkWideControls('Chinese area');
 
     await lab('polyhedra');
     await wait('document.querySelector("canvas[data-renderer]")');
@@ -312,6 +321,7 @@ async function geometry(send, site, www, mobile) {
     assert.match(await content('reading'),/45°/);
     await click('#flip');
     await check('free tangram');
+    await checkWideControls('English tangram');
     for (const puzzle of ['rocket','sailboat','house','cat']) {
       await click('#puzzle-'+puzzle);
       await check(puzzle);

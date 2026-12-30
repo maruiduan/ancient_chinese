@@ -153,10 +153,11 @@ header { margin-bottom: 12px }
 .stat b { font: 1.6rem/1.25 Georgia, var(--song); color: var(--seal) }
 .formula { font: 1.4rem/1.35 Georgia, var(--song); color: var(--seal); width: 100% }
 #controls { display: grid; gap: 14px; padding: 18px; font-size: .9375rem }
-#controls button { box-shadow: 0 2px 0 #60462124 }
+#controls button { box-shadow: 0 2px 0 #60462124; overflow-wrap: anywhere }
 #controls button:active { transform: translateY(1px); box-shadow: none }
-.options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px }
-.options button { padding: 6px 5px; gap: 6px }
+/* Let long labels borrow space from shorter neighbors before wrapping. */
+.options { display: grid; grid-template-columns: repeat(2, auto); gap: 8px }
+.options button { padding: 6px 3px; gap: 6px }
 .options button svg { width: 24px; fill: #e7e1d3 }
 #controls [aria-pressed=true] {
   border-color: var(--seal);
@@ -169,7 +170,7 @@ header { margin-bottom: 12px }
 .nets { grid-template-columns: repeat(4, minmax(0,1fr)); gap: 6px }
 .nets button { flex-direction: column; gap: 4px; font-size: .8125rem }
 .nets button svg { width: 30px; height: 26px; stroke-width: .14; fill: #f0d499 }
-[data-active=area] .options { grid-template-columns: repeat(3, minmax(0,1fr)) }
+[data-active=area] .options { grid-template-columns: repeat(3, auto) }
 [data-active=area] .options button { flex-direction: column; font-size: .8125rem }
 #controls .picks { display: flex; flex-wrap: wrap; gap: 6px }
 .picks button { flex: 1 1 auto; padding-inline: 6px }
@@ -273,11 +274,14 @@ aside p { color: var(--soft); text-wrap: pretty }
   #lab:is([data-active=area],[data-active=tessellation],[data-active=circle-pi]) #stage {
     min-height: clamp(320px, min(105vw, 100svh - 455px), 540px);
   }
-  #controls { gap: 8px; padding: 10px; font-size: .875rem }
+  button { padding-inline: 6px; gap: 6px }
+  #controls { gap: 6px; padding: 6px 8px; font-size: .875rem }
   #controls:has(> #play) { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 14px }
   #controls:has(> #play) > :is(.options, .row) { grid-column: 1 / -1 }
   #controls > #play { min-width: 100px }
-  #controls .options { gap: 6px }
+  #controls .options { gap: 4px }
+  .picks button { padding: 2px; font-size: .8125rem }
+  .row { flex-wrap: nowrap }
   #controls .solids { grid-template-columns: repeat(6, minmax(0,1fr)) }
   #controls .solids button { min-height: 50px; gap: 0; padding: 4px }
   .solids button svg { width: 32px }
@@ -287,7 +291,7 @@ aside p { color: var(--soft); text-wrap: pretty }
   #lab[data-active=shapes] .row { display: contents }
   #lab[data-active=shapes] #controls { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   #lab[data-active=shapes] :is(.range, .options) { grid-column: 1 / -1 }
-  #lab[data-active=shapes] .options { grid-template-columns: repeat(3, minmax(0,1fr)) }
+  #lab[data-active=shapes] .options { grid-template-columns: minmax(max-content, auto) auto auto }
   #lab:is([data-active=area],[data-active=shapes]) .options button {
     flex-direction: column;
     gap: 2px;
@@ -314,12 +318,13 @@ aside p { color: var(--soft); text-wrap: pretty }
   .language { gap: 0 }
   .language button { padding: 0 2px }
   .museum .brand h1, .museum:lang(en) .brand h1 { border: 0; padding: 0; font-size: clamp(1rem, 5.3vw, 1.35rem) }
+  #labs { grid-template-columns: repeat(5, minmax(max-content, 1fr)) }
   .museum #labs button { min-height: 62px; font-size: clamp(.72rem, 3.25vw, .9rem); flex-direction: column; padding: 5px 0; gap: 2px }
   #labs svg { width: 30px }
   .heading { margin: 5px 0; gap: 4px }
-  .name { gap: 9px }
-  .cue { padding: 4px 9px; font-size: .84375rem }
-  #number { padding-right: 8px; font-size: 1.2rem }
+  .name { gap: 6px }
+  .cue { gap: 4px; padding: 4px 6px; font-size: clamp(.75rem, 3.5vw, .84375rem) }
+  #number { padding-right: 6px; font-size: 1.2rem }
   #reset { gap: 4px; padding: 0; font-size: .875rem }
   #modes .options { padding: 3px }
   #modes button { padding-inline: 4px; font-size: .875rem }
@@ -335,5 +340,5 @@ aside p { color: var(--soft); text-wrap: pretty }
 @media (max-width: 359px) {
   #reset span, .seal { display: none }
   #controls .solids { gap: 2px }
-  #lab:is([data-active=area],[data-active=shapes]) .options { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  #controls .picks button { flex-basis: min-content; overflow-wrap: normal }
 }
