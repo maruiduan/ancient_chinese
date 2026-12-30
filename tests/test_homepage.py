@@ -24,7 +24,12 @@ class HomepageTests(unittest.TestCase):
         astro = {p.relative_to(root).as_posix() for p in (root / 'astro').rglob('*') if p.is_file()}
         history = {p.relative_to(root).as_posix() for p in (root / 'history').rglob('*') if p.is_file()}
         subjects = {p.relative_to(root).as_posix() for p in (root / 'subjects').rglob('*') if p.is_file()}
-        self.assertEqual(set(home.validate(root)), set(home.FILES) | astro | history | subjects)
+        cs = {p.relative_to(root).as_posix() for p in (root / 'cs').rglob('*') if p.is_file()}
+        order = list(home.validate(root))
+        self.assertEqual(set(order), set(home.FILES) | astro | history | subjects | cs)
+        for name in cs - {'cs/index.html'}:
+            self.assertLess(order.index(name), order.index('cs/index.html'))
+        self.assertLess(order.index('cs/index.html'), order.index('index.html'))
 
     def test_validate_every_file_before_upload(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -116,7 +121,9 @@ class HomepageTests(unittest.TestCase):
 
     @patch.object(home.publish_pinyin, 'publish_files')
     def test_unverified_dependencies_block_entry_pages(self, _pinyin):
-        for failed in (home.FLUENCY_PAGE, 'astro/app.js', 'astro/index.html', 'subjects/data/physics.js', 'subjects/index.html', 'history/app.js', 'history/index.html'):
+        for failed in (home.FLUENCY_PAGE, 'astro/app.js', 'astro/index.html',
+                       'subjects/data/physics.js', 'subjects/index.html', 'cs/app.js', 'cs/index.html',
+                       'history/app.js', 'history/index.html'):
             with self.subTest(failed=failed):
                 uploaded = []
 
@@ -135,6 +142,8 @@ class HomepageTests(unittest.TestCase):
                     self.assertNotIn('oss://lucca-www/history/index.html', uploaded)
                 if failed in (home.FLUENCY_PAGE, 'astro/app.js'):
                     self.assertNotIn('oss://lucca-www/astro/index.html', uploaded)
+                if failed == 'cs/app.js':
+                    self.assertNotIn('oss://lucca-www/cs/index.html', uploaded)
 
     def test_stale_public_bytes_fail(self):
         with self.assertRaisesRegex(RuntimeError, 'public bytes differ'):

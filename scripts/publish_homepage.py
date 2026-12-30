@@ -22,7 +22,7 @@ FLUENCY_PAGE = 'pinyin-fluency/index.html'
 FILES = ('robots.txt', 'sitemap.xml', 'favicon.ico', 'og.png', FLUENCY_PAGE, 'index.html')  # Homepage last.
 ORIGIN = 'https://lucca-www.oss-cn-hongkong.aliyuncs.com/'
 MODULE_URLS = {'https://guwen.lucca.top/', 'https://en.lucca.top/', 'https://ai.lucca.top/',
-               '/astro/index.html', '/history/index.html', '/subjects/index.html'}
+               '/astro/index.html', '/history/index.html', '/subjects/index.html', '/cs/index.html'}
 
 
 class Links(HTMLParser):
@@ -49,8 +49,10 @@ def validate(root: Path):
                             if p.is_file() and p != root / 'history/index.html')
     subject_assets = sorted(p.relative_to(root).as_posix() for p in (root / 'subjects').rglob('*')
                             if p.is_file() and p != root / 'subjects/index.html')
+    cs_assets = sorted(p.relative_to(root).as_posix() for p in (root / 'cs').rglob('*')
+                       if p.is_file() and p != root / 'cs/index.html')
     order = (*FILES[:-1], *astro_assets, 'astro/index.html', *subject_assets, 'subjects/index.html',
-             *history_assets, 'history/index.html', 'index.html')
+             *cs_assets, 'cs/index.html', *history_assets, 'history/index.html', 'index.html')
     bodies = {name: (root / name).read_bytes() for name in order}
     links = Links()
     links.feed(bodies['index.html'].decode('utf-8'))
