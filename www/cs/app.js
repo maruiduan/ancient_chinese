@@ -23,8 +23,12 @@ const s = {
   gate: 'and', inputs: [0, 0], outputs: [0],
   era: 'abacus', digits: [0, 0, 0, 0], card: cards.heart, pattern: 'heart', feed: 0,
   tape: C.machine('flip'), running: false, hunt: C.search(16),
+  silicon: 'transistor', voltage: 0, signal: 8, received: '',
+  zoom: 'whole', block: '', sum: C.chipTrace(3, 5), result: false,
+  computer: 'boot', screen: '', part: '', task: 'paint', race: C.race('paint', 0),
+  sequence: null,
 };
-const machine = () => ({ binary: s.mode, gates: 'gates', origins: s.era, search: 'search' })[s.lab];
+const machine = () => ({ binary: s.mode, origins: s.era, silicon: s.silicon, machine: s.computer })[s.lab] || s.lab;
 const feeding = () => s.feed > 0 && s.feed < 5;
 let studio, timer, lastScreen, celebration;
 
@@ -48,10 +52,11 @@ function header() {
   const names = {
     binary: t('开关灯板', 'Bulbs'), gates: t('逻辑门', 'Logic'),
     origins: t('起源机', 'Origins'), search: t('翻门柜', 'Cabinet'),
+    silicon: t('晶体管', 'Silicon'), chip: t('芯片', 'Chip'), machine: t('整机', 'PC'),
   };
   $('#labs').ariaLabel = t('实验台', 'Machines');
   $('#labs').innerHTML = Object.entries(names).map(([id, label]) =>
-    button('lab:' + id, miniature(id) + label,
+    button('lab:' + id, miniature(id) + (id === 'binary' ? t('<span><span class="wide">开关</span>灯板</span>', label) : label),
       `data-lab="${id}" data-testid="tab-${id}" aria-pressed="${id === s.lab}"`)).join('');
   const sound = $('#sound');
   sound.innerHTML = icon(audible() ? 'sound' : 'muted');
@@ -64,6 +69,8 @@ function header() {
 
 function translate(language) {
   const articles = [...library.querySelectorAll('details')];
+  const bottom = library.open && library.scrollTop > 0 &&
+    library.scrollHeight - library.clientHeight - library.scrollTop < 2;
   const edge = library.open && library.querySelector('header').getBoundingClientRect().bottom;
   const reading = library.open && articles.find(el => el.getBoundingClientRect().bottom > edge);
   const progress = reading && (edge - reading.getBoundingClientRect().top) / reading.offsetHeight;
@@ -88,7 +95,8 @@ function translate(language) {
         ${source ? `<div class="source">${t('延伸阅读', 'Further reading')} ${link(source[1], source[0])}</div>` : ''}
       </article>
     </details>`).join('');
-  if (reading) {
+  if (bottom) library.scrollTop = library.scrollHeight;
+  else if (reading) {
     const rect = document.getElementById(reading.id).getBoundingClientRect();
     library.scrollTop += rect.top + progress * rect.height - edge;
   }
@@ -111,6 +119,22 @@ function control(action, text, title, pressed, disabled = false, duplicate = fal
   }
   access.append(el);
   return el;
+}
+
+function blockName(id) {
+  return {
+    cu: t('CU · 控制', 'CU · Control'), registers: t('REG · 寄存器', 'REG · Registers'),
+    alu: t('ALU · 算术', 'ALU · Arithmetic'), cache: t('L1/L2 · 高速缓存', 'L1/L2 · Cache'),
+    array: t('晶体管矩阵', 'Transistor array'),
+  }[id];
+}
+
+function partName(id) {
+  return {
+    power: t('电源 · BIOS', 'Power · BIOS'), disk: t('硬盘 · 系统', 'Disk · OS'),
+    ram: t('内存', 'RAM'), cpu: 'CPU', screen: t('显示器', 'Screen'),
+    keyboard: t('键盘', 'Keyboard'), mouse: t('鼠标', 'Mouse'),
+  }[id];
 }
 
 function controls(action) {
@@ -175,6 +199,41 @@ function controls(action) {
           t('门 ', 'Door ') + n, winner, found || n < low || n > high);
         if (!found && C.middle(s.hunt) === n) el.setAttribute('aria-current', 'true');
       }
+      break;
+    case 'transistor':
+      columns = 1;
+      control('voltage', t('栅极', 'Gate') + ' ' + s.voltage, t('栅极', 'Gate'), !!s.voltage);
+      break;
+    case 'signal':
+      columns = 4;
+      for (const { bit, weight } of C.pulses(s.signal)) {
+        control('pulse:' + weight, bit, t('开关 ', 'Switch ') + weight + ', ' + bit, !!bit);
+      }
+      control('send', t('发信号', 'Send'), t('发信号', 'Send'));
+      break;
+    case 'chip':
+      if (s.zoom === 'blocks') {
+        columns = 2;
+        for (const block of ['cu', 'registers', 'cache', 'alu', 'array'])
+          control('block:' + block, blockName(block), blockName(block), block === s.block);
+      } else {
+        columns = 1;
+        const label = s.zoom === 'whole' ? t('掀盖', 'Lift lid') : t('缩小', 'Zoom out');
+        control('zoom:blocks', label, label);
+      }
+      break;
+    case 'boot':
+      columns = 2;
+      control('power', t('电源', 'Power'), t('电源', 'Power'), !!s.screen || s.sequence?.kind === 'power');
+      for (const part of ['disk', 'ram', 'cpu', 'screen'])
+        control('part:' + part, partName(part), partName(part), s.part === part);
+      control('key', partName('keyboard'), t('按键', 'Press key'), null, !s.screen);
+      control('mouse', partName('mouse'), partName('mouse'), null, !s.screen);
+      break;
+    case 'race':
+      columns = 1;
+      control('race', t('开跑', 'Race!'), t('开跑', 'Race!'));
+      break;
   }
   access.style.setProperty('--cols', columns);
   access.dataset.columns = columns;
@@ -185,6 +244,57 @@ function controls(action) {
 }
 
 const panels = new Map();
+
+// Keep the controls mounted while packets move, even during a long keypress.
+function meters() {
+  const meter = $('#meter');
+  if (!meter) return;
+  const seq = s.sequence;
+  let label, live;
+  switch (machine()) {
+    case 'transistor':
+      label = C.transistor(s.voltage).conducting ? t('导通', 'Conducting') : t('截止', 'Off');
+      break;
+    case 'signal': {
+      const word = C.binary(s.signal, 4);
+      label = s.signal + ' = ' + (seq ? s.received.padEnd(4, '·') : word);
+      meter.dataset.received = s.received;
+      live = (seq || s.received ? t('已收 ', 'Received ') : t('信号 ', 'Signal ')) + label;
+      break;
+    }
+    case 'chip': {
+      const { a, b, result, bits } = s.sum;
+      const steps = {
+        cu: t('CU · 取指', 'CU · Fetch'), registers: t('取 ', 'Read ') + a + ' & ' + b,
+        alu: 'ALU · ' + a + ' + ' + b, cache: t('缓存 ← ', 'Cache ← ') + result,
+      };
+      label = seq ? steps[seq.current] : s.result ? result + ' = ' + bits :
+        blockName(s.block) || (s.zoom === 'whole' ? t('掀盖 ↑', 'Lift lid ↑') : t('点选分区', 'Pick a block'));
+      break;
+    }
+    case 'boot':
+      label = partName(s.part || seq?.current) || (s.screen ? t('已开机', 'Ready') : t('已关机', 'Off'));
+      if (!seq && s.screen) live = label + (s.screen === 'heart' ? t('，爱心', ', heart') : t('，笑脸', ', smile'));
+      meter.dataset.picture = s.screen;
+      break;
+    case 'race': {
+      const { cpu, gpu, total, winner, done } = s.race;
+      meter.dataset.winner = winner || '';
+      meter.dataset.done = done;
+      label = (winner === 'cpu' ? '★ ' : '') + 'CPU ' + cpu + '/' + total +
+        '   ' + (winner === 'gpu' ? '★ ' : '') + 'GPU ' + gpu + '/' + total;
+      // Only announce milestones, not every pixel.
+      live = winner ? winner.toUpperCase() + t(' 获胜', ' wins') + (done ? ' · ' + label : '') :
+        seq ? t('开跑', 'Racing') : label;
+      break;
+    }
+  }
+  meter.dataset.step = seq?.current ?? '';
+  if (meter.textContent !== label) meter.textContent = label;
+  const status = $('#live-status');
+  if (status.textContent !== (live || label)) status.textContent = live || label;
+}
+
 function readouts() {
   const id = machine();
   let tools = '', dock = '', live = '', fallback = '', status = '';
@@ -197,6 +307,16 @@ function readouts() {
     tools = choices('era', {
       abacus: t('算盘', 'Abacus'), card: t('打孔卡', 'Punch card'), turing: t('图灵机', 'Turing'),
     }, id, t('起源机', 'Origins'));
+  }
+  if (s.lab === 'silicon') {
+    tools = choices('silicon', {
+      transistor: t('单个晶体管', 'Single transistor'), signal: t('电信号传信台', 'Signal line'),
+    }, id, t('硅晶体管', 'Silicon'));
+  }
+  if (s.lab === 'machine') {
+    tools = choices('computer', {
+      boot: t('透明整机', 'Transparent PC'), race: t('CPU vs GPU 赛车', 'CPU vs GPU'),
+    }, id, t('整机', 'Computer'));
   }
 
   if (id === 'lamps') {
@@ -246,7 +366,7 @@ function readouts() {
       button('play', icon(s.running ? 'pause' : 'play') + label, 'class="primary" ' + (halted ? 'disabled' : '')) +
       named('rewind', 'reset', t('重置', 'Reset')) +
       '<output id="tape"></output>';
-  } else {
+  } else if (id === 'search') {
     const { low, high, turns, found, direction } = s.hunt;
     const hint = found ? icon('star') + low : (direction ? (direction > 0 ? '↑ ' : '↓ ') : '') + low + ' – ' + high;
     const steps = t(turns + (found ? ' 步找到！' : ' 步'), turns + (turns === 1 ? ' step' : ' steps') + (found ? '!' : ''));
@@ -254,7 +374,31 @@ function readouts() {
     dock = (found ? '' : button('middle', t('中间', 'Middle') + ' · ' + C.middle(s.hunt), 'class="primary"')) +
       button('restart', icon('reset') + t('再来一局', 'New game'), found ? 'class="primary"' : '');
     live = found ? t('宝藏 ', 'Treasure ') + low + ', ' + steps : hint + ', ' + steps;
+  } else if (id === 'transistor') {
+    dock = button('voltage', icon('power') + t('栅极 ', 'Gate ') + s.voltage,
+      `class="primary" aria-pressed="${!!s.voltage}"`);
+  } else if (id === 'signal') {
+    dock = '<div class="choices" role="group" aria-label="' + t('信号', 'Signal') + '">' +
+      [8, 5, 12, 15].map(n => button('preset:' + n, n, `aria-pressed="${n === s.signal}"`)).join('') +
+      '</div>' + button('send', icon('send') + t('发信号', 'Send'), 'class="primary"');
+    fallback = s.received.padEnd(4, '·');
+  } else if (id === 'chip') {
+    tools = choices('zoom', {
+      whole: t('整颗芯片', 'Whole chip'), blocks: t('功能分区', 'Die blocks'), array: blockName('array'),
+    }, s.zoom, t('放大镜', 'Zoom'));
+    dock = choices('sum', { 2: '2+6', 3: '3+5', 4: '4+5' }, String(s.sum.a), t('算式', 'Addition')) +
+      button('run', icon('play') + t('运行 ', 'Run ') + s.sum.a + '+' + s.sum.b, 'class="primary"');
+  } else if (id === 'boot') {
+    const power = !!s.screen || s.sequence?.kind === 'power';
+    dock = button('power', icon('power') + (power ? t('关机', 'Power off') : t('开机', 'Power on')),
+      `class="primary" aria-pressed="${power}"`) +
+      button('key', icon('key') + t('按键', 'Press key'), s.screen ? '' : 'disabled');
+    fallback = s.screen ? icon(s.screen) : '';
+  } else if (id === 'race') {
+    dock = choices('task', { paint: t('画 64 像素', 'Paint 64 pixels'), chain: t('连环算术题', 'Number chain') },
+      s.task, t('比赛', 'Event')) + button('race', icon('flag') + t('开跑', 'Race!'), 'class="primary"');
   }
+  if (['silicon', 'chip', 'machine'].includes(s.lab)) dock += '<output id="meter" aria-live="off"></output>';
   // A timer tick between pointerdown and click must not detach Pause,
   // the program selector or the card presets. Update the meters in place.
   for (const [el, html] of [[$('#tools'), tools], [$('#dock'), dock]]) {
@@ -275,7 +419,8 @@ function readouts() {
   }
   $('#fallback').innerHTML = fallback;
   $('#fallback').dataset.status = status;
-  $('#live-status').textContent = live;
+  if ($('#meter')) meters();
+  else $('#live-status').textContent = live;
 }
 
 function render(action) {
@@ -284,7 +429,8 @@ function render(action) {
   stage.ariaLabel = access.ariaLabel = $('#labs [aria-pressed=true]').textContent;
   readouts();
   controls(action);
-  if (screen !== lastScreen || action === 'gate' || (action === 'language' && screen === 'gates')) studio?.build(screen);
+  if (screen !== lastScreen || action === 'gate' ||
+      (action === 'language' && ['gates', 'transistor', 'signal', 'chip', 'boot', 'race'].includes(screen))) studio?.build(screen);
   else studio?.sync(action);
   lastScreen = screen;
 }
@@ -304,13 +450,52 @@ function stop() {
   silence();
   s.running = false;
   if (feeding()) s.feed = 0;
+  if (s.sequence?.kind === 'send') s.received = '';
+  if (s.sequence?.kind === 'race') s.race = C.race(s.task, 0);
+  s.sequence = null;
 }
 
 function pause() {
   studio?.cancelGesture();
-  const refresh = s.running || feeding();
+  const refresh = s.running || feeding() || s.sequence;
   stop();
   if (refresh) render('stop');
+}
+
+// One cancellable clock also runs in the HTML fallback. A trace holds each
+// stop long enough to see, while the race uses real elapsed time for both lanes.
+function begin(kind, trace, ms) {
+  s.sequence = { kind, ...trace, ms, index: 0, start: performance.now(), current: trace.steps?.[0] };
+  timer = setTimeout(advance, ms);
+}
+
+function advance() {
+  const seq = s.sequence;
+  if (!seq) return;
+  if (seq.kind === 'race') {
+    const before = s.race;
+    s.race = C.race(s.task, performance.now() - seq.start);
+    if (s.race.winner && !before.winner) celebrate();
+    if (s.race.done) {
+      s.sequence = null;
+      play('chime');
+      studio?.sync('finish');
+    } else timer = setTimeout(advance, seq.ms);
+    meters();
+    return;
+  }
+  if (seq.kind === 'send') {
+    s.received += seq.packets[seq.index].received;
+    $('#fallback').textContent = s.received.padEnd(4, '·');
+  }
+  if (seq.picture) s.part = '';
+  seq.current = seq.steps[++seq.index];
+  if (seq.index === seq.steps.length - 1) return dispatch('finish');
+  seq.start = performance.now();
+  timer = setTimeout(advance, seq.ms);
+  play(seq.kind === 'send' ? (seq.packets[seq.index].bit ? 'high' : 'low') : 'chime');
+  meters();
+  studio?.sync('advance');
 }
 
 function dispatch(id, value) {
@@ -323,9 +508,13 @@ function dispatch(id, value) {
     case 'lab':
     case 'era':
     case 'mode':
+    case 'silicon':
+    case 'computer':
+    case 'task':
       stop();
       s[action] = arg;
       if (action === 'lab') header();
+      if (action === 'task') s.race = C.race(s.task, 0);
       break;
     case 'bit':
       s.number = C.toggle(s.number, n);
@@ -420,13 +609,87 @@ function dispatch(id, value) {
       s.hunt = C.search(16);
       secret = secretDoor();
       break;
+    case 'voltage':
+      s.voltage ^= 1;
+      effect = 'toggle';
+      if (s.voltage) play('high', .16);
+      break;
+    case 'preset':
+    case 'pulse':
+      stop();
+      s.signal = action === 'pulse' ? C.toggle(s.signal, n) : n;
+      s.received = '';
+      effect = 'toggle';
+      break;
+    case 'send': {
+      stop();
+      s.received = '';
+      const packets = C.pulses(s.signal);
+      begin(action, { packets, steps: [1, 2, 3, 4, 'received'] }, 960);
+      effect = packets[0].bit ? 'high' : 'low';
+      break;
+    }
+    case 'zoom':
+    case 'block':
+      stop();
+      s.zoom = action === 'zoom' ? arg : arg === 'array' ? 'array' : 'blocks';
+      s.block = s.zoom === 'array' ? 'array' : action === 'block' ? arg : '';
+      s.result = false;
+      effect = action === 'zoom' ? 'feed' : 'chime';
+      break;
+    case 'sum':
+      stop();
+      s.sum = C.chipTrace(n, n === 2 ? 6 : 5);
+      s.result = false;
+      break;
+    case 'run':
+      stop();
+      s.zoom = 'blocks';
+      s.block = '';
+      s.result = false;
+      begin(action, s.sum, 940);
+      effect = 'chime';
+      break;
+    case 'part':
+      s.part = arg;
+      break;
+    case 'power': {
+      const off = s.screen || s.sequence;
+      stop();
+      s.screen = s.part = '';
+      if (!off) begin(action, C.bootTrace(), 760);
+      effect = 'toggle';
+      break;
+    }
+    case 'key':
+    case 'mouse':
+      if (!s.screen) return;
+      stop();
+      s.part = '';
+      begin(action, C.keyTrace(s.screen), 610);
+      if (action === 'mouse') s.sequence.current = 'mouse';
+      effect = 'key';
+      break;
+    case 'race':
+      stop();
+      s.race = C.race(s.task, 0);
+      begin(action, {}, 60);
+      effect = 'start';
+      break;
+    case 'finish':
+      if (s.sequence.kind === 'run') s.result = true;
+      if (s.sequence.picture) s.screen = s.sequence.picture;
+      s.sequence = null;
+      effect = 'win';
+      break;
     default: return;
   }
   play(effect);
   render(action);
   if (focusId && !focused.isConnected) {
     const same = $(`[data-${focusKey}="${focusId}"]:enabled`);
-    const next = same || $(`[data-hit="guess:${C.middle(s.hunt)}"]:enabled`) ||
+    const next = same || (focusKey === 'hit' && s.lab === 'chip' && $('#access button:enabled')) ||
+      $(`[data-hit="guess:${C.middle(s.hunt)}"]:enabled`) ||
       $('[data-act=restart], [data-act=rewind]');
     next?.focus({ preventScroll: true });
   }

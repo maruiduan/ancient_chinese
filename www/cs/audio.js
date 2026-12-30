@@ -111,6 +111,27 @@ export function play(effect, delay = 0) {
     } catch { release(); }
   }
   switch (effect) {
+    case 'high':
+    case 'low': {
+      const hz = effect === 'high' ? 988 : 494;
+      strike(2400, 940, .04, .18, 0, 'noise');
+      strike(hz * .82, hz, .18, .15, .012);
+      strike(2 * hz, 2 * hz, .12, .022, .019);
+      break;
+    }
+    case 'chime':
+      strike(880, 880, .32, .12);
+      strike(2210, 2180, .18, .044, .005);
+      break;
+    case 'key':
+      strike(2600, 980, .051, .3, 0, 'noise');
+      strike(400, 160, .06, .19);
+      strike(1650, 2150, .04, .13, .076, 'noise');
+      break;
+    case 'start':
+      strike(180, 730, .29, .16, 0, 'triangle');
+      strike(1500, 3500, .143, .17, 0, 'noise');
+      break;
     case 'toggle':
       strike(3200, 1350, .045, .32, 0, 'noise');
       strike(860, 480, .06, .17, .004, 'triangle');

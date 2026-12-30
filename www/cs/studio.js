@@ -3,8 +3,11 @@ import { Bench, clamp, ease, clearFinishes } from './bench.js';
 import { lamps, pixels, gates } from './circuits.js';
 import { abacus, card, turing } from './origins.js';
 import { search } from './cabinet.js';
+import { transistor, signal } from './silicon.js';
+import { chip } from './chip.js';
+import { boot, race } from './machine.js';
 
-const models = { lamps, pixels, gates, abacus, card, turing, search };
+const models = { lamps, pixels, gates, abacus, card, turing, search, transistor, signal, chip, boot, race };
 
 // Two broad windows and three narrow strip lights reflected in the brass.
 // Keep the studio self-contained, with no panorama request on first paint.
@@ -71,7 +74,7 @@ export function openStudio(canvas, context, state, dispatch) {
     // the raycaster. A moving bead carries its focus ring with it.
     const access = host.querySelector('#access');
     for (const el of access.children) {
-      const obj = bench.handles.find(handle => handle.userData.action === el.dataset.hit);
+      const obj = bench.handles.find(handle => handle.userData.action === el.dataset.hit && !handle.userData.disabled?.());
       if (!obj) continue;
       const pos = project(obj.getWorldPosition(new T.Vector3()));
       const size = project(obj.localToWorld(new T.Vector3(.5, .5, 0))).sub(pos);
@@ -89,6 +92,7 @@ export function openStudio(canvas, context, state, dispatch) {
     // on the next requested frame without polling while the scene is idle.
     if (renderer.getPixelRatio() !== density()) return resize();
     const moving = bench.update(now);
+    if (bench.focus) aimCamera();
     renderer.render(scene, camera);
     projectControls();
     if (moving) wake();
@@ -96,36 +100,51 @@ export function openStudio(canvas, context, state, dispatch) {
   function wake() {
     if (!frame && !disposed) frame = requestAnimationFrame(draw);
   }
-  function reframe() {
+  const center = new T.Vector3();
+  function aimCamera() {
     const slope = bench.pitch ?? (portrait() ? .22 : .39);
     camera.aspect = width / height;
     const view = Math.max(bench.height * (portrait() ? 1.1 : 1.12), bench.width * 1.13 / camera.aspect);
     const distance = view / (2 * Math.tan(camera.fov * Math.PI / 360));
-    camera.position.set(0, -slope, 1).setLength(distance);
     const cy = -.07 * slope * bench.height;
-    camera.position.y += cy;
-    camera.lookAt(0, cy, 0);
+    center.set(0, cy, 0);
+    if (bench.focus) {
+      const { x, y, z } = bench.focus;
+      center.set(x, y + cy / bench.focus.zoom, z).applyQuaternion(bench.root.quaternion);
+    }
+    camera.position.set(0, -slope, 1).setLength(distance / (bench.focus?.zoom ?? 1)).add(center);
+    camera.lookAt(center);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
+  }
+  function reframe() {
+    aimCamera();
     wake();
   }
-  function resize() {
-    if (disposed) return;
+  // The dock and translated masthead can change the available height in
+  // the same event as a build. Measure before projecting the new controls,
+  // without waiting for the next ResizeObserver delivery.
+  function measure() {
+    if (disposed) return false;
     const w = host.clientWidth, h = host.clientHeight;
     const ratio = density();
-    if (width === w && height === h && renderer.getPixelRatio() === ratio) return;
+    if (width === w && height === h && renderer.getPixelRatio() === ratio) return false;
     if (width !== w || height !== h) cancelGesture();
     // Keep the last usable aspect while the host is temporarily hidden.
-    if (!w || !h) return;
+    if (!w || !h) return false;
     width = w;
     height = h;
     renderer.setDrawingBufferSize(width, height, ratio);
-    if (!screen) return;
+    return true;
+  }
+  function resize() {
+    if (!measure() || !screen) return;
     if (bench?.portrait !== portrait()) build(screen);
     else reframe();
   }
   function build(next) {
     screen = next;
+    measure();
     if (!width || !height || disposed) return;
     cancelGesture();
     canvas.style.cursor = '';
@@ -143,6 +162,7 @@ export function openStudio(canvas, context, state, dispatch) {
   }
   function sync(action) {
     if (!bench || disposed) return;
+    resize();
     bench.sync?.(action);
     bench.root.updateMatrixWorld();
     projectControls();

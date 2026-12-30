@@ -116,9 +116,14 @@ async function checkMotions(portrait) {
   const { gates } = await import('/cs/circuits.js');
   const { search } = await import('/cs/cabinet.js');
   const { abacus, card, turing } = await import('/cs/origins.js');
+  const { transistor, signal } = await import('/cs/silicon.js');
+  const { chip } = await import('/cs/chip.js');
+  const { boot, race } = await import('/cs/machine.js');
   const dispose = bench => {
     const live = new Set();
-    bench.root.traverse(({ geometry, material }) => {
+    bench.root.traverse(obj => {
+      const { geometry, material } = obj;
+      if (obj.isInstancedMesh) live.add(obj);
       for (const asset of [geometry, material, material?.map]) if (asset) live.add(asset);
     });
     for (const asset of live) asset.addEventListener('dispose', () => live.delete(asset));
@@ -215,6 +220,27 @@ async function checkMotions(portrait) {
   machine.update(performance.now() + 700);
   if (visibleText(counterFaces) !== '99') throw Error('Counter overflow');
   dispose(machine);
+
+  for (const [build, state] of [
+    [transistor, { voltage: 1 }], [signal, { signal: 8, received: '1000' }],
+    [chip, { zoom: 'whole', sum: CSCore.chipTrace(3, 5) }],
+    [boot, { screen: 'smiley' }], [race, { task: 'paint', race: CSCore.race('paint', 300) }],
+  ]) {
+    const bench = new Bench(portrait, state);
+    build(bench);
+    bench.update(performance.now());
+    if (build === chip) {
+      state.zoom = 'array';
+      bench.sync('zoom');
+      bench.update(performance.now() + 900);
+      if (bench.focus.zoom <= 4) throw Error('Missing macro focus');
+      state.zoom = 'whole';
+      bench.sync('zoom');
+      bench.update(performance.now() + 900);
+      if (bench.focus.zoom !== 1) throw Error('Chip did not close');
+    }
+    dispose(bench);
+  }
 }
 
 async function exercise(send, unused, base, mobile) {
@@ -302,12 +328,12 @@ async function exercise(send, unused, base, mobile) {
   } else await navigate(url + '?lang=zh');
   await wait('document.querySelector("#stage")?.dataset.view === "3d" && stats.draws > 0', 350);
   assert.equal(await evaluate('document.documentElement.lang'), mobile ? 'en' : 'zh-CN');
-  assert.equal(await count('[data-lab]'), 4);
+  assert.equal(await count('[data-lab]'), 7);
   assert.equal(await count('[data-mode]'), 2);
   assert.equal(await count('a#home[href="/"]'), 1);
   assert.equal(await count('#guide[aria-expanded=false]'), 1);
   assert.equal(await count('#library[open]'), 0);
-  assert.equal(await count('#library details'), 5);
+  assert.equal(await count('#library details'), 8);
   assert.equal(await count('#library details[open]'), 0);
   assert.equal(await evaluate('document.querySelector("#library").checkVisibility()'), false);
   assert.equal(await count('#live-status[aria-live=polite][aria-atomic=true]'), 1);
@@ -509,6 +535,92 @@ async function exercise(send, unused, base, mobile) {
   await act('restart');
   assert.equal(await count('[data-hit^="guess:"]:enabled'), 16);
 
+  const benchWidth = mobile ? width : 1280, benchHeight = mobile ? height : 800;
+  const inspect = name => view(name, benchWidth, benchHeight);
+  if (!mobile) await resize(benchWidth, benchHeight);
+  await act('lab:silicon');
+  await inspect('transistor');
+  await gesture('voltage', -50);
+  assert.equal(await count('[data-hit=voltage][aria-pressed=true]'), 1);
+  await focus('[data-hit=voltage]');
+  await space();
+  assert.equal(await count('[data-act=voltage][aria-pressed=false]'), 1);
+  await act('silicon:signal');
+  await inspect('signal');
+  assert.equal(await text('#meter'), '8 = 1000');
+  await gesture('pulse:4');
+  assert.equal(await text('#meter'), '12 = 1100');
+  for (const [n, word] of [[5, '0101'], [12, '1100'], [15, '1111'], [8, '1000']]) {
+    await act('preset:' + n);
+    assert.equal(await text('#meter'), n + ' = ' + word);
+  }
+  await gesture('send');
+  await wait('document.querySelector("#meter").dataset.received === "1000"');
+  assert.equal(await text('#meter'), '8 = 1000');
+
+  // Wait for the camera to settle before targeting small parts below the lid.
+  const settle = () => send('Runtime.evaluate', {
+    expression: 'new Promise(done => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(done)), 810))',
+    awaitPromise: true,
+  });
+  await act('lab:chip');
+  await inspect('chip');
+  await gesture('zoom:blocks', -58);
+  await settle();
+  await inspect('chip');
+  for (const block of ['cu', 'registers', 'alu', 'cache']) {
+    await gesture('block:' + block);
+    assert.equal(await count('[data-hit="block:' + block + '"][aria-pressed=true]'), 1);
+  }
+  await focus('[data-hit="block:array"]');
+  await space();
+  await settle();
+  assert.equal(await count('[data-zoom=array][aria-pressed=true]'), 1);
+  assert.equal(await evaluate('document.activeElement.dataset.hit'), 'zoom:blocks');
+  await inspect('chip');
+  await act('run');
+  await wait('document.querySelector("#meter").textContent === "8 = 1000"');
+  await act('sum:4');
+  await act('run');
+  await wait('document.querySelector("#meter").textContent === "9 = 1001"');
+  await act('sum:2');
+  await act('run');
+  await act('zoom:whole');
+  assert.equal(await count('[data-zoom=whole][aria-pressed=true]'), 1);
+  console.log(benchWidth, 'gate, signal, chip zoom and register pipeline passed');
+
+  await act('lab:machine');
+  await inspect('boot');
+  assert.equal(await count('[data-hit=key]:disabled'), 1);
+  for (const part of ['disk', 'ram', 'cpu', 'screen']) {
+    await gesture('part:' + part);
+    assert.equal(await count('[data-hit="part:' + part + '"][aria-pressed=true]'), 1);
+  }
+  await gesture('power');
+  await wait('document.querySelector("#meter").dataset.picture === "smiley"');
+  await inspect('boot');
+  await gesture('key');
+  await wait('document.querySelector("#meter").dataset.picture === "heart"');
+  await gesture('mouse');
+  await wait('document.querySelector("#meter").dataset.picture === "smiley"');
+  await act('power');
+  assert.equal(await count('[data-act=key]:disabled'), 1);
+  await act('computer:race');
+  await inspect('race');
+  await gesture('race');
+  await wait('document.querySelector("#meter").dataset.winner === "gpu"');
+  await wait('document.querySelector("#meter").dataset.done === "true"');
+  assert.match(await text('#meter'), /CPU 64\/64\s+★ GPU 64\/64/);
+  await act('task:chain');
+  await focus('[data-hit=race]');
+  await space();
+  await wait('document.querySelector("#meter").dataset.winner === "cpu"');
+  await wait('document.querySelector("#meter").dataset.done === "true"');
+  assert.match(await text('#meter'), /★ CPU 16\/16\s+GPU 16\/16/);
+  await inspect('race');
+  if (!mobile) await resize(width, height);
+  console.log(benchWidth, 'boot, keystroke and both race winners passed');
+
   await act('lab:binary');
   await act('mode:lamps');
   await act('bit:4');
@@ -521,8 +633,8 @@ async function exercise(send, unused, base, mobile) {
     await focus('#guide');
     await space();
     await wait('document.querySelector("#library").open');
-    assert.equal(await count('#library details'), 5);
-    assert.equal(await count('#library article'), 5);
+    assert.equal(await count('#library details'), 8);
+    assert.equal(await count('#library article'), 8);
     assert.equal(await count('#reading-3 h3'), 8);
     assert.equal(await count('#reading-4 a[href^="https://"]'), 5);
     assert.equal(await evaluate(`CSReading.library.every((article,i) => {
@@ -531,19 +643,19 @@ async function exercise(send, unused, base, mobile) {
       return el.querySelector('summary').textContent.includes(article.title[idx]) &&
         article.sections.every((section,j) => el.querySelectorAll('p')[j].textContent === section.body[idx]);
     })`), true);
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 8; i++) {
       if (!await count('#reading-' + i + '[open]')) await click('#reading-' + i + ' summary');
     }
-    assert.equal(await count('#library details[open]'), 5);
+    assert.equal(await count('#library details[open]'), 8);
     assert(await evaluate('document.querySelector("#library").scrollWidth <= document.querySelector("#library").clientWidth'));
     assert(await evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth'));
     await evaluate('document.querySelector("#library").scrollTop = document.querySelector("#library").scrollHeight');
     const other = lang === 'en' ? 'zh' : 'en';
     await click('#library [data-lang=' + other + ']');
-    assert.equal(await count('#library details[open]'), 5);
+    assert.equal(await count('#library details[open]'), 8);
     assert(await evaluate(`CSReading.library.every((article,i) =>
       document.querySelector('#reading-' + i + ' summary').textContent.includes(article.title[${other === 'en' ? 1 : 0}]))`));
-    assert(await evaluate('document.querySelector("#reading-4").getBoundingClientRect().top < innerHeight'));
+    assert(await evaluate('document.querySelector("#reading-7").getBoundingClientRect().top < innerHeight'));
     await click('#library [data-lang=' + lang + ']');
     if (lang === 'en') await key('Escape', 'Escape', 27);
     else await click('#close');
@@ -567,7 +679,7 @@ async function exercise(send, unused, base, mobile) {
   }
   await wait('document.querySelector("canvas").getContext("webgl2").getError() === 0');
   assert(await evaluate('performance.getEntriesByType("resource").every(r => new URL(r.name).origin === location.origin)'));
-  console.log(width, 'cabinet, five bilingual articles and layout passed', pixels);
+  console.log(width, 'cabinet, eight bilingual articles and layout passed', pixels);
 
   // A navigation can stop after beforeunload without any matching pageshow.
   const before = Number(await text('#decimal'));
@@ -660,6 +772,33 @@ async function exercise(send, unused, base, mobile) {
   await act('era:card');
   assert.equal(await count('#pins[data-row="0"]'), 1);
   assert.equal(await count('[data-hit^="punch:"]:enabled'), 20);
+  await act('lab:silicon');
+  await physical('voltage');
+  assert.equal(await text('#meter'), 'Conducting');
+  await act('silicon:signal');
+  await physical('pulse:8');
+  assert.equal(await text('#meter'), '0 = 0000');
+  await physical('send');
+  await wait('document.querySelector("#meter").dataset.received === "0"');
+  await act('preset:5');
+  assert.equal(await text('#meter'), '5 = 0101');
+  await act('lab:chip');
+  await physical('zoom:blocks');
+  await physical('block:alu');
+  assert.match(await text('#meter'), /ALU/);
+  await act('run');
+  await wait('document.querySelector("#meter").dataset.step === "registers"');
+  await act('lab:machine');
+  await physical('power');
+  await wait('document.querySelector("#meter").dataset.step === "disk"');
+  await physical('power');
+  await act('computer:race');
+  await physical('race');
+  await wait('document.querySelector("#meter").dataset.winner === "gpu"');
+  await act('task:chain');
+  assert.equal(await count('#meter[data-winner=""][data-done=false]'), 1);
+  await act('computer:boot');
+  assert.equal(await count('[data-hit=key]:disabled'), 1);
   await wait('document.documentElement.scrollWidth <= innerWidth');
   await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: init.identifier });
   await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: fallback.identifier });

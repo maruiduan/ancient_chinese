@@ -223,3 +223,62 @@ export function lightPeg(b, parent, x, y, z, r, color = 0xff250b) {
     light.visible = !!bit;
   };
 }
+
+// Press on contact, release on a spring. The dock and keyboard can strike
+// the same cap without a pointer, including during its return stroke.
+export function push(b, action, cap, w, h, z, disabled) {
+  const rest = cap.position.z;
+  const depth = Math.min(.115, h * .14);
+  let held = false;
+  const release = () => {
+    const from = cap.position.z;
+    b.tween(cap, .28, p => { cap.position.z = lerp(from, rest, spring(p)); });
+  };
+  b.target(action, cap, 0, 0, z, w, h, {
+    disabled,
+    start() {
+      held = true;
+      b.motions.delete(cap);
+      cap.position.z = rest - depth;
+    },
+    end({ moved, dx, dy }, cancelled) {
+      if (!cancelled && (!moved || Math.hypot(dx, dy) < 20) && !disabled?.()) b.dispatch(action);
+      held = false;
+      release();
+    },
+  });
+  return () => {
+    if (held) return;
+    b.tween(cap, .29, p => {
+      cap.position.z = rest - depth * (p < .24 ? ease(p / .24) : 1 - spring((p - .24) / .76));
+    });
+  };
+}
+
+// All buses on a machine share a single moving packet, with three beads
+// following at fixed distances, even around corners and on the return trip.
+export function packet(b, parent, size = .13) {
+  const group = b.group(parent);
+  const core = b.finish(0xfff8cc, { emissive: 0xffcc4a, emissiveIntensity: 3 });
+  const beads = [1, .7, .46, .28].map(scale => {
+    const bead = b.group(group);
+    b.ball(bead, core, 0, 0, size, size * scale);
+    const halo = b.halo(bead, 0, 0, size * 1.3, size * scale * 8, 0xff9514);
+    halo.material.opacity = .86;
+    return bead;
+  });
+  group.visible = false;
+  return (path, progress, reverse = false) => {
+    group.visible = !!path && progress > 0 && progress < 1;
+    if (!group.visible) return;
+    beads.forEach((bead, i) => {
+      const p = progress - i * size * 1.9 / path.getLength();
+      bead.visible = p >= 0;
+      if (bead.visible) path.getPointAt(reverse ? 1 - p : p, bead.position);
+    });
+  };
+}
+
+export function phase(seq, seconds) {
+  return clamp((seconds * 1000 - seq.start) / seq.ms, 0, 1);
+}
