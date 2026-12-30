@@ -295,10 +295,10 @@ function periods(view, rows, hero) {
     const size = hero && fit >= 70 ? 17 : fit >= 28 ? 14 : 12
     // Prefer full → compact → tiny; only keep ≈ when the candidate still fits.
     const names = [prefix + name, prefix + compact, name, compact, tiny]
-    const fits = space => names.find(s => measure(s, size) + 4 <= space)
-    // A compact inline name may still fit the slice. Keep the full block's
-    // orientation even when no horizontal name fits the remaining pixels.
-    const label = fits(available) ?? (hero ? fits(fit) : undefined)
+    const fits = (s, space) => measure(s, size) + 4 <= space
+    // When the slice gets too narrow, keep the block's orientation and
+    // let its shortest fitting name scroll out without expanding again.
+    const label = names.find(s => fits(s, available)) ?? (hero ? names.findLast(s => fits(s, span)) : undefined)
     const dates = hero && label && !macro && measure(years, 12) + 8 <= available && available >= 64
     // Keep text inside its own block even as its last few pixels scroll away.
     const labelWidth = Math.max(available, label ? measure(label, size) : 15)

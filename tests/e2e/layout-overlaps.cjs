@@ -68,14 +68,14 @@ function inspectText(panned) {
 
 // Observe the real, uninterrupted transition from before application startup.
 function watchFade() {
-  const fade = window.loaderFade = { translucent: false, overlap: false };
+  const fade = window.loaderFade = { translucent: false, overlap: false, delay: null, childEnds: [] };
   // The gap can be shorter than a frame. Also verify transition timing
   // so that a dropped frame cannot mask two overlapping fades.
   document.addEventListener('transitionrun', event => {
     if (event.target.id !== 'loader' || event.propertyName !== 'opacity') return;
-    const timing = el => el.getAnimations().find(a => a.transitionProperty === 'opacity')?.effect.getComputedTiming();
-    const start = timing(event.target)?.delay;
-    if ([...event.target.children].some(el => timing(el)?.endTime > start)) fade.overlap = true;
+    const timing = el => el.getAnimations().find(a => a.transitionProperty === 'opacity')?.effect?.getComputedTiming();
+    fade.delay = timing(event.target)?.delay;
+    fade.childEnds = [...event.target.children].map(el => timing(el)?.endTime);
   });
   function sample() {
     const loader = document.querySelector('#loader');
@@ -105,6 +105,7 @@ function panDynasties(zoom) {
   if (zoom === 1.5 && new Set(pills.map(el => Math.round(el.getBoundingClientRect().top))).size > 2)
     throw Error('Unexpected third row of dynasty callouts');
   let splitDate = false, edge = false;
+  const previous = new Map();
   const steps = zoom < 2 ? 5 : zoom === 6 ? 22 : 50;
   for (let i = 0; i < steps; i++) {
     stage.dispatchEvent(new WheelEvent('wheel', { deltaX: zoom < 2 ? -17 : 17, cancelable: true }));
@@ -114,6 +115,18 @@ function panDynasties(zoom) {
       const label = block.querySelector('span');
       const r = block.getBoundingClientRect();
       const visible = Math.min(r.right, bounds.right) - Math.max(r.left, bounds.left);
+      if (!label.matches('.callout, .vertical')) {
+        const id = block.dataset.span;
+        const last = previous.get(id);
+        const current = { visible, text: label.textContent };
+        previous.set(id, current);
+        // Read entering blocks in reverse so the same pan checks both edges.
+        if (last && visible !== last.visible) {
+          const [wide, narrow] = visible < last.visible ? [last, current] : [current, last];
+          if (narrow.text.length > wide.text.length)
+            throw Error(`${id} label grew as its visible width shrank at ${zoom}× from “${wide.text}” to “${narrow.text}”`);
+        }
+      }
       if (visible < 15 && r.width >= 64) {
         edge = true;
         if (label.matches('.callout')) throw Error('Edge callout for ' + block.dataset.span);
@@ -137,7 +150,9 @@ async function layout(send, site, base, mobile) {
   await navigate(base + '/astro/index.html');
   await wait('document.querySelector("#loader")?.hidden');
   const fade = await evaluate('window.loaderFade');
-  if (!fade.translucent || fade.overlap) throw Error('Loader fade failed ' + JSON.stringify(fade));
+  const validTiming = Number.isFinite(fade.delay) && fade.delay > 0 && fade.childEnds.length > 0 &&
+    fade.childEnds.every(end => Number.isFinite(end) && end > 0 && end <= fade.delay);
+  if (!validTiming || !fade.translucent || fade.overlap) throw Error('Loader fade failed ' + JSON.stringify(fade));
   await send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   for (const lang of ['zh', 'en']) {
