@@ -1,6 +1,7 @@
-import { t, span, button, choices, range, setRange, row, note, reduced } from '../ui.js';
+import { t, span, button, choices, range, setRange, row, reduced } from '../ui.js';
+import { sound } from '../sound.js';
 import { clamp, mix, ease, zooms, fraction, floorName, jumps, hop, jumpStart } from '../math-core.js';
-import { dot, line, rect, path, paint, label, jade, mint, ink, soft, red, gold, wheat, paper, rule } from '../draw.js';
+import { dot, line, rect, path, paint, label, jade, ink, soft, red, gold, paper, rule } from '../draw.js';
 
 const signed = n => n > 0 ? '+' + n : String(n).replace('-', '−');
 const format = n => String(n).replace('-', '−');
@@ -8,15 +9,35 @@ const pad = w => w < 500 ? 28 : 46;
 const position = (n, w) => pad(w) + (n + 10) / 20 * (w - 2 * pad(w));
 const numberAt = (x, w) => hop(0, Math.round(20 * (x - pad(w)) / (w - 2 * pad(w)) - 10));
 
-function frog(ctx, x, y, scale = 1) {
+function ripple(ctx,x,y,time) {
+  if (time <= 0 || time >= 1) return;
+  ctx.save();
+  ctx.globalAlpha = 1-time;
+  ctx.beginPath();
+  ctx.ellipse(x,y,17+time*34,3+time*8,0,0,Math.PI*2);
+  paint(ctx,null,'#4f9980',3);
+  ctx.restore();
+}
+
+function frog(ctx, x, y, scale = 1, squash = 0, thrust = 0) {
   ctx.save();
   ctx.translate(x, y);
-  ctx.scale(scale, scale);
+  ctx.scale(scale*(1+squash),scale*(1-squash));
+  if (thrust) {
+    for (const s of [-1,1]) {
+      path(ctx,[[s*15-6,-12],[s*14,25*thrust],[s*15+6,-12]],'#ed7024','#ad491c');
+      path(ctx,[[s*15-3,-7],[s*14,14*thrust],[s*15+3,-7]],'#fff2ac');
+    }
+  }
+  const skin = ctx.createRadialGradient(-8,-27,2,0,-18,26);
+  skin.addColorStop(0,'#c4eb87');
+  skin.addColorStop(.56,'#91c569');
+  skin.addColorStop(1,'#449365');
   for (const s of [-1, 1]) {
     dot(ctx, s * 16, -8, 6, '#7eac67', jade, 1.8);
     rect(ctx, s * 15 - 9, -5, 18, 5, 3, '#94ba73', jade, 1.5);
   }
-  rect(ctx, -20, -32, 40, 31, 14, '#9dc77b', jade, 2);
+  rect(ctx, -20, -32, 40, 31, 14, skin, jade, 2);
   rect(ctx, -12, -15, 24, 13, 8, '#f4edbc');
   for (const s of [-1, 1]) {
     dot(ctx, s * 11, -30, 9, '#9dc77b', jade, 1.5);
@@ -48,7 +69,11 @@ function gauges(ctx, w, top, h, n) {
   for (const s of [-1, 1]) {
     ctx.save();
     ctx.translate(w / 2 + s * (width / 2 + 6), top + h / 2);
-    rect(ctx, -width / 2, -h / 2, width, h, 13, '#faf6eb', rule);
+    rect(ctx,-width/2,-h/2+3,width,h,14,'#c196633b');
+    rect(ctx,-width/2,-h/2,width,h,14,'#fcf8ec','#dbbf93',1.4);
+    for (const u of [-1,1]) for (const v of [-1,1]) {
+      dot(ctx,u*(width/2-11),v*(h/2-11),3,'#efca84',gold,.7);
+    }
     const x = -width * .25, y = -n * (half - 7) / 10;
     const tx = width * .185;
     const color = n < 0 ? red : jade;
@@ -65,7 +90,7 @@ function gauges(ctx, w, top, h, n) {
       line(ctx, x, y - 6, x, y + 7, paper);
       label(ctx, t('电梯楼层', 'Elevator'), tx, -32, soft, 13);
       label(ctx, floorName(n), tx, 0, color, width < 180 ? 22 : 27);
-      label(ctx, n < 0 ? t('地下车库', 'Parking') : !n ? t('地面', 'Ground') : t('地面上', 'Upstairs'), tx, 32, soft, 13);
+
     } else {
       rect(ctx, x - 6, -half, 12, 2 * half - 3, 6, paper, soft, 1.5);
       dot(ctx, x, half - 4, 10, paper, soft, 1.5);
@@ -78,7 +103,7 @@ function gauges(ctx, w, top, h, n) {
       label(ctx, '0', x - 16, 0, red, 13);
       label(ctx, t('温度计', 'Temperature'), tx, -32, soft, 13);
       label(ctx, format(n) + '°C', tx, 0, color, width < 180 ? 21 : 27);
-      label(ctx, t('0°C 结冰', 'Ice at 0°C'), tx, 32, soft, 13);
+
     }
     ctx.restore();
   }
@@ -87,11 +112,13 @@ function gauges(ctx, w, top, h, n) {
 export function crossing({ stage, controls, state, read, hint, insight }) {
   insight(t('从零往左跳是负数，往右跳是正数。', 'From zero, hop left for negative numbers and right for positive numbers.'),
     t('零下的气温和地下车库的楼层都在零以下。', 'Use numbers below zero for freezing days and underground parking.'));
-  hint(t('拖动青蛙，看看楼层和温度', 'Drag the frog to move both gauges'), 'drag');
+  hint(t('拖青蛙过零点', 'Drag across zero'), 'drag');
   state.n ??= 2;
-  let from = state.n, progress = 1;
+  let from = state.n, progress = 1, landing = 1;
   function set(n, animate = false) {
+    if (state.n !== n) sound.hop();
     from = mix(from, state.n, ease(progress));
+    landing = 1;
     progress = animate && !reduced() ? 0 : 1;
     state.n = n;
     read(span(format(n), n > 0 ? 'green' : n < 0 ? 'red' : ''));
@@ -104,33 +131,41 @@ export function crossing({ stage, controls, state, read, hint, insight }) {
     b.dataset.step = step;
     return b;
   }));
-  controls.append(note(t('想去地下二层？试试从地面往左跳。', 'Going to B2? Try hopping left from the ground floor.')),
-    buttons, button('zero', t('回到零点', 'Back to zero'), () => set(0, true), 'action', 'back'));
+  controls.append(buttons, button('zero', t('回到零点', 'Back to zero'), () => set(0, true), 'action', 'back'));
   set(state.n);
   stage.drag(x => set(numberAt(x, stage.width)));
   stage.draw2D((ctx, w, h, dt) => {
-    progress = Math.min(1, progress + dt * 2.4);
-    const y = h * .35;
-    ruler(ctx, w, y);
-    const n = mix(from, state.n, ease(progress));
-    dot(ctx, position(state.n, w), y, 5, paper, jade, 2);
-    frog(ctx, position(n, w), y - 6 - Math.sin(progress * Math.PI) * 39, w < 520 ? 1 : 1.22);
+    const before = progress;
+    progress = Math.min(1,progress+dt*2.13);
+    if (before<1 && progress===1) { landing=0; sound.bin(); }
+    landing = Math.min(1,landing+dt*2.7);
+    const y = h*.38;
+    ruler(ctx,w,y);
+    const p = ease(progress), n = mix(from,state.n,p);
+    const at = position(n,w), scale = mix(w<520?1.05:1.35,1.55,1-Math.abs(n/10)**4);
+    const high = Math.min(h*.20,39+Math.abs(state.n-from)*10);
+    const arc = 4*p*(1-p);
+    dot(ctx,position(state.n,w),y,5,paper,jade,2);
+    ripple(ctx,at,y-3,landing);
+    frog(ctx,at,y-6-arc*high,scale,.12*Math.sin(landing*2*Math.PI)*(1-landing)-.07*arc);
     gauges(ctx, w, y + 51, h - y - 57, state.n);
-    return progress < 1;
+    return progress < 1 || landing < 1;
   });
 }
 
 export function fractions({ stage, controls, state, read, hint, insight }) {
   insight(t('把 1 平分成 4 份，每一份就是 1/4，也写作 0.25。', 'Split one whole into four equal pieces and each piece is 1/4, or 0.25.'),
     t('分蛋糕时用分数，量身高时可以用小数。', 'Use fractions to share cake and decimals to measure your height.'));
-  hint(t('拖青蛙，给整条巧克力涂色', 'Drag the frog to shade the chocolate bar'), 'drag');
+  hint(t('拖青蛙分巧克力', 'Drag to share the chocolate'), 'drag');
   state.zoom ??= 0;
   state.n ??= 1;
   let part, fade = 1, start = state.zoom, zoom = start;
   const frogPosition = range('fraction-position', t('青蛙位置', 'Frog position'), 0, zooms[state.zoom], 0,
     n => select(n / zooms[state.zoom]));
   function select(v) {
+    const last = part;
     part = fraction(v, zooms[state.zoom]);
+    if (last && last.value !== part.value) sound.hop();
     state.n = part.value;
     setRange(frogPosition, part.parts, part.label);
     read(span(part.label, 'green'), '=', span(String(part.value), 'gold'));
@@ -150,9 +185,8 @@ export function fractions({ stage, controls, state, read, hint, insight }) {
     syncZoom();
     select(1 / zooms[i]);
   }
-  controls.append(note(t('放大 0 到 1 之间的空隙，找找藏在里面的数。', 'Zoom into the gap between 0 and 1. Which numbers are hiding there?')),
-    zoomSlider, row(...buttons), frogPosition);
-  const margin = w => w * (.19 - zoom * .04);
+  controls.append(row(...buttons),zoomSlider,frogPosition);
+  const margin = w => Math.max(32,w*(.225-zoom*.042));
   syncZoom();
   select(state.n);
   stage.drag(x => select((x - margin(stage.width)) / (stage.width - 2 * margin(stage.width))));
@@ -160,6 +194,20 @@ export function fractions({ stage, controls, state, read, hint, insight }) {
     fade = Math.min(1, fade + dt * 3.2);
     zoom = mix(start, state.zoom, ease(fade));
     const left = margin(w), width = w - left * 2, y = h * .36, d = zooms[state.zoom];
+    const at = left + part.value*width;
+    const radius = Math.min(54,h*.1,w*.118);
+    const cx = clamp(at,radius+9,w-radius-9), cy = y-radius-11;
+    const dir = cx<w/2?1:-1;
+    const outer = ctx.createRadialGradient(cx-radius*.42,cy-radius*.38,1,cx,cy,radius);
+    outer.addColorStop(0,'#ffffff');
+    outer.addColorStop(.78,'#e2f5ea');
+    outer.addColorStop(1,'#b8dcd2');
+    line(ctx,cx+dir*radius*.75,cy-radius*.52,cx+dir*radius*1.63,cy-radius*1.18,'#8a512b',14);
+    line(ctx,cx+dir*radius*.75,cy-radius*.52,cx+dir*radius*1.63,cy-radius*1.18,'#ce894c',6);
+    dot(ctx,cx,cy,radius+4,'#db9e4e',gold,2);
+    dot(ctx,cx,cy,radius,outer,'#ffdc93',2.5);
+    line(ctx,cx,cy+radius-6,at,y,jade,1.6);
+    frog(ctx,cx,cy+radius*.59,radius*.029);
     line(ctx, left, y, w - left, y, ink, 2);
     line(ctx, left, y, left + part.value * width, y, jade, 4);
     for (let i = 0; i <= d; i++) {
@@ -176,10 +224,15 @@ export function fractions({ stage, controls, state, read, hint, insight }) {
         const bw = width / d - 4, by = h * .66, bh = h * .22;
         const filled = i < part.parts;
         rect(ctx, x + 2, by, bw, bh, 5, filled ? '#b46b36' : '#f4ecdc', filled ? gold : rule, 1.5);
-        rect(ctx, x + 7, by + 6, bw - 10, bh - 12, 3, filled ? '#df9f5c' : paper, filled ? '#f9c988' : rule);
+        const glaze = ctx.createLinearGradient(0,by,0,by+bh);
+        glaze.addColorStop(0,'#f7b975');
+        glaze.addColorStop(.17,'#d48750');
+        glaze.addColorStop(1,'#91421d');
+        rect(ctx,x+6,by+5,bw-8,bh-13,3,filled?glaze:paper,filled?'#f9c988':rule);
+        if (filled) line(ctx,x+9,by+8,x+bw-6,by+8,'#ffd4a1',1.6);
       }
     }
-    frog(ctx, left + part.value * width, y - 6, w < 500 ? .94 : 1.35);
+    dot(ctx,at,y,6,jade,paper,1.8);
     label(ctx, t('一整条', 'One whole'), w / 2, h * .95, soft, 14);
     return fade < 1;
   });
@@ -192,12 +245,12 @@ export function equationJumps({ stage, controls, state, read, hint, insight }) {
   state.n ??= 0;
   // A completed reverse jump rests at x. A completed forward jump rests
   // at x + step, leaving the start handle in place for another attempt.
-  let progress = 1, back = true;
+  let progress = 1, landing = 1, back = true;
   const puzzle = () => jumps[state.index];
   const startSlider = range('jump-start', t('起点 x', 'Start x'), -10, 10, state.n, choose, format);
   function choose(n) {
     back = true;
-    progress = 1;
+    landing = progress = 1;
     const [step] = puzzle();
     state.n = clamp(n, Math.max(-10, -10 - step), Math.min(10, 10 - step));
     update();
@@ -210,17 +263,18 @@ export function equationJumps({ stage, controls, state, read, hint, insight }) {
     setRange(startSlider, state.n, format(state.n));
     read(span(solved ? format(state.n) : 'x', 'red'), (step > 0 ? '+ ' : '− ') + Math.abs(step) + ' = ' + format(target));
     hint(solved ? t('找到了！x = ', 'You found it! x = ') + format(state.n) :
-      t('拖动起点 x，试着跳到小旗子上', 'Drag the start x to land at the flag'), 'drag');
+      t('拖起点，松手跳', 'Drag x, release to jump'), 'drag');
     stage.invalidate();
   }
   function launch(reverse) {
     back = reverse;
+    sound.hop(true);
+    landing = 1;
     if (back) state.n = jumpStart(puzzle());
     progress = reduced() ? 1 : 0;
     update();
   }
-  controls.append(note(t('已知跳了几格，也知道终点。起点在哪里？', 'You know the jump and the finish. Where did the frog start?')),
-    choices('jump', jumps.map((_, i) => String(i + 1)), state.index, i => {
+  controls.append(choices('jump', jumps.map((_, i) => String(i + 1)), state.index, i => {
       state.index = i;
       choose(0);
     }),
@@ -232,7 +286,10 @@ export function equationJumps({ stage, controls, state, read, hint, insight }) {
   update();
   stage.draw2D((ctx, w, h, dt) => {
     const [step, target] = puzzle();
-    progress = Math.min(1, progress + dt * 1.15);
+    const before = progress;
+    progress = Math.min(1,progress+dt*1.4);
+    if (before<1 && progress===1) { landing=0; sound.bin(); }
+    landing = Math.min(1,landing+dt*2.7);
     const y = h * .71, high = h * .35;
     const x = n => position(n, w);
     const a = x(state.n), b = x(state.n + step);
@@ -255,8 +312,11 @@ export function equationJumps({ stage, controls, state, read, hint, insight }) {
     label(ctx, 'x = ' + format(state.n), clamp(a, 38, w - 38), Math.min(h - 13, y + 55), gold, 17);
     dot(ctx, b, y, 5, jade, paper, 1.5);
     const p = back ? 1 - progress : progress;
-    frog(ctx, mix(a, b, p), y - high * 4 * p * (1 - p) - 8);
+    const px = mix(a,b,p), arc = 4*p*(1-p);
+    ripple(ctx,px,y-4,landing);
+    const size = Math.min(1.37,(Math.min(px,w-px)-1)/26);
+    frog(ctx,px,y-high*arc-8,size,.145*Math.sin(landing*2*Math.PI)*(1-landing)-.05*arc,arc);
     label(ctx, signed(step), (a + b) / 2, Math.max(15, y - high - 65), jade, 22);
-    return progress < 1;
+    return progress < 1 || landing < 1;
   });
 }

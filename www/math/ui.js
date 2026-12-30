@@ -9,7 +9,6 @@ export function el(tag, className, ...content) {
   return element;
 }
 export const span = (text, color) => el('span', color, text);
-export const note = text => el('p', '', text);
 export const row = (...children) => el('div', 'row', ...children);
 export function stat(name, value, color) {
   return el('span', 'stat ' + (color || ''), el('small', '', name), ' ' + value);
@@ -99,7 +98,7 @@ export function createStage(host, label) {
     // A hidden or rotating viewport can briefly report a collapsed stage.
     // ResizeObserver will request a fresh frame when it has a size again.
     if (!stage.width || !stage.height) return;
-    const dt = last ? Math.min(.08, (now - last) / 1000) : 1 / 60;
+    const dt = last ? Math.min(stage.maxDelta ?? .08, (now - last) / 1000) : 1 / 60;
     last = now;
     if (paint?.(dt)) invalidate();
     else last = 0;
@@ -133,16 +132,18 @@ export function createStage(host, label) {
     canvas.classList.add('interactive');
     const invoke = (fn, e) => {
       const box = canvas.getBoundingClientRect();
-      fn(e.clientX - box.left, e.clientY - box.top);
+      const result = fn(e.clientX - box.left, e.clientY - box.top);
       invalidate();
+      return result;
     };
     let pointer = null;
     canvas.addEventListener('pointerdown', e => {
       if (pointer !== null || e.button !== 0) return;
+      // A lab can decline the gesture before it has a layout to hit-test.
+      if (invoke(start, e) === false) return;
       pointer = e.pointerId;
       stage.dragging = true;
       try { canvas.setPointerCapture(pointer); } catch { /* Window listeners also cover a declined capture. */ }
-      invoke(start, e);
     });
     function finish(e) {
       if (pointer === null || (e.type !== 'blur' && e.pointerId !== pointer)) return;
