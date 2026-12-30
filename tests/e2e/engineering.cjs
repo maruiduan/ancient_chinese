@@ -11,6 +11,16 @@ function inspect() {
   if (canvas.clientHeight < .52 * innerHeight) problems.push('small stage');
   if (canvas.width !== Math.floor(canvas.clientWidth * Math.min(devicePixelRatio, 2))) problems.push('pixel ratio');
   if (document.documentElement.scrollWidth > innerWidth) problems.push('page width');
+  const strokes = document.querySelector('#strokes');
+  if (document.querySelector('#lab').dataset.active === 'engine') {
+    const bounds = strokes.getBoundingClientRect(), stage = canvas.getBoundingClientRect();
+    if (bounds.left < stage.left || bounds.right > stage.right) problems.push('clipped strokes');
+    for (const label of strokes.children) {
+      const range = document.createRange();
+      range.selectNodeContents(label);
+      if (range.getClientRects().length !== 1) problems.push('wrapped ' + label.textContent);
+    }
+  }
   for (const el of document.querySelectorAll('button, input, summary, a')) {
     if (!el.checkVisibility()) continue;
     const box = el.getBoundingClientRect();
@@ -24,8 +34,10 @@ function inspect() {
 
 async function engineering(send, site, www, mobile) {
   const { evaluate, wait, click, navigate } = controls(send);
-  const width = mobile ? 390 : 1280, height = mobile ? 844 : 800;
-  await send('Emulation.setDeviceMetricsOverride', { width, height, mobile, deviceScaleFactor: mobile ? 2 : 1 });
+  const viewport = narrow => narrow ? { width: 390, height: 844, mobile: true, deviceScaleFactor: 2 }
+    : { width: 1280, height: 800, mobile: false, deviceScaleFactor: 1 };
+  const { width, height } = viewport(mobile);
+  await send('Emulation.setDeviceMetricsOverride', viewport(mobile));
   await send('Emulation.setTouchEmulationEnabled', { enabled: mobile, maxTouchPoints: 5 });
   await navigate(www + '/?lang=en');
   const entry = 'a.card[href="/engineering/index.html?lang=en"]';
@@ -113,6 +125,11 @@ async function engineering(send, site, www, mobile) {
   assert.equal(await text('#load'), '5 / 5');
 
   await select('engine');
+  await click('[data-lang=zh]');
+  assert.deepEqual(await evaluate('[...document.querySelectorAll("#strokes span")].map(s => s.textContent)'),
+    ['吸气', '压缩', '做功', '排气']);
+  await layout();
+  await click('[data-lang=en]');
   await layout();
   const degrees = await text('#degrees');
   await gesture(mobile ? [.30,.62] : [.416,.61], mobile ? [.38,.53] : [.46,.48]);
@@ -125,6 +142,7 @@ async function engineering(send, site, www, mobile) {
 
   await select('catapult');
   await layout();
+  const hits = () => evaluate('[...document.querySelectorAll("#targets .hit")].map(s => s.textContent)');
   await range('angle', 65);
   assert.equal(await text('output[for=angle]'), '65°');
   await range('angle', 45);
@@ -133,15 +151,42 @@ async function engineering(send, site, www, mobile) {
     if (mass === 1) {
       await gesture(mobile ? [.13,.61] : [.177,.52], mobile ? [.03,.77] : [.1,.8]);
     } else await click('#fire');
+    if (mass === 3) {
+      // Reframe mid-flight, then return to the original layout after impact.
+      await wait('Number(document.querySelector("#distance").textContent) > 0');
+      await send('Emulation.setDeviceMetricsOverride', viewport(!mobile));
+      await layout();
+    }
     await wait('document.querySelector("#targets span:nth-child(' + index + ')").classList.contains("hit")', 350);
     assert.match(await text('#badge'), /Direct Hit!/);
     await wait('!document.querySelector("#fire").disabled', 350);
+    if (mass === 3) {
+      const distance = await text('#distance');
+      assert.ok(Number(distance) > 0);
+      assert.deepEqual(await hits(), ['Near', 'Mid']);
+      await send('Emulation.setDeviceMetricsOverride', viewport(mobile));
+      await layout();
+      assert.deepEqual(await hits(), ['Near', 'Mid']);
+      assert.equal(await text('#distance'), distance);
+      assert.match(await text('#badge'), /Direct Hit!/);
+    }
   }
+  await select('engine');
+  await select('catapult');
+  assert.deepEqual(await hits(), ['Near', 'Mid', 'Far']);
   await click('#reset');
-  assert.equal(await evaluate('document.querySelectorAll("#targets .hit").length'), 0);
+  assert.deepEqual(await hits(), []);
+  assert.equal(await text('#distance'), '0.0');
+  await click('[data-lang=zh]');
+  assert.equal(await text('#fire span'), '蓄力并发射');
+  await click('#mass button:first-child');
+  await range('angle', 60);
+  await click('#fire');
+  await wait('document.querySelector("#targets span:first-child").classList.contains("hit")', 350);
+  assert.match(await text('#badge'), /命中目标/);
+  await wait('!document.querySelector("#fire").disabled', 350);
   await click('summary');
   await layout();
-  await click('[data-lang=zh]');
   for (const name of ['engine', 'gears', 'bridges', 'catapult', 'gears']) await select(name);
   await layout();
   console.log('Engineering Workshop passed on ' + width + ' × ' + height);

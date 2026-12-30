@@ -52,7 +52,8 @@ export function studio(host) {
   }
 
   function fit() {
-    const { w, h, y, x = 0, yaw = -.19, pitch = .2, top = 0, bottom = 0 } = model.view;
+    const { w, h, y, x = 0, yaw = -.19, pitch = .2, top = 0, bottom = 0 } =
+      model.responsiveView?.(compact) ?? model.view;
     const unit = Math.min(width / w, (height - top - bottom) / h);
     const shift = (top - bottom) / 2;
     camera.left = -width / (2 * unit);
@@ -94,7 +95,10 @@ export function studio(host) {
     renderer.setSize(width, height, false);
     const changed = narrow !== compact;
     compact = narrow;
-    if (factory) changed ? build() : fit();
+    // A station with camera-only layout changes can keep its simulation alive.
+    if (!factory) return;
+    if (changed && !model.responsiveView) build();
+    else fit();
   }
   resize();
   new ResizeObserver(resize).observe(host);

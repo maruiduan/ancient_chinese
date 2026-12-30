@@ -71,6 +71,7 @@ class SharedAssetsTests(unittest.TestCase):
 
     def test_required_shared_files_exist(self):
         names = shared_names(ROOT / 'www')
+        self.assertIn('shared/physics/cannon-es.js', REQUIRED)
         for name in REQUIRED:
             self.assertIn(name, names)
             self.assertGreater((ROOT / 'www' / name).stat().st_size, 100)

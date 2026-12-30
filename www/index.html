@@ -66,7 +66,7 @@ main{border-top:2px solid var(--ink);border-bottom:1px solid var(--ink);counter-
 .name{font-size:1.5rem;letter-spacing:.03em;align-self:end}
 .name:lang(en){letter-spacing:0;line-height:1.5}
 .card.music .name,.lab-title{text-wrap:balance}
-@media (max-width:375px){.name:lang(en),.card.music .name:lang(zh){font-size:1.25rem}}
+@media (max-width:375px){.name:lang(en),.card:is(.music,.engineering) .name:lang(zh){font-size:1.25rem}}
 .desc{margin:0;color:var(--soft);grid-column:2;align-self:start;text-wrap:pretty}
 svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .plate{grid-column:3;grid-row:1/3;width:100%;color:var(--soft)}
@@ -286,7 +286,7 @@ footer{font-size:.875rem;color:var(--muted);margin-top:24px}
         <circle class="solid" cx="48" cy="11" r="4"/>
       </svg>
     </a>
-    <a class="card live" href="/engineering/index.html"><span data-en="Engineering Workshop" class="name extra-title">3D 机械工程工坊</span>
+    <a class="card live engineering" href="/engineering/index.html"><span data-en="Engineering Workshop" class="name extra-title">3D 机械工程工坊</span>
       <p data-en="Mesh gears, test bridges, crank a piston engine and launch a catapult." class="desc">齿轮变速、桥梁承重、活塞引擎与投石机靶场。</p>
       <svg class="plate" viewBox="0 0 96 72" aria-hidden="true">
         <path class="wash" d="M29 4h7l1 5 4 2 5-3 5 5-3 5 2 4 5 1v7l-5 1-2 4 3 5-5 5-5-3-4 2-1 5h-7l-1-5-4-2-5 3-5-5 3-5-2-4-5-1v-7l5-1 2-4-3-5 5-5 5 3 4-2z"/>

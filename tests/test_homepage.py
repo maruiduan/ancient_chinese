@@ -198,7 +198,8 @@ class HomepageTests(unittest.TestCase):
     @patch.object(home.publish_pinyin, 'publish_files')
     def test_unverified_dependencies_block_entry_pages(self, _pinyin):
         three = 'shared/three/three.module.js'
-        for failed in (three, home.FLUENCY_PAGE, 'astro/app.js', 'astro/index.html', 'astrophysics/app.js',
+        physics = 'shared/physics/cannon-es.js'
+        for failed in (three, physics, home.FLUENCY_PAGE, 'astro/app.js', 'astro/index.html', 'astrophysics/app.js',
                        'astrophysics/labs/stars.js', 'astrophysics/index.html', 'subjects/data/physics.js',
                        'subjects/index.html', 'cs/app.js', 'cs/index.html', 'phonics/app.js', 'phonics/index.html',
                        'math/app.js', 'math/labs/balance.js', 'math/index.html', 'music/audio.js', 'music/index.html',
@@ -228,7 +229,7 @@ class HomepageTests(unittest.TestCase):
                     self.assertNotIn('oss://lucca-www/math/index.html', uploaded)
                 if failed in (three, 'music/audio.js'):
                     self.assertNotIn('oss://lucca-www/music/index.html', uploaded)
-                if failed in (three, 'engineering/app.js'):
+                if failed in (three, physics, 'engineering/app.js'):
                     self.assertNotIn('oss://lucca-www/engineering/index.html', uploaded)
                 if failed in (three, 'biology/app.js'):
                     self.assertNotIn('oss://lucca-www/biology/index.html', uploaded)

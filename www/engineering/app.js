@@ -9,6 +9,7 @@ import { catapult } from './station-catapult.js';
 const $ = selector => document.querySelector(selector);
 const stations = { gears, bridges, engine, catapult };
 const stage = studio($('#stage'));
+let range;
 const hints = {
   gears: ['拖动手柄，转一转', 'Drag the crank'],
   bridges: ['点桥面，放卡车', 'Tap the deck to add a truck'],
@@ -48,9 +49,13 @@ function mount() {
     $('#instruments').hidden = $('#hint').hidden = true;
     return;
   }
-  // The builder keeps the station's settings across changes to the camera layout.
-  const build = stations[id]({ $, pressed, transport, badge });
-  stage.mount(build);
+  // Keep the range score and trails when visiting another station. The
+  // studio still disposes the outgoing scene and its GPU resources.
+  const ui = { $, pressed, transport, badge };
+  if (id === 'catapult') {
+    range ??= catapult(ui);
+    stage.mount(range);
+  } else stage.mount(stations[id](ui));
 }
 document.addEventListener('pointerdown', unlock, true);
 document.addEventListener('click', e => {
@@ -64,7 +69,10 @@ $('#mute').onclick = () => {
   unlock();
   sound();
 };
-$('#reset').onclick = mount;
+$('#reset').onclick = () => {
+  if ($('#lab').dataset.active === 'catapult') range = null;
+  mount();
+};
 for (const b of document.querySelectorAll('[data-station]')) {
   b.onclick = () => {
     if ($('#lab').dataset.active === b.dataset.station) return;

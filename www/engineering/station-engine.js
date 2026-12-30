@@ -4,6 +4,7 @@ import { sound } from './audio.js';
 import { t } from './i18n.js';
 
 const radius = .91, length = 2.7, shaftY = 2.16, headY = 6.58, wheelZ = -2.64;
+const handleOffset = .51;
 const cycle = 2 * tau;
 
 export function motion(angle) {
@@ -76,7 +77,7 @@ function mechanism(root, parts) {
   disk(fly, bronze, .424, .503, 0, 0, 0);
   disk(fly, gold, .368, .519, 0, 0, 0);
   disk(fly, red, .145, .28, 0, -1.472, .34);
-  ball(fly, red, .176, 0, -1.472, .51);
+  ball(fly, red, .176, 0, -1.472, handleOffset).name = 'Flywheel handle';
   const web = group(root, 0, shaftY);
   for (const z of [-.34, .342]) {
     disk(web, iron, .398, .213, 0, -.068, z);
@@ -219,7 +220,7 @@ export function engine({ $, transport }) {
     function rotate(delta) {
       const before = Math.floor((angle - tau) / cycle);
       angle += delta;
-      if (Math.floor((angle - tau) / cycle) !== before) {
+      if (Math.floor((angle - tau) / cycle) > before) {
         flash = 1;
         sound('chug', throttle / 100);
       }
@@ -227,7 +228,7 @@ export function engine({ $, transport }) {
     return {
       view: { w: 8.27, h: 9.32, x: -.53, y: 3.71, pitch: .17, yaw: -.605,
         top: compact ? 71 : 0, bottom: compact ? 57 : 25 },
-      depth: wheelZ + .19,
+      depth: wheelZ + handleOffset,
       refresh,
       grab(p) {
         if (Math.hypot(p.x, p.y - shaftY) > 2.22) return;
@@ -244,8 +245,10 @@ export function engine({ $, transport }) {
         if (throttle) rotate(dt * tau * speed() / 60);
         const pose = motion(angle);
         move(pose);
-        gas(pose, Math.max(flash, 1 - Math.abs(tau - pose.phase) * 6));
-        flash = Math.max(0, flash - dt * 5.3);
+        const ignition = pose.stroke === 2 ? flash : 0;
+        gas(pose, ignition);
+        flash = Math.max(0, ignition - dt * 5.3);
+        if (handSpeed && performance.now() - last >= 120) handSpeed = 0;
         if (stroke !== pose.stroke) {
           stroke = pose.stroke;
           [...$('#strokes').children].forEach((node, i) => {
@@ -255,7 +258,9 @@ export function engine({ $, transport }) {
         }
         $('#degrees').textContent = Math.floor(pose.phase * 360 / tau) + '°';
         $('#rpm').textContent = speed() || handSpeed;
-        return throttle || flash;
+        // A lit frame always needs a successor, even if this step consumed
+        // the rest of the flash. Keep checking for a stationary hand, too.
+        return Boolean(throttle || ignition || handSpeed);
       }
     };
   };

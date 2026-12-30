@@ -126,7 +126,7 @@ function launcher(root, parts) {
   };
 }
 
-function castles(root, parts) {
+function castles(root, parts, hits) {
   const { box, disk, cyl, mesh, maple, walnut, oak, brass, shadow } = parts;
   const world = new C.World({ gravity: new C.Vec3(0, -g, 0), allowSleep: true });
   Object.assign(world.defaultContactMaterial, { friction: .54, restitution: .32 });
@@ -135,6 +135,7 @@ function castles(root, parts) {
   world.addBody(ground);
   const active = [];
   const towers = distances.map((center, i) => {
+    if (hits.has(i)) return null;
     const blocks = [];
     const color = flags[i];
     const shade = shadow(root, 3.1, 1.85, center, 0, 0);
@@ -158,16 +159,17 @@ function castles(root, parts) {
       if (!j) { target = piece; flag = top; }
     }
     block(0, 1.689, 1.639, .158, maple, .912);
+    flag.name = 'Castle flag ' + (i + 1);
     for (let j = 0; j < 3; j++) disk(target, j === 1 ? 0xfff8cf : color, .357 - .116 * j, .045, 0, 0, .496 + .044 * j);
     cyl(flag, walnut, .036, .828, 0, .5, 0, 10);
     cyl(flag, brass, .064, .093, 0, .914, 0, 10);
     const shape = new T.Shape();
     shape.moveTo(0, 0); shape.lineTo(.655, -.137); shape.lineTo(0, -.407); shape.closePath();
     mesh(flag, new T.ExtrudeGeometry(shape, { depth: .05, bevelEnabled: false }), color, 0, .862, 0);
-    return { center, blocks, shade, hit: false };
+    return { center, blocks, shade };
   });
   function collide(p) {
-    return towers.findIndex(tower => !tower.hit && tower.blocks.some(({ node, half }) => {
+    return towers.findIndex((tower, i) => !hits.has(i) && tower.blocks.some(({ node, half }) => {
       const dx = Math.max(0, Math.abs(p.x - node.position.x) - half.x);
       const dy = Math.max(0, Math.abs(p.y - node.position.y) - half.y);
       return dx * dx + dy * dy <= radius * radius;
@@ -175,18 +177,26 @@ function castles(root, parts) {
   }
   function topple(index, impact, speed) {
     const tower = towers[index];
-    tower.hit = true;
+    hits.add(index);
     tower.shade.visible = false;
     for (const { node, half } of tower.blocks) {
       const p = node.position;
+      // Inset the collision boxes slightly inside the beveled blocks so the
+      // solver lets touching pieces separate on the first impact step.
       const body = new C.Body({
-        mass: 8 * half.x * half.y * half.z, shape: new C.Box(half),
+        mass: 8 * half.x * half.y * half.z, shape: new C.Box(half.scale(.99)),
         position: new C.Vec3(p.x, p.y, p.z), angularDamping: .24, linearDamping: .24
       });
-      const spread = Math.random() - .5;
       const kick = speed / (1 + p.distanceTo(impact));
-      body.velocity.set(.55 * kick + (p.x - tower.center) * 1.65, .73 * kick, 6 * spread);
-      body.angularVelocity.set(12 * spread, 3 * Math.random(), -kick);
+      // Release the two supporting columns in opposite directions. Even a
+      // weak rebound should drop the lintel instead of sliding an intact tower.
+      if (p.y < .88) {
+        body.velocity.set(.55 * kick, 1.4, 3.8 * Math.sign(p.x - tower.center));
+      } else {
+        const spread = Math.random() - .5;
+        body.velocity.set(.55 * kick + (p.x - tower.center) * 1.65, 3 + .35 * kick, 4 * spread);
+        body.angularVelocity.set(6 * spread, 3 * Math.random(), -kick);
+      }
       world.addBody(body);
       active.push({ node, body });
     }
@@ -227,26 +237,30 @@ function trail(root, parts, faint) {
 
 export function catapult({ $, pressed, badge }) {
   let angle = 45, mass = 3;
-  return ({ root, parts, compact, on }) => {
+  const hits = new Set();
+  let hit = -1, elapsed = 0, shot, distance = 0, prior;
+  return ({ root, parts, on }) => {
     courtyard(root, parts);
     const pose = launcher(root, parts);
-    const targets = castles(root, parts);
+    const targets = castles(root, parts, hits);
     const trace = trail(root, parts, false), previous = trail(root, parts, true);
+    if (prior) previous(prior.shot, prior.elapsed);
+    if (shot) trace(shot, elapsed);
     const ball = parts.ball(root, parts.material(0xc94621, { emissive: 0x842702, roughness: .26 }), radius);
+    ball.name = 'Projectile';
     parts.glow(ball, 0xff7919, 1.14, 0, 0, 0).material.opacity = .58;
     const ring = parts.ring(ball, parts.gold, radius, .018, 0, 0, 0);
     ring.rotation.y = .91;
     const endAngle = () => radians(90 + angle);
     const drawn = radians(207);
     const status = [...$('#targets').children];
-    for (const flag of status) flag.classList.remove('hit');
     const slider = $('#angle');
     const weights = [...$('#mass').children];
     let phase = 'ready', arm = endAngle(), time = 0, draw = 0, settle = 0;
-    let hit = -1, elapsed = 0, shot, distance = 0;
     let vx = 0, vy = 0;
     function refresh() {
       const locked = phase !== 'ready';
+      status.forEach((flag, i) => flag.classList.toggle('hit', hits.has(i)));
       slider.value = angle;
       slider.disabled = locked;
       slider.nextElementSibling.value = angle + '°';
@@ -260,7 +274,10 @@ export function catapult({ $, pressed, badge }) {
       $('#distance').textContent = distance.toFixed(1);
     }
     function aim() {
-      if (shot) previous(shot, elapsed);
+      if (shot) {
+        prior = { shot, elapsed };
+        previous(shot, elapsed);
+      }
       shot = null;
       refresh();
     }
@@ -280,16 +297,16 @@ export function catapult({ $, pressed, badge }) {
       sound('release');
     }
     function land(index) {
+      const speed = phase === 'flight' ? shot.vx : vx;
       hit = index;
       phase = 'fall';
       time = 0;
       if (index >= 0) {
-        targets.topple(index, ball.position, shot.vx);
-        status[index].classList.add('hit');
+        targets.topple(index, ball.position, speed);
         sound('clatter');
         settle = 3.4;
       } else sound('thud');
-      vx = shot.vx * (index >= 0 ? -.32 : .24);
+      vx = speed * (index >= 0 ? -.32 : .24);
       vy = index >= 0 ? 2.35 : Math.abs(shot.vy - g * elapsed) * .32;
       refresh();
     }
@@ -307,10 +324,37 @@ export function catapult({ $, pressed, badge }) {
       trace(shot, elapsed);
       $('#distance').textContent = distance.toFixed(1);
     }
+    function fall(dt) {
+      // A short shot can still strike the base of a tower on the rebound.
+      while (dt > 0) {
+        const step = Math.min(dt, 1 / 120);
+        dt -= step;
+        ball.position.x += vx * step;
+        ball.position.y += vy * step - g * step * step / 2;
+        vy -= g * step;
+        if (ball.position.y < radius) {
+          ball.position.y = radius;
+          vy *= -.36;
+          vx *= .72;
+        }
+        if (hit < 0) {
+          const index = targets.collide(ball.position);
+          if (index >= 0) { land(index); break; }
+        }
+      }
+      if (time >= .88) {
+        phase = 'ready';
+        // The studio renders this update even when it is the last frame.
+        ball.position.copy(tip(arm));
+        refresh();
+      }
+    }
     return {
-      view: { w: compact ? 14.47 : 16.86, h: 8.73, y: 3.08, x: -.22,
-        yaw: compact ? -.65 : -.078, pitch: compact ? .455 : .215,
-        top: compact ? 62 : 0, bottom: compact ? 46 : 0 },
+      responsiveView(compact) {
+        return { w: compact ? 14.47 : 16.86, h: 8.73, y: 3.08, x: -.22,
+          yaw: compact ? -.65 : -.078, pitch: compact ? .455 : .215,
+          top: compact ? 62 : 0, bottom: compact ? 46 : 0 };
+      },
       refresh,
       grab(p) {
         if (phase !== 'ready' || p.x < pivot - 3.22 || p.x > pivot + 1.21 || p.y < 0 || p.y > 4.56) return;
@@ -350,17 +394,7 @@ export function catapult({ $, pressed, badge }) {
         } else {
           arm = endAngle();
           if (phase === 'flight') fly(dt);
-          else {
-            vy -= g * dt;
-            ball.position.y += vy * dt;
-            ball.position.x += vx * dt;
-            if (ball.position.y < radius) {
-              ball.position.y = radius;
-              vy *= -.36;
-              vx *= .72;
-            }
-            if (time > .88) { phase = 'ready'; refresh(); }
-          }
+          else fall(dt);
           ball.rotation.z -= 9 * dt;
         }
         pose(arm, angle, mass);

@@ -6,6 +6,7 @@ import { t } from './i18n.js';
 const moduleSize = .18;
 export const pitchRadius = teeth => moduleSize * teeth / 2;
 const drumRadius = .21;
+const crateLow = .59, headroom = 1.04;
 
 // All counts are even, so the tooth opposite angle zero also sits at a
 // tooth centre. The next wheel starts half a pitch out of phase.
@@ -126,14 +127,20 @@ function board(root, parts, w, h, a, b) {
 function hoist(parent, parts, b, pulley, ratio) {
   const { box, rod, disk, ring, screw, bar, oak, walnut, brass, gold, iron, bronze, decal } = parts;
   const cord = 0x582c17;
-  const spool = group(parent, b.x, b.y, .86);
-  const guide = group(parent, pulley.x, pulley.y, .86);
-  disk(parent, brass, .093, .86, pulley.x, pulley.y, .43);
+  // Even the largest strap reaches only .47 behind the cord. Keep the
+  // whole lift in front of the driven hub (z = .69) on the narrow board.
+  const z = 1.22;
+  const spool = group(parent, b.x, b.y, z);
+  const guide = group(parent, pulley.x, pulley.y, z);
+  spool.name = 'Spool';
+  guide.name = 'Pulley';
+  disk(parent, bronze, .11, z - .6, b.x, b.y, (z + .6) / 2);
+  disk(parent, brass, .093, z, pulley.x, pulley.y, z / 2);
   disk(parent, bronze, .19, .045, pulley.x, pulley.y, .045);
   for (const drum of [spool, guide]) {
-    for (const z of [-.16, .16]) {
-      disk(drum, brass, .3, .055, 0, 0, z);
-      ring(drum, gold, .272, .021, 0, 0, z + .02);
+    for (const offset of [-.16, .16]) {
+      disk(drum, brass, .3, .055, 0, 0, offset);
+      ring(drum, gold, .272, .021, 0, 0, offset + .02);
     }
     disk(drum, bronze, .19, .28, 0, 0, 0);
     disk(drum, iron, .125, .08, 0, 0, .19, 6);
@@ -143,11 +150,12 @@ function hoist(parent, parts, b, pulley, ratio) {
   for (let j = -2; j <= 2; j++) ring(spool, cord, drumRadius, .031, 0, 0, j * .057);
   ring(guide, cord, drumRadius, .031, 0, 0, 0);
   const normal = new T.Vector2(b.y - pulley.y, pulley.x - b.x).setLength(drumRadius);
-  const tangent = p => [p.x + normal.x, p.y + normal.y, .86];
+  const tangent = p => [p.x + normal.x, p.y + normal.y, z];
   rod(parent, cord, .03, tangent(b), tangent(pulley));
-  const x = pulley.x + drumRadius, high = pulley.y - 1.04;
+  const x = pulley.x + drumRadius, high = pulley.y - headroom;
   const line = rod(parent, cord, .03, [0, 0, 0], [0, 1, 0]);
-  const crate = group(parent, x, 1, .86);
+  const crate = group(parent, x, 1, z);
+  crate.name = 'Crate';
   const size = .82 + .16 * Math.sqrt(ratio);
   crate.scale.setScalar(size);
   box(crate, walnut, 1, .74, .73);
@@ -169,8 +177,8 @@ function hoist(parent, parts, b, pulley, ratio) {
   });
   return (angle, lift) => {
     spool.rotation.z = guide.rotation.z = angle;
-    crate.position.y = .59 + (high - .59) * lift;
-    link(line, [x, pulley.y, .86], [x, crate.position.y + .74 * size, .86]);
+    crate.position.y = crateLow + (high - crateLow) * lift;
+    link(line, [x, pulley.y, z], [x, crate.position.y + .74 * size, z]);
   };
 }
 
@@ -194,6 +202,8 @@ export function gears({ $, pressed, transport }) {
     const back = board(root, parts, w, h, a, b);
     const input = gear(back, parts, driver, red, a.x, a.y);
     const output = gear(back, parts, driven, teal, b.x, b.y);
+    input.name = 'Driver';
+    output.name = 'Driven';
     const idlerGear = idler && gear(back, parts, 8, brass, middle.x, middle.y);
     const wind = hoist(back, parts, b, pulley, ratio);
     const handle = group(input, 0, 0, .44);
@@ -250,11 +260,14 @@ export function gears({ $, pressed, transport }) {
     on($('#idler'), 'click', () => { idler = !idler; rebuild(); });
     on($('#motor'), 'click', () => { motor = !motor; refresh(); });
 
+    const liftPerRadian = sign * drumRadius / (ratio * (pulley.y - headroom - crateLow));
     function turn(delta) {
+      const nextLift = clamp(lift + delta * liftPerRadian, 0, 1);
+      if (nextLift === lift) return;
+      delta = (nextLift - lift) / liftPerRadian;
+      lift = nextLift;
       if (Math.floor(angle * driver / tau) !== Math.floor((angle + delta) * driver / tau)) sound('gear');
       angle += delta;
-      const travel = pulley.y - 1.63;
-      lift = clamp(lift + delta * sign * drumRadius / (ratio * travel), 0, 1);
       const next = Math.sign(delta);
       if (next && direction !== next) { direction = next; arrows(); }
     }
