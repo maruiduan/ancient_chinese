@@ -12,7 +12,7 @@ SHARED = WWW / "shared"
 PAGES = [WWW / name for name in ("index.html", "pinyin-fluency/index.html", "pinyin/reflex/index.html",
          "astro/index.html", "astrophysics/index.html", "history/index.html", "subjects/index.html",
          "cs/index.html", "phonics/index.html", "math/index.html", "music/index.html", "geometry/index.html",
-         "biology/index.html")]
+         "biology/index.html", "engineering/index.html")]
 PAGES.append(ROOT / "tools/pinyin/src/index.html")
 SOURCES = {
     "title": "050080d9255a86808f2945bffac582b31ef32bc36411ce29563b4961670c66f9",
@@ -28,8 +28,8 @@ def characters(role):
     if role in ("title", "title-extra"):
         html = PAGES[0].read_text(encoding="utf-8")
         labels = re.findall(r'<span data-en="([^"]+)" class="name( (?:extra|lab)-title)?">([^<]+)', html)
-        if len(labels) != 13:
-            raise ValueError("Expected thirteen bilingual module titles")
+        if len(labels) != 14:
+            raise ValueError("Expected fourteen bilingual module titles")
         # Keep new hall glyphs in the homepage-only subset to preserve the shared CSS hash.
         shared = "Llucca" + "".join(en + zh for en, extra_title, zh in labels if not extra_title)
         if role == "title":
