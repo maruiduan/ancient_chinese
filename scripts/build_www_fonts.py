@@ -26,8 +26,8 @@ def characters(role):
     if role == "title":
         html = PAGES[0].read_text(encoding="utf-8")
         labels = re.findall(r'<span data-en="([^"]+)" class="name">([^<]+)', html)
-        if len(labels) != 7:
-            raise ValueError("Expected seven bilingual module titles")
+        if len(labels) != 8:
+            raise ValueError("Expected eight bilingual module titles")
         return "Llucca" + "".join(en + zh for en, zh in labels)
     # Both the spelling keyboard and saved answers can contain decomposed tones.
     letters = "abcdefghijklmnopqrstuvwxyzāáǎàēéěèīíǐìōóǒòūúǔùüǖǘǚǜêńňǹḿ"

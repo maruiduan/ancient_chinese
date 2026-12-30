@@ -25,8 +25,18 @@ class HomepageTests(unittest.TestCase):
         history = {p.relative_to(root).as_posix() for p in (root / 'history').rglob('*') if p.is_file()}
         subjects = {p.relative_to(root).as_posix() for p in (root / 'subjects').rglob('*') if p.is_file()}
         phonics = {p.relative_to(root).as_posix() for p in (root / 'phonics').rglob('*') if p.is_file()}
-        self.assertEqual(set(home.validate(root)), set(home.FILES) | astro | history | subjects | phonics)
-        self.assertIn('<loc>https://www.lucca.top/phonics/index.html</loc>', (root / 'sitemap.xml').read_text())
+        math = {p.relative_to(root).as_posix() for p in (root / 'math').rglob('*') if p.is_file()}
+        bodies = home.validate(root)
+        self.assertEqual(set(bodies), set(home.FILES) | astro | history | subjects | phonics | math)
+        self.assertTrue({'math/index.html', 'math/app.js', 'math/math-core.js', 'math/styles.css'} <= math)
+        order = list(bodies)
+        for module, files in [('phonics', phonics), ('math', math)]:
+            entry = module + '/index.html'
+            self.assertIn('/' + entry, home.MODULE_URLS)
+            self.assertIn(f'<loc>https://www.lucca.top/{entry}</loc>'.encode(), bodies['sitemap.xml'])
+            for asset in files - {entry}:
+                self.assertLess(order.index(asset), order.index(entry))
+            self.assertLess(order.index(entry), order.index('index.html'))
 
     def test_validate_every_file_before_upload(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -35,6 +45,15 @@ class HomepageTests(unittest.TestCase):
         with patch.object(home.publish_pinyin, 'validate', side_effect=ValueError('missing pinyin')):
             with self.assertRaisesRegex(ValueError, 'missing pinyin'):
                 home.publish(ROOT / 'www', uploader=lambda *_: self.fail('unexpected PUT'))
+
+    def test_empty_hall_dependencies_fail_before_upload(self):
+        root = ROOT / 'www'
+        read = Path.read_bytes
+        for asset in ('phonics/audio.js', 'math/labs/derivative.js', 'math/studio.js'):
+            with self.subTest(asset=asset), patch.object(
+                    Path, 'read_bytes', lambda path: b'' if path == root / asset else read(path)):
+                with self.assertRaisesRegex(ValueError, 'Missing .* asset'):
+                    home.publish(root, uploader=lambda *_: self.fail('unexpected PUT'))
 
     def test_put_failure_propagates_and_never_reads_or_publishes_entry(self):
         calls = []
@@ -120,8 +139,10 @@ class HomepageTests(unittest.TestCase):
 
     @patch.object(home.publish_pinyin, 'publish_files')
     def test_unverified_dependencies_block_entry_pages(self, _pinyin):
-        for failed in (home.FLUENCY_PAGE, 'astro/app.js', 'astro/index.html', 'subjects/data/physics.js',
-                       'subjects/index.html', 'phonics/app.js', 'phonics/index.html', 'history/app.js', 'history/index.html'):
+        three = 'shared/three/three.module.js'
+        for failed in (three, home.FLUENCY_PAGE, 'astro/app.js', 'astro/index.html', 'subjects/data/physics.js',
+                       'subjects/index.html', 'phonics/app.js', 'phonics/index.html', 'math/app.js',
+                       'math/labs/balance.js', 'math/index.html', 'history/app.js', 'history/index.html'):
             with self.subTest(failed=failed):
                 uploaded = []
 
@@ -138,8 +159,10 @@ class HomepageTests(unittest.TestCase):
                 self.assertNotIn('oss://lucca-www/index.html', uploaded)
                 if failed != 'history/index.html':
                     self.assertNotIn('oss://lucca-www/history/index.html', uploaded)
-                if failed == 'phonics/app.js':
+                if failed in (three, 'phonics/app.js'):
                     self.assertNotIn('oss://lucca-www/phonics/index.html', uploaded)
+                if failed == three or (failed.startswith('math/') and failed != 'math/index.html'):
+                    self.assertNotIn('oss://lucca-www/math/index.html', uploaded)
                 if failed in (home.FLUENCY_PAGE, 'astro/app.js'):
                     self.assertNotIn('oss://lucca-www/astro/index.html', uploaded)
 
@@ -152,6 +175,9 @@ class HomepageTests(unittest.TestCase):
             self.assertEqual(home.main(), 1)
 
     def test_all_workflows_use_fail_visible_publisher(self):
+        publish = (ROOT / '.github/workflows/publish-www.yml').read_text()
+        for module in ('math', 'phonics', 'shared'):
+            self.assertIn(f'- www/{module}/**', publish)
         for name in ['publish-www.yml', 'publish-pinyin.yml', 'deploy-oss.yml']:
             workflow = (ROOT / '.github/workflows' / name).read_text()
             self.assertIn('run: python3 scripts/publish_homepage.py www', workflow)
