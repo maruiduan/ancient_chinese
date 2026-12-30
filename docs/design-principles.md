@@ -73,3 +73,10 @@ These principles guide autonomous design and engineering decisions for `lucca.to
 - **Why:** Owner standing instruction (2026-12-28, 2026-12-29): Codex does the main coding; China/non-US exit risks ChatGPT account ban.
 - **How to check:** Orchestrator verifies `codex-us` exit check passes (all three OpenAI endpoints `loc=US`) before invoking Codex, and reviews/tests all Codex diffs before PR merge.
 - **When it does not apply:** Inside a Codex worker session (which is already guarded), non-coding tasks (Blender modeling, screenshot inspection, docs), or if `codex-us` refuses for > 60 minutes continuously.
+
+## Science Halls · boutique exhibits
+
+- Keep the collection small. Each exhibit should reward a second experiment with a different outcome. Review the actual tablet and phone renders, including the glass, reflections, shadows and label readability.
+- Let the child grab the object first. Reserve empty space for orbiting, keep reset and zoom within reach, and offer tap controls for small touch targets. Keep the dark studio inside the light rice-paper page.
+- Where contact and momentum decide the outcome, simulate rigid bodies and check their motion. For optics, trace the light through the actual faces and show when it misses the screen or reflects internally.
+- Start chemistry with two named substances. Connect a visible change to an atom-conserving model, a word equation, an adult explanation and familiar examples. Label partial models, lab-only substances and pairs outside the simulation.

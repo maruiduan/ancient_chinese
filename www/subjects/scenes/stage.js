@@ -2,118 +2,222 @@ import * as T from '/shared/three/three.module.js'
 import { OrbitControls } from '/shared/three/addons/controls/OrbitControls.js'
 import { loadGLB, prefetchGLB, releaseObject, setMaxAnisotropy } from '/shared/three-loader.js'
 import { exhibitAsset as asset } from '../assets.js'
+import { EffectComposer } from '/shared/three/addons/postprocessing/EffectComposer.js'
+import { RenderPass } from '/shared/three/addons/postprocessing/RenderPass.js'
+import { UnrealBloomPass } from '/shared/three/addons/postprocessing/UnrealBloomPass.js'
+import { OutputPass } from '/shared/three/addons/postprocessing/OutputPass.js'
+import { readRGBE } from './rgbe.js'
+import { bindDrag } from './drag.js'
 
-let renderer
+let renderer, environment, software, hdr
+async function panorama() {
+  const response=await fetch('/subjects/assets/env/studio_small_09_256.hdr')
+  if (!response.ok || !hdr) throw Error('HDR unavailable')
+  const tex=readRGBE(new Uint8Array(await response.arrayBuffer()))
+  const generator=new T.PMREMGenerator(renderer)
+  try { return generator.fromEquirectangular(tex).texture }
+  finally { generator.dispose(); tex.dispose() }
+}
 
-function studio(dark, detailed) {
-  const scene = new T.Scene()
-  if (dark) scene.background = new T.Color(0x11172c)
-  else if (detailed) {
-    // Include the paper backdrop in the rendered frame, including antialiased edges.
-    const paper=document.createElement('canvas')
-    paper.width=paper.height=256
-    const ctx=paper.getContext('2d')
-    const wash=ctx.createRadialGradient(128,90,0,128,90,210)
-    wash.addColorStop(0,'#fffdf6')
-    wash.addColorStop(1,'#e8dfca')
-    ctx.fillStyle=wash
-    ctx.fillRect(0,0,256,256)
-    scene.background=new T.CanvasTexture(paper)
-    scene.background.colorSpace=T.SRGBColorSpace
-  }
-  scene.add(new T.HemisphereLight(0xfff9ed, 0xb4a7a2, detailed ? .84 : dark ? 1.1 : 2))
-  const key = new T.DirectionalLight(0xffedd6, detailed ? 1.9 : dark ? 1.6 : 2.5)
+function studio(dark) {
+  const scene=new T.Scene()
+  const paper=document.createElement('canvas')
+  paper.width=paper.height=512
+  const ctx=paper.getContext('2d'), wash=ctx.createRadialGradient(256,230,0,256,230,300)
+  wash.addColorStop(0,dark?'#1b2336':'#fffdf6')
+  wash.addColorStop(1,dark?'#0a0e18':'#e8dfca')
+  ctx.fillStyle=wash
+  ctx.fillRect(0,0,512,512)
+  scene.background=new T.CanvasTexture(paper)
+  scene.background.colorSpace=T.SRGBColorSpace
+  const key=new T.DirectionalLight(0xfff2db,1.72)
   key.position.set(-3,5,4)
-  const rim = new T.DirectionalLight(0xbcdcff, detailed ? 1.35 : 2)
+  key.castShadow=true
+  key.shadow.mapSize.setScalar(software?512:1024)
+  Object.assign(key.shadow.camera,{left:-3.6,right:3.6,top:3.6,bottom:-3.6,near:.1,far:14})
+  key.shadow.camera.updateProjectionMatrix()
+  key.shadow.normalBias=.009
+  key.shadow.bias=-.00035
+  const rim=new T.DirectionalLight(0xbcdcff,1.25)
   rim.position.set(2,3,-4)
-  scene.add(key,rim)
+  scene.add(key,rim,new T.HemisphereLight(0xffe0bc,0x8f7984,.85))
   return scene
 }
 
-export function openStage(createScene, host, id, next, state, progress, onChange) {
-  if (!renderer) {
-    renderer = new T.WebGLRenderer({antialias:true, alpha:true})
-    renderer.setPixelRatio(Math.min(devicePixelRatio,2))
-    renderer.toneMapping = T.ACESFilmicToneMapping
+function upgrade(root) {
+  const glass={PrismGlassMat:[.96,1.526,.4],BorosilicateGlass:[.94,1.47,.022],
+    AmberGlass:[.32,1.34,.18],BeakerLiquidMat:[.38,1.333,.52]}
+  root.traverse(o=>{
+    const m=o.material, params=glass[m?.name]
+    if (/Walnut|Slate|Brass|Gunmetal|Cobalt|AmberGrip|HandleAmber|CoasterFelt|FlagCrimson|CeramicMat|CorkStopper/.test(m?.name) && !m.userData.graded) {
+      m.color.convertSRGBToLinear()
+      m.userData.graded=true
+    }
+    if(!params) return
+    const [transmission,ior,thickness]=params
+    o.material=new T.MeshPhysicalMaterial({name:m.name,color:transmission>.9?0xf2fbff:m.color,
+      transmission,ior,thickness,roughness:.075,clearcoat:.32,envMapIntensity:.48,
+      transparent:true,opacity:transmission>.9?.42:.88,depthWrite:false})
+    o.castShadow=false
+  })
+}
+
+export function openStage(createScene,host,id,next,state,progress,onChange) {
+  if(!renderer) {
+    renderer=new T.WebGLRenderer({antialias:true,alpha:true})
+    const gl=renderer.getContext(), info=gl.getExtension('WEBGL_debug_renderer_info')
+    software=/SwiftShader|llvmpipe|softpipe|software/i.test(gl.getParameter(info?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER))
+    hdr=!!gl.getExtension('EXT_color_buffer_float')
+    renderer.outputColorSpace=T.SRGBColorSpace
+    renderer.toneMapping=T.ACESFilmicToneMapping
+    renderer.toneMappingExposure=1.08
+    renderer.shadowMap.enabled=true
+    renderer.shadowMap.type=T.PCFSoftShadowMap
+    renderer.transmissionResolutionScale=software?.4:.8
     setMaxAnisotropy(renderer.capabilities.getMaxAnisotropy())
   }
-  const canvas = renderer.domElement
+  const canvas=renderer.domElement
   host.append(canvas)
-  const camera = new T.PerspectiveCamera(36,1,.03,100)
-  const controls = new OrbitControls(camera,canvas)
-  controls.enableDamping = true
-  controls.enablePan = false
-  let root, scene, activeScene, frame, observer, disposed = false
-  let elapsed = 0, last = 0
+  const camera=new T.PerspectiveCamera(36,1,.03,100)
+  const controls=new OrbitControls(camera,canvas)
+  controls.enableDamping=true
+  controls.enablePan=false
+  let root, scene, activeScene, composer, frame, observer, unbind, disposed=false
+  let elapsed=0,last=0,width,height,frames=0,total=0
+  let ratio=software?.95:Math.min(devicePixelRatio,2)
   function resetCamera() {
-    if (!activeScene) return
-    const {view:[width,height,y,x=.24,elevation=.38]} = activeScene
-    // Flush pending drag inertia before placing the camera.
-    controls.enableDamping = false
+    if(!activeScene) return
+    const [w,h,y,x=.24,elevation=.38]=activeScene.view
+    controls.enableDamping=false
     controls.update()
-    controls.enableDamping = true
+    controls.enableDamping=true
     controls.target.set(0,y,0)
-    const distance = Math.max(height,width/camera.aspect) / (2*Math.tan(Math.PI/10))
-    controls.minDistance = distance * .34
-    controls.maxDistance = distance * 3
+    const distance=Math.max(h,w/camera.aspect)/(2*Math.tan(Math.PI/10))
+    controls.minDistance=distance*.34
+    controls.maxDistance=distance*3
     camera.position.set(x,elevation,1).setLength(distance).add(controls.target)
     controls.update()
+    camera.updateMatrixWorld()
   }
-  let width, height
+  function resolution() {
+    renderer.setPixelRatio(ratio)
+    renderer.setSize(width,height,false)
+    composer?.setPixelRatio(ratio)
+    composer?.setSize(width,height)
+  }
   function resize() {
-    const {clientWidth:w,clientHeight:h} = host
-    if (!w || !h || (width === w && height === h)) return
-    width = w
-    height = h
-    renderer.setSize(w,h,false)
-    camera.aspect = w/h
+    const {clientWidth:w,clientHeight:h}=host
+    if(!w || !h || (width===w && height===h)) return
+    width=w
+    height=h
+    resolution()
+    camera.aspect=w/h
     camera.updateProjectionMatrix()
     resetCamera()
   }
-  function animate(now) {
-    const dt = last ? T.MathUtils.clamp((now-last)/1000,0,.075) : 0
-    last = now
-    elapsed += dt
-    activeScene.update(dt,elapsed,state)
-    controls.update()
-    renderer.render(scene,camera)
-    frame = requestAnimationFrame(animate)
+  function measureFrame(ms) {
+    if(software || ms>120 || ratio<=.68) return
+    total+=ms
+    if(++frames<45) return
+    if(total/frames>20) {ratio=Math.max(.68,ratio*.82); resolution()}
+    frames=total=0
   }
-  const ready = loadGLB(asset(id),progress,{normalize:false}).then(model => {
-    if (disposed) return releaseObject(model)
-    root = model
-    activeScene = createScene(id,root,state,onChange)
-    scene = studio(activeScene.darkStage,activeScene.studio)
-    if (activeScene.studio) {
-      scene.environment = reflections()
-      scene.environmentIntensity = .24
-      finishes(root)
+  const readout=document.createElement('div'), hint=document.createElement('span')
+  readout.className='readout'
+  hint.className='hint'
+  function animate(now) {
+    if(last) measureFrame(now-last)
+    const dt=last?T.MathUtils.clamp((now-last)/1000,0,.15):0
+    last=now
+    elapsed+=dt
+    activeScene.update(dt,elapsed,state)
+    if(state.angle!=null) canvas.dataset.angle=state.angle
+    if(state.marbleX!=null) {
+      canvas.dataset.marbleX=state.marbleX
+      canvas.dataset.heights=state.heights.join(',')
     }
+    if(state.reacting!=null) canvas.dataset.reacting=state.reacting
+    const hud=activeScene.hud
+    if(hud) {
+      if(readout.textContent!==hud.text) readout.textContent=hud.text
+      if(hint.textContent!==hud.hint) hint.textContent=hud.hint
+      if(hud.energy) hud.energy.forEach((value,i)=>meters[i].value=value)
+    }
+    controls.update()
+    if(composer) composer.render(dt)
+    else renderer.render(scene,camera)
+    frame=requestAnimationFrame(animate)
+  }
+  const meters=[]
+  const ready=loadGLB(asset(id),progress,{normalize:false}).then(async model=>{
+    if(disposed) return releaseObject(model)
+    root=model
+    upgrade(root)
+    environment ??= panorama().catch(reflections)
+    activeScene=await createScene(id,root,state,onChange)
+    const map=await environment
+    if(disposed) return activeScene.dispose?.()
+    scene=studio(activeScene.boutique || activeScene.darkStage)
+    scene.environment=map
+    scene.environmentIntensity=activeScene.boutique?.16:.22
+    finishes(root)
     scene.add(root)
-    observer = new ResizeObserver(resize)
+    if(activeScene.boutique) {
+      renderer.setPixelRatio(1)
+      const target=new T.WebGLRenderTarget(64,64,{type:hdr?T.HalfFloatType:T.UnsignedByteType,
+        samples:software?0:Math.min(4,renderer.capabilities.maxSamples)})
+      composer=new EffectComposer(renderer,target)
+      composer.addPass(new RenderPass(scene,camera))
+      const bloom=new UnrealBloomPass(new T.Vector2(64,64),.28,.45,1.08)
+      if(!hdr) for(const rt of [bloom.renderTargetBright,...bloom.renderTargetsHorizontal,...bloom.renderTargetsVertical])
+        rt.texture.type=T.UnsignedByteType
+      composer.addPass(bloom)
+      composer.addPass(new OutputPass())
+    }
+    if(activeScene.getGrabbables) unbind=bindDrag({canvas,camera,controls,getGrabbables:activeScene.getGrabbables})
+    if(activeScene.hud) {
+      const pill=document.createElement('div')
+      pill.className='pill'
+      pill.append(readout)
+      if(activeScene.hud.energy) for(const name of ['PE','KE']) {
+        const meter=document.createElement('meter')
+        meter.setAttribute('aria-label',name)
+        meters.push(meter)
+        pill.append(meter)
+      }
+      host.append(pill,hint)
+    }
+    observer=new ResizeObserver(resize)
     observer.observe(host)
     resize()
     animate(performance.now())
     progress(1,{})
-    prefetchGLB(asset(next))
+    if(next) prefetchGLB(asset(next))
   })
-  return {
-    ready, resetCamera,
-    action(key) { activeScene?.action?.(key) },
-    dispose() {
-      disposed = true
+  return {ready,resetCamera,
+    zoom(factor) {
+      const delta=camera.position.clone().sub(controls.target)
+      camera.position.copy(controls.target).addScaledVector(delta,factor)
+      controls.update()
+    },
+    action(key){activeScene?.action?.(key)},
+    dispose(){
+      disposed=true
       cancelAnimationFrame(frame)
       observer?.disconnect()
+      unbind?.()
       controls.dispose()
       activeScene?.dispose?.()
-      if (scene?.background?.isTexture) scene.background.dispose()
+      composer?.passes.forEach(pass=>pass.dispose())
+      composer?.dispose()
+      scene?.traverse(o=>o.shadow?.dispose())
+      scene?.background?.dispose()
       releaseObject(root)
       renderer.renderLists.dispose()
-      canvas.remove()
+      host.replaceChildren()
     }
   }
 }
-
 // A small HDR studio panorama. Bright strip lights and a dark horizon give
 // polished steel and glass readable reflections even while orbiting.
 let studioMap

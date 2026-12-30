@@ -1,9 +1,10 @@
 const key = 'lucca-subjects-stars-v1'
 const lit = new Set()
+
 function readStars() {
   try {
     const ids = JSON.parse(localStorage.getItem(key))
-    if (Array.isArray(ids)) for (const id of ids) if (typeof id === 'string') lit.add(id)
+    if (Array.isArray(ids)) for (const id of ids) if (typeof id === 'string') lit.add(id === 'newtons_cradle' ? 'newton_cradle' : id)
   } catch { /* Keep earned stars in memory if storage is unavailable. */ }
 }
 readStars()

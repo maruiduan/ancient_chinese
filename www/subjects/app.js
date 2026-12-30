@@ -9,7 +9,7 @@ const active = HALLS.filter(h => h.available)
 const idsOf = h => h.exhibits.map(item => item.id)
 const allIds = active.flatMap(idsOf)
 const counter = (ids = allIds) => '★ ' + countStars(ids) + ' / ' + ids.length
-let hall, ids
+let hall, ids, labPanel
 const number = i => String(i + 1).padStart(2, '0')
 let room = '', current, stage, state, revealed, loading, failed
 
@@ -51,6 +51,10 @@ function tree() {
     <div class="branches">${BRANCHES.map(b => `<span>${b.icon} ${pick(b)}</span>`).join('')}</div>`
 }
 
+function preview(id) {
+  return `<img src="${exhibitAsset(id, true)}" width="340" height="240" loading="lazy" alt="">`
+}
+
 function menu() {
   main.innerHTML = `<a href="#tree">← ${t('知识树','Knowledge Tree')}</a>
     <h1>${hall.id === 'chemistry' ? '🧪' : '⚛'} ${pick(hall)}</h1><div class="filters">
@@ -59,7 +63,7 @@ function menu() {
     <div class="grid">${hall.exhibits.map(({id,name,room:r},i) => room && r !== room ? '' :
       `<a class="card" href="#${hall.id}/${id}"><small>${number(i)}</small>
       <span class="star">${isLit(id) ? '★' : '☆'}</span>
-      <img width="680" height="480" src="${exhibitAsset(id,true)}" alt="">
+      ${preview(id)}
       <h2>${pick(name)}</h2>${hall.exhibits[i].tagline ? `<p>${pick(hall.exhibits[i].tagline)}</p>` : ''}</a>`).join('')}</div>`
   for (const btn of main.querySelectorAll('[data-room]')) btn.addEventListener('click', () => {
     room = btn.dataset.room
@@ -94,14 +98,15 @@ function exhibit() {
   main.innerHTML = `<div class="pager"><a href="#${hall.id}">← ${t('返回'+pick(hall),'Back to Hall')}</a>
     <a href="${link(-1)}">‹ ${t('上一个','Prev')}</a>${number(i)} / ${ids.length}<a href="${link(1)}">${t('下一个','Next')} ›</a></div>
     <h1>${pick(name)}</h1><div class="experiment">
-    <section class="bench"><div class="frame"><div class="viewport"></div>
-      <button id="reset">↺ ${t('重置视角','Reset view')}</button>
+    <section class="bench"><div class="frame"><div class="viewport stage"></div>
+      <div class="camera"><button id="in" aria-label="${t('放大','Zoom in')}">+</button><button id="out" aria-label="${t('缩小','Zoom out')}">−</button>
+      <button id="reset">↺ ${t('重置视角','Reset view')}</button></div>
       <div class="status" ${loading || failed ? '' : 'hidden'}>${failed ?
         t('无法打开模型，请检查 WebGL 并刷新。','Check WebGL and reload to try again.') :
         '<progress max="1"></progress> <span></span>'}</div></div>
       <p>${pick(tryPrompt)}</p><fieldset ${!loading ? '' : 'disabled'}>${controls.map(control).join('')}</fieldset>
     </section>
-    <aside><section class="why"><h3>${t('为什么？','Why?')}</h3><h2>${pick(question)}</h2>
+    <aside>${id==='chem_lab'?'<section class="reaction" aria-live="polite"></section>':''}<section class="why"><h3>${t('为什么？','Why?')}</h3><h2>${pick(question)}</h2>
       <div class="answer" aria-live="polite"></div></section>
       <details ${expanded?'open':''}><summary>${t('讲给孩子听','Explain it to a child')}</summary>${pick(parentNote)}</details>
       <section class="lab"><span class="${lab.adultNeeded?'adult':''}">${lab.adultNeeded?t('大人陪同','With an adult'):t('可独立尝试','Try solo')}</span>
@@ -109,6 +114,7 @@ function exhibit() {
       ${historyLink ? `<a href="/history/index.html#river/${historyLink.id}">${t('去时间长河看看','Visit the River of Time')} →</a>` : ''}
     </aside></div>`
   if (viewport) main.querySelector('.viewport').replaceWith(viewport)
+  if (id==='chem_lab') labPanel?.(main,state)
   answer()
 }
 
@@ -117,10 +123,11 @@ main.addEventListener('input', ({target}) => {
   if (!c) return
   state[c.key] = c.type === 'toggle' ? target.checked : c.type === 'range' ? target.valueAsNumber : target.value
   if (c.type === 'range') target.nextElementSibling.value = target.value + c.unit
-  if (c.key === 'siren') unlockAudio()
+
   stage?.action(c.key)
 })
 main.addEventListener('click', ({target}) => {
+  if (target.id==='in' || target.id==='out') stage?.zoom(target.id==='in'?.8:1.25)
   if (target.id === 'reset') stage?.resetCamera()
   if (target.matches('fieldset button')) {
     unlockAudio()
@@ -153,6 +160,14 @@ async function route() {
   hall = nextHall
   ids = hall && idsOf(hall)
   current = hall?.exhibits.find(x => location.hash === '#' + hall.id + '/' + x.id)
+  labPanel=null
+  if(hall && !current && location.hash.includes('/')) {
+    const old=location.hash.split('/')[1]
+    const chemistry=/^(cabbage_ph|iodine_starch|flame_test|soda_volcano|elephant_toothpaste|coke_mentos|fire_triangle|candle_jar|iron_rust|soap_oil|glow_stick|fire_extinguisher|apple_browning|yeast_balloon|firefly_glow|black_powder|lavoisier_oxygen|photosynthesis_leaf)$/
+    if(hall.id==='chemistry' && chemistry.test(old)) current=hall.exhibits[0]
+    history.replaceState(history.state,'','#'+hall.id+(current?'/'+current.id:''))
+    room=''
+  }
   if (current) {
     state = Object.fromEntries(current.controls.map(c => [c.key,c.value]))
     revealed = isLit(current.id)
@@ -163,24 +178,29 @@ async function route() {
   window.scrollTo(0,0)
   if (!current) return
   try {
-    const [{openStage}, createScene] = await Promise.all([
+    const [{openStage}, createScene, panel] = await Promise.all([
       import('./scenes/stage.js'),
       hall.id === 'chemistry' ? import('./scenes/chemistry-scenes.js').then(m => m.chemistryScene)
-        : import('./scenes/physics-scenes.js').then(m => m.physicsScene)
+        : import('./scenes/physics-scenes.js').then(m => m.physicsScene),
+      current.id==='chem_lab' ? import('./lab-panel.js') : null
     ])
     if (ticket !== revision) return
+    labPanel=panel?.renderLab
     const next = ids[(ids.indexOf(current.id)+1)%ids.length]
     stage = openStage(createScene, main.querySelector('.viewport'), current.id, next, state, (ratio, bytes) => {
       if (ticket !== revision) return
       main.querySelector('progress').value = ratio
       if (bytes.loaded) main.querySelector('.status span').textContent = Math.ceil(bytes.loaded/1024) + ' KB'
     }, key => {
-      const input = main.querySelector(`fieldset input[name="${key}"]`)
-      input.value = state[key]
-      input.nextElementSibling.value = input.value + current.controls.find(c => c.key === key).unit
+      if (labPanel) return labPanel(main,state)
+      const input = main.querySelector(`fieldset [name="${key}"]`)
+      if (input.type === 'checkbox') input.checked = state[key]
+      else input.value = state[key]
+      if (input.type === 'range') input.nextElementSibling.value = input.value + current.controls.find(c => c.key === key).unit
     })
     await stage.ready
     if (ticket !== revision) return
+    labPanel?.(main,state)
     loading = false
     main.querySelector('.status').hidden = true
     main.querySelector('fieldset').disabled = false

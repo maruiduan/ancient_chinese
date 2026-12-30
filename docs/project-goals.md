@@ -47,12 +47,18 @@ Test suites (all 5 must pass before every merge):
 |---|---|---|---|---|
 | P0 | First-screen GLB count (landing & hall menu) | 0 | Live headless Chrome resource check | 0 (2026-12-30 live, PR #350) |
 | P0 | First-screen usable (Fast 4G iPad / Fast 3G phone) | <= 3.0 s / <= 3.5 s | Live throttled Chrome check | 1.89 s / 1.22 s (55 KB, 2026-12-30 live) |
-| P0 | Exhibit count & quality | >= 15 Physics + >= 15 Chemistry, all interactive 3D | `node --test tests/subjects.test.js` + live audit | 40 Physics + 30 Chemistry = 70 total (2026-12-30 live, PR #350) |
-| P0 | Per-GLB size budget | Typical < 600 KB; 0 unjustified > 1.5 MB | `ls -lh www/subjects/assets/models/*.glb` | 70 GLBs, 7.3–73.8 KB each, 2.5 MB total (2026-12-30) |
+| P0 | Curated exhibits | Four physics and three chemistry exhibits | Check catalog order and room filters | Milestone A |
+| P0 | Exhibit assets | ≤ 1.5 MB per exhibit | Check GLB bytes and transferred exhibit-specific files | Largest GLB is 641,144 bytes |
+| P0 | iPad rendering | Target 60 fps while dragging | Profile sustained frame times on a physical iPad in both orientations | Device check pending |
+| P0 | Direct manipulation | Prism angle follows a drag, the marble moves after release, bottles reach the beaker | Chrome pointer tests and manual touch checks | Milestone A |
+| P0 | Physical outcomes | Seven dispersive paths, internal reflection, hill clearance and rollback | Run the Snell and rigid-body tests with changed inputs | Self-hosted cannon-es loads only on the coaster |
+| P0 | Chemistry outcomes | 14 substances and 16 symmetric pairs, matching visual changes, conserved atoms and lab warnings | Check reaction data, then inspect macro and molecular views in both languages | Milestone A |
 | P0 | Cache header on `subjects/assets/` | `max-age=604800` | `tests/test_oss_headers.py` + live `curl -sI` | `public, max-age=604800, stale-while-revalidate=2592000` (2026-12-30 live) |
 | P0 | Strict CSP compliance (no violations) | 0 CSP / console errors | Live headless Chrome check | 0 / 0 (2026-12-30 live, PR #350) |
 | P0 | Responsive & bilingual | Verified at `1180×820`, `820×1180`, `390×844`; zh+en | Live headless Chrome verification + screenshots | Pass across all 3 viewports, zh+en (2026-12-30 live) |
-| P0 | Interactive 3D, OrbitControls drag & star persistence | Every exhibit renders non-blank canvas, rotates on drag, responds to controls, persists star | `node tests/e2e/subjects.cjs www` + live sweep | Pass 70/70 exhibits, drag guard in E2E (2026-12-30 live) |
+| P0 | Interactive 3D, OrbitControls drag & star persistence | Every exhibit renders non-blank canvas, rotates on drag, responds to controls, persists star | `node tests/e2e/subjects.cjs www` + live sweep | Seven exhibits in the local suite |
+
+We chose cannon-es after testing a rolling sphere against segmented tracks. At a 1.85 m start, the test checks that the sphere clears a 1.70 m crest and reverses at 1.81 m. Refining contacts in tight curves reduces artificial energy loss. The engine runs locally as an ES module and adds no download to the hall menu.
 
 ## 5. Repository Test Suites (All Subsystems)
 
@@ -62,4 +68,4 @@ Test suites (all 5 must pass before every merge):
 | P0 | JS unit tests | 100% pass | `node --test tests/*.test.js` | Pass (2026-12-30) |
 | P0 | Server unit tests | 100% pass | `node --test server/test/*.test.js` | 19/19 pass (2026-12-30) |
 | P0 | Staged browser E2E | 100% pass | `python3 scripts/stage_site.py /tmp/stage && node tests/e2e/browser.cjs /tmp/stage` | Pass (2026-12-30) |
-| P0 | Science Halls E2E (incl. OrbitControls drag guard) | 100% pass | `node tests/e2e/subjects.cjs www` | Pass tablet + phone, 70 exhibits (2026-12-30) |
+| P0 | Science Halls E2E (incl. OrbitControls drag guard) | 100% pass | `node tests/e2e/subjects.cjs www` | Seven exhibits across tablet and phone |

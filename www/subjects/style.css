@@ -59,8 +59,7 @@ a.hall-card:hover,.card:hover { transform:translateY(-4px); box-shadow:0 9px 20p
 .frame { position:relative; background:radial-gradient(ellipse at 50% 35%,#fffdf6,#e8dfca) }
 .viewport { height:clamp(420px,52vh,630px) }
 canvas { display:block; width:100%; height:100%; touch-action:none }
-#reset,.status { position:absolute; background:var(--card); font-size:.9rem }
-#reset { right:12px; bottom:12px }
+.status { position:absolute; background:var(--card); font-size:.9rem }
 .status { top:50%; left:50%; transform:translate(-50%,-50%); padding:12px; border-radius:14px; text-align:center }
 .bench p { padding:18px 20px 0; border-top:1px solid var(--line) }
 fieldset { min-width:0; border:0; margin:0; padding:12px 20px 20px; gap:10px }
@@ -123,3 +122,29 @@ details[open] { padding-bottom:18px }
 a.hall-card.chemistry b { background:var(--chem) }
 a.hall-card.chemistry:hover { border-color:var(--chem) }
 .card p { font-size:.88rem; font-weight:400 }
+
+.card svg { width:100%; margin:8px auto; display:block }
+.card small,.card .star { background:var(--card); border-radius:20px; padding:2px 8px }
+.camera,.pill,.hint { position:absolute; z-index:1; color:#fff9ec; font-size:.82rem }
+.camera { bottom:10px; right:10px; display:flex; gap:4px }
+.camera button,.pill,.hint { background:#10192dd9; border:1px solid #ffffff38; backdrop-filter:blur(10px); border-radius:23px; color:#fff9ec }
+.camera button { padding:6px 10px }
+.camera button:hover { background:#354460 }
+.pill,.hint { pointer-events:none; padding:7px 13px; left:12px }
+.pill { top:12px; white-space:pre-line; font-variant-numeric:tabular-nums; border-radius:15px }
+.hint { bottom:15px; color:#f4d69e }
+meter { width:48%; margin-right:2%; height:10px }
+meter::-webkit-meter-optimum-value { background:#ffca63 }
+meter+meter::-webkit-meter-optimum-value { background:#55cbd4 }
+.chips { display:grid; grid-template-columns:repeat(auto-fit,minmax(112px,1fr)); width:100%; gap:6px }
+.chips button { background:#faf4e8; color:#473721; padding:5px; border-radius:12px; font-size:.9rem }
+.chips [aria-pressed=true] { background:#284c51; color:white }
+.chips button:disabled:not([aria-pressed=true]),fieldset button:disabled { opacity:.6 }
+.reaction h3,.reaction b,.warning { display:block; margin:12px 0 3px }
+.reaction b,.reaction h3 { color:#27615a }
+.warning { color:#94390e }
+@media(max-width:520px) {
+  .camera { right:5px }
+  .hint { max-width:38%; font-size:.73rem; padding:4px 8px; left:6px; bottom:10px }
+  .chips { grid-template-columns:repeat(3,1fr) }
+}

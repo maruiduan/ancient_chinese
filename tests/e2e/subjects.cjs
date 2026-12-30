@@ -17,7 +17,7 @@ async function checkOrbit(send, evaluate, wait, hash) {
       if (stable >= 4) window.stillFrame = frame;
       else requestAnimationFrame(settle);
     });
-    return {x:rect.left+rect.width*.38, y:rect.top+rect.height/2, step:rect.width*.04};
+    return {x:rect.left+rect.width*.18, y:rect.top+rect.height*.17, step:rect.width*.04};
   })()`);
   await wait('window.stillFrame');
   const mouse = (type, i) => send('Input.dispatchMouseEvent', {
@@ -33,6 +33,21 @@ async function checkOrbit(send, evaluate, wait, hash) {
   assert.notEqual(await evaluate('afterDrag'), await evaluate('stillFrame'), 'OrbitControls drag ' + hash);
 }
 
+async function dragObject(send,evaluate,from,to) {
+  const rect=await evaluate(`(()=>{
+    savedCanvas.scrollIntoView({block:'center',behavior:'instant'});
+    const {x,y,width,height}=savedCanvas.getBoundingClientRect();
+    return {x,y,width,height};
+  })()`);
+  for(const [type,f] of [['mousePressed',0],['mouseMoved',.5],['mouseMoved',1],['mouseReleased',1]]) {
+    await send('Input.dispatchMouseEvent',{
+      type,button:'left',buttons:type==='mouseReleased'?0:1,
+      x:rect.x+rect.width*(from[0]+(to[0]-from[0])*f),
+      y:rect.y+rect.height*(from[1]+(to[1]-from[1])*f),
+    });
+  }
+}
+
 async function subjects(send, guwen, www, mobile) {
   const { evaluate, wait, click, navigate } = controls(send);
   const resize = (width, height) => send('Emulation.setDeviceMetricsOverride', {
@@ -45,15 +60,19 @@ async function subjects(send, guwen, www, mobile) {
   await evaluate(`window.addEventListener('securitypolicyviolation', e =>
     console.error('CSP', e.effectiveDirective, e.blockedURI))`);
   let stars = 0;
-  const totalExhibits = 70;
-  for (const [hall, room, roomCount, hallCount] of [['physics','forces',9,40], ['chemistry','matter',5,30]]) {
+  const totalExhibits = 7;
+  await evaluate("location.hash='physics/doppler_siren'");
+  await wait('location.hash==="#physics" && document.querySelector(".card")');
+  await evaluate("location.hash='tree'");
+  await wait('document.querySelector("[data-hall]")');
+  for (const [hall, room, roomCount, hallCount] of [['physics','optics',2,4], ['chemistry','reactions',2,3]]) {
     await click('[data-hall="' + hall + '"]');
     await wait('document.querySelectorAll(".card").length === ' + hallCount);
     await click('[data-room="' + room + '"]');
     assert.equal(await evaluate('document.querySelectorAll(".card").length'), roomCount);
     await click('[data-room=""]');
     if (!stars) assert.deepEqual(await evaluate(`performance.getEntriesByType('resource')
-      .filter(r => /[.]glb|stage[.]js|three[.]module/.test(r.name)).map(r => r.name)`), []);
+      .filter(r => /[.]glb|cannon-es|stage[.]js|three[.]module/.test(r.name)).map(r => r.name)`), []);
 
     const ids = await evaluate('Array.from(document.querySelectorAll(".card"), a => a.hash)');
     for (const hash of ids) {
@@ -71,11 +90,40 @@ async function subjects(send, guwen, www, mobile) {
         requestAnimationFrame(()=>window.beforeFrame = sample());
       })()`);
       await wait('beforeFrame && savedCanvas.getContext("webgl2")');
-      if (hash === ids[0]) {
+      if (/newton_cradle|chem_lab/.test(hash)) {
         await checkOrbit(send, evaluate, wait, hash);
         await click('#reset');
         await evaluate('window.beforeFrame = null; requestAnimationFrame(() => window.beforeFrame = sample())');
         await wait('beforeFrame');
+      }
+      const cannon = 'performance.getEntriesByType("resource").filter(e=>e.name.endsWith("/cannon-es.js")).length';
+      if (hash.endsWith('prism_rainbow')) {
+        assert.equal(await evaluate(cannon),0);
+        const angle=await evaluate('Number(savedCanvas.dataset.angle)');
+        await dragObject(send,evaluate,[.5,.44],[.38,.44]);
+        await wait('Number(savedCanvas.dataset.angle)<'+angle);
+      }
+      if (hash.endsWith('marble_coaster')) {
+        assert.equal(await evaluate(cannon),1);
+        const start=await evaluate('Number(savedCanvas.dataset.marbleX)');
+        assert.ok(Math.abs(start+2.2)<.01);
+        if(!mobile) {
+          await dragObject(send,evaluate,[.54,.51],[.54,.6]);
+          await wait('Number(savedCanvas.dataset.heights.split(",")[1])<1.2');
+        }
+        await click('[name=release]');
+        await wait('Number(savedCanvas.dataset.marbleX)>'+ (start+.25));
+      }
+      if (hash.endsWith('chem_lab')) {
+        if(!mobile) {
+          await dragObject(send,evaluate,[.27,.46],[.5,.59]);
+          await wait('document.querySelector("[name=vinegar]").getAttribute("aria-pressed")==="true"');
+          await click('[name=clear]');
+        }
+        await click('[name=vinegar]');
+        await click('[name=baking_soda]');
+        await wait('savedCanvas.dataset.reacting==="true"');
+        await wait('/CO₂|二氧化碳/.test(document.querySelector(".reaction").textContent)');
       }
       const language = await evaluate('document.documentElement.lang');
       const values = await evaluate(`(() => {
@@ -87,7 +135,7 @@ async function subjects(send, guwen, www, mobile) {
             el.dispatchEvent(new Event('input', { bubbles:true }));
           }
         }
-        for (const button of document.querySelectorAll('fieldset button')) button.click();
+        document.querySelector('fieldset [name=ballsCount]') && document.querySelector('[name=release]').click();
         return Array.from(document.querySelectorAll('fieldset input, select'), el => [el.value, el.checked]);
       })()`);
       await evaluate(`window.changed = false;
@@ -97,6 +145,14 @@ async function subjects(send, guwen, www, mobile) {
           else requestAnimationFrame(check);
         })`);
       await wait('window.changed');
+      if(hash.endsWith('chem_lab')){
+        await click('[name=molecules]');
+        await wait('document.querySelector("[name=molecules]").getAttribute("aria-pressed")==="true"');
+        await click('[name=molecules]');
+        await click('[name=clear]');
+        await click('[name=agno3]');
+        assert.ok(await evaluate('document.querySelector(".warning")'));
+      }
       await click('#lang');
       assert.notEqual(await evaluate('document.documentElement.lang'), language, hash);
       assert(await evaluate('savedCanvas === document.querySelector("canvas")'), hash);
@@ -111,6 +167,8 @@ async function subjects(send, guwen, www, mobile) {
       if (!mobile) {
         await resize(820, 1180);
         assert(await evaluate(fits + 420), hash);
+        await evaluate('window.portraitFrame=null;requestAnimationFrame(()=>requestAnimationFrame(()=>window.portraitFrame=sample()))');
+        await wait('window.portraitFrame');
         await resize(1180, 820);
       }
       await click('.pager a');
@@ -120,9 +178,15 @@ async function subjects(send, guwen, www, mobile) {
     await wait('document.querySelector("[data-hall]")');
     assert.equal(await evaluate(`document.querySelector("[data-hall=${hall}] strong").textContent`), `★ ${hallCount} / ${hallCount}`);
   }
+  await evaluate("location.hash='chemistry/soda_volcano'");
+  await wait('location.hash==="#chemistry/chem_lab" && document.querySelector("fieldset:enabled")');
+  await evaluate("location.hash='chemistry/states_molecules'");
+  await wait('location.hash==="#chemistry" && document.querySelector(".card")');
+  await evaluate("location.hash='tree'");
+  await wait('document.querySelector("[data-hall]")');
   await send('Page.reload');
   await wait('document.querySelector(".score")?.textContent === "★ ' + totalExhibits + ' / ' + totalExhibits + '"');
-  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll("[data-hall] strong"), e=>e.textContent)'), ['★ 40 / 40','★ 30 / 30']);
+  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll("[data-hall] strong"), e=>e.textContent)'), ['★ 4 / 4','★ 3 / 3']);
   console.log('Science Halls passed', mobile ? 'phone' : 'tablet');
 }
 
