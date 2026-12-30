@@ -58,6 +58,10 @@ LOCAL_HALL_CSP = (
     "script-src 'self'; style-src 'self'; img-src 'self' data:; form-action 'self'"
 )
 
+# Cached versions of OrbitControls still import "three" through Hanzi's pinned import map.
+HANZI_CSP = LOCAL_HALL_CSP.replace("script-src 'self';",
+    "script-src 'self' 'sha256-wwWbWCnBG2hOgAdmqloXLlsUMvbjubi7EebO72NN99U=';")
+
 # Only this exact route runs the bilingual WebGL game and plays external recordings.
 # Do not broaden the homepage / original game policy.
 FLUENCY_CSP = (
@@ -111,6 +115,8 @@ def persistent_pairs(bucket: str, key: str) -> tuple[tuple[str, str], ...] | Non
             csp = FLUENCY_CSP
         elif bucket == WWW_BUCKET and key in {"geometry/index.html", "biology/index.html", "civics/index.html", "engineering/index.html"}:
             csp = LOCAL_HALL_CSP
+        elif bucket == WWW_BUCKET and key == "hanzi/index.html":
+            csp = HANZI_CSP
         elif bucket == WWW_BUCKET and key in {"history/index.html", "subjects/index.html"}:
             csp = HISTORY_CSP
         pairs.append(("content-security-policy", csp))

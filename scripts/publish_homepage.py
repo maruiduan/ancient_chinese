@@ -24,7 +24,7 @@ ORIGIN = 'https://lucca-www.oss-cn-hongkong.aliyuncs.com/'
 MODULE_URLS = {'https://guwen.lucca.top/', 'https://en.lucca.top/', 'https://ai.lucca.top/',
                '/astro/index.html', '/astrophysics/index.html', '/history/index.html', '/subjects/index.html',
                '/cs/index.html', '/phonics/index.html', '/math/index.html', '/music/index.html',
-               '/geometry/index.html', '/biology/index.html', '/civics/index.html', '/engineering/index.html'}
+               '/geometry/index.html', '/biology/index.html', '/civics/index.html', '/hanzi/index.html', '/engineering/index.html'}
 
 
 class Links(HTMLParser):
@@ -67,6 +67,8 @@ def validate(root: Path):
                             if p.is_file() and p != root / 'biology/index.html')
     civics_assets = sorted(p.relative_to(root).as_posix() for p in (root / 'civics').rglob('*')
                            if p.is_file() and p != root / 'civics/index.html')
+    hanzi_assets = sorted(p.relative_to(root).as_posix() for p in (root / 'hanzi').rglob('*')
+                          if p.is_file() and p != root / 'hanzi/index.html')
     engineering_assets = sorted(p.relative_to(root).as_posix() for p in (root / 'engineering').rglob('*')
                                 if p.is_file() and p != root / 'engineering/index.html')
     order = (*FILES[:-1], *astro_assets, 'astro/index.html', *astrophysics_assets, 'astrophysics/index.html',
@@ -74,7 +76,7 @@ def validate(root: Path):
              *cs_assets, 'cs/index.html', *phonics_assets, 'phonics/index.html',
              *math_assets, 'math/index.html', *music_assets, 'music/index.html',
              *geometry_assets, 'geometry/index.html', *biology_assets, 'biology/index.html',
-             *civics_assets, 'civics/index.html',
+             *civics_assets, 'civics/index.html', *hanzi_assets, 'hanzi/index.html',
              *engineering_assets, 'engineering/index.html',
              *history_assets, 'history/index.html', 'index.html')
     bodies = {name: (root / name).read_bytes() for name in order}
@@ -135,6 +137,11 @@ def validate(root: Path):
                  'stations/rules.js', 'stations/trade.js'):
         if not bodies.get('civics/' + name):
             raise ValueError('Missing Civics Sandbox asset: ' + name)
+    for name in ('index.html', 'styles.css', 'hills.svg', 'app.js', 'audio.js', 'studio.js', 'model.js',
+                 'canvas.js', 'props.js', 'glyphs.js', 'stations/origins.js', 'stations/evolution.js',
+                 'stations/radicals.js', 'stations/pinyin.js', 'stations/printing-seal.js'):
+        if not bodies.get('hanzi/' + name):
+            raise ValueError('Missing Hanzi Workshop asset: ' + name)
     page = bodies['index.html'].decode('utf-8')
     for banned in ('busuanzi', '详细统计', '古文访问量', '首页 · 访问量', 'tongji.baidu.com/web5', '电影跟读'):
         if banned in page:
