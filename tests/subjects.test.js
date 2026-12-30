@@ -15,11 +15,15 @@ test('Science Halls follows River of Time on the homepage', () => {
 })
 
 test('Interactive exhibits have bilingual copy, safe lab labels and controls', async () => {
-  const { HALLS } = await catalogue
+  const { HALLS, BRANCHES } = await catalogue
   const all = await exhibits
-  assert.deepEqual(HALLS.map(h => h.id), ['physics', 'chemistry'])
+  assert.deepEqual(HALLS.map(h => h.id), ['physics', 'chemistry', 'biology'])
+  assert.deepEqual(HALLS.map(h => h.exhibits.length), [11,2,1])
+  assert.ok(!BRANCHES.some(b=>b.en==='Life' || b.zh==='生命'))
+  assert.deepEqual(HALLS[2].rooms,[{id:'plants',zh:'植物',en:'Plants'}])
+  assert.deepEqual(HALLS[0].rooms.find(r=>r.id==='waves'),{id:'waves',zh:'声波',en:'Sound & Waves'})
   assert.equal(new Set(all.map(x => x.id)).size, all.length)
-  assert.deepEqual(all.map(e=>e.id), ['prism_rainbow','marble_coaster','lever_balance','circuit_board','pulley_hoist','buoyancy_tank','magnet_field','gear_train','light_shadows','chem_lab','flame_colors'])
+  assert.deepEqual(all.map(e=>e.id), ['prism_rainbow','marble_coaster','lever_balance','circuit_board','pulley_hoist','buoyancy_tank','magnet_field','gear_train','light_shadows','pulley_system','sound_waves','chem_lab','flame_colors','seed_sprout'])
   assert.deepEqual(HALLS[0].rooms.find(r=>r.id==='circuits'),{id:'circuits',zh:'电磁',en:'Electricity & Magnetism'})
   for (const hall of HALLS) {
     assert.equal(hall.available, true)
@@ -96,6 +100,7 @@ test('Science Halls uses local modules and styles under a strict CSP', () => {
   assert.match(page, /script-src 'self' 'sha256-wwWbWCnBG2hOgAdmqloXLlsUMvbjubi7EebO72NN99U=' 'wasm-unsafe-eval';/)
   assert.doesNotMatch(page, /<script(?![^>]+(?:src=|type="importmap"))|<style\b|\s(?:style|on\w+)=|unsafe-inline/i)
   for (const file of ['index.html', 'app.js', 'style.css', 'scenes/physics-scenes.js', 'data/physics.js', 'scenes/chemistry-scenes.js', 'data/chemistry.js',
+    'data/biology.js','scenes/biology-scenes.js','scenes/pulley-system.js','scenes/sound-waves.js','scenes/seed-sprout.js',
     'scenes/magnet.js','scenes/gears.js','scenes/shadows.js',
     'scenes/lever.js', 'scenes/circuit.js', 'scenes/labels.js', 'scenes/pulley.js', 'scenes/tank.js', 'scenes/flame.js']) {
     const source = fs.readFileSync(path.join(dir, file), 'utf8')
@@ -105,11 +110,13 @@ test('Science Halls uses local modules and styles under a strict CSP', () => {
 
 const loadPhysics = (id, setup) => loadScene(id, 'physics', setup)
 const loadChemistry = id => loadScene(id, 'chemistry')
+const loadBiology = id => loadScene(id, 'biology')
 
 async function loadScene(id, hall, setup) {
   const { GLTFLoader } = await import('../www/shared/three/addons/loaders/GLTFLoader.js')
   const { MeshoptDecoder } = await import('../www/shared/three/addons/libs/meshopt_decoder.module.js')
   const create = hall === 'physics' ? (await import('../www/subjects/scenes/physics-scenes.js')).physicsScene
+    : hall === 'biology' ? (await import('../www/subjects/scenes/biology-scenes.js')).biologyScene
     : (await import('../www/subjects/scenes/chemistry-scenes.js')).chemistryScene
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   // Node has no browser image decoder. Keep the actual meshes and transforms.
@@ -630,7 +637,7 @@ test('switch, bulb removal, brightness and short warning follow the circuit', as
 
 test('Science Halls uses drawn branch icons and emoji-free controls and captions', async () => {
   const {BRANCHES}=await catalogue
-  assert.equal(BRANCHES.length,4)
+  assert.deepEqual(BRANCHES.map(b=>b.en),['Maths','Earth','Engineering'])
   for(const branch of BRANCHES) assert.match(branch.icon,/^M[0-9]/)
   const dir=path.join(www,'subjects')
   for(const file of fs.readdirSync(dir,{recursive:true}).filter(file=>/\.(css|js|html|svg)$/.test(file))) {
@@ -992,4 +999,290 @@ test('lamp projects the selected mesh onto the wall and table, including at both
   assert.equal(counts.size,3)
   action('reset')
   assert.ok(state.morning && state.figure==='Cat' && size().distanceTo(morning)<1e-4)
+})
+
+test('pulley system conserves rope and work across the entire lift in every rig',async()=>{
+  const {Vector3}=await import('../www/shared/three/three.module.js')
+  const {state,node,action,sim}=await loadPhysics('pulley_system')
+  const world=name=>node(name).getWorldPosition(new Vector3())
+  const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-5,a+' != '+b)
+  const springs=[]
+  for(const [mode,n,direction,wraps] of [
+    ['fixed',1,-1,['UpperA']],['movable',2,1,['LowerA']],
+    ['tackle2',2,-1,['LowerA','UpperA']],['tackle4',4,-1,['LowerA','UpperA','LowerB','UpperB']]
+  ]) {
+    state.mode=mode
+    state.lift=0
+    action('mode')
+    const handle=world('PullHandle').y, base=world('CargoCrate').y
+    assert.equal(node('RunningBlock').visible,mode!=='fixed')
+    assert.equal(node('RopeAnchor').visible,mode!=='fixed')
+    const spring=node('CoilSpring')
+    springs.push(spring.scale.y)
+    close(node('Indicator').position.y,spring.position.y-spring.scale.y)
+    let length
+    for(const lift of [0,1,25,70,100,44,0]) {
+      state.lift=lift
+      action('lift')
+      const rise=world('CargoCrate').y-base
+      close(world('PullHandle').y-handle,n*rise*direction)
+      close(rise,.4*lift/100)
+      const [force,pull,height]=sim.hud.text.split('\n')[0].match(/[0-9.]+/g).map(Number)
+      assert.deepEqual([force,pull,height],[12/n,n*lift/100,lift/100])
+      close(force*pull,12*height)
+      const parts=node('HaulingRope').children.filter(o=>o.visible)
+      const legs=parts.filter(o=>o.name.startsWith('Strand'))
+      assert.equal(legs.length,wraps.length+1)
+      assert.equal(parts.length,wraps.length*2+1)
+      // Both ends of each strand land on the correct tangencies or eyes.
+      let previous=mode==='fixed'?world('CargoCrate').add(new Vector3(0,.6,0)):world('RopeAnchor')
+      let total=0
+      for(const [i,leg] of legs.entries()) {
+        const wrap=wraps[i]
+        const end=wrap?world(wrap+'Wheel'):world('ForceGauge')
+        if(wrap) {
+          const arc=node('Wrap'+wrap), sign=wrap.startsWith('Upper')?-1:1
+          assert(arc.visible)
+          close(arc.position.distanceTo(end),0)
+          close(node(wrap+'Wheel').rotation.z,sign*(i+1)*rise/.38)
+          end.x-=arc.geometry.parameters.radius
+        }
+        close(leg.position.x,previous.x)
+        close(leg.position.x,end.x)
+        close(leg.position.z,previous.z)
+        close(leg.position.z,end.z)
+        close(leg.position.y,(previous.y+end.y)/2)
+        close(leg.scale.y,Math.abs(previous.y-end.y))
+        total+=leg.scale.y
+        previous=end.add(new Vector3(.76,0,0))
+      }
+      length??=total
+      close(total,length)
+    }
+  }
+  assert(springs[0]>springs[1] && springs[1]===springs[2] && springs[2]>springs[3])
+  action('reset')
+  assert.deepEqual([state.mode,state.lift],['fixed',0])
+})
+
+test('the ring follows the finger up for a movable pulley and down for a tackle',async()=>{
+  const {Vector3,Ray}=await import('../www/shared/three/three.module.js')
+  const {state,node,action,sim,changes}=await loadPhysics('pulley_system')
+  const [drag]=sim.getGrabbables()
+  for(const [mode,distance] of [['movable',.8],['tackle2',-.8],['tackle4',-1.6]]) {
+    Object.assign(state,{mode,lift:0})
+    action('mode')
+    const handle=node('PullHandle').getWorldPosition(new Vector3())
+    const point=f=>({ray:new Ray(handle.clone().add(new Vector3(0,distance*f,1)),new Vector3(0,0,-1))})
+    drag.onStart(point(0))
+    for(const [f,target] of [[.5,50],[2,100],[-1,0]]) {
+      drag.onDrag(point(f))
+      assert.equal(state.lift,target)
+      assert.equal(changes.at(-1),'lift')
+    }
+  }
+})
+
+test('standing waves keep both string ends fixed, decay and compress air longitudinally',async()=>{
+  const {sim,node,state,advance,action}=await loadPhysics('sound_waves')
+  assert.equal(sim.getGrabbables().length,5)
+  const air=node('AirParticles')
+  assert(air.isInstancedMesh && air.count>100)
+  const original=air.instanceMatrix.array.slice()
+  let length=Infinity
+  for(const [i,note] of ['C4','E4','G4','C5'].entries()) {
+    const string=node('String'+(i+1)), p=string.geometry.attributes.position
+    const flat=p.array.slice()
+    const span=string.geometry.parameters.height
+    assert(span<length)
+    length=span
+    sim.getGrabbables()[i].onStart()
+    advance(3)
+    assert.match(sim.hud.text,new RegExp(note+'.*'+[262,330,392,523][i]+' Hz'))
+    let amplitude=0
+    for(let j=0;j<p.count;j++) {
+      const diff=Math.abs(p.getZ(j)-flat[3*j+2])
+      if(Math.abs(p.getX(j))>span/2-.001) assert(diff<1e-6,'stationary endpoint')
+      amplitude=Math.max(amplitude,diff)
+    }
+    assert(amplitude>.05)
+    advance(55)
+    const moved=air.instanceMatrix.array
+    assert(moved.some((x,j)=>j%16===12 && Math.abs(x-original[j])>.01))
+    for(let j=0;j<air.count;j++) {
+      assert.equal(moved[j*16+13],original[j*16+13])
+      assert.equal(moved[j*16+14],original[j*16+14])
+    }
+    advance(40,.1)
+    assert.deepEqual(p.array,flat)
+    assert.deepEqual(moved,original)
+  }
+  action('fork')
+  advance(7)
+  assert.match(sim.hud.text,/A4.*440 Hz.*0.78 m/)
+  assert(node('TineL').rotation.z!==0 && node('TineL').rotation.z===-node('TineR').rotation.z)
+  action('sound')
+  advance(1)
+  assert(state.fork && !state.sound && /静音/.test(sim.hud.hint))
+  action('pluck1')
+  advance(1)
+  assert(!state.fork && node('TineL').rotation.z===0)
+  assert.match(sim.hud.text,/C4.*1.31 m/)
+  sim.dispose()
+})
+
+test('seed time-lapse grows roots, a hooked stem, leaf pairs and rising oxygen, then rewinds',async()=>{
+  const {sim,node,state,advance,action,changes}=await loadBiology('seed_sprout')
+  const oxygen=node('OxygenBubbles')
+  assert.deepEqual(state,{day:1,water:80,sunlight:80,play:false,reset:undefined})
+  assert(node('Terrarium').children.some(child=>child.material?.name==='BorosilicateGlass'))
+  assert(!node('PrimaryRoot').visible && !node('Stem').visible && !oxygen.visible)
+  const size=node('Bean').scale.x
+  action('play')
+  advance(11,.12)
+  assert(state.play && state.day===3)
+  assert(node('PrimaryRoot').visible && node('Bean').scale.x>size && node('CoatL').position.x<0)
+  const root=node('PrimaryRoot').geometry.attributes.position
+  assert(root.getY(root.count-1)<.9,'tip emerges below the seed coat')
+  action('play')
+  advance(10)
+  assert(!state.play && state.day===3)
+  action('play')
+  const stages=new Set()
+  for(let i=0;i<90 && state.play;i++) {
+    advance(1,.1)
+    stages.add(state.day)
+    if(state.day===5) assert(node('Stem').visible && node('LateralRoot0').visible)
+    if(state.day>=7) assert(node('Cotyledon0').visible && node('Leaf0').visible)
+    assert.equal(oxygen.visible,state.day>=7)
+    for(const name of ['Stem','PrimaryRoot','LateralRoot0']) {
+      const p=node(name).geometry.attributes.position
+      assert.ok(p.array.every(Number.isFinite))
+    }
+  }
+  assert.deepEqual([...stages],Array.from({length:12},(_,i)=>i+3))
+  assert(state.day===14 && !state.play && node('Leaf5').visible)
+  assert(changes.includes('day') && changes.at(-1)==='play')
+  const bubbles=oxygen.children.filter(o=>o.isMesh), y=bubbles.map(o=>o.position.y)
+  advance(3)
+  assert(bubbles.filter((o,i)=>o.position.y>y[i]).length>=4)
+  assert.match(sim.hud.text,/光合作用.*O₂/)
+  action('play')
+  assert.equal(state.day,1)
+  action('reset')
+  advance(1)
+  assert(!state.play && !oxygen.visible && !node('Leaf0').visible)
+})
+
+test('water and light control germination, soil, the lamp and photosynthesis independently',async()=>{
+  const {sim,state,node,action,advance}=await loadBiology('seed_sprout')
+  const {growthDay}=await import('../www/subjects/scenes/seed-sprout.js')
+  assert.equal(growthDay(14,80,80),14)
+  assert(growthDay(14,30,80)<14 && growthDay(14,80,30)<14)
+  assert(growthDay(14,0,80)<7 && growthDay(14,0,80)>3)
+  assert.equal(growthDay(14,100,0),1)
+  const set=(key,value)=>{state[key]=value;action(key);advance(1)}
+  const soil=node('Topsoil').children[0].material
+  const damp=soil.color.r, light=node('SunBulb').material.emissiveIntensity
+  set('day',14)
+  const drops=node('WaterDrops'), gas=node('OxygenBubbles')
+  assert(drops.visible && gas.visible)
+  const y=node('Drop1').position.y
+  advance(1)
+  assert.notEqual(node('Drop1').position.y,y)
+  set('sunlight',0)
+  assert(drops.visible && !gas.visible && !node('Sunbeams').visible && node('PrimaryRoot').visible)
+  assert.equal(node('SunBulb').material.emissiveIntensity,0)
+  assert.match(sim.hud.text,/没有阳光/)
+  set('sunlight',100)
+  assert(gas.visible && node('SunBulb').material.emissiveIntensity>light)
+  set('water',0)
+  assert(!drops.visible && !gas.visible && !node('Stem').visible && !node('PrimaryRoot').visible)
+  assert(soil.color.r>damp && node('WateringCan').rotation.z===0)
+  assert.match(sim.hud.text,/没有水/)
+  set('water',80)
+  assert(drops.visible && gas.visible)
+  action('reset')
+  assert.deepEqual([state.day,state.sunlight,state.water],[1,80,80])
+})
+
+test('Web Audio is optional and muting or leaving ends the sustained fork tone',async t=>{
+  const original=globalThis.AudioContext
+  t.after(()=>{
+    if(original) globalThis.AudioContext=original
+    else delete globalThis.AudioContext
+  })
+  const {sim,action,state,advance}=await loadPhysics('sound_waves')
+  globalThis.AudioContext=class { constructor(){throw Error('Audio disabled')} }
+  action('pluck1')
+  advance(1)
+  assert.match(sim.hud.text,/C4/)
+  const voices=[]
+  let context
+  globalThis.AudioContext=class {
+    constructor(){context=this}
+    state='running'
+    currentTime=42
+    createOscillator() {
+      const tone={context:this,frequency:{},start(at){this.startTime=at},stop(at){this.stopTime=at},
+        connect(output){this.output=output;return output},disconnect(){}}
+      voices.push(tone)
+      return tone
+    }
+    createGain() {
+      const gain={setValueAtTime(){},linearRampToValueAtTime(v){this.peak=v},exponentialRampToValueAtTime(v){this.tail=v},
+        cancelScheduledValues(){},setTargetAtTime(v){this.tail=v}}
+      return {gain,connect(){},disconnect(){}}
+    }
+  }
+  action('pluck3')
+  assert.deepEqual(voices.map(v=>[v.type,v.frequency.value]),[['triangle',392],['sine',784]])
+  assert(voices.every(v=>v.startTime===42 && v.stopTime>43 && v.output.gain.tail<.001))
+  assert(voices[0].output.gain.peak>voices[1].output.gain.peak)
+  action('fork')
+  assert.equal(voices.length,3)
+  assert.deepEqual([voices[2].frequency.value,voices[2].type,voices[2].stopTime],[440,'sine',undefined])
+  action('sound')
+  assert(!state.sound && voices.every(v=>v.stopTime<42.1))
+  action('pluck2')
+  action('fork')
+  assert.equal(voices.length,3)
+  action('sound')
+  assert.equal(voices.length,4)
+  sim.dispose()
+  assert(voices[3].stopTime<42.1)
+  context.state='closed'
+})
+
+test('a language change translates live readings without restarting any Wave 4 experiment',async t=>{
+  const {getLang,setLang}=await import('../www/subjects/i18n.js')
+  const previous=getLang()
+  t.after(()=>setLang(previous))
+  const lift=await loadPhysics('pulley_system')
+  const notes=await loadPhysics('sound_waves')
+  const seed=await loadBiology('seed_sprout')
+  Object.assign(lift.state,{mode:'tackle4',lift:100})
+  lift.action('lift')
+  notes.action('sound')
+  const fork=notes.sim.getGrabbables()[4], event={pointerType:'touch'}
+  fork.onStart({event})
+  fork.onEnd({event,cancelled:true})
+  assert.equal(notes.state.fork,false)
+  fork.onStart({event})
+  fork.onEnd({event,cancelled:false})
+  seed.state.day=14
+  seed.action('day')
+  for(const lang of ['en','zh']) {
+    setLang(lang)
+    for(const {sim,advance} of [lift,notes,seed]) {
+      advance(1)
+      for(const text of [sim.hud.text,sim.hud.hint]) {
+        assert.equal(/\p{Script=Han}/u.test(text),lang==='zh')
+      }
+    }
+    assert.match(lift.sim.hud.text,/3 N.*4\.00 m.*1\.00 m/)
+    assert.match(notes.sim.hud.text,/A4.*440 Hz/)
+    assert.match(seed.sim.hud.text,/14.*\n.*O₂/)
+  }
+  notes.sim.dispose()
 })

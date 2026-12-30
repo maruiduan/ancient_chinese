@@ -183,6 +183,11 @@ async function subjects(send, guwen, www, mobile) {
   await evaluate("location.hash='tree'");
   await wait('document.querySelector("[data-hall]")');
   await audit('#tree');
+  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".hall-card"), a => a.dataset.hall)'),
+    ['physics','chemistry','biology']);
+  assert(await evaluate(`[...document.querySelectorAll(".hall-card")].every(a=>
+    a.getBoundingClientRect().bottom<=innerHeight && a.querySelector('svg'))`));
+  assert.match(await evaluate('document.querySelector("[data-hall=biology] h2").textContent'), /生物馆|Biology Hall/);
   for (const {id:hall, rooms, exhibits} of halls) {
     const hallCount = exhibits.length;
     await click('[data-hall="' + hall + '"]');
@@ -241,7 +246,8 @@ async function subjects(send, guwen, www, mobile) {
       await wait('window.projected && stageSized()');
       const center=name=>evaluate('projected('+JSON.stringify(name)+').center');
       const beakerHeight=hash.endsWith('chem_lab') && await evaluate('projected("BeakerGlass").height');
-      const workshop=/magnet_field|gear_train|light_shadows/.test(hash);
+      const wave4=/pulley_system|sound_waves|seed_sprout/.test(hash);
+      const workshop=wave4 || /magnet_field|gear_train|light_shadows/.test(hash);
       if(mobile || workshop) {
         assert.ok(await evaluate('savedCanvas.width<=savedCanvas.clientWidth && savedCanvas.height<=savedCanvas.clientHeight'),
           hash+' software drawing buffer exceeds the viewport');
@@ -255,6 +261,9 @@ async function subjects(send, guwen, www, mobile) {
           magnet_field:['MagnetA','MagnetB','Compass0','Compass1','Clip0','Clip1','Clip2'],
           gear_train:['AxleA','AxleB'],
           light_shadows:['ScreenFrame','LampStand','Cat'],
+          pulley_system:['Gantry','CargoCrate','ForceGauge'],
+          sound_waves:['Soundbox','TuningFork'],
+          seed_sprout:['Terrarium','LampArm','WateringCan'],
           flame_colors:['SaltTray','WireLoop','BellJar','BunsenBurner'],
           chem_lab:['BeakerGroup','ReagentShelf']
         };
@@ -266,7 +275,7 @@ async function subjects(send, guwen, www, mobile) {
         }
         const checkFit=async()=>{
           const {width,height,center:[x,y]}=await evaluate('projected(...'+JSON.stringify(names)+')');
-          assert.ok(width>(workshop ? .68 : .65) && width<.85 && height>.25,hash+' size '+[width,height]);
+          assert.ok(width>(wave4 ? .70 : workshop ? .68 : .65) && width<.85 && height>.25,hash+' size '+[width,height]);
           assert.ok(x-width/2>.03 && x+width/2<.97 && y-height/2>.13 && y+height/2<.85,
             hash+' framing '+[x,y,width,height]);
           if(workshop) {
@@ -354,6 +363,88 @@ async function subjects(send, guwen, www, mobile) {
         el.value="${value}";
         el.dispatchEvent(new Event('input',{bubbles:true}));
       })()`);
+      const slide = (name,value) => evaluate(`(()=>{
+        const input=document.querySelector('input[name="${name}"]');
+        input.value=${value};
+        input.dispatchEvent(new Event('input',{bubbles:true}));
+      })()`);
+      if(hash.endsWith('pulley_system')) {
+        await wait('/12 N.*0[.]00 m.*0[.]00 m/.test('+readout+')');
+        const grip=await center('PullHandle');
+        await dragObject(send,evaluate,grip,[grip[0],grip[1]+.11],mobile);
+        await wait('/12 N.*1[.]00 m.*1[.]00 m/.test('+readout+')');
+        assert.equal(await evaluate('document.querySelector("[name=lift]").value'),'100');
+        const fixed=await evaluate('part("CoilSpring").scale.y');
+        await select('mode','movable');
+        await wait('/6 N.*2[.]00 m.*1[.]00 m/.test('+readout+')');
+        const movable=await evaluate('part("CoilSpring").scale.y');
+        assert(movable<fixed);
+        await slide('lift',0);
+        await wait('/6 N.*0[.]00 m/.test('+readout+')');
+        const low=await center('PullHandle');
+        await dragObject(send,evaluate,low,[low[0],low[1]-.16],mobile);
+        await wait('document.querySelector("[name=lift]").valueAsNumber>50');
+        await select('mode','tackle2');
+        await slide('lift',50);
+        await wait('/6 N.*1[.]00 m.*0[.]50 m/.test('+readout+') && part("UpperA").visible');
+        await select('mode','tackle4');
+        await wait('/3 N.*2[.]00 m.*0[.]50 m/.test('+readout+') && part("LowerB").visible');
+        assert(await evaluate('part("CoilSpring").scale.y<'+movable));
+        await click('[name=reset]');
+        await wait('/12 N.*0[.]00 m/.test('+readout+') && !part("RunningBlock").visible');
+      }
+      if(hash.endsWith('sound_waves')) {
+        for(const [i,hz] of [262,330,392,523].entries()) {
+          const p=await center('String'+(i+1));
+          await dragObject(send,evaluate,p,p,mobile);
+          await wait(readout+'.includes("'+hz+' Hz")');
+        }
+        await click('[name=sound]');
+        await wait('document.querySelector("[name=sound]").ariaPressed==="false" && /静音|Muted/.test(document.querySelector(".hint").textContent)');
+        for(const [i,note] of ['C4','E4','G4','C5'].entries()) {
+          await click('[name=pluck'+(i+1)+']');
+          await wait(readout+'.includes("'+note+'")');
+        }
+        const tine=await center('TineR');
+        await dragObject(send,evaluate,tine,tine,mobile);
+        await wait('/A4.*440 Hz/.test('+readout+') && document.querySelector("[name=fork]").ariaPressed==="true"');
+        await click('[name=sound]');
+        await wait('document.querySelector("[name=sound]").ariaPressed==="true"');
+        const t=await evaluate('part("TineR").rotation.z');
+        await wait('part("TineR").rotation.z!=='+t);
+        await click('[name=fork]');
+        await wait('!part("TineR").rotation.z && document.querySelector("[name=fork]").ariaPressed==="false"');
+        await click('[name=fork]');
+      }
+      if(hash.endsWith('seed_sprout')) {
+        const oxygen='part("OxygenBubbles").visible';
+        const day='document.querySelector("[name=day]").valueAsNumber';
+        assert(await evaluate(day+'===1 && !part("Stem").visible && !'+oxygen));
+        await click('[name=play]');
+        await waitAnimation(day+'>1 && part("PrimaryRoot").visible');
+        await click('[name=play]');
+        await wait('document.querySelector("[name=play]").ariaPressed==="false"');
+        await slide('day',6);
+        await wait('part("Stem").visible && part("LateralRoot0").visible && !'+oxygen);
+        await slide('day',7);
+        await wait(oxygen+' && '+readout+'.includes("O₂")');
+        await slide('day',14);
+        await wait('part("Leaf4").visible && '+oxygen);
+        const y=await evaluate('part("Oxygen0").position.y');
+        await wait('part("Oxygen0").position.y!=='+y);
+        await slide('sunlight',0);
+        await wait('!'+oxygen+' && !part("Sunbeams").visible && /阳光|light/.test('+readout+')');
+        await slide('sunlight',80);
+        await wait(oxygen+' && part("Sunbeams").visible');
+        await slide('water',0);
+        await wait('!'+oxygen+' && !part("WaterDrops").visible && !part("PrimaryRoot").visible && /水|water/.test('+readout+')');
+        await click('[name=reset]');
+        await wait(day+'===1 && part("WaterDrops").visible && !'+oxygen);
+        await slide('day',13);
+        await click('[name=play]');
+        await waitAnimation(day+'===14 && document.querySelector("[name=play]").ariaPressed==="false" && '+oxygen);
+        await click('[name=reset]');
+      }
       if(hash.endsWith('magnet_field')) {
         assert.ok(await evaluate('part("Field").visible && part("FieldLines").geometry.drawRange.count>0'));
         await dragObject(send,evaluate,await center('Clip0'),await center('PoleAS'),mobile);
@@ -582,4 +673,5 @@ async function subjects(send, guwen, www, mobile) {
   console.log('Science Halls passed', mobile ? 'phone' : 'tablet');
 }
 
-run(subjects).catch(error => { console.error(error); process.exitCode = 1; });
+// A full-size SwiftShader render can block a DevTools request on a busy runner.
+run(subjects,90000).catch(error => { console.error(error); process.exitCode = 1; });
