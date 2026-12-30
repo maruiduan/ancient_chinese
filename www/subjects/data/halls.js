@@ -4,6 +4,7 @@ import { CHEMISTRY_ROOMS, CHEMISTRY_EXHIBITS } from './chemistry.js'
 export const ROOMS = [
   {id:'optics',zh:'光学',en:'Optics'},
   {id:'mechanics',zh:'力学',en:'Mechanics'},
+  {id:'circuits',zh:'电路',en:'Circuits'},
 ]
 
 export const BRANCHES = [

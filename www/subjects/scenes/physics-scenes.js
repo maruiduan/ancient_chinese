@@ -1,3 +1,5 @@
+import { lever } from "./lever.js"
+import { circuit } from "./circuit.js"
 import { prism,coaster } from './boutique-physics.js'
 import { findNode } from './nodes.js'
 import * as T from '../../shared/three/three.module.js'
@@ -23,6 +25,7 @@ function beam(parent,color,r=.012,opacity=1) {
   return draw
 }
 const scenes = {
+  lever_balance:lever, circuit_board:circuit,
   prism_rainbow:prism, marble_coaster:coaster,
   newton_cradle(root,node,state,onChange) {
     const pivots = list(5,i => node('BallPivot_'+(i+1)))

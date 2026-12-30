@@ -127,13 +127,13 @@ async function subjects(send, guwen, www, mobile) {
     console.error('CSP', e.effectiveDirective, e.blockedURI))`);
   await send('Emulation.setEmulatedMedia', {features:[{name:'prefers-reduced-motion',value:'reduce'}]});
   let stars = 0;
-  const totalExhibits = 7;
+  const totalExhibits = 9;
   await evaluate("location.hash='physics/doppler_siren'");
   await wait('location.hash==="#physics" && document.querySelector(".card")');
   await evaluate("location.hash='tree'");
   await wait('document.querySelector("[data-hall]")');
   await audit('#tree');
-  for (const [hall, room, roomCount, hallCount] of [['physics','optics',2,4], ['chemistry','reactions',2,3]]) {
+  for (const [hall, room, roomCount, hallCount] of [['physics','optics',2,6], ['chemistry','reactions',2,3]]) {
     await click('[data-hall="' + hall + '"]');
     await wait('document.querySelectorAll(".card").length === ' + hallCount);
     await audit('#' + hall);
@@ -144,6 +144,10 @@ async function subjects(send, guwen, www, mobile) {
     }
     await click('[data-room="' + room + '"]');
     assert.equal(await evaluate('document.querySelectorAll(".card").length'), roomCount);
+    if (hall==='physics') {
+      await click('[data-room="circuits"]');
+      assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".card"), a=>a.hash)'), ['#physics/circuit_board']);
+    }
     await click('[data-room=""]');
     if (!stars) assert.deepEqual(await evaluate(`performance.getEntriesByType('resource')
       .filter(r => /[.]glb|cannon-es|stage[.]js|three[.]module/.test(r.name)).map(r => r.name)`), []);
@@ -188,6 +192,37 @@ async function subjects(send, guwen, www, mobile) {
         }
         await click('[name=release]');
         await wait('Number(savedCanvas.dataset.marbleX)>'+ (start+.25));
+      }
+      if (hash.endsWith('lever_balance')) {
+        await wait('document.querySelector(".readout").textContent.includes("4kg×3 = 12")');
+        await dragObject(send,evaluate,[.5,mobile?.57:.6],[.59,.6]);
+        await wait('document.querySelector(".readout").textContent.includes("4kg×4 = 16")');
+        await click('[name=reset]');
+        await wait('document.querySelector(".readout").textContent.includes("4kg×3 = 12")');
+        await click('[name=balance]');
+        await wait('/平衡啦|Balanced/.test(document.querySelector(".hint").textContent)');
+      }
+      if (hash.endsWith('circuit_board')) {
+        const current = amps => wait('document.querySelector(".readout").textContent.endsWith("· '+amps+' A")');
+        await current(0);
+        const blade=[mobile?.36:.37,mobile?.61:.65];
+        await dragObject(send,evaluate,blade,blade);
+        await current(.25);
+        const bulb=[.5,mobile?.47:.45];
+        await dragObject(send,evaluate,bulb,[.63,.46]);
+        await current(0);
+        await click('[name=parallel]');
+        await current(.5);
+        const parked=[mobile?.37:.395,.48];
+        await dragObject(send,evaluate,parked,parked);
+        await current(1);
+        await dragObject(send,evaluate,bulb,[.5,mobile?.39:.38]);
+        await current(.25);
+        await click('[name=short]');
+        await wait('document.querySelector(".readout.danger")?.textContent.includes("⚠")');
+        await click('[name=power]');
+        await current(0);
+        assert.equal(await evaluate('!!document.querySelector(".danger")'),false);
       }
       if (hash.endsWith('chem_lab')) {
         if(!mobile) {
@@ -305,7 +340,7 @@ async function subjects(send, guwen, www, mobile) {
   await wait('document.querySelector("[data-hall]")');
   await send('Page.reload');
   await wait('document.querySelector(".score")?.textContent === "★ ' + totalExhibits + ' / ' + totalExhibits + '"');
-  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll("[data-hall] strong"), e=>e.textContent)'), ['★ 4 / 4','★ 3 / 3']);
+  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll("[data-hall] strong"), e=>e.textContent)'), ['★ 6 / 6','★ 3 / 3']);
   console.log('Science Halls passed', mobile ? 'phone' : 'tablet');
 }
 
