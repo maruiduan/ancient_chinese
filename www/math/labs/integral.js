@@ -1,4 +1,5 @@
-import { t, el, span, stat, note, choices, button, range, setRange, icon, reduced } from '../ui.js';
+import { t, span, stat, choices, button, range, setRange, icon, reduced } from '../ui.js';
+import { sound } from '../sound.js';
 import { clamp, mix, ease, slices, circlePieces, hills, riemann } from '../math-core.js';
 import { dot, line, rect, paint, label, grid, ink, jade, gold, mint, red, paper, soft } from '../draw.js';
 
@@ -16,8 +17,9 @@ export function circle({ stage, state, controls, read, hint, insight }) {
   t('知道圆形水池的底面积和水深，就能算出能装多少水。', 'Use the area of a round pool and its depth to find how much water it holds.'));
   state.index ??= 1;
   state.progress ??= 0;
-  let model, target = state.progress;
+  let model, previous, cut = 1, target = state.progress;
   const action = button('unroll', '', () => {
+    sound.slice();
     target = target < .5 ? 1 : 0;
     if (reduced()) scrub(target);
     refresh();
@@ -26,14 +28,15 @@ export function circle({ stage, state, controls, read, hint, insight }) {
   function refresh() {
     model = circlePieces(slices[state.index]);
     const n = model.pieces.length;
-    read(span(t(n + ' 片', n + ' slices'), 'green'), el('small', '', t('面积', 'Area')), '→ πr²');
-    hint(target < .5 ? t('试试把圆展开，再切得更细', 'Unroll the circle, then try thinner slices') :
-      t('上边长 ≈ πr，高 ≈ r', 'Top ≈ πr, height ≈ r'), 'split');
+    read(span(t(n + ' 片', n + ' slices'), 'green'), '· A = πr²');
+    hint(target < .5 ? t('点圆展开', 'Tap to unroll') :
+      t('点一下拼回去', 'Tap to roll back'), 'split');
     action.replaceChildren(icon(target < .5 ? 'play' : 'back'), target < .5 ?
-      t('展开拼一拼', 'Unroll & Interlock') : t('拼回圆形', 'Roll it back'));
+      t('展开拼一拼', 'Unroll') : t('拼回圆形', 'Roll it back'));
     stage.invalidate();
   }
   const slider = range('unfold', t('拼接进度', 'Unroll'), 0, 100, Math.round(state.progress * 100), v => {
+    if (Math.floor(v/10) !== Math.floor(state.progress*10)) sound.slice();
     state.progress = target = v / 100;
     refresh();
   }, v => v + '%');
@@ -42,37 +45,73 @@ export function circle({ stage, state, controls, read, hint, insight }) {
     const percent = Math.round(p * 100);
     setRange(slider, percent, percent + '%');
   }
-  controls.append(note(t('把圆切成小扇子，一个朝上，一个朝下。', 'Cut the circle into fans. Turn every other fan upside down.')),
+  stage.canvas.classList.add('tap');
+  stage.canvas.addEventListener('click', () => action.click());
+  controls.append(
     range('slices', t('切成几片', 'Slices'), 0, slices.length - 1, state.index, i => {
+      if (state.index === i) return;
+      sound.slice();
+      previous = model;
+      cut = reduced() ? 1 : 0;
       state.index = i;
       refresh();
     }, i => String(slices[i])), action, slider);
   refresh();
   stage.draw2D((ctx, w, h, dt) => {
-    if (target !== state.progress) scrub(state.progress + clamp(target - state.progress, -dt * .77, dt * .77));
-    const { half, height, width, pieces } = model;
+    if (target !== state.progress) {
+      scrub(state.progress + clamp(target - state.progress, -dt*.77, dt*.77));
+      if (target === state.progress) sound.wood();
+    }
+    cut = Math.min(1,cut+dt*3.6);
+    const { height,width } = model;
     const p = state.progress, t0 = ease(p);
-    const r = mix(Math.min(w * .36, h * .405), Math.min((w - 100) / (width + Math.sin(half)), h * .43), t0);
-    const cx = w/2 - 12 * t0, cy = h/2 + 7 * t0;
+    const radius = m => mix(Math.min(w*.405,h*.397),Math.min((w-80)/(m.width+Math.sin(m.half)),h*.43),t0);
+    const r = cut < 1 ? mix(radius(previous),radius(model),ease(cut)) : radius(model);
+    const cx = w/2-12*t0, cy = h/2+7*t0;
     if (p > .7) {
-      ctx.globalAlpha = (p - .7) / .3;
-      ctx.setLineDash([5, 5]);
-      rect(ctx, cx - Math.PI*r/2, cy - r/2, Math.PI*r, r, 0, null, red, 1.5);
+      ctx.globalAlpha = (p-.7)/.3;
+      ctx.setLineDash([5,5]);
+      rect(ctx,cx-Math.PI*r/2,cy-r/2,Math.PI*r,r,0,null,red,1.5);
       ctx.setLineDash([]);
       ctx.globalAlpha = 1;
     }
-    for (const [i, piece] of pieces.entries()) {
-      const progress = ease(clamp((p - .14 * i / pieces.length) / .86, 0, 1));
-      const spread = r * .24 * Math.sin(progress * Math.PI);
-      const turn = piece.to - piece.from;
-      const angle = piece.from + Math.atan2(Math.sin(turn), Math.cos(turn)) * progress;
-      const x = cx + r * piece.x * progress + spread * Math.cos(piece.from);
-      const y = cy + r * piece.y * progress + spread * Math.sin(piece.from);
+    // All counts are powers of two. During a cut, represent both layouts
+    // with the finer sectors, nesting them inside the old wedges at first.
+    const fine = cut<1 && previous.half<model.half ? previous : model;
+    const { half,pieces } = fine;
+    function pose(shape,i) {
+      const k = Math.floor(i*shape.pieces.length/pieces.length);
+      const wedge = shape.pieces[k];
+      const progress = ease(clamp((p-.14*k/shape.pieces.length)/.86,0,1));
+      const turn = wedge.to-wedge.from;
+      const spread = r*.21*Math.sin(progress*Math.PI);
+      return {
+        angle:pieces[i].from + Math.atan2(Math.sin(turn),Math.cos(turn))*progress,
+        x:cx+r*wedge.x*progress+spread*Math.cos(wedge.from),
+        y:cy+r*wedge.y*progress+spread*Math.sin(wedge.from), k,
+      };
+    }
+    const sectors = pieces.map((piece,i) => {
+      const b = pose(model,i);
+      if (cut === 1) return b;
+      const a = pose(previous,i), q = ease(cut);
+      const gap = Math.sin(q*Math.PI)*r*.083;
+      return { angle:mix(a.angle,b.angle,q), k:q<.5?a.k:b.k,
+        x:mix(a.x,b.x,q)+Math.cos(piece.from)*gap,
+        y:mix(a.y,b.y,q)+Math.sin(piece.from)*gap };
+    });
+    const varnish = [['#66b7a3','#226555'],['#ffd78a','#c58231']].map(colors => {
+      const g = ctx.createLinearGradient(cx-r,cy-r,cx+r,cy+r);
+      g.addColorStop(0,colors[0]);
+      g.addColorStop(1,colors[1]);
+      return g;
+    });
+    for (const depth of [8,0]) for (const { x,y,angle,k } of sectors) {
       ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.arc(x, y, r, angle - half, angle + half);
+      ctx.moveTo(x,y+depth);
+      ctx.arc(x,y+depth,r,angle-half,angle+half);
       ctx.closePath();
-      paint(ctx, i % 2 ? '#dda451' : '#368370', paper, Math.min(2, 48 / pieces.length));
+      paint(ctx,depth ? (k%2 ? gold : jade) : varnish[k%2],depth ? null : paper,Math.min(2,48/pieces.length));
     }
     if (p < .06) {
       line(ctx, cx, cy, cx, cy - r, ink, 2);
@@ -80,11 +119,11 @@ export function circle({ stage, state, controls, read, hint, insight }) {
       label(ctx, t('半径 r', 'Radius r'), cx, Math.max(12, cy - r - 18), ink, 15);
     } else if (p > .96) {
       const top = cy - r * (1 - height/2);
-      measure(ctx, cx - width*r/2, top - 16, width*r, t('半周长 πr', 'Halfway around · πr'));
+      measure(ctx, cx - width*r/2, top - 16, width*r, 'πr');
       measure(ctx, cx + (width + Math.sin(half))*r/2 + 13, cy - r*height/2, r*height, 'r', true);
       label(ctx, 'πr × r = πr²', cx, cy + r * (1 - height/2) + 30, red, 20);
     }
-    return state.progress !== target;
+    return state.progress !== target || cut < 1;
   });
 }
 
@@ -93,25 +132,38 @@ export function hill({ stage, state, controls, read, hint, insight }) {
     t('量弯曲的地块，或把火箭每一小段路程加起来。', 'Measure a curvy field or add up a rocket’s journey in tiny steps.'));
   state.n ??= 5;
   state.shape ??= 0;
-  let model;
+  let model, before, progress = 1;
   function update() {
+    if (model) {
+      sound.slice();
+      before = model.heights;
+      progress = reduced() ? 1 : 0;
+    }
     model = riemann(hills[state.shape], state.n);
-    read(stat(t('方块总面积', 'Rectangles'), model.sum.toFixed(3), 'gold'),
-      stat(t('真实曲线面积', 'Exact area'), model.area.toFixed(3), 'green'),
-      stat(t('准确度', 'Accuracy'), model.accuracy.toFixed(2) + '%', 'red'));
+    read(stat(t('切片', 'Slices'), model.sum.toFixed(3), 'gold'),
+      stat(t('面积','Area'), model.area.toFixed(3), 'green'),
+      stat(t('吻合', 'Fit'), model.accuracy.toFixed(2) + '%', 'red'));
     stage.invalidate();
   }
-  hint(t('拖动滑块，看看弯边处的空隙', 'Change the slice count and watch the gaps'), 'drag');
-  controls.append(choices('shape', [t('小山丘', 'Hill'), t('滑梯', 'Slide'), t('波浪', 'Waves')], state.shape, i => {
-    state.shape = i;
-    update();
-  }), note(t('让每个方块的顶边中点碰到山坡。切得更细，会怎样？', 'Each rectangle touches the hill at its top midpoint. What if you make thinner ones?')),
-  range('columns', t('方块数量', 'Rectangles'), 3, 80, state.n, n => {
+  hint(t('左右拖动切片', 'Drag to slice'), 'drag');
+  const slider = range('columns',t('切片数','Slices'),3,80,state.n,n => {
     state.n = n;
     update();
+  });
+  controls.append(slider, choices('shape',[t('小山丘','Hill'),t('滑梯','Slide'),t('波浪','Waves')],state.shape,i => {
+    state.shape = i;
+    update();
   }));
+  stage.drag(x => {
+    const n = Math.round(3+77*clamp((x-34)/(stage.width-55),0,1));
+    if (n === state.n) return;
+    state.n = n;
+    setRange(slider,n,n);
+    update();
+  });
   update();
-  stage.draw2D((ctx, w, h) => {
+  stage.draw2D((ctx, w, h, dt) => {
+    progress = Math.min(1,progress+dt*4.4);
     const left = 34, width = w - 55, bottom = h - 32, dy = (bottom - 18) / 6;
     const f = hills[state.shape].f, dx = width / state.n;
     grid(ctx, left, 18, width, bottom - 18, 10, 6);
@@ -123,15 +175,27 @@ export function hill({ stage, state, controls, read, hint, insight }) {
     ctx.lineTo(left + width, bottom);
     ctx.lineTo(left, bottom);
     paint(ctx, mint);
-    model.heights.forEach((v, i) => {
-      rect(ctx, left + dx*i, bottom - dy*v, dx, dy*v, 0, i%2 ? '#dfb46596' : '#f2d49baf', gold, dx < 10 ? .65 : 1.3);
+    const bars = model.heights.map((v,i) => {
+      if (progress === 1) return v;
+      const k = Math.floor((i+.5)*before.length/state.n);
+      return mix(before[k],v,ease(progress));
+    });
+    bars.forEach((v,i) => {
+      const x = left + dx*i, y = bottom - dy*v;
+      const g = ctx.createLinearGradient(x,0,x+dx,0);
+      g.addColorStop(0,'#ffe0a5df');
+      g.addColorStop(.73,i%2 ? '#e4af55d1' : '#f6cc81d6');
+      g.addColorStop(1,'#c380399c');
+      rect(ctx,x,y,dx,dy*v,Math.min(3,dx*.16),g,gold,dx<10?.62:1.35);
+      if (dx>11) line(ctx,x+2,y+2,x+dx-2,y+2,'#fff6ca',2.5);
     });
     curve();
-    paint(ctx, null, jade, 3);
-    if (state.n < 25) model.heights.forEach((v, i) => dot(ctx, left + dx*(i + .5), bottom - dy*v, 3, red, paper));
+    paint(ctx,null,jade,4);
+    if (state.n < 25) bars.forEach((v,i) => dot(ctx,left+dx*(i+.5),bottom-dy*v,4,red,paper));
     line(ctx, left, 12, left, bottom, ink, 1.8);
     line(ctx, left, bottom, w-14, bottom, ink, 1.8);
     for (let i = 0; i <= 10; i+=2) label(ctx, i, left + width*i/10, bottom + 17, soft, 13);
     for (let i = 2; i <= 6; i+=2) label(ctx, i, left-15, bottom - dy*i, soft, 13);
+    return progress < 1;
   });
 }
