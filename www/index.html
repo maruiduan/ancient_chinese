@@ -6,14 +6,14 @@
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#fbf8f0" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#20201d" media="(prefers-color-scheme: dark)">
-<meta name="lucca-home-version" content="2026-12-30.3">
-<title data-en="lucca · Classical Chinese, English, AI, Astronomy, River of Time, Science Halls, Phonics and Math">lucca · 古文、英语、AI、天文、时间长河、学科馆、自然拼读、数学启蒙</title>
-<meta name="description" data-en="Read classical Chinese, practice English and phonics, and explore AI, astronomy, history, science and math." content="古文、英语、AI、天文、时间长河、学科馆、自然拼读、数学启蒙。读书学习记录、3D 互动天文馆与历史博物馆。">
+<meta name="lucca-home-version" content="2026-12-30.4">
+<title data-en="lucca · Classical Chinese, English, AI, Astronomy, River of Time, Science Halls, Computing Hall, Phonics and Math">lucca · 古文、英语、AI、天文、时间长河、学科馆、计算机启蒙馆、自然拼读、数学启蒙</title>
+<meta name="description" data-en="Read classical Chinese, practice English and phonics, and explore AI, astronomy, history, science, computing and math." content="古文、英语、AI、天文、时间长河、学科馆、计算机启蒙馆、自然拼读、数学启蒙。读书学习记录、3D 互动天文馆与历史博物馆。">
 <link rel="canonical" href="https://www.lucca.top/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="lucca">
-<meta property="og:title" content="lucca · 古文、英语、AI、天文、时间长河、学科馆、自然拼读、数学启蒙">
-<meta property="og:description" content="古文、英语、AI、天文、时间长河、学科馆、自然拼读、数学启蒙。读书学习记录、3D 互动天文馆与历史博物馆。">
+<meta property="og:title" content="lucca · 古文、英语、AI、天文、时间长河、学科馆、计算机启蒙馆、自然拼读、数学启蒙">
+<meta property="og:description" content="古文、英语、AI、天文、时间长河、学科馆、计算机启蒙馆、自然拼读、数学启蒙。读书学习记录、3D 互动天文馆与历史博物馆。">
 <meta property="og:url" content="https://www.lucca.top/">
 <meta property="og:image" content="https://www.lucca.top/og.png">
 <meta property="og:image:width" content="1200">
@@ -21,8 +21,8 @@
 <meta property="og:image:alt" content="lucca · 古文、英语、AI、天文、时间长河">
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="lucca · 古文、英语、AI、天文、时间长河、学科馆、自然拼读、数学启蒙">
-<meta name="twitter:description" content="古文、英语、AI、天文、时间长河、学科馆、自然拼读、数学启蒙。读书学习记录、3D 互动天文馆与历史博物馆。">
+<meta name="twitter:title" content="lucca · 古文、英语、AI、天文、时间长河、学科馆、计算机启蒙馆、自然拼读、数学启蒙">
+<meta name="twitter:description" content="古文、英语、AI、天文、时间长河、学科馆、计算机启蒙馆、自然拼读、数学启蒙。读书学习记录、3D 互动天文馆与历史博物馆。">
 <meta name="twitter:image" content="https://www.lucca.top/og.png">
 <script>
 var _hmt = _hmt || [];
@@ -42,6 +42,7 @@ _hmt.push(["_trackPageview", "/"]);
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23a33a2b'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='%23f6f3ec' font-family='serif'%3EL%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="/shared/print.css?v=4dca22df64df">
 <style>
+@font-face{font-family:"Lucca Title Extra";src:url(/shared/fonts/title-extra.8fa12d319fea.woff2) format("woff2");font-weight:400;font-display:swap}
 *{box-sizing:border-box}
 body{margin:0;background:var(--paper);color:var(--ink);font:1rem/1.6 var(--sans);
  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
@@ -49,7 +50,7 @@ body{margin:0;background:var(--paper);color:var(--ink);font:1rem/1.6 var(--sans)
 header,.brand,.language{display:flex;align-items:center}
 header{justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:24px}
 .brand{gap:12px}
-h1,.seal,.name{font:400 2.125rem/1.3 "Lucca Title",var(--song);font-synthesis:none;margin:0}
+h1,.seal,.name{font:400 2.125rem/1.3 "Lucca Title","Lucca Title Extra",var(--song);font-synthesis:none;margin:0}
 .seal{display:grid;place-items:center;color:#fbf8f0;background:#9b3325;width:1.65em;height:1.65em;
  font-size:1.375rem;border-radius:4px 3px 5px 2px;outline:1px solid #fbf8f0;outline-offset:-4px;transform:rotate(-3deg)}
 .language{gap:4px}
@@ -96,6 +97,7 @@ footer{font-size:.875rem;color:var(--muted);margin-top:24px}
   .card::before{align-self:center;padding:0}
   .plate{grid-area:1/2}
   .name{grid-column:3;align-self:center}
+  .cs-title:lang(zh){font-size:1.375rem;letter-spacing:.02em}
   .desc{grid-column:4;align-self:center}
   .card:lang(en){grid-template-columns:2rem 6rem minmax(0,1fr)}
   .card:lang(en) .plate{grid-row:1/3}
@@ -178,6 +180,18 @@ footer{font-size:.875rem;color:var(--muted);margin-top:24px}
         <path class="paper" d="M55 11h15v4h-3v17l15 24q3 6-4 6H47q-7 0-4-6l15-24V15h-3z"/>
         <path class="red" d="M52 46q4-3 11 0t11 0m-25 6h27M56 57h11"/>
         <circle cx="61" cy="38" r="2"/><circle class="solid" cx="36" cy="14" r="4"/><circle class="red" cx="43" cy="6" r="2"/>
+      </svg>
+    </a>
+    <a class="card live" href="/cs/index.html"><span data-en="Computing Hall" class="name cs-title">计算机启蒙馆</span>
+      <p data-en="Count with lamps, wire a circuit and run a tiny Turing machine." class="desc">点灯数数，接通电路，开动迷你图灵机。</p>
+      <svg class="plate" viewBox="0 0 96 72" aria-hidden="true">
+        <rect class="wash" x="8" y="43" width="80" height="18" rx="3"/>
+        <path d="M23 43v-8m25 8v-8m25 8v-8M17 33h12m-11 4h10m39-4h12m-11 4h10M42 33h12m-11 4h10"/>
+        <path class="paper" d="M18 30c0-5-5-5-5-12a10 10 0 0 1 20 0c0 7-5 7-5 12zM68 30c0-5-5-5-5-12a10 10 0 0 1 20 0c0 7-5 7-5 12z"/>
+        <path class="red" d="M43 30c0-5-5-5-5-12a10 10 0 0 1 20 0c0 7-5 7-5 12zM48 29V20l-4-4m4 4 4-4M35 6l3 3m20 0 3-3M48 1v3"/>
+        <rect class="paper" x="16" y="49" width="14" height="6" rx="3"/>
+        <rect class="paper" x="66" y="49" width="14" height="6" rx="3"/>
+        <rect class="solid" x="41" y="49" width="14" height="6" rx="3"/>
       </svg>
     </a>
     <a class="card live" href="/phonics/index.html"><span data-en="Phonics" class="name">自然拼读</span>

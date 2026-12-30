@@ -1,6 +1,7 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const { createHash } = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const math = require('../www/math/math-core.js');
@@ -314,7 +315,8 @@ test('Seven local, bilingual paper labs use inline SVG, with no emoji, CDNs or e
   const root = path.resolve(__dirname, '../www/math');
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   assert.match(html, /<html lang="zh-CN" class="print museum">/);
-  assert.match(html, /href="\.\.\/shared\/print.css"/);
+  const stamp = createHash('sha256').update(fs.readFileSync(path.join(root, '../shared/print.css'))).digest('hex').slice(0, 12);
+  assert.ok(html.includes(`href="../shared/print.css?v=${stamp}"`));
   assert.match(html, /href="\.\.\/shared\/three\/three.module.js"/);
   assert.match(html, /data-en="Math Idea"/);
   assert.match(html, /data-en="What is it for\?"/);

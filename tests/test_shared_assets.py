@@ -16,10 +16,25 @@ class SharedAssetsTests(unittest.TestCase):
     def test_title_font_covers_homepage_labels(self):
         shared = ROOT / 'www/shared'
         css = (shared / 'print.css').read_text(encoding='utf-8')
+        home = (ROOT / 'www/index.html').read_text(encoding='utf-8')
         path, = re.findall(r'url\((fonts/title\.[0-9a-f]{12}\.woff2)\)', css)
-        with TTFont(shared / path) as font:
-            missing = set(build_www_fonts.characters('title')).difference(map(chr, font.getBestCmap()))
-        self.assertFalse(missing, f'Lucca Title is missing {missing}')
+        extra, = re.findall(r'url\(/shared/(fonts/title-extra\.[0-9a-f]{12}\.woff2)\)', home)
+        covered = set()
+        for role, filename in [('title', path), ('title-extra', extra)]:
+            self.assertIn(build_www_fonts.digest(shared / filename)[:12], filename)
+            with TTFont(shared / filename) as font:
+                glyphs = set(map(chr, font.getBestCmap()))
+            missing = set(build_www_fonts.characters(role)) - glyphs
+            self.assertFalse(missing, f'{role} is missing {missing}')
+            covered.update(glyphs)
+        self.assertLessEqual(set('计算机启蒙馆Computing Hall自然拼读Phonics数学启蒙Math Ideas'), covered)
+
+    def test_pages_use_current_print_css(self):
+        version = build_www_fonts.digest(ROOT / 'www/shared/print.css')[:12]
+        for path in [*build_www_fonts.PAGES, ROOT / 'www/pinyin/index.html']:
+            page = path.read_text(encoding='utf-8')
+            prefix = '..' if path == ROOT / 'www/math/index.html' else ''
+            self.assertIn(f'href="{prefix}/shared/print.css?v={version}"', page, path)
 
     def test_required_shared_files_exist(self):
         names = shared_names(ROOT / 'www')

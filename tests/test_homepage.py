@@ -24,13 +24,15 @@ class HomepageTests(unittest.TestCase):
         astro = {p.relative_to(root).as_posix() for p in (root / 'astro').rglob('*') if p.is_file()}
         history = {p.relative_to(root).as_posix() for p in (root / 'history').rglob('*') if p.is_file()}
         subjects = {p.relative_to(root).as_posix() for p in (root / 'subjects').rglob('*') if p.is_file()}
+        cs = {p.relative_to(root).as_posix() for p in (root / 'cs').rglob('*') if p.is_file()}
         phonics = {p.relative_to(root).as_posix() for p in (root / 'phonics').rglob('*') if p.is_file()}
         math = {p.relative_to(root).as_posix() for p in (root / 'math').rglob('*') if p.is_file()}
         bodies = home.validate(root)
-        self.assertEqual(set(bodies), set(home.FILES) | astro | history | subjects | phonics | math)
+        self.assertEqual(set(bodies), set(home.FILES) | astro | history | subjects | cs | phonics | math)
+        self.assertTrue({'cs/index.html', 'cs/app.js', 'cs/cs-core.js', 'cs/data.js', 'cs/style.css'} <= cs)
         self.assertTrue({'math/index.html', 'math/app.js', 'math/math-core.js', 'math/styles.css'} <= math)
         order = list(bodies)
-        for module, files in [('phonics', phonics), ('math', math)]:
+        for module, files in [('cs', cs), ('phonics', phonics), ('math', math)]:
             entry = module + '/index.html'
             self.assertIn('/' + entry, home.MODULE_URLS)
             self.assertIn(f'<loc>https://www.lucca.top/{entry}</loc>'.encode(), bodies['sitemap.xml'])
@@ -49,7 +51,7 @@ class HomepageTests(unittest.TestCase):
     def test_empty_hall_dependencies_fail_before_upload(self):
         root = ROOT / 'www'
         read = Path.read_bytes
-        for asset in ('phonics/audio.js', 'math/labs/derivative.js', 'math/studio.js'):
+        for asset in ('cs/cs-core.js', 'phonics/audio.js', 'math/labs/derivative.js', 'math/studio.js'):
             with self.subTest(asset=asset), patch.object(
                     Path, 'read_bytes', lambda path: b'' if path == root / asset else read(path)):
                 with self.assertRaisesRegex(ValueError, 'Missing .* asset'):
@@ -141,8 +143,8 @@ class HomepageTests(unittest.TestCase):
     def test_unverified_dependencies_block_entry_pages(self, _pinyin):
         three = 'shared/three/three.module.js'
         for failed in (three, home.FLUENCY_PAGE, 'astro/app.js', 'astro/index.html', 'subjects/data/physics.js',
-                       'subjects/index.html', 'phonics/app.js', 'phonics/index.html', 'math/app.js',
-                       'math/labs/balance.js', 'math/index.html', 'history/app.js', 'history/index.html'):
+                       'subjects/index.html', 'cs/app.js', 'cs/index.html', 'phonics/app.js', 'phonics/index.html',
+                       'math/app.js', 'math/labs/balance.js', 'math/index.html', 'history/app.js', 'history/index.html'):
             with self.subTest(failed=failed):
                 uploaded = []
 
@@ -165,6 +167,8 @@ class HomepageTests(unittest.TestCase):
                     self.assertNotIn('oss://lucca-www/math/index.html', uploaded)
                 if failed in (home.FLUENCY_PAGE, 'astro/app.js'):
                     self.assertNotIn('oss://lucca-www/astro/index.html', uploaded)
+                if failed in (three, 'cs/app.js'):
+                    self.assertNotIn('oss://lucca-www/cs/index.html', uploaded)
 
     def test_stale_public_bytes_fail(self):
         with self.assertRaisesRegex(RuntimeError, 'public bytes differ'):
@@ -176,7 +180,7 @@ class HomepageTests(unittest.TestCase):
 
     def test_all_workflows_use_fail_visible_publisher(self):
         publish = (ROOT / '.github/workflows/publish-www.yml').read_text()
-        for module in ('math', 'phonics', 'shared'):
+        for module in ('cs', 'math', 'phonics', 'shared'):
             self.assertIn(f'- www/{module}/**', publish)
         for name in ['publish-www.yml', 'publish-pinyin.yml', 'deploy-oss.yml']:
             workflow = (ROOT / '.github/workflows' / name).read_text()

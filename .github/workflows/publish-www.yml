@@ -14,6 +14,7 @@ on:
       - www/astro/**
       - www/history/**
       - www/subjects/**
+      - www/cs/**
       - www/phonics/**
       - www/math/**
       - www/pinyin-fluency/**

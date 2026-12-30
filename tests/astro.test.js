@@ -5,9 +5,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 
-test('首页恰有古文、英语、AI、天文、时间长河、学科馆、自然拼读、数学启蒙八张卡片', () => {
+test('首页恰有古文、英语、AI、天文、时间长河、学科馆、计算机启蒙馆、自然拼读、数学启蒙九张卡片', () => {
   const html = read('www/index.html');
-  const cards = [...html.matchAll(/<a class="card [^"]+" href="([^"]+)".*?class="name">([^<]+)/g)];
+  const cards = [...html.matchAll(/<a class="card [^"]+" href="([^"]+)".*?class="name(?: [^"]+)?">([^<]+)/g)];
   assert.deepEqual(
     cards.map((m) => [m[2], m[1]]),
     [
@@ -17,6 +17,7 @@ test('首页恰有古文、英语、AI、天文、时间长河、学科馆、自
       ['天文', '/astro/index.html'],
       ['时间长河', '/history/index.html'],
       ['学科馆', '/subjects/index.html'],
+      ['计算机启蒙馆', '/cs/index.html'],
       ['自然拼读', '/phonics/index.html'],
       ['数学启蒙', '/math/index.html'],
     ],
