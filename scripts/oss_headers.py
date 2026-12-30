@@ -53,6 +53,11 @@ HISTORY_CSP = (
     "connect-src 'self' blob:; form-action 'self'"
 )
 
+GEOMETRY_CSP = (
+    "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'self'; "
+    "script-src 'self'; style-src 'self'; img-src 'self' data:; form-action 'self'"
+)
+
 # Only this exact route runs the bilingual WebGL game and plays external recordings.
 # Do not broaden the homepage / original game policy.
 FLUENCY_CSP = (
@@ -104,6 +109,8 @@ def persistent_pairs(bucket: str, key: str) -> tuple[tuple[str, str], ...] | Non
         csp = WWW_CSP if bucket == WWW_BUCKET else GUWEN_CSP
         if bucket == WWW_BUCKET and key == "pinyin-fluency/index.html":
             csp = FLUENCY_CSP
+        elif bucket == WWW_BUCKET and key == "geometry/index.html":
+            csp = GEOMETRY_CSP
         elif bucket == WWW_BUCKET and key in {"history/index.html", "subjects/index.html"}:
             csp = HISTORY_CSP
         pairs.append(("content-security-policy", csp))
