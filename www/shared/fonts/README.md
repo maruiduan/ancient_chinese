@@ -4,7 +4,7 @@ The accompanying copyright and license texts are in licenses/.
 * Lucca Title uses [Noto Serif SC 2.003](https://raw.githubusercontent.com/google/fonts/8b0a1d0f5983c89bc2b93f1b5fb55f9e252744b5/ofl/notoserifsc/NotoSerifSC%5Bwght%5D.ttf),
   (c) 2017-2024 Adobe (http://www.adobe.com/), instantiated at 400.
   Lucca Title Extra uses the same source for characters in the Computing,
-  Music and Geometry Hall titles missing from the shared subset. Only the
+  Music, Geometry and Life & Biology Hall titles missing from the shared subset. Only the
   homepage loads this file.
 * Lucca Pinyin uses [Andika Bold 6.101](https://github.com/silnrsi/font-andika/releases/download/v6.101/Andika-6.101.zip),
   Copyright (c) 2004-2022 SIL International. The subset retains the default

@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import re
 import unicodedata
+from html import unescape
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -10,7 +11,8 @@ WWW = ROOT / "www"
 SHARED = WWW / "shared"
 PAGES = [WWW / name for name in ("index.html", "pinyin-fluency/index.html",
          "pinyin/reflex/index.html", "astro/index.html", "history/index.html", "subjects/index.html",
-         "cs/index.html", "phonics/index.html", "math/index.html", "music/index.html", "geometry/index.html")]
+         "cs/index.html", "phonics/index.html", "math/index.html", "music/index.html", "geometry/index.html",
+         "biology/index.html")]
 PAGES.append(ROOT / "tools/pinyin/src/index.html")
 SOURCES = {
     "title": "050080d9255a86808f2945bffac582b31ef32bc36411ce29563b4961670c66f9",
@@ -26,13 +28,13 @@ def characters(role):
     if role in ("title", "title-extra"):
         html = PAGES[0].read_text(encoding="utf-8")
         labels = re.findall(r'<span data-en="([^"]+)" class="name( extra-title)?">([^<]+)', html)
-        if len(labels) != 11:
-            raise ValueError("Expected eleven bilingual module titles")
+        if len(labels) != 12:
+            raise ValueError("Expected twelve bilingual module titles")
         # Only the homepage needs the extra hall glyphs absent from the shared titles.
         shared = "Llucca" + "".join(en + zh for en, extra_title, zh in labels if not extra_title)
         if role == "title":
             return shared
-        extra = "".join(en + zh for en, extra_title, zh in labels if extra_title)
+        extra = "".join(unescape(en) + zh for en, extra_title, zh in labels if extra_title)
         return "".join(sorted(set(extra) - set(shared)))
     # Both the spelling keyboard and saved answers can contain decomposed tones.
     letters = "abcdefghijklmnopqrstuvwxyzāáǎàēéěèīíǐìōóǒòūúǔùüǖǘǚǜêńňǹḿ"
