@@ -1,18 +1,22 @@
 import { t, button, choices, el, icon, range, row, span, reduced } from '../ui.js';
 import { clamp, ease, mix, divisors, factorPairs, isPrime, paritySum, squareGnomons, triangularNumber } from '../math-core.js';
-import { blockStyle, numberParts, numberStripe, tile, numberBadge } from '../number-blocks.js';
+import { blockStyle, numberParts, stripeColors, tile, numberBadge } from '../number-blocks.js';
+import { sound } from '../sound.js';
 import { dot, label, line, rect, ink, jade, paper, rule, soft } from '../draw.js';
-
-function discoveries(insight) {
-  insight(t('有的数能拼出好多整齐的矩形（合数），有的数怎么拼都只能排成一条长队（质数）。奇数像多出来的小尾巴，两个奇数牵手就能凑成偶数，一圈圈奇数 L 形还能叠出正方形！',
-    'Composite numbers can make rectangles with several rows and columns. Primes only make bars. Two odd numbers can pair up their spare blocks. Add odd L-shaped layers to grow a square!'),
-  t('质数保护着网上的银行密码和秘密信息。找因数能帮我们把零食、积木或地板砖正好分匀，不剩零头。',
-    'Prime numbers help protect online banking and private messages. Factors help us share snacks, sort blocks or tile a floor with nothing left over.'));
-}
 
 function term(n, node = span(String(n))) {
   node.classList.add('number-term');
-  node.style.borderImage = numberStripe(n);
+  const colors = stripeColors(n);
+  const stripe = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  stripe.setAttribute('aria-hidden', 'true');
+  stripe.setAttribute('viewBox', '0 0 ' + colors.length + ' 1');
+  stripe.setAttribute('preserveAspectRatio', 'none');
+  colors.forEach((color, i) => {
+    const band = document.createElementNS(stripe.namespaceURI, 'rect');
+    for (const [key,value] of Object.entries({ x:i, width:1, height:1, fill:color })) band.setAttribute(key,value);
+    stripe.append(band);
+  });
+  node.append(stripe);
   return node;
 }
 
@@ -37,14 +41,14 @@ function blockCount(id, title, max, value, change) {
 // A board position is the top left of a cell, in tile units. Keep a snapshot
 // of the last painted frame so a second drag can interrupt the first slide.
 function board(stage) {
-  const slide = .44;
+  const slide = .36;
   let layout, elapsed, from, painted = new Map();
   stage.draw2D((ctx, w, h, dt) => {
     const { cols, rows, pieces, guides, badges, handle, detail, onFrame, duration } = layout;
     const pad = handle ? 56 : guides ? 40 : 16;
     // Move the horizontal ruler below figures which have a badge above them.
     const bottomPad = guides && badges ? 34 : 8;
-    const size = Math.min((w - 2*pad) / cols, (h - 34 - bottomPad) / rows, 102);
+    const size = Math.min((w - 2*pad) / cols, (h - 34 - bottomPad) / rows, 124);
     const left = (w - cols * size) / 2, top = (h - rows * size + 34 - bottomPad) / 2;
     elapsed += dt;
     const settled = elapsed >= duration;
@@ -63,7 +67,9 @@ function board(stage) {
     const next = new Map();
     for (const piece of pieces) {
       const x = left + piece.x * size, y = top + piece.y * size;
-      const progress = ease(clamp((elapsed - (piece.delay || 0)) / slide, 0, 1));
+      const t = clamp((elapsed-(piece.delay||0))/slide,0,1);
+      const progress = ease(Math.min(1,t*1.3));
+      const bounce = t > .73 && t < 1 ? Math.sin(Math.PI*(t-.73)/.27) : 0;
       const start = from.get(piece.id) || {
         x: x + (piece.copy ? size*1.5 : 0), y: y - size*(piece.copy ? 1.5 : .45), size, alpha: 0,
       };
@@ -71,6 +77,11 @@ function board(stage) {
         x: mix(start.x, x, progress), y: mix(start.y, y, progress),
         size: mix(start.size, size, progress), alpha: mix(start.alpha, 1, progress),
       };
+      if (t > 0 && t < 1) {
+        pos.y -= Math.min(19,size*.21)*Math.sin(progress*Math.PI) + size*.049*bounce;
+        pos.x -= size*.018*bounce;
+        pos.size *= 1+.036*bounce;
+      }
       next.set(piece.id, pos);
       ctx.globalAlpha = pos.alpha;
       tile(ctx, pos.x, pos.y, pos.size, piece, settled);
@@ -84,14 +95,17 @@ function board(stage) {
       const x = Math.max(...Array.from(painted.values(), p => p.x + p.size)) + 30;
       const y = top + (layout.handleY ?? rows/2) * size;
       line(ctx, x - 30, y, x - 19, y, jade, 2);
-      dot(ctx, x, y + 2, 22, '#51381326');
-      dot(ctx, x, y, 22, jade);
+      dot(ctx,x,y+4,22,'#51381336');
+      dot(ctx,x,y,22,jade,'#924f21',1.4);
+      dot(ctx,x,y,20,null,'#f6ce7d',2.5);
+      dot(ctx,x-9,y-12,2,'#fff6b9');
       for (const dx of [-5, 0, 5]) line(ctx, x + dx, y - 7, x + dx, y + 7, paper, 2);
     }
     if (settled) stage.canvas.setAttribute('aria-busy', 'false');
     return !settled;
   });
   return next => {
+    if (layout) sound.wood();
     from = next.replay ? new Map() : painted;
     elapsed = layout && !reduced() ? 0 : Infinity;
     layout = next;
@@ -131,7 +145,8 @@ function placeValue(parts) {
 }
 
 export function rectangles({ stage, state, controls, read, hint, insight }) {
-  discoveries(insight);
+  insight(t('试试把方块排成整齐的矩形，行数就是一个因数。', 'Make a rectangle with no gaps and the row count is a factor.'),
+    t('这样分点心，每个人都能拿到一样多！', 'Use factors to share snacks equally!'));
   state.n ??= 12;
   const arrange = board(stage);
   const factors = el('p', 'factor-list');
@@ -187,7 +202,7 @@ export function rectangles({ stage, state, controls, read, hint, insight }) {
     if (!rows) {
       const parts = numberParts(n);
       read(addition(parts), '=', span(String(n)));
-      hint(t('白色积木每组 10 块，拖动把手拼矩形', '10 blocks per frame · Drag to reshape'), 'drag');
+      hint(t('拖把手拼矩形', 'Drag to reshape'), 'drag');
       arrange(placeValue(parts));
       return;
     }
@@ -204,16 +219,15 @@ export function rectangles({ stage, state, controls, read, hint, insight }) {
       read(span(rows + ' × ' + cols, 'green'), ...(extra ? [span('+ ' + extra, 'red')] : []), '=', span(String(n)));
     }
     if (n === 1) {
-      hint(t('一块方块，自己就是一个正方形', 'One block makes a square.'), 'box');
+      hint(t('一个正方形', 'One square'), 'box');
     } else if (isPrime(n)) {
-      hint(span(t('质数 · 只能排成一条直线！', 'Prime! Only a straight bar fits!'), 'prime-badge'), 'box');
+      hint(span(t('质数 · 只有直线', 'Prime · Straight bars only'), 'prime-badge'), 'box');
     } else if (extra) {
-      hint(t('还剩 ' + extra + ' 块，换几行试试？', extra + ' left over. Try a different row count.'), 'split');
+      hint(t('剩 ' + extra + ' 块', extra + ' left over'), 'split');
     } else if (grouped) {
-      hint(t(n/unit + ' 组，每组 ' + unit + ' 块 · 拖动把手换一换',
-        n/unit + ' groups of ' + unit + ' · Drag to reshape'), 'drag');
+      hint(t(n/unit + ' 组，每组 ' + unit + ' 块', n/unit + ' groups of ' + unit), 'drag');
     } else {
-      hint(t('左右拖动把手，看看还能怎么拼', 'Drag the handle to stretch or squeeze'), 'drag');
+      hint(t('拖把手换形状', 'Drag to reshape'), 'drag');
     }
     // A little extra paper separates repeated groups and complete tens.
     const gap = i => grouped ? i*.11 : bar && !extra ? Math.floor(i/10)*.38 : 0;
@@ -262,7 +276,8 @@ export function rectangles({ stage, state, controls, read, hint, insight }) {
 const parity = n => n % 2 ? t('奇', 'Odd') : t('偶', 'Even');
 
 export function pairUp({ stage, state, controls, read, hint, insight }) {
-  discoveries(insight);
+  insight(t('两个奇数各多一块，凑在一起刚好成一对！', 'Two odd numbers each have a spare block that can make a new pair!'),
+    t('排舞时，也能这样看看每个人有没有舞伴。', 'Try it to see if everyone has a dance partner.'));
   state.a ??= 5;
   state.b ??= 3;
   state.single ??= false;
@@ -286,7 +301,11 @@ export function pairUp({ stage, state, controls, read, hint, insight }) {
     update();
   }, 'primary action');
 
+  stage.drag(() => {}, () => {}, cancelled => {
+    if (!cancelled && !state.single) combine.click();
+  });
   function setup() {
+    stage.canvas.classList.toggle('interactive', !state.single);
     const sliders = (state.single ? ['a'] : ['a', 'b']).map(key =>
       blockCount('count-' + key, key.toUpperCase(), 15, state[key], n => {
         state[key] = n;
@@ -313,11 +332,11 @@ export function pairUp({ stage, state, controls, read, hint, insight }) {
       if (joined) {
         counts.push('=', span(String(sum)));
         rule += ' = ' + parity(sum);
-        hint(formedPair ? t('两个小尾巴，正好凑成一对！', 'Two spare blocks make a new pair!') :
-          leftover ? t('还有一块在等朋友', 'One block is still waiting for a friend') :
+        hint(formedPair ? t('新的一对！', 'A new pair!') :
+          leftover ? t('多出一块', 'One spare block') :
             t('每一块都有朋友！', 'Every block has a partner!'), 'box');
       } else {
-        hint(t('两块一对，谁还在等朋友？', 'Pair them up. Who needs a friend?'));
+        hint(t('点一下合体', 'Tap to pair up'));
       }
       combine.setAttribute('aria-pressed', joined);
       combine.replaceChildren(icon(joined ? 'back' : 'split'), joined ?
@@ -373,7 +392,7 @@ export function pairUp({ stage, state, controls, read, hint, insight }) {
 }
 
 export function figurate({ stage, state, controls, read, hint, insight }) {
-  discoveries(insight);
+
   state.stairs ??= false;
   state.square ??= 4;
   state.triangle ??= 4;
@@ -384,7 +403,16 @@ export function figurate({ stage, state, controls, read, hint, insight }) {
       state.stairs = i === 1;
       setup();
     });
+  stage.canvas.classList.add('tap');
+  stage.canvas.addEventListener('click', () => controls.querySelector('.action').click());
   function setup() {
+    if (state.stairs) {
+      insight(t('两座一样的楼梯倒过来拼，正好是个长方形！', 'Flip one staircase over to make a rectangle with its twin!'),
+        t('数完长方形，再分一半，就知道一座楼梯有多少块了。', 'Count the rectangle and take half to find the blocks in one staircase.'));
+    } else {
+      insight(t('给正方形添一圈拐角，每次都多一个奇数。', 'Each new corner adds an odd number of blocks to the square.'),
+        t('来算算把方形花园铺大一圈要用多少块砖吧！', 'Find how many tiles you need to grow a square garden!'));
+    }
     const key = state.stairs ? 'triangle' : 'square';
     const slider = range('shape-size', state.stairs ? t('台阶数', 'Steps') : t('边长', 'Side'),
       1, state.stairs ? 7 : 6, state[key], k => {
@@ -418,10 +446,11 @@ export function figurate({ stage, state, controls, read, hint, insight }) {
     let shown = 0;
     function reveal(n) {
       if (n === shown) return;
+      if (replay) sound.wood();
       shown = n;
       read(addition(layers.slice(0, n)), '=', span(n + '²', 'green'), '=', span(String(n*n)));
       hint(n === 1 ? t('从一块小方块开始', 'Start with a single block') :
-        t('这一层 L 形用了 ' + layers[n-1] + ' 块', 'This L-shaped layer adds ' + layers[n-1] + ' blocks'), 'layers');
+        t('添 ' + layers[n-1] + ' 块', 'Add ' + layers[n-1] + ' blocks'), 'layers');
     }
     if (!replay) reveal(k);
     arrange({ cols: k, rows: k, pieces, guides: { cols: k, rows: k, width: k }, replay,

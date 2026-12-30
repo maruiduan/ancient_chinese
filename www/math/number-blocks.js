@@ -34,12 +34,15 @@ export function blockStyle(n, index = 0) {
 }
 
 // A small line of colour ties each term in an equation to its blocks.
-export function numberStripe(n) {
-  const colors = numberParts(n).flatMap(k => {
+export function stripeColors(n) {
+  return numberParts(n).flatMap(k => {
     if (k === 7) return rainbow.map(i => palette[i][0]);
     if (k === 9) return slate;
     return k === 10 ? red : palette[k][0];
   });
+}
+export function numberStripe(n) {
+  const colors = stripeColors(n);
   return 'linear-gradient(to right,' + colors.map((c, i) =>
     c + ' ' + 100*i/colors.length + '% ' + 100*(i+1)/colors.length + '%').join(',') + ') 1';
 }
@@ -105,13 +108,30 @@ export function tile(ctx, x, y, size, piece, settled) {
   const { kind, fill, edge } = piece.style;
   const side = size*.945, r = side*.14;
   const inset = kind === 10 ? Math.max(.9, side*.058) : Math.max(.55, side*.021);
-  const bevel = side*(kind === 10 ? .012 : .045);
+  const bevel = side*(kind === 10 ? .028 : .064);
   x += (size-side)/2;
   y += (size-side)/2;
+  ctx.save();
+  if (size > 17) {
+    ctx.shadowColor = '#39231552';
+    ctx.shadowOffsetY = side*.064;
+    ctx.shadowBlur = side*.08;
+  }
   rect(ctx, x, y, side, side, r, edge);
+  ctx.restore();
   rect(ctx, x+inset, y+inset, side-2*inset, side-2*inset-bevel, r*.82, fill);
-  if (size >= 18 && kind !== 10) {
-    line(ctx, x+r, y+inset*1.6, x+side-r, y+inset*1.6, '#fffdf86b', side*.024);
+  if (size >= 18) {
+    // Reflections on the rounded shoulders leave the flat enamel in its
+    // original persona colour, including white tens and the rainbow seven.
+    const glaze = ctx.createLinearGradient(x,y,x,y+side);
+    for (const [p,c] of [[0,'#ffffffc7'],[.14,'#ffffff00'],[.49,'#ffffff00'],[.86,'#55250c27'],[1,'#42180869']]) {
+      glaze.addColorStop(p,c);
+    }
+    const face = side-2*inset;
+    rect(ctx,x+inset,y+inset,face,face-bevel,r*.82,glaze);
+    line(ctx,x+r,y+inset+.023*side,x+side-r,y+inset+.023*side,'#fffdf8ae',side*.032);
+    line(ctx,x+inset+.022*side,y+r,x+inset+.022*side,y+side*.74,'#fffdf855',side*.031);
+    line(ctx,x+side-inset-.023*side,y+r,x+side-inset-.023*side,y+side*.76,'#57230a38',side*.033);
   }
   if (piece.copy) rect(ctx, x, y, side, side, r, '#fffdf85e');
   if (piece.lonely || (piece.meeting && !settled)) {

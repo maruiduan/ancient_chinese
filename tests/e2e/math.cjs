@@ -8,6 +8,21 @@ const { inspectText } = require('./layout-overlaps.cjs');
 // The DOM overlap detector cannot see Canvas text. Record the actual glyph
 // bounds of the current frame, excluding offscreen textures used by Three.js.
 function watchLabels() {
+  // Headless Chrome has no installed voices. Keep the browser's utterance
+  // implementation and intercept just the platform queue.
+  window.spoken = [];
+  window.speechCalls = [];
+  Object.defineProperty(window,'speechSynthesis',{ configurable:true, value:{
+    speak(u) { speechCalls.push('speak'); spoken.push(u); },
+    cancel() { speechCalls.push('cancel'); },
+  } });
+  window.tones = [];
+  const start = OscillatorNode.prototype.start;
+  OscillatorNode.prototype.start = function (...args) {
+    window.audioContext = this.context;
+    tones.push(this.type);
+    return start.apply(this, args);
+  };
   const proto = CanvasRenderingContext2D.prototype;
   const clear = proto.clearRect, fill = proto.fillText, round = proto.roundRect;
   proto.clearRect = function (...args) {
@@ -55,6 +70,14 @@ function canvasIssues() {
   if (!c.matches('[role=img][aria-label]') || !c.ariaLabel) issues.push('unnamed canvas');
   if (c.width < c.clientWidth * Math.min(2,devicePixelRatio) - 1 || c.height < 185) issues.push('canvas too small');
   if (document.documentElement.scrollWidth > innerWidth) issues.push('horizontal page overflow');
+  const stage = document.querySelector('#stage').getBoundingClientRect();
+  const figure = document.querySelector('figure').getBoundingClientRect();
+  if (stage.bottom > figure.bottom || stage.top < figure.top || c.clientHeight < stage.height - 1)
+    issues.push('stage clipped');
+  if (innerWidth === 390 && innerHeight === 844 &&
+      (stage.height < innerHeight*.6 || stage.bottom + scrollY > innerHeight))
+    issues.push('stage size or placement ' + JSON.stringify(stage));
+  if (document.querySelector('main [style],style,script:not([src])')) issues.push('inline style or script');
   const nav = document.querySelector('#labs');
   const tabs = [...nav.children];
   if (tabs.length !== 7 || tabs.some(b => b.offsetTop !== tabs[0].offsetTop)) issues.push('lab switcher wrapped');
@@ -62,8 +85,14 @@ function canvasIssues() {
   const selected = nav.querySelector('[aria-pressed=true]').getBoundingClientRect();
   if (selected.left < nav.getBoundingClientRect().left || selected.right > nav.getBoundingClientRect().right)
     issues.push('selected lab clipped');
-  for (const item of document.querySelectorAll('button, input, a')) {
+  for (const item of document.querySelectorAll('button, input, a, summary')) {
     if (item.offsetWidth < 44 || item.offsetHeight < 44) issues.push('touch target ' + (item.id || item.textContent));
+  }
+  for (const heading of document.querySelectorAll('#lab[data-mode=blocks] .range-heading, #lab[data-active=integral] .range-heading')) {
+    const output = heading.querySelector('output');
+    if (heading.clientHeight > 1.5 * parseFloat(getComputedStyle(heading).lineHeight) ||
+        heading.scrollWidth > heading.clientWidth + 1 || output.scrollWidth > output.clientWidth + 1)
+      issues.push('wrapped or overflowing slider heading ' + heading.textContent);
   }
   const boxes = c.labels || [];
   if (document.querySelector('#position')) {
@@ -88,7 +117,8 @@ function canvasIssues() {
 // arrive outside the canvas and in addition to lostpointercapture.
 async function pointerLifecycle() {
   const { createStage } = await import('/math/ui.js');
-  const host = document.body.appendChild(document.createElement('div'));
+  const { balance } = await import('/math/labs/balance.js');
+  const host = document.body.appendChild(document.createElement('figure'));
   const stage = createStage(host, 'test'), events = [];
   const canvas = stage.canvas;
   canvas.setPointerCapture = () => { throw new DOMException('No active pointer', 'NotFoundError'); };
@@ -107,6 +137,16 @@ async function pointerLifecycle() {
   fire('lostpointercapture', 4);
   fire('pointerup', 4);
   stage.dispose();
+  // Mount and press in the same task, before the first layout frame.
+  const early = createStage(host, 'balance');
+  early.canvas.getContext('2d');
+  balance({ stage:early, controls:document.createElement('div'), state:{}, read() {}, hint() {}, insight() {} });
+  if (!early.width || !early.height) throw Error('Expected a sized stage before the first frame');
+  fire('pointerdown', 5, early.canvas);
+  fire('pointermove', 5, early.canvas);
+  if (early.dragging) throw Error('Balance captured a pointer before its first frame');
+  fire('pointerup', 5, early.canvas);
+  early.dispose();
   host.remove();
   return events;
 }
@@ -232,9 +272,9 @@ async function math(send, site, www, mobile) {
     assert.deepEqual(await evaluate('readings'), [await reading()]);
     await evaluate('monitor.disconnect()');
   }
-  async function drag(from, to) {
+  async function drag(from, to, selector = 'canvas', checkStep) {
     const { x, y, w, h } = await evaluate(`(() => {
-      const c=document.querySelector("canvas");
+      const c=document.querySelector(${JSON.stringify(selector)});
       c.scrollIntoView({block:'center',behavior:'instant'});
       const {x,y,width:w,height:h}=c.getBoundingClientRect();
       return {x,y,w,h};
@@ -243,13 +283,62 @@ async function math(send, site, www, mobile) {
       const p = { x:x+w*(from[0]+(to[0]-from[0])*i/6), y:y+h*(from[1]+(to[1]-from[1])*i/6) };
       if (mobile) await send('Input.dispatchTouchEvent', { type: i?'touchMove':'touchStart', touchPoints:[p] });
       else await send('Input.dispatchMouseEvent', { type:i?'mouseMoved':'mousePressed', ...p, buttons:1, button:'left', clickCount:1 });
+      if (checkStep) await checkStep();
     }
     if (mobile) await send('Input.dispatchTouchEvent', { type:'touchEnd', touchPoints:[] });
     else await send('Input.dispatchMouseEvent', { type:'mouseReleased', x:x+w*to[0], y:y+h*to[1], button:'left', clickCount:1 });
     await delay(80);
   }
+  async function dragSlider(id) {
+    let initial;
+    const values = new Set();
+    await drag([.03,.5], [.97,.5], '#' + id, async () => {
+      const { value, boxes } = await evaluate(`(() => {
+        const input = document.getElementById("${id}");
+        const heading = input.previousElementSibling;
+        const boxes = [input, heading, heading.querySelector('output')].map(el => {
+          const { x, y, width, height } = el.getBoundingClientRect();
+          return [x, y, width, height];
+        });
+        return { value: input.value, boxes };
+      })()`);
+      initial ??= boxes;
+      assert.deepEqual(boxes, initial, id + ' shifted at ' + value);
+      values.add(value);
+    });
+    assert.ok(values.size >= 3, id + ' should pass through intermediate values');
+  }
 
   await wait('document.querySelector("#unit")');
+  const pressed = id => evaluate('document.getElementById("' + id + '").ariaPressed');
+  const speechCalls = () => evaluate('speechCalls.splice(0)');
+  const stopped = async () => {
+    assert.equal(await pressed('speak'), 'false');
+    assert.deepEqual(await speechCalls(), ['cancel']);
+  };
+  const listen = async lang => {
+    await click('#speak');
+    assert.equal(await pressed('speak'), 'true');
+    assert.deepEqual(await speechCalls(), ['cancel', 'speak']);
+    assert.deepEqual(await evaluate(`(() => {
+      const {text,lang,rate,pitch} = spoken.at(-1);
+      const idea = document.querySelector('#idea').textContent;
+      return [lang, Number(rate.toFixed(2)), Number(pitch.toFixed(2)), text.includes(idea), text.length < 190];
+    })()`), [lang,.96,1.08,true,true]);
+  };
+  assert.ok(await evaluate('!!document.querySelector("details#guide-drawer.guide-drawer:not([open]) > aside")'));
+  await click('#guide-drawer summary');
+  assert.ok(await evaluate('document.querySelector("aside").checkVisibility()'));
+  await check('open guide');
+  await click('#guide-drawer summary');
+  await listen('zh-CN');
+  await click('#speak');
+  await stopped();
+  await listen('zh-CN');
+  await evaluate('spoken[0].dispatchEvent(new Event("end"))');
+  assert.equal(await pressed('speak'), 'true', 'late end of cancelled utterance');
+  await evaluate('spoken.at(-1).dispatchEvent(new Event("end"))');
+  assert.equal(await pressed('speak'), 'false');
   const pointer = await send('Runtime.evaluate', {
     expression:'(' + pointerLifecycle + ')()', returnByValue:true, awaitPromise:true,
   });
@@ -270,6 +359,31 @@ async function math(send, site, www, mobile) {
     await wait('document.querySelector("canvas").testingLoss === false');
     await sample('balance after context restore');
   }
+  // The visible drawer supplies real draggable meshes, even from a puzzle.
+  const leftPan = mobile ? [.196,.55] : [.269,.45];
+  const rightPan = [1-leftPan[0],leftPan[1]];
+  const five = mobile ? [.814,.89] : [.738,.847];
+  await focus('mute');
+  await key('Enter');
+  assert.equal(await pressed('mute'),'true');
+  const silent = await evaluate('tones.length');
+  await drag(five,rightPan);
+  assert.equal(await reading(),'x+3<12');
+  assert.equal(await evaluate('tones.length'),silent);
+  await click('#mute');
+  assert.equal(await pressed('mute'),'false');
+  const clack = await evaluate('tones.length');
+  assert.ok(clack > silent);
+  await drag(five,leftPan);
+  assert.equal(await reading(),'x+8=12');
+  assert.ok(await evaluate('tones.length') >= clack+7, 'brass impact and harmonic chime');
+  await click('#puzzles-4');
+  await painted();
+  await drag(leftPan,[.5,.91]);
+  assert.equal(await reading(),'0<3','drag off to remove');
+  await drag(mobile ? [.186,.89] : [.261,.84],leftPan);
+  assert.equal(await reading(),'x=3','drag the mystery box');
+  await click('#puzzles-0');
   await focus('unit');
   async function enterAndCheck(next) {
     await key('Enter');
@@ -296,11 +410,40 @@ async function math(send, site, www, mobile) {
   assert.equal(await reading(), '5>3');
   await check('free play');
 
+  await click('#puzzles-0');
+  await listen('zh-CN');
+  await evaluate(`Object.defineProperty(document, 'hidden', { configurable:true, value:true });
+    document.dispatchEvent(new Event('visibilitychange'))`);
+  await stopped();
+  await wait('audioContext.state === "suspended"');
+  const hiddenTones = await evaluate('tones.length');
+  await click('#unit');
+  assert.equal(await evaluate('tones.length'), hiddenTones);
+  await evaluate("delete document.hidden; document.dispatchEvent(new Event('visibilitychange'))");
+  await focus('unit');
+  await key('Enter');
+  await wait('audioContext.state === "running" && tones.length > ' + hiddenTones);
+
+  // Simulate WebKit's interrupted state until the resume microtask. Two
+  // impacts during the interruption should produce just one brass cue.
+  await click('#puzzles-0');
+  const beforeInterrupt = await evaluate('tones.length');
+  await evaluate(`Object.defineProperty(audioContext, 'state', { configurable:true, value:'interrupted' });
+    document.querySelector('#unit').click();
+    document.querySelector('#unit').click();
+    delete audioContext.state;`);
+  // Count the two brass harmonics independently of any beam tilt.
+  const harmonics = `tones.slice(${beforeInterrupt}).filter(t => t === "sine").length`;
+  await wait(harmonics);
+  assert.equal(await evaluate(harmonics), 2, 'one brass cue on resuming interrupted audio');
+
   const settled = () => wait('document.querySelector("canvas[aria-busy=false]")');
   const grid = (rows, cols) => evaluate('(' + blockGrid + ')(' + rows + ',' + cols + ')');
   // Two ruler labels precede the counting numerals. The total badge follows.
   const numerals = () => evaluate('document.querySelector("canvas").labels.slice(2,-1)');
+  await listen('zh-CN');
   await tab('number-theory');
+  await stopped();
   await settled();
   assert.equal(await reading(), '10+2=12');
   await sample('twelve as a ten and two');
@@ -392,14 +535,23 @@ async function math(send, site, www, mobile) {
   assert.deepEqual(await grid(1,36), ['w'.repeat(30)+'vvvvvv']);
   await check('longest bar');
 
+  await listen('zh-CN');
+  const rectangleVoice = await evaluate('spoken.at(-1).text');
   await click('#mode-1');
+  await stopped();
+  await listen('zh-CN');
+  assert.notEqual(await evaluate('spoken.at(-1).text'),rectangleVoice);
+  await click('#speak');
+  await stopped();
   await click('#numbers-0');
+  assert.equal(await evaluate('document.querySelector("canvas").classList.contains("interactive")'), false);
   await slider('count-a', 15);
   await settled();
   assert.equal(await reading(), '15=7×2+1奇');
   assert.deepEqual(await grid(8,2), ['.b','bb','bb','ww','ww','ww','ww','ww']);
   await check('single odd number');
   await click('#numbers-1');
+  assert.equal(await evaluate('document.querySelector("canvas").classList.contains("interactive")'), true);
   await click('#friends-0');
   await settled();
   const apart = await sample('two odd numbers');
@@ -428,7 +580,10 @@ async function math(send, site, www, mobile) {
 
   await click('#mode-2');
   await click('#animate-layers');
-  await wait('document.querySelector("#reading").textContent.includes("2²")');
+  // Check each layer in order before waiting for the final tiles to land.
+  for (const side of [2, 3, 4]) {
+    await wait(`document.querySelector("#reading").textContent.includes("${side}²")`);
+  }
   await settled();
   assert.equal(await reading(), '1+3+5+7=4²=16');
   await sample('square layers');
@@ -507,13 +662,26 @@ async function math(send, site, www, mobile) {
   await click('#unroll');
   await wait('document.querySelector("#unfold").value === "100"');
   assert.notEqual(await sample('unrolled'), before);
-  if (mobile) await metrics(width,height);
-  await slider('slices',5);
+  await dragSlider('unfold');
+  await dragSlider('slices');
   assert.match(await reading(), /128/);
   await click('#mode-1');
-  await slider('columns',80);
+  await dragSlider('columns');
   assert.match(await reading(), /99\.9|100\.00/);
+  if (mobile) await metrics(width,height);
   await sample('rectangles');
+
+  // A page entering the back/forward cache can hide without a visibility event.
+  await listen('zh-CN');
+  await evaluate('window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted:true }))');
+  await stopped();
+  await wait('audioContext.state === "suspended" && !document.querySelector("#stage canvas")');
+  const beforeRestore = await evaluate('tones.length');
+  await evaluate('window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted:true }))');
+  await focus('columns');
+  await key('ArrowLeft');
+  await wait('audioContext.state === "running" && tones.length > ' + beforeRestore);
+  assert.equal(await evaluate('tones.length'), beforeRestore + 1, 'one slice on the first gesture after restore');
 
   await tab('derivative');
   await drag([.2,.37],[.43,.42]);
@@ -554,25 +722,51 @@ async function math(send, site, www, mobile) {
   await click('#steep');
   await wait('document.querySelector("#reading").textContent.includes("最陡")');
   assert.match(await reading(), /−0.82/);
+  await slider('position', 9);
+  const valleyTones = await evaluate('tones.length');
+  await click('#play');
+  await wait('document.querySelector("#play").ariaPressed === "false"', 60);
+  assert.equal(await position(), 9);
+  assert.ok(await evaluate('tones.length') <= valleyTones + 1, 'quiet at the bottom of the slide');
   if (mobile) await metrics(width,height);
   await click('#track-0');
   await click('#flat');
-  await wait('document.querySelector("#reading").textContent.includes("平了")');
+  // The previous valley also reads level and its x = 9 already passes the
+  // rolling threshold below. Wait for the new peak to be painted first.
+  await wait('Number(document.querySelector("#position").value) === 2.5 && document.querySelector("#reading").textContent.includes("平了")');
+  await wait('document.querySelector("#announcement").textContent.includes("平了")');
   await monitorReadings();
+  const beforeRoll = await evaluate('tones.length');
   await click('#play');
+  assert.equal(await pressed('play'), 'true');
   await wait('Number(document.querySelector("#position").value)>3');
   assert.deepEqual(await evaluate('readings'), []);
+  assert.ok(await evaluate('tones.length') > beforeRoll);
   await click('#play');
+  assert.equal(await pressed('play'),'false');
   await finalReading();
+  await slider('position',1.1);
+  await click('#play');
+  await wait('Number(document.querySelector("#position").value) < 1');
+  await click('#play');
 
   await tab('geometry');
   const original = await sample('blocks');
   assert.ok(await evaluate('!!document.querySelector("canvas").getContext("webgl2")'));
   await drag([.4,.36],[.6,.53]);
   assert.notEqual(await sample('orbit'), original);
+  await click('#view-2');
+  assert.equal(await pressed('view-2'),'true');
+  await click('#view-1');
   await click('#layers');
   await slider('c',5);
   assert.match(await reading(), /60$/);
+  await slider('layer-slice',2);
+  assert.equal(await reading(),'4×3×2=24');
+  assert.equal(await evaluate('document.querySelector("#c").value'), '5');
+  await slider('layer-slice',1);
+  assert.equal(await reading(),'4×3×1=12');
+  await sample('peeled layers');
   for (const id of 'abc') await slider(id, 1);
   assert.equal(await reading(), '1×1×1=1³=1');
   await click('#mode-1');
@@ -599,13 +793,29 @@ async function math(send, site, www, mobile) {
   assert.equal(await reading(), result, 'unfolding cannot also grab a hidden vertex');
 
   await tab('galton');
-  await wait('document.querySelector("#announcement").textContent.includes("已投弹珠")');
+  await wait('document.querySelector("#announcement").textContent.includes("弹珠")');
+  assert.ok(await evaluate('!!document.querySelector("canvas").getContext("webgl2")'));
+  const empty = await sample('wood and glass Galton board');
+  const knob = mobile ? [.786,.143] : [.70,.12];
+  await drag(knob,knob);
+  assert.match(await reading(),/弹珠1中央/);
+  await drag(knob,[knob[0],knob[1]+.073]);
+  assert.match(await reading(),/弹珠11中央/);
+  // Wait for a fresh clear announcement. The text may still be identical
+  // to the initial reading when the first batch is interrupted in flight.
   await monitorReadings();
-  await click('#drop-100');
-  await wait('document.querySelector("figcaption").textContent.includes("100 / 100")', 800);
+  await click('#clear');
+  await wait('readings.at(-1)?.startsWith("弹珠0")');
+  await monitorReadings();
+  const beforeDrop = await evaluate('tones.length');
+  await drag(knob,[knob[0],knob[1]+.17]);
+  assert.match(await reading(),/弹珠50中央/);
+  await click('#drop-50');
+  await wait('document.querySelector("figcaption").textContent.includes("100 / 100")', 900);
   assert.match(await reading(), /100.*%/);
+  assert.ok(await evaluate('tones.length') > beforeDrop+10, 'release, peg and landing sounds');
   await finalReading();
-  await sample('100 marbles');
+  assert.notEqual(await sample('100 marbles'),empty);
   await click('#theory');
   await sample('Pascal');
   await click('#clear');
@@ -613,15 +823,30 @@ async function math(send, site, www, mobile) {
   await send('Emulation.setEmulatedMedia',{ features:[{name:'prefers-reduced-motion',value:'reduce'}] });
   await click('[data-lang=en]');
   assert.equal(await evaluate('localStorage.getItem("lucca-lang")'), 'en');
+  await listen('en-US');
+  await evaluate('spoken.at(-1).dispatchEvent(new Event("error"))');
+  assert.equal(await pressed('speak'),'false');
   if (!mobile) await metrics(1180,820);
   for (const id of ['galton','geometry','derivative','integral','number-line','number-theory','balance']) {
     await tab(id);
     await check('EN ' + id);
     assert.doesNotMatch(await evaluate('document.querySelector("main").innerText'), /\p{Script=Han}|undefined/u);
     if (id === 'galton') {
-      await evaluate('for (let i=0; i<6; i++) document.querySelector("#drop-100").click()');
+      await evaluate('for (let i=0; i<12; i++) document.querySelector("#drop-50").click()');
       await wait('document.querySelector("figcaption").textContent.includes("300 / 300")');
-      assert.equal(await evaluate('document.querySelector("#drop-100").disabled'), false);
+      assert.equal(await evaluate('document.querySelector("#drop-50").disabled'), false);
+    }
+    if (id === 'derivative') {
+      for (const [track, valley] of [[0,10],[1,9],[2,2.5]]) {
+        await click('#track-' + track);
+        await slider('position', valley);
+        const tones = await evaluate('tones.length');
+        await click('#play');
+        await painted();
+        assert.equal(await pressed('play'), 'false', 'reduced motion at valley ' + valley);
+        assert.equal(await position(), valley);
+        assert.equal(await evaluate('tones.length'), tones, 'no extra tone at rest');
+      }
     }
     if (id === 'number-line') {
       await frogAt(-3);
@@ -635,8 +860,12 @@ async function math(send, site, www, mobile) {
       await click('#forward');
       await frogAt(3);
     }
-    if (id === 'integral' || id === 'number-line') {
+    if (id === 'integral' || id === 'number-line' || id === 'geometry') {
       await click('#mode-0');
+      if (id === 'geometry') {
+        await slider('c', 6);
+        await dragSlider('layer-slice');
+      }
       await check('EN ' + id + ' first mode');
     }
     if (id === 'geometry' || id === 'number-line') {
@@ -673,6 +902,31 @@ async function math(send, site, www, mobile) {
   await click('#split');
   assert.equal(await reading(),'x=4');
   await check('reduced motion');
+  if (mobile) {
+    const noHardware = await send('Page.addScriptToEvaluateOnNewDocument', { source:`
+      const get = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function(type,...args) {
+        return type.includes('webgl') ? null : get.call(this,type,...args);
+      };
+      for (const name of ['speechSynthesis','AudioContext','webkitAudioContext'])
+        Object.defineProperty(window,name,{value:undefined});
+    ` });
+    await navigate(www + '/math/index.html?lang=zh&fallback=1');
+    await wait('document.querySelector("#unit") && document.querySelector("#speak").disabled');
+    assert.ok(await evaluate('document.querySelector("#mute").disabled'));
+    assert.equal(await evaluate('document.querySelector("#mute").title'), '此设备不支持音效');
+    await sample('2D balance');
+    await drag(five,rightPan);
+    assert.equal(await reading(),'x+3<12');
+    await tab('geometry');
+    await slider('layer-slice',1);
+    await sample('2D blocks');
+    await tab('galton');
+    await click('#drop-10');
+    await wait('document.querySelector("figcaption").textContent.includes("10 / 10")');
+    await sample('2D Galton');
+    await send('Page.removeScriptToEvaluateOnNewDocument', noHardware);
+  }
   await send('Emulation.setEmulatedMedia',{ features:[] });
   await send('Page.removeScriptToEvaluateOnNewDocument',{ identifier });
   await wait('document.readyState === "complete"');
