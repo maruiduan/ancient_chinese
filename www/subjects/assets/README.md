@@ -1,6 +1,6 @@
 # Science Halls models
 
-The current gallery uses eight Blender models. Preserve their names, pivots and Y-up transforms. Each active exhibit has a 560 × 396 WebP preview captured from its live WebGL canvas in Chrome. Capture the experiment in action so the ropes, water, light, labels and reactions appear as they do on the bench. Exclude the HTML readout and camera controls. Update the exhibit revision in `../assets.js` when replacing a preview or model.
+The current gallery uses eight Blender models. Preserve their names, pivots and Y-up transforms. Each active exhibit has a 560 × 396 WebP preview captured from its live WebGL canvas in Chrome. Capture the experiment in action so the ropes, water, light and reactions appear as they do on the bench. Both languages share one thumbnail. Hide translated label sprites during capture and exclude the HTML readout and camera controls. Update the exhibit revision in `../assets.js` when replacing a preview or model.
 
 - [Studio Small 09](https://polyhaven.com/a/studio_small_09) by Poly Haven, CC0. The local `env/studio_small_09_256.hdr` is a reduced copy of `studio_small_09_1k.hdr`.
 - [cannon-es](https://github.com/pmndrs/cannon-es), MIT. The coaster imports `/shared/physics/cannon-es.js`. The license is in `www/shared/physics/LICENSE`.

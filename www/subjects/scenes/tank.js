@@ -43,8 +43,11 @@ export async function tank(root,node,state,onChange) {
   const world=new C.World({gravity:new C.Vec3(0,-9.81,0)})
   world.addBody(new C.Body({mass:0,shape:new C.Box(new C.Vec3(1.06,.04,.61)),position:new C.Vec3(-.55,.04,0)}))
   const hud={}, water=node('TankWater'), density=()=>state.salt?1.25:1
+  for(const pane of ['GlassBack','GlassFront','GlassLeft','GlassRight']) {
+    node(pane).material.setValues({envMapIntensity:.16,roughness:.17})
+  }
   water.material.transmission=0
-  water.material.opacity=.32
+  water.material.opacity=.4
   water.material.transparent=true
   water.material.depthWrite=false
   water.castShadow=false
@@ -132,7 +135,8 @@ export async function tank(root,node,state,onChange) {
   glitter.frustumCulled=false
   root.add(glitter)
   const transform=new T.Matrix4()
-  return {boutique:true,view:[5.45,3.4,.78,.15,.55],hud,getGrabbables:()=>items,
+  return {boutique:true,view:[5.45,3.4,.78,.15,.55],
+    portrait:[5,3.95,.76,.16,.72,.065],hud,getGrabbables:()=>items,
     action(key) {
       if(key==='boat'||key==='salt') {
         state[key]=!state[key]

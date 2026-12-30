@@ -1,6 +1,7 @@
 import * as T from '../../shared/three/three.module.js'
 import { t } from '../i18n.js'
 import { label } from './labels.js'
+import { narrowBoard } from './nodes.js'
 
 const v=(...args)=>new T.Vector3(...args)
 const names=()=>({series:t('串联','Series'),parallel:t('并联','Parallel'),short:t('短路','Short')})
@@ -18,6 +19,7 @@ export function currents(mode,closed,installed) {
 
 export function circuit(root,node) {
   const hud={}, blade=node('SwitchBlade'), knife=node('KnifeSwitch')
+  narrowBoard(node,.89)
   knife.position.x=-.73
   blade.rotation.z=1.05
   let closed=false, mode='series', dragging=false
@@ -190,7 +192,8 @@ export function circuit(root,node) {
       swing=0
     }
   })
-  return {boutique:true,view:[5.75,4.65,.16,0,1.42],hud,getGrabbables:()=>items,
+  return {boutique:true,view:[5.75,4.65,.16,0,1.42],
+    portrait:[4.85,4.38,.13,0,1.7],hud,getGrabbables:()=>items,
     action(key){
       if(key==='power') closed=!closed
       else connect(key)

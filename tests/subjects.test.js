@@ -319,11 +319,74 @@ test('CPK swatches separate every pair of elements shown together',async()=>{
 
 function loadLab(t) {
   const ctx={fillRect(){},clearRect(){},fillText(){},strokeText(){},createRadialGradient:()=>({addColorStop(){}})}
-  globalThis.document={createElement:()=>({getContext:()=>ctx})}
+  globalThis.document={documentElement:{},createElement:()=>({getContext:()=>ctx})}
   globalThis.localStorage={getItem:()=> '["cabbage+soap","cabbage+lemon"]',setItem(){}}
   t.after(()=>{delete globalThis.document; delete globalThis.localStorage})
   return loadChemistry('chem_lab')
 }
+
+test('all reaction shots approach the same physical beaker and clear back to the shelf', async t=>{
+  const {framing}=await import('../www/subjects/scenes/framing.js')
+  const {reactions,substances,findReaction}=await import('../www/subjects/data/reactions.js')
+  const {sim,state,action,advance,node}=await loadLab(t)
+  const frame=()=>framing(sim,361/363,36)
+  const wide=frame(), beaker=node('BeakerGroup'), scale=beaker.scale.clone()
+  const rainbow=substances.map(s=>findReaction('cabbage',s.id)).filter(r=>r.pair)
+  const shots=reactions.flatMap(r=>r.id==='cabbage_ph'?rainbow:[r])
+  assert.equal(shots.length,29)
+  for(const {pair,vfx} of shots) {
+    const key=pair.join('+')
+    action(pair[0])
+    action(pair[1])
+    advance(20,.1)
+    const between=frame().orbit.radius
+    advance(23,.1)
+    const close=frame()
+    assert.ok(state.reacting && close.orbit.radius<between && between<wide.orbit.radius,key)
+    assert.ok(beaker.scale.equals(scale) && close.target.z===beaker.position.z,key)
+    beaker.traverseVisible(mesh=>{
+      if(mesh.isInstancedMesh) assert.ok(mesh.count<=mesh.instanceMatrix.count,key+' '+mesh.name)
+    })
+    if(vfx.bubbles || vfx.breath) {
+      const bubbles=node('GasBubbles')
+      assert.ok(bubbles.visible && bubbles.count>=40 && bubbles.count<=bubbles.instanceMatrix.count,key)
+    }
+    if(vfx.foam) assert.ok(node('Foam').count>=300,key)
+    if(vfx.precipitate) assert.ok(node('Precipitate').visible && node('Haze').visible,key)
+    if(vfx.wave || vfx.instant) assert.equal('#'+node('BeakerLiquid').material.color.getHexString(),vfx.color,key)
+    action('clear')
+    advance(3,.1)
+    assert.ok(frame().orbit.radius>close.orbit.radius && frame().orbit.radius<wide.orbit.radius,key)
+    advance(6,.1)
+    assert.deepEqual(frame(),wide,key)
+    assert.ok(!node('GasBubbles').visible && !node('Foam').visible && !node('Precipitate').visible,key)
+  }
+})
+
+test('reset in molecular view leaves the beaker push-in intact', async t=>{
+  const {sim,state,action,advance}=await loadLab(t)
+  action('vinegar')
+  action('baking_soda')
+  advance(34,.1)
+  assert.equal(sim.focus.amount,1)
+  action('molecules')
+  advance(1,.1)
+  sim.resetView()
+  advance(1,.1)
+  assert.ok(state.micro && state.reacting)
+  assert.equal(sim.focus.amount,0)
+  action('molecules')
+  advance(1,.1)
+  const first=sim.focus.amount
+  assert.ok(first>0 && first<.1, 'return starts wide')
+  advance(4,.1)
+  assert.ok(sim.focus.amount>first && sim.focus.amount<1)
+  advance(6,.1)
+  assert.equal(sim.focus.amount,1)
+  sim.resetView()
+  advance(9,.1)
+  assert.equal(sim.focus.amount,0)
+})
 
 test('foam rises above liquid, steam clears the lip and suspended flakes settle', async t=>{
   const {action,advance,node}=await loadLab(t)
@@ -361,8 +424,75 @@ test('foam rises above liquid, steam clears the lip and suspended flakes settle'
   }
 })
 
+test('patina leaves bright copper above it and loose rust falls away from the nail', async t=>{
+  const {action,advance,node}=await loadLab(t)
+  const positions=name=>{
+    const mesh=node(name)
+    return Array.from({length:mesh.count},(_,i)=>mesh.instanceMatrix.array[16*i+13])
+  }
+  const shades=name=>{
+    const mesh=node(name)
+    return new Set(Array.from({length:mesh.count},(_,i)=>mesh.instanceColor.getX(i)))
+  }
+  action('copper_wire')
+  action('vinegar')
+  advance(23,.1)
+  const early=positions('Verdigris')
+  advance(18,.1)
+  const green=positions('Verdigris'), copper=node('CopperStem').material
+  assert.ok(early.length && early.length<green.length && shades('Verdigris').size>=4)
+  assert.ok(Math.max(...green)<node('CopperCoil_4').position.y)
+  assert.equal(node('CopperCoil_4').material,copper)
+  assert.ok(copper.color.r>copper.color.g && copper.metalness>.6)
+  action('clear')
+  assert.equal(node('Verdigris').count,0)
+  action('salt_water')
+  action('iron_nail')
+  advance(40,.1)
+  const falling=positions('RustSediment')
+  assert.ok(shades('RustCrust').size>=4 && node('NailHead').material.metalness>.7)
+  assert.ok(Math.max(...positions('RustCrust'))<node('NailHead').position.y-.1)
+  assert.ok(falling.some(y=>y<.06) && falling.some(y=>y>.2) && node('Haze').visible)
+  advance(40,.1)
+  assert.ok(positions('RustSediment').every(y=>y<.06))
+  action('clear')
+  assert.ok(!node('RustCrust').visible && !node('RustSediment').visible && !node('Haze').visible)
+})
+
+test('hydrogen clings and rises, while the magnesium swap clears blue water over a copper skin',async t=>{
+  const {action,advance,node}=await loadLab(t)
+  const gas=node('GasBubbles'), coat=node('RibbonCoat'), liquid=node('BeakerLiquid').material
+  action('iron_nail')
+  action('vinegar')
+  advance(36,.1)
+  const centers=()=>Array.from({length:gas.count},(_,i)=>gas.instanceMatrix.array[i*16+13])
+  const before=centers()
+  advance(1,.1)
+  const after=centers()
+  // A growing bubble on the tilted shaft shifts by a fraction of its radius.
+  assert.ok(after.filter((y,i)=>Math.abs(y-before[i])<.001).length>=25,'attached')
+  assert.ok(after.filter((y,i)=>y-before[i]>.005).length>=35,'rising')
+  action('clear')
+  const shader={uniforms:{},vertexShader:'',fragmentShader:''}
+  liquid.onBeforeCompile(shader)
+  const {start,front}=shader.uniforms
+  for(const pair of [['magnesium','cuso4'],['cuso4','magnesium']]) {
+    pair.forEach(action)
+    advance(24,.1)
+    assert.ok(start.value.b>start.value.g*4 && front.value<.1 && !coat.visible)
+    advance(6,.1)
+    assert.ok(front.value>0 && front.value<1 && coat.visible)
+    advance(12,.1)
+    assert.ok(front.value===1 && liquid.opacity<.08 && liquid.color.r>.7)
+    assert.ok(coat.scale.y>.5 && coat.material.color.r>coat.material.color.g*3)
+    assert.ok(node('CopperCrystals').count>100 && gas.count>0 && gas.count<20)
+    action('clear')
+    assert.ok(!coat.visible && !gas.visible && !node('CopperCrystals').visible)
+  }
+})
+
 test('clearing molecules restores the bench and growing crystals have invertible transforms', async t => {
-  const { Matrix4 } = await import('../www/shared/three/three.module.js')
+  const { Matrix4,Vector3 } = await import('../www/shared/three/three.module.js')
   const {state,action,advance,node}=await loadLab(t)
   assert.deepEqual(state.discovered,['cabbage_ph'])
   const coat=node('CopperCoat'), liquid=node('BeakerLiquid').material
@@ -390,7 +520,7 @@ test('clearing molecules restores the bench and growing crystals have invertible
       node('BeakerGroup').traverseVisible(mesh=>{
         if(!mesh.isInstancedMesh) return
         assert.ok(mesh.count<=mesh.instanceMatrix.count)
-        if(mesh.geometry.type==='CylinderGeometry') branches=mesh.count
+        if(mesh.name==='SilverBranches') branches=mesh.count
         for(let i=0;i<mesh.count;i++) {
           mesh.getMatrixAt(i,matrix)
           const det=matrix.determinant()
@@ -400,6 +530,13 @@ test('clearing molecules restores the bench and growing crystals have invertible
       if(frame===24) assert.ok(branches>=112,metal+' branches by 2.5 seconds')
     }
     assert.equal(branches,272)
+    const silver=node('SilverBranches'), tip=new Vector3()
+    silver.parent.updateMatrix()
+    for(let i=0;i<branches;i++) {
+      silver.getMatrixAt(i,matrix)
+      tip.set(0,.5,0).applyMatrix4(matrix).applyMatrix4(silver.parent.matrix)
+      assert.ok(tip.y>=.03 && tip.y<=.59 && Math.hypot(tip.x,tip.z)<.365,metal+' tip inside solution')
+    }
   }
 })
 
