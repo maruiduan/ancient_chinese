@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="zh-CN" class="print museum">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#fbf8f0">
+  <meta name="color-scheme" content="light">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:">
+  <title data-en="Civics Sandbox · lucca">社会与政治沙盘 · lucca</title>
+  <meta name="description" content="什么是政治？在立体小镇里分金币、一起做决定、调平规则天平，和邻岛搭桥。" data-en="What is politics? Share coins, make decisions, balance the rules and build a bridge in a little 3D town.">
+  <link rel="canonical" href="https://www.lucca.top/civics/index.html">
+  <link rel="icon" href="/favicon.ico">
+  <link rel="stylesheet" href="/shared/print.css?v=4dca22df64df">
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="modulepreload" href="/shared/three/three.module.js">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <span class="seal" aria-hidden="true">L</span><span class="wordmark">lucca</span>
+    <h1 data-en="Civics Sandbox">社会与政治沙盘</h1>
+  </div>
+  <div class="links">
+    <a id="home" href="/" aria-label="返回首页" data-en-label="Back home">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H3m8-8-8 8 8 8"/></svg>
+      <span data-en="Home">返回首页</span>
+    </a>
+    <div class="language" role="group" aria-label="语言" data-en-label="Language">
+      <button data-lang="zh" lang="zh-CN">中文</button><span aria-hidden="true">/</span><button data-lang="en" lang="en">EN</button>
+    </div>
+  </div>
+</header>
+<main>
+  <nav aria-label="沙盘" data-en-label="Stations">
+    <button data-station="budget">
+      <svg viewBox="0 0 48 40" aria-hidden="true">
+        <path class="mint" d="M3 30q2-7 14-8t21 4l7 5q-18 8-42-1Z"/><path d="M3 35h9m21 2h8"/>
+        <path class="ivory" d="M8 26V14l10-7 10 7v12H8Z"/><path class="coral" d="m5 14 13-10 13 10-3 2-10-7-10 7z"/>
+        <path d="M16 26v-8h5v8"/><path class="gold" d="M27 19v11a8 3 0 0 0 16 0V19Z"/><ellipse class="lemon" cx="35" cy="19" rx="8" ry="3"/><path d="M27 24q8 6 16 0"/>
+      </svg><span data-en="Budget">公共预算</span>
+    </button>
+    <button data-station="decision">
+      <svg viewBox="0 0 48 40" aria-hidden="true">
+        <path class="blue" d="m8 21 6-7h20l6 7v15H8z"/><path class="ivory" d="M8 21h32l-6-7H14z"/>
+        <path class="gold" d="m16 7 15-5 5 15-15 1z"/><path d="M14 18h22m-15-7 4 2 4-6"/><circle class="coral" cx="24" cy="28.5" r="4"/>
+      </svg><span data-en="Decide">一起决定</span>
+    </button>
+    <button data-station="rules">
+      <svg viewBox="0 0 48 40" aria-hidden="true">
+        <path class="gold" d="M14 36l4-4h12l4 4ZM22 32l2-29 2 29Z"/><path d="M5 11q12 0 19-4 7 4 19 4M2 25l8-14 8 14m12 0 8-14 8 14"/>
+        <path class="coral" d="M2 25h16q-8 12-16 0Z"/><path class="mint" d="M30 25h16q-8 12-16 0Z"/><circle class="gold" cx="24" cy="7" r="3"/>
+      </svg><span data-en="Rules">规则天平</span>
+    </button>
+    <button data-station="trade">
+      <svg viewBox="0 0 48 40" aria-hidden="true">
+        <path class="mint" d="M1 30q2-13 14-6l2 7H1Zm30 1 2-7q13-6 14 6Z"/><path class="gold" d="M9 26q15-16 30 0v4q-15-14-30 0Z"/>
+        <path d="M8 23V11m32 12V10M10 35q4-3 9 0t10 0 9 0"/><circle class="coral" cx="8" cy="12" r="6"/><path class="mint" d="M34 17 40 3l6 14Z"/>
+      </svg><span data-en="Trade">邻岛合作</span>
+    </button>
+  </nav>
+  <article aria-labelledby="question">
+    <div class="heading">
+      <span id="number"></span><h2 id="question"></h2>
+      <button id="listen">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3ZM16 8q4 4 0 8m3-11q6 7 0 14"/></svg>
+        <span data-en="Listen">听一听</span>
+      </button>
+      <button id="mute" aria-label="静音" data-en-label="Mute" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 16h14l-2-3V9a5 5 0 0 0-10 0v4ZM10 19q2 3 4 0M12 2v2"/><path class="slash" d="m3 3 18 18"/></svg>
+      </button>
+      <button id="reset" aria-label="重来" data-en-label="Start over">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2 7M4 4v7h7"/></svg><span data-en="Reset">重来</span>
+      </button>
+    </div>
+    <div class="bench">
+      <div id="stage">
+        <div id="reading" role="status"></div>
+        <button id="camera" aria-label="还原视角" data-en-label="Reset camera">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V4h5m8 0h5v4M3 16v4h5m8 0h5v-4"/><circle cx="12" cy="12" r="4"/></svg>
+        </button>
+        <div class="cue">
+          <svg viewBox="0 0 28 24" aria-hidden="true"><path d="m2 7 4-3M2 7l4 3M2 7h6m18 0-4-3m4 3-4 3m4-3h-6M11 14V6a2 2 0 0 1 4 0v5q7 0 7 4l-2 6h-9l-5-7q0-3 2-2Z"/></svg>
+          <span data-en="Drag to turn">拖动旋转</span><i></i><span id="hint"></span>
+        </div>
+      </div>
+      <div id="controls">
+        <section data-panel="budget">
+          <div class="treasury">
+            <div class="count">
+              <svg viewBox="0 0 42 38" aria-hidden="true"><path class="gold" d="M3 11v17a12 5 0 0 0 24 0V11Z"/><ellipse class="lemon" cx="15" cy="11" rx="12" ry="5"/><path d="M3 17q12 9 24 0M3 23q12 9 24 0"/><circle class="lemon" cx="29" cy="23" r="11"/><circle class="gold" cx="29" cy="23" r="7"/><path d="m29 19 3 4-3 4-3-4Z"/></svg>
+              <span data-en="Coins left">剩余金币</span><strong id="coins"></strong><span>/ 10</span>
+            </div>
+            <div id="wallet" aria-hidden="true"></div>
+          </div>
+          <div class="services">
+            <div data-service="roads">
+              <label for="roads">
+                <svg viewBox="0 0 40 40" aria-hidden="true"><path class="blue" d="M3 34 14 6h12l11 28Z"/><path d="M20 10v4m0 5v9M7 10v10m26-10v10"/><circle class="gold" cx="7" cy="9" r="3"/><circle class="gold" cx="33" cy="9" r="3"/></svg>
+                <span data-en="Roads">道路</span>
+              </label>
+            </div>
+            <div data-service="hospital">
+              <label for="hospital">
+                <svg viewBox="0 0 40 40" aria-hidden="true"><path class="ivory" d="M4 34V15h32v19Z"/><rect class="ivory" x="11" y="5" width="18" height="29" rx="2"/><path class="coral" d="M18 9h4v4h4v4h-4v4h-4v-4h-4v-4h4Z"/><path class="blue" d="M17 34v-8h6v8"/><path d="M7 20v2m0 5v2m26-9v2m0 5v2"/></svg>
+                <span data-en="Hospital">医院</span>
+              </label>
+            </div>
+            <div data-service="fire">
+              <label for="fire">
+                <svg viewBox="0 0 40 40" aria-hidden="true"><path class="coral" d="M3 17h21v-3h7l6 9v7H3Z"/><path class="blue" d="M27 18h5l3 6h-8Z"/><path d="M6 13 22 6l1 4-16 7ZM8 22h11M8 26h11"/><circle class="ivory" cx="10" cy="30" r="4"/><circle class="ivory" cx="30" cy="30" r="4"/><path class="lemon" d="M25 14v-4h5v4Z"/></svg>
+                <span data-en="Fire crew">消防</span>
+              </label>
+            </div>
+            <div data-service="park">
+              <label for="park">
+                <svg viewBox="0 0 40 40" aria-hidden="true"><path class="mint" d="M2 32q10-6 36 0l-4 3H5Z"/><path class="mint" d="M6 23q-5-4 0-10 0-11 10-9 7 0 7 9 7 9-3 11Z"/><path d="M14 31V14m0 6 4-4m-4 6-5-5"/><path class="gold" d="M21 25h16v3H21zm1-6h14v4H22z"/><path d="M24 28v4m10-4v4"/></svg>
+                <span data-en="Park">公园</span>
+              </label>
+            </div>
+          </div>
+          <div class="actions">
+            <button class="primary" id="test-event"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2 4 14h7l-1 8 10-12h-7Z"/></svg><span data-en="Test event">测试突发事件</span></button>
+            <button id="calm" hidden data-en="Clear">恢复平静</button>
+          </div>
+        </section>
+        <section data-panel="decision" hidden>
+          <div class="preferences">
+            <div><span data-en="Dino Park">恐龙公园</span><b></b></div>
+            <div><span data-en="Library">图书馆</span><b></b></div>
+            <div><span data-en="Pool">游泳池</span><b></b></div>
+          </div>
+          <button id="shuffle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6c8 0 10 12 18 12l-4-4m0 8 4-4M3 18q4 0 7-4m4-5q4-4 7-3l-4-4m0 8 4-4"/></svg><span data-en="New ideas">换一换想法</span></button>
+          <div class="choices">
+            <button data-decision="single"><svg viewBox="0 0 28 28" aria-hidden="true"><path class="gold" d="m3 7 6 5 5-8 5 8 6-5-3 15H6Z"/><path d="M6 18h16"/></svg><span data-en="One decides">一人拍板</span></button>
+            <button data-decision="vote"><svg viewBox="0 0 28 28" aria-hidden="true"><path class="blue" d="M3 12h22v12H3z"/><path class="ivory" d="m7 5 12-3 3 11H9Z"/><path d="M6 14h16M11 8l3 2 3-4"/></svg><span data-en="Vote">举手投票</span></button>
+            <button data-decision="reps"><svg viewBox="0 0 28 28" aria-hidden="true"><circle class="mint" cx="6" cy="10" r="4"/><circle class="blue" cx="22" cy="10" r="4"/><circle class="gold" cx="14" cy="6" r="4"/><ellipse cx="14" cy="19" rx="11" ry="5"/></svg><span data-en="Elect reps">选代表</span></button>
+            <button data-decision="consensus"><svg viewBox="0 0 28 28" aria-hidden="true"><path class="mint" d="M2 5h19v12H9l-5 4v-4H2Z"/><path class="gold" d="M12 12h14v10h-2v3l-5-3h-7Z"/></svg><span data-en="Agree together">协商折中</span></button>
+          </div>
+          <div class="meters">
+            <label><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M10 2h4M12 13l4-4"/></svg><span data-en="Speed">速度</span><progress id="speed" max="100"></progress></label>
+            <label><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M12 3v17m-4 0h8M5 6l-3 8q3 4 6 0Zm14 0-3 8q3 4 6 0Z"/></svg><span data-en="Fairness">公平</span><progress id="fairness" max="100"></progress></label>
+            <label><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 14q4 5 8 0M9 9v1m6-1v1"/></svg><span data-en="Happy">开心</span><progress id="happiness" max="100"></progress></label>
+          </div>
+        </section>
+        <section data-panel="rules" hidden>
+          <div class="switches">
+            <button data-rule="maker" role="switch"><i>1</i><span data-en="Make rules">定规矩</span></button>
+            <button data-rule="executor" role="switch"><i>2</i><span data-en="Run the lights">去执行</span></button>
+            <button data-rule="referee" role="switch"><i>3</i><span data-en="Referee">做裁判</span></button>
+            <button data-rule="fair" role="switch"><span data-en="Rule">规矩类型</span><b id="rule-type"></b></button>
+          </div>
+          <div class="choices scenarios">
+            <button data-scenario="balanced" data-en="Balanced">全部平衡</button>
+            <button data-scenario="chaos" data-en="No rules">没有规矩</button>
+            <button data-scenario="biased" data-en="Red only">偏心规矩</button>
+            <button data-scenario="unchecked" data-en="No referee">没有裁判</button>
+          </div>
+        </section>
+        <section data-panel="trade" hidden>
+          <div class="stock">
+            <div><span data-en="Fruit Island">水果岛</span><b></b></div>
+            <div><span data-en="Wood Island">木头岛</span><b></b></div>
+          </div>
+          <div class="routes">
+            <button data-route="wall"><svg viewBox="0 0 32 32" aria-hidden="true"><path class="blue" d="M3 6h26v20H3Z"/><path d="M3 13h26M3 20h26M16 6v7m0 7v6m-7-13v7m14-7v7"/></svg><span data-en="Wall">高墙隔离</span></button>
+            <button data-route="boats"><svg viewBox="0 0 32 32" aria-hidden="true"><path class="gold" d="M3 19h26l-5 8H8Z"/><path class="ivory" d="M14 3 5 16h9Z"/><path class="coral" d="M17 4v12h10Z"/><path d="M4 30h24"/></svg><span data-en="Boats">开航通商</span></button>
+            <button data-route="bridge"><svg viewBox="0 0 32 32" aria-hidden="true"><path class="gold" d="M2 16q14-16 28 0v9Q16 6 2 25Z"/><path d="M3 8v17m26-17v17M5 28h22M3 9q12-9 26 0"/></svg><span data-en="Bridge">合建大桥</span></button>
+          </div>
+          <label class="friction" for="friction"><span data-en="Barriers">路障</span><output for="friction"></output><b></b></label>
+          <input id="friction" type="range" min="0" max="2" step="1">
+        </section>
+      </div>
+    </div>
+  </article>
+  <details class="parent-guide">
+    <summary data-en="Read with Dad · What is politics?">爸爸共读资料 · 什么是政治？</summary>
+    <aside>
+      <section>
+        <h3 data-en="1 · What is politics?">一 · 什么是政治？</h3>
+        <p data-en="Imagine twelve children sharing one patch of land. Some want books, some want a pool. Politics is how people living together decide what to do with shared space, money and time. Who gets a say? Who carries out the plan? Who can ask for a change?">十二个小朋友，只有一块空地。有人想看书，有人想游泳。大家一起生活，怎样分配有限的地方、钱和时间，怎样和平解决分歧？处理这些公共事务，就是政治的一部分。谁能说说想法？谁来做？不同意的人还能怎样提出修改？</p>
+        <p data-en="Try taking turns speaking for a neighbour. Before choosing, tell each other what the other person needs. Can you find something you both want?">和孩子各扮演一位邻居。先替对方说说他需要什么，再一起找找，有没有两个人都想要的东西？</p>
+      </section>
+      <section>
+        <h3 data-en="2 · Budgets and taxes">二 · 公共预算与税收</h3>
+        <p data-en="Even a neighbour without a car might need an ambulance to reach their door. Taxes are money people and businesses pay under shared rules. A public budget plans how to use this money for roads, hospitals, fire crews, parks and other needs. People can disagree about who pays how much.">不开车的邻居，也可能需要救护车开到家门口。居民和企业按规定缴的钱叫税。税收可以汇到一起，修路、办医院、养消防队、建公园。公共预算就是安排这笔钱怎么花。谁该出多少，大家也会有不同看法。</p>
+        <p data-en="In the model, a fire needs both a road and a fire crew. Try the flu and the holiday rush with the same ten coins. If you move a coin, who has to wait? What if you save one for later?">沙盘里，灭火既要有消防队，也要有路。用同样十枚金币再试试流感和假日出行。挪一枚金币，谁就得等一等？留一枚备用又会怎样？</p>
+      </section>
+      <section>
+        <h3 data-en="3 · Four ways to decide">三 · 集体决策的四种方式</h3>
+        <p data-en="One person can decide quickly but may miss other needs. A vote gives everyone one choice. Here the most votes win. Five votes out of twelve win against four and three, even though seven people preferred something else.">一人拍板很快，也可能漏掉别人的需要。投票时每人一票，这里约定得票最多的方案胜出。五票能赢过四票和三票，可还有七个人另有所爱。能为他们做点什么？</p>
+        <p data-en="Representatives can meet in a small group, but need to listen and report back. Here each group picks one speaker. Seeking consensus takes time and may mean smaller versions of each idea. Try a different mix of votes. The meters describe this story and can change with different rules.">代议让少数代表坐下来讨论，代表要先听大家的意见，再回来说明决定。这里每组推一人。协商共识要花时间，可能要把各自的乐园缩小一点。换一换想法再试，三条仪表是这次故事的设定，换个约定，结果也会变。</p>
+      </section>
+      <section>
+        <h3 data-en="4 · Checks, rules and neighbours">四 · 规则、分工制衡与邻里合作</h3>
+        <p data-en="Making a rule, carrying it out and judging disputes are different jobs. Someone can check a decision and ask for reasons. Switch off one job at a time. Even with all three, is a road for red cars only fair? How could the town change that rule?">约定红灯停是定规矩（立法），让信号灯按时工作是执行，听双方说明、判断有没有违规是裁判。分工让人可以相互检查、追问理由。每次关掉一项看看。三项都在，只许红车走就公平吗？谁能修改这条规矩？</p>
+        <p data-en="One island has fruit to spare, the other has timber. Trading pairs food with building materials. A bridge takes work to build and maintain. The pie counts what both islands can use together in this model. Who benefits, and how should the neighbours share costs and risks?">一座岛水果多，另一座岛木头多。隔开时，各有富余也各有短缺。通商让食物和建材配成对，能用的东西多了，共同的“蛋糕”就大了。沙盘里的桥能多运货，现实中修桥和维护也有成本。谁得益？谁来分担费用和风险？</p>
+      </section>
+    </aside>
+  </details>
+</main>
+<noscript>请打开 JavaScript 来玩沙盘。 Enable JavaScript to explore.</noscript>
+</body>
+</html>

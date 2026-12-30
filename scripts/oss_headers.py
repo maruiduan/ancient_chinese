@@ -58,7 +58,7 @@ LOCAL_HALL_CSP = (
     "script-src 'self'; style-src 'self'; img-src 'self' data:; form-action 'self'"
 )
 
-# OrbitControls imports "three" through the same pinned import map as Science Halls.
+# Cached versions of OrbitControls still import "three" through Hanzi's pinned import map.
 HANZI_CSP = LOCAL_HALL_CSP.replace("script-src 'self';",
     "script-src 'self' 'sha256-wwWbWCnBG2hOgAdmqloXLlsUMvbjubi7EebO72NN99U=';")
 
@@ -113,7 +113,7 @@ def persistent_pairs(bucket: str, key: str) -> tuple[tuple[str, str], ...] | Non
         csp = WWW_CSP if bucket == WWW_BUCKET else GUWEN_CSP
         if bucket == WWW_BUCKET and key == "pinyin-fluency/index.html":
             csp = FLUENCY_CSP
-        elif bucket == WWW_BUCKET and key in {"geometry/index.html", "biology/index.html"}:
+        elif bucket == WWW_BUCKET and key in {"geometry/index.html", "biology/index.html", "civics/index.html"}:
             csp = LOCAL_HALL_CSP
         elif bucket == WWW_BUCKET and key == "hanzi/index.html":
             csp = HANZI_CSP
