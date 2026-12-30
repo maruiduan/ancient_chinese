@@ -24,7 +24,8 @@ ORIGIN = 'https://lucca-www.oss-cn-hongkong.aliyuncs.com/'
 MODULE_URLS = {'https://guwen.lucca.top/', 'https://en.lucca.top/', 'https://ai.lucca.top/',
                '/astro/index.html', '/astrophysics/index.html', '/history/index.html', '/subjects/index.html',
                '/cs/index.html', '/phonics/index.html', '/math/index.html', '/music/index.html',
-               '/geometry/index.html', '/biology/index.html', '/civics/index.html', '/hanzi/index.html'}
+               '/geometry/index.html', '/biology/index.html', '/civics/index.html', '/hanzi/index.html',
+               '/earth/index.html'}
 
 
 class Links(HTMLParser):
@@ -69,13 +70,15 @@ def validate(root: Path):
                            if p.is_file() and p != root / 'civics/index.html')
     hanzi_assets = sorted(p.relative_to(root).as_posix() for p in (root / 'hanzi').rglob('*')
                           if p.is_file() and p != root / 'hanzi/index.html')
+    earth_assets = sorted(p.relative_to(root).as_posix() for p in (root / 'earth').rglob('*')
+                          if p.is_file() and p != root / 'earth/index.html')
     order = (*FILES[:-1], *astro_assets, 'astro/index.html', *astrophysics_assets, 'astrophysics/index.html',
              *subject_assets, 'subjects/index.html',
              *cs_assets, 'cs/index.html', *phonics_assets, 'phonics/index.html',
              *math_assets, 'math/index.html', *music_assets, 'music/index.html',
              *geometry_assets, 'geometry/index.html', *biology_assets, 'biology/index.html',
              *civics_assets, 'civics/index.html', *hanzi_assets, 'hanzi/index.html',
-             *history_assets, 'history/index.html', 'index.html')
+             *earth_assets, 'earth/index.html', *history_assets, 'history/index.html', 'index.html')
     bodies = {name: (root / name).read_bytes() for name in order}
     links = Links()
     links.feed(bodies['index.html'].decode('utf-8'))
@@ -135,6 +138,10 @@ def validate(root: Path):
                  'stations/radicals.js', 'stations/pinyin.js', 'stations/printing-seal.js'):
         if not bodies.get('hanzi/' + name):
             raise ValueError('Missing Hanzi Workshop asset: ' + name)
+    for name in ('index.html', 'styles.css', 'landscape.svg', 'app.js', 'studio.js', 'audio.js', 'craft.js',
+                 'stations/volcano.js', 'stations/quake.js', 'stations/rain.js', 'stations/fossils.js'):
+        if not bodies.get('earth/' + name):
+            raise ValueError('Missing Earth Workshop asset: ' + name)
     page = bodies['index.html'].decode('utf-8')
     for banned in ('busuanzi', '详细统计', '古文访问量', '首页 · 访问量', 'tongji.baidu.com/web5', '电影跟读'):
         if banned in page:
