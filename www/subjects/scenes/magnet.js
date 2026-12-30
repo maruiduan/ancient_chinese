@@ -228,14 +228,38 @@ export function magnet(root,node,state,onChange) {
     object.add(touch)
     return {object,needle,radius,p:object.position,home:object.position.clone(),key:needle?'compasses':'clips'}
   })
-  // Reserve a place beside the pole, then along its flank. Several clips
-  // can follow one magnet without occupying the same point or hiding a dial.
+  const clips=tools.filter(tool=>!tool.needle)
   function overlapsBar(bar,x,z,radius) {
-    return Math.abs(x-bar.p.x)<half+radius && Math.abs(z-bar.p.z)<side+radius
+    return Math.abs(x-bar.p.x)<half+radius-1e-6 && Math.abs(z-bar.p.z)<side+radius-1e-6
   }
   function overlapsTool(tool,x,z) {
     return tools.some(o=>o!==tool && state[o.key] && Math.hypot(x-o.p.x,z-o.p.z)<tool.radius+o.radius-.01)
   }
+  // A dial only moves on contact. Try the nearest edges first, allowing it
+  // to slide along a bar if another tool or the table edge blocks the way.
+  function pushClear(tool) {
+    const {p,radius}=tool
+    const blocked=(x,z)=>bars.some(bar=>overlapsBar(bar,x,z,radius))
+    if(!blocked(p.x,p.z)) return
+    const xs=[p.x], zs=[p.z]
+    for(const other of [...bars,...tools]) {
+      if(other===tool || (other.key && !state[other.key])) continue
+      const dx=radius+(other.radius??half), dz=radius+(other.radius??side)
+      xs.push(other.p.x-dx,other.p.x+dx)
+      zs.push(other.p.z-dz,other.p.z+dz)
+    }
+    let best=Infinity
+    for(const x of xs) for(const z of zs) {
+      if(Math.abs(x)+radius>2.87 || Math.abs(z)+radius>1.71) continue
+      const d=(x-p.x)**2+(z-p.z)**2
+      if(d>=best || blocked(x,z) || overlapsTool(tool,x,z)) continue
+      best=d
+      target.set(x,0,z)
+    }
+    if(best<Infinity) p.copy(target)
+  }
+  // Reserve a place beside the pole, then along its flank. Several clips
+  // can follow one magnet without occupying the same point or hiding a dial.
   function dock(tool) {
     const {pole:{bar,end,point},radius,sign}=tool
     const other=bar===a?b:a
@@ -261,15 +285,13 @@ export function magnet(root,node,state,onChange) {
     }
     target.copy(tool.p)
   }
-  function moveTool(tool,dt) {
-    const {object,p,needle}=tool
-    object.visible=state[tool.key]
-    if(!object.visible) return
+  function moveClip(tool,dt) {
+    const {p}=tool
     if(held!==tool && !tool.pole) {
       let best=Infinity
       for(const pole of poles) {
         const d=Math.hypot(pole.point.x-p.x,pole.point.z-p.z)
-        // A bar can slide over a tool between the poles, outside either
+        // A bar can slide over a clip between the poles, outside either
         // pole's capture radius. Bring it out to the nearest free spot too.
         if(d<best && (d<.66 || overlapsBar(pole.bar,p.x,p.z,tool.radius))) {
           best=d
@@ -286,6 +308,13 @@ export function magnet(root,node,state,onChange) {
       p.lerp(target,Math.min(1,dt*25+tool.jump))
       p.y=.16*Math.sin(Math.PI*tool.jump)
     }
+  }
+  function moveTool(tool,dt) {
+    const {object,p,needle}=tool
+    object.visible=state[tool.key]
+    if(!object.visible) return
+    if(needle) pushClear(tool)
+    else moveClip(tool,dt)
     target.copy(p)
     target.y=.18
     field(poles,target,delta)
@@ -322,7 +351,7 @@ export function magnet(root,node,state,onChange) {
         } else {
           const x=clamp(point.x,-2.48,2.48), z=clamp(point.z,-1.32,1.32)
           // Keep free tools separately grabbable. A drop on a bar will be
-          // resolved by dock() even if the pole is already occupied.
+          // resolved by pushClear() or dock() even at a crowded pole.
           if(!overlapsTool(part,x,z) || bars.some(bar=>overlapsBar(bar,x,z,part.radius))) part.p.set(x,0,z)
         }
       },
@@ -348,7 +377,7 @@ export function magnet(root,node,state,onChange) {
       // Release static friction briefly. The field determines the impulse,
       // even when the two bars have traded places.
       flippedFor=.15
-      for(const tool of tools) if(tool.pole?.bar===b) {
+      for(const tool of clips) if(tool.pole?.bar===b) {
         tool.pole=tool.pole===poles[2]?poles[3]:poles[2]
       }
     } else {
@@ -369,7 +398,7 @@ export function magnet(root,node,state,onChange) {
       const near=pairs.reduce((best,pair)=>distance(pair)<distance(best)?pair:best)
       const same=near.l.q===near.r.q, pole=o=>o.q>0?'N':'S'
       hud.text=pole(near.l)+'  ·  '+pole(near.r)+'   '+(same?t('同极相斥','Like poles repel'):t('异极相吸','Opposites attract'))
-      hud.hint=contact?t('咔嗒！','Clack!'):tools.some(o=>o.object.visible && o.pole)?
+      hud.hint=contact?t('咔嗒！','Clack!'):clips.some(o=>o.object.visible && o.pole)?
         t('吸住啦！','Stuck!'):t('拖动磁铁','Drag a magnet')
     }}
 }

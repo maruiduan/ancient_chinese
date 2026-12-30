@@ -25,7 +25,14 @@ export function renderLab(main,state) {
   if(!chips) {
     chips=document.createElement('div')
     chips.className='chips'
-    chips.innerHTML=substances.map(s=>`<button name="${s.id}">${pick(s.name)}${s.labOnly?'&nbsp;!':''}</button>`).join('')
+    const warning=t('仅限实验室','Lab only')
+    chips.innerHTML=substances.map(s=>{
+      const name=pick(s.name)
+      if(!s.labOnly) return `<button name="${s.id}">${name}</button>`
+      return `<button name="${s.id}" aria-label="${name} · ${warning}" title="${warning}">${name}&nbsp;<svg
+        aria-hidden="true" pointer-events="none" width="14" height="13" viewBox="0 0 14 13">
+        <path fill="currentColor" fill-rule="evenodd" d="M7 0 14 13H0Z M6.3 4H7.7V8H6.3Z M6.3 9.5H7.7V11H6.3Z"/></svg></button>`
+    }).join('')
     field.prepend(chips)
   }
   for(const button of chips.children) {

@@ -103,10 +103,10 @@ test('Science Halls uses local modules and styles under a strict CSP', () => {
   }
 })
 
-const loadPhysics = id => loadScene(id, 'physics')
+const loadPhysics = (id, setup) => loadScene(id, 'physics', setup)
 const loadChemistry = id => loadScene(id, 'chemistry')
 
-async function loadScene(id, hall) {
+async function loadScene(id, hall, setup) {
   const { GLTFLoader } = await import('../www/shared/three/addons/loaders/GLTFLoader.js')
   const { MeshoptDecoder } = await import('../www/shared/three/addons/libs/meshopt_decoder.module.js')
   const create = hall === 'physics' ? (await import('../www/subjects/scenes/physics-scenes.js')).physicsScene
@@ -118,6 +118,7 @@ async function loadScene(id, hall) {
   const { scene } = await loader.parseAsync(Uint8Array.from(data).buffer, '')
   const { controls } = (await exhibits).find(e => e.id === id)
   const state = Object.fromEntries(controls.map(c => [c.key, c.value]))
+  setup?.(scene,state)
   const changes = []
   const sim = await create(id, scene, state, key => changes.push(key))
   let elapsed = 0
@@ -687,7 +688,29 @@ test('both magnets snap, bounce, repel, stay on the bench and redraw the field',
   assert.ok(node('Field').visible && state.field && !state.flipped && Math.abs(gap()-3.04)<1e-5)
 })
 
-test('needles follow the field and accessories jump, stick, come off and reset',async()=>{
+test('a compass clears a pole without hopping or riding along as the field turns',async()=>{
+  const {sim,node,action,advance}=await loadPhysics('magnet_field')
+  const [a,,compass]=sim.getGrabbables()
+  const dial=compass.object.position, needle=node('Needle0')
+  action('clips')
+  await tableDrag(compass,-.58,.55)
+  advance(1)
+  assert.equal(dial.y,0)
+  assert.ok(Math.abs(dial.x+.58)<1e-6 && Math.abs(dial.z-.705)<1e-5)
+  assert.doesNotMatch(sim.hud.hint,/吸住/)
+  // A physical collision can push the dial, but retreating cannot pull it.
+  await tableDrag(a,-1.52,.24)
+  advance(30)
+  assert.ok(dial.z>.94 && dial.y===0)
+  const position=dial.clone(), angle=needle.rotation.y
+  await tableDrag(a,-1.78,-.55)
+  advance(30)
+  assert.ok(position.equals(dial))
+  assert.ok(Math.abs(needle.rotation.y-angle)>.1)
+  assert.doesNotMatch(sim.hud.hint,/吸住/)
+})
+
+test('needles follow the field and paperclips jump, stick, come off and reset',async()=>{
   const {sim,node,action,advance}=await loadPhysics('magnet_field')
   const [a,,compass,,clip]=sim.getGrabbables()
   const needle=node('Needle0')
@@ -699,6 +722,7 @@ test('needles follow the field and accessories jump, stick, come off and reset',
   await tableDrag(clip,-.46,.32)
   advance(3)
   assert.ok(clip.object.position.y>.06)
+  assert.match(sim.hud.hint,/吸住/)
   advance(20)
   const offset=clip.object.position.clone().sub(a.object.position)
   await tableDrag(a,-1.54,-.36)
@@ -710,7 +734,7 @@ test('needles follow the field and accessories jump, stick, come off and reset',
   assert.ok(Math.abs(clip.object.position.x+.8)<1e-6 && Math.abs(clip.object.position.z-1.25)<1e-6)
   await tableDrag(compass,-2.43,-.44)
   advance(30)
-  assert.match(sim.hud.hint,/吸住/)
+  assert.doesNotMatch(sim.hud.hint,/吸住/)
   action('compasses')
   action('clips')
   advance(1)
@@ -765,6 +789,8 @@ test('tools stay clear of the bars even between poles or at a crowded edge',asyn
 
 test('all gear sizes share a pitch, reverse at every mesh and keep exact turns',async()=>{
   const {sim,state,action,node,advance}=await loadPhysics('gear_train')
+  advance(1)
+  assert.match(sim.hud.text,/^A\s+0\.00 圈\nB\s+0\.00 圈$/)
   for(const idler of [false,true]) {
     if(idler) action('idler')
     for(const a of [8,16,24]) for(const b of [8,16,24]) {
@@ -782,6 +808,7 @@ test('all gear sizes share a pitch, reverse at every mesh and keep exact turns',
       const initial=node('GearB').rotation.y
       advance(300)
       assert.ok(Math.abs(node('GearB').rotation.y-initial-(idler?-1:1)*2*Math.PI*a/b)<1e-9)
+      assert.match(sim.hud.text,/A .*顺时针/)
       if(idler) assert.ok(node('GearMiddle').rotation.y>0)
       assert.ok(sim.hud.text.includes((a/b).toFixed(2)))
       action('auto')
@@ -793,6 +820,7 @@ test('all gear sizes share a pitch, reverse at every mesh and keep exact turns',
   action('reset')
   advance(1)
   assert.match(sim.hud.hint,/1 ∶ 2/)
+  assert.doesNotMatch(sim.hud.text,/时针/)
   assert.equal(node('GearA').rotation.y,0)
   assert.ok(!state.auto && !state.idler && node('GearA16').visible && node('GearB8').visible)
 })
@@ -812,6 +840,85 @@ test('a continuous circular touch unwraps a full turn, including across the seam
   handle.onEnd?.()
   advance(1)
   assert.match(sim.hud.text,/A .*顺时针\nB .*逆时针/)
+})
+
+test('shadow edges intersect the parchment and table along the original light rays',async()=>{
+  const {BufferGeometry,Float32BufferAttribute,Mesh,Ray,Vector3}=await import('../www/shared/three/three.module.js')
+  const {sim,node,state,action}=await loadPhysics('light_shadows',(scene,state)=>{
+    // Halfway from (0,1.5,.84) to the wall. The triangle projects to
+    // (-2,-1), (2,-1), (0,4), so its half-width at height y is (4-y)*.4.
+    state.figure='Pine'
+    scene.getObjectByName('Pedestal').clear()
+    for(const [name,w] of [['Pine',1],['Robot',2]]) {
+      const figure=scene.getObjectByName(name).clear()
+      figure.position.setScalar(0)
+      const geo=new BufferGeometry()
+      geo.setAttribute('position',new Float32BufferAttribute([-w,.25,-.16,w,.25,-.16,0,2.75,-.16],3))
+      figure.add(new Mesh(geo))
+    }
+  })
+  const [lamp]=sim.getGrabbables()
+  lamp.onStart({hit:{point:node('LampHead').getWorldPosition(new Vector3())}})
+  lamp.onDrag({ray:new Ray(new Vector3(0,1.5,5),new Vector3(0,0,-1))})
+  function edge(name,axis,level,extent) {
+    const p=node(name).geometry.attributes.position, xs=[]
+    for(let i=0;i<p.count;i++) if(Math.abs(p[axis](i)-level)<1e-5) xs.push(p.getX(i))
+    assert.ok(Math.abs(Math.min(...xs)+extent)<1e-5 && Math.abs(Math.max(...xs)-extent)<1e-5,
+      name+' at '+level+' should extend to ±'+extent+', got '+xs)
+  }
+  for(const y of [.154,3.205]) edge('ShadowPine','getY',y,(4-y)*.4)
+  edge('FootprintPine','getZ',-1.16,1.6)
+  edge('FootprintPine','getZ',-.36,1.2)
+  // Double the width so both slopes cross the side borders.
+  state.figure='Robot'
+  action('figure')
+  edge('ShadowRobot','getY',.5625,2.75)
+  edge('FootprintRobot','getZ',-.71,2.75)
+  for(const name of ['ShadowRobot','FootprintRobot']) {
+    const p=node(name).geometry.attributes.position
+    for(let i=0;i<p.count;i++) assert.ok(Math.abs(p.getX(i))<=2.75)
+  }
+})
+
+test('dragging the lamp tracks its curved rail from oblique and side views',async()=>{
+  const {Ray,Vector3}=await import('../www/shared/three/three.module.js')
+  const {sim,node}=await loadPhysics('light_shadows')
+  const [lamp]=sim.getGrabbables()
+  const head=()=>node('LampHead').getWorldPosition(new Vector3())
+  const offset=new Vector3(.1,-.15,.08)
+  for(const origin of [new Vector3(6,4,10),new Vector3(10,3,1.4),new Vector3(-10,3,1.4)]) {
+    lamp.onStart({hit:{point:head().add(offset)}})
+    for(const x of [-1.5,-1.2,-.95,-1.4]) {
+      const target=new Vector3(x,2.6+x,.84+.27*x*x)
+      const ray=new Ray(origin,target.clone().add(offset).sub(origin).normalize())
+      lamp.onDrag({ray})
+      assert.ok(head().distanceTo(target)<1e-5,'view '+origin.toArray()+' at '+x)
+    }
+  }
+  // Exactly parallel to the old drag plane, then past the rail's tangent.
+  lamp.onStart({hit:{point:head()}})
+  lamp.onDrag({ray:new Ray(new Vector3(10,1.5,1.11),new Vector3(-1,0,0))})
+  assert.ok(head().distanceTo(new Vector3(-1,1.5,1.11))<1e-5)
+  lamp.onDrag({ray:new Ray(new Vector3(10,2,.6),new Vector3(-1,0,0))})
+  assert.ok(head().distanceTo(new Vector3(0,2,.84))<1e-5)
+})
+
+test('a reopened shadow stage starts at the selected time of day',async()=>{
+  for(const key of ['noon','evening']) {
+    const {node,sim,advance}=await loadPhysics('light_shadows',(_,state)=>{
+      state.morning=false
+      state[key]=true
+    })
+    advance(1)
+    const x=node('LampStand').position.x, y=node('LampHead').position.y
+    if(key==='noon') {
+      assert.ok(Math.abs(x)<1 && y>2)
+      assert.match(sim.hud.hint,/更短/)
+    } else {
+      assert.ok(x>1 && y<1)
+      assert.match(sim.hud.hint,/向左/)
+    }
+  }
 })
 
 test('lamp projects the selected mesh onto the wall and table, including at both ends of its travel',async()=>{
@@ -878,7 +985,8 @@ test('lamp projects the selected mesh onto the wall and table, including at both
       assert.ok(positions.array.every(Number.isFinite))
       assert.ok(footprint.array.every(Number.isFinite))
       const floor=new Box3().setFromBufferAttribute(footprint)
-      assert.ok(onTable(floor) && Math.abs(floor.min.y-.003)<1e-6 && Math.abs(floor.max.y-.003)<1e-6)
+      assert.ok(onTable(floor) && floor.min.x>=-2.75 && floor.max.x<=2.75 && floor.min.z>=-1.16001)
+      assert.ok(Math.abs(floor.min.y-.003)<1e-6 && Math.abs(floor.max.y-.003)<1e-6)
     }
   }
   assert.equal(counts.size,3)

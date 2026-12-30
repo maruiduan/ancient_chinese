@@ -452,6 +452,10 @@ async function subjects(send, guwen, www, mobile) {
         await waitAnimation('/(烟花|Fireworks).*(钾|Potassium)/.test('+readout+')');
       }
       if (hash.endsWith('chem_lab')) {
+        const {substances}=await import('../../www/subjects/data/reactions.js');
+        const labels=await evaluate(`Array.from(document.querySelectorAll('.chips button'),b=>b.ariaLabel)`);
+        assert.deepEqual(labels,substances.map(s=>s.labOnly ?
+          s.name[mobile?'en':'zh']+' · '+(mobile?'Lab only':'仅限实验室') : null));
         await dragObject(send,evaluate,await center('vinegar'),await center('BeakerGlass'),mobile);
         await wait('document.querySelector("[name=vinegar]").getAttribute("aria-pressed")==="true"');
         await click('[name=clear]');

@@ -16,7 +16,7 @@ export function gears(root,node,state,onChange) {
     const driver=Number(state.driver), driven=Number(state.driven)
     ratio=driver/driven
     angle=0
-    direction=-1
+    direction=0
     const radiusA=pitch(driver), radiusB=pitch(driven), gap=state.idler?2*pitch(8):0
     // Scale the entire train with the same module, including both centre distances.
     const width=2*(radiusA+radiusB)+gap
@@ -72,7 +72,10 @@ export function gears(root,node,state,onChange) {
   return {darkStage:true,fov:29,view:[7.03,4.59,.105,.015,1.43,0,.26],portrait:[6.62,5.32,.17,0,2.26,0,.04],
     polarRange:[.24,1.24],hud,action,getGrabbables:()=>[handle],
     update(dt) {
-      if(state.auto) angle+=direction*dt*tau/5
+      if(state.auto && dt>0) {
+        direction||=-1
+        angle+=direction*dt*tau/5
+      }
       const sign=state.idler?1:-1
       // The next gear starts half a tooth out of phase, then rolls in
       // the opposite direction. Derive every angle from A to avoid drift.
@@ -80,8 +83,8 @@ export function gears(root,node,state,onChange) {
       middle.rotation.y=Math.PI/8-angle*state.driver/8
       b.rotation.y=(state.idler?0:Math.PI/state.driven)+sign*ratio*angle
       const turns=Math.abs(angle)/tau
-      const row=(key,n,dir)=>key+'  '+n.toFixed(2)+t(' 圈',' turns')+'   ·   '+
-        (dir<0?t('顺时针','Clockwise'):t('逆时针','Counterclockwise'))
+      const row=(key,n,dir)=>key+'  '+n.toFixed(2)+t(' 圈',' turns')+
+        (dir?'   ·   '+(dir<0?t('顺时针','Clockwise'):t('逆时针','Counterclockwise')):'')
       hud.text=row('A',turns,direction)+'\n'+row('B',ratio*turns,direction*sign)
       const gcd=[24,16,8].find(n=>!(state.driver%n || state.driven%n))
       hud.hint=t('转速比 ','Speed ')+'A ∶ B = '+state.driven/gcd+' ∶ '+state.driver/gcd
