@@ -25,7 +25,14 @@ export function renderLab(main,state) {
   if(!chips) {
     chips=document.createElement('div')
     chips.className='chips'
-    chips.innerHTML=substances.map(s=>`<button name="${s.id}">${pick(s.name)}${s.labOnly?'&nbsp;⚠':''}</button>`).join('')
+    const warning=t('仅限实验室','Lab only')
+    chips.innerHTML=substances.map(s=>{
+      const name=pick(s.name)
+      if(!s.labOnly) return `<button name="${s.id}">${name}</button>`
+      return `<button name="${s.id}" aria-label="${name} · ${warning}" title="${warning}">${name}&nbsp;<svg
+        aria-hidden="true" pointer-events="none" width="14" height="13" viewBox="0 0 14 13">
+        <path fill="currentColor" fill-rule="evenodd" d="M7 0 14 13H0Z M6.3 4H7.7V8H6.3Z M6.3 9.5H7.7V11H6.3Z"/></svg></button>`
+    }).join('')
     field.prepend(chips)
   }
   for(const button of chips.children) {
@@ -45,13 +52,13 @@ export function renderLab(main,state) {
   toggle.disabled=!result?.molecules
   toggle.setAttribute('aria-pressed',showMicro)
   if(showMicro) toggle.textContent=t('返回烧杯','Back to beaker')
-  else toggle.textContent=t('🔬 放大看分子','🔬 Molecular view')
+  else toggle.textContent=t('放大看分子','Molecular view')
   main.querySelector('.reaction').innerHTML=`
     <small>${t('已发现','Discovered')} ${discovered.length} / ${reactions.length} ${t('种反应','reactions')}</small>
     <h2>${result?pick(result.title):t('选两种物质','Choose two substances')}</h2>
     <p>${items.map(s=>pick(s.name)+' · '+(result?.vfx?.clears && s.id==='lemon'?t('维C','Vitamin C')+' C₆H₈O₆':!isEn()?s.formula:({cabbage:'Anthocyanins',soap:'Weak base',yeast:'Catalase'}[s.id]||s.formula))).join(' + ')}</p>
     ${result?.subtitle?`<b>pH · ${pick(result.subtitle)}</b>`:''}
-    ${items.some(s=>s.labOnly)?`<strong class="warning">${t('⚠ 仅限实验室。只在屏幕上尝试。','⚠ Laboratory only. Try this on screen only.')}</strong>`:''}
+    ${items.some(s=>s.labOnly)?`<strong class="warning">${t('仅限实验室。只在屏幕上尝试。','Laboratory only. Try this on screen only.')}</strong>`:''}
     ${result?.wordEquation?`<b>${pick(result.wordEquation)}</b>`:''}
     ${result?`<p>${pick(result.kidSummary)}</p>`:''}
     ${result?.realLife?`

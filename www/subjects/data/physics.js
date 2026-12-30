@@ -1,3 +1,5 @@
+const teeth = {8:{zh:'8 齿',en:'8 teeth'},16:{zh:'16 齿',en:'16 teeth'},24:{zh:'24 齿',en:'24 teeth'}}
+
 export const PHYSICS = [
   {
     id: "prism_rainbow",
@@ -8,12 +10,11 @@ export const PHYSICS = [
     parentNote: {"zh": "普通玻璃在可见光范围内通常让紫光比红光偏折更多。七条光线代表连续光谱。", "en": "In ordinary glass violet usually bends more than red. Seven beams stand for a continuous spectrum."},
     homeLab: {"title": {"zh": "泡泡上的彩虹", "en": "Bubble colours"}, "steps": {"zh": "请大人吹肥皂泡，找找流动的颜色。这里是薄膜反光叠加的魔术。", "en": "Ask an adult to blow bubbles. Find the moving colours. Here light reflected from a thin film overlaps."}, "adultNeeded": true},
     room: "optics",
-    icon: "🌈",
     controls: [{key:'sweet',type:'button',label:{zh:'最佳彩虹角',en:'Sweet spot'}}],
     historyLink:{id:'newton'}
   },
   {
-    id:'marble_coaster',room:'mechanics',icon:'🎢',
+    id:'marble_coaster',room:'mechanics',
     name:{zh:'弹珠过山车',en:'Marble coaster'},
     question:{zh:'弹珠能翻过比起点高的山吗？',en:'Can the marble climb higher than its start?'},
     tryPrompt:{zh:'上下拖金色把手，点弹珠放球。试试把中间的山升高。',en:'Drag the gold handles up or down. Tap the marble to release it, then try a taller middle hill.'},
@@ -23,7 +24,7 @@ export const PHYSICS = [
     controls:[{key:'release',type:'button',label:{zh:'放球',en:'Release'}},{key:'ready',type:'button',label:{zh:'放回起点',en:'Return to start'}}]
   },
   {
-    id:'lever_balance',room:'mechanics',icon:'⚖️',
+    id:'lever_balance',room:'mechanics',
     name:{zh:'杠杆原理',en:'Lever & Balance'},
     question:{zh:'为什么小朋友能撬起大石头？',en:'How can a kid lift a giant boulder?'},
     tryPrompt:{zh:'左右拖重物或金色支点。能让两边一样高吗？',en:'Slide the weights or the gold pivot. Can you get both ends level?'},
@@ -33,7 +34,7 @@ export const PHYSICS = [
     controls:[{key:'balance',type:'button',label:{zh:'一键平衡',en:'Auto-balance'}},{key:'reset',type:'button',label:{zh:'重置',en:'Reset'}}]
   },
   {
-    id:'circuit_board',room:'circuits',icon:'💡',
+    id:'circuit_board',room:'circuits',
     name:{zh:'趣味电路板',en:'Circuit Board'},
     question:{zh:'为什么拧掉一盏灯，有时两间屋都黑了？',en:'Why does removing one bulb sometimes turn both lights off?'},
     tryPrompt:{zh:'点一下开关，试着把灯泡拖走。点它装回去，再拖到金色小柱上试试！',en:'Tap the switch. Drag a bulb away, then tap it to put it back. Try dragging it to a gold post!'},
@@ -48,7 +49,7 @@ export const PHYSICS = [
     ]
   },
   {
-    id:'pulley_hoist',room:'mechanics',icon:'🪝',
+    id:'pulley_hoist',room:'mechanics',
     name:{zh:'滑轮省力机',en:'Pulley Hoist'},
     question:{zh:'只用一半的力，也能吊起箱子吗？',en:'Can you lift the box with half the pull?'},
     tryPrompt:{zh:'往下拉金色圆环。换个滑轮，再把箱子升高一米。',en:'Pull the gold ring down. Switch pulleys and lift the box one metre again.'},
@@ -63,7 +64,7 @@ export const PHYSICS = [
     ]
   },
   {
-    id:'buoyancy_tank',room:'mechanics',icon:'⛵',
+    id:'buoyancy_tank',room:'mechanics',
     name:{zh:'浮沉实验室',en:'Sink or Float Lab'},
     question:{zh:'同一块黏土，怎样才能浮起来？',en:'Can you make the same lump of clay float?'},
     tryPrompt:{zh:'把小物拖进水里，或点它的名字。试试把黏土捏成船，再加盐。',en:'Drag an object into the tank or tap its name. Make a clay boat, then add salt.'},
@@ -76,5 +77,54 @@ export const PHYSICS = [
       ['salt','加盐变成死海','Add salt',false],['tray','放回托盘','Return to tray']
     ].map(([key,zh,en,value])=>({key,type:'button',label:{zh,en},value,
       activeLabel:({boat:{zh:'捏回黏土球',en:'Roll clay into a ball'},salt:{zh:'换回淡水',en:'Use fresh water'}})[key]}))
+  },
+  {
+    id:'magnet_field',room:'circuits',
+    name:{zh:'磁铁与磁场',en:'Magnets & magnetic fields'},
+    question:{zh:'两块磁铁还没碰到，怎么就动了？',en:'How can magnets move before they touch?'},
+    tryPrompt:{zh:'把两块磁铁拖近，翻转磁铁 B 再试。拖一枚回形针到红头旁边。',en:'Drag the bars together. Flip B and try again. Bring a paperclip near a red end.'},
+    answer:{zh:'磁铁周围有看不见的磁场。红头和蓝头互相吸，两个红头或两个蓝头互相推。看，小磁针也跟着转了！',en:'An invisible magnetic field surrounds each magnet. Red and blue ends pull together. Two red ends or two blue ends push apart. Watch the little needles turn too!'},
+    parentNote:{zh:'每块磁铁都有北极 N 和南极 S。模型把每块磁铁近似成一对磁极，叠加两块磁铁的磁场。磁铁外的磁力线从 N 指向 S，指南针的红端沿着当地磁场的水平方向。',en:'Each bar has a north pole (N) and a south pole (S). We model each as a pair of poles and add their fields. Outside the bars, field lines run from N to S. The red end of each needle follows the horizontal field.'},
+    homeLab:{adultNeeded:true,title:{zh:'隔着纸也能吸吗？',en:'Through paper?'},steps:{zh:'请大人拿一块大冰箱贴，隔一张纸吸冰箱门。多放几张纸，还吸得住吗？',en:'Ask an adult to hold a large fridge magnet against the fridge door with paper in between. How many sheets can it hold?'}},
+    controls:[
+      {key:'flip',type:'button',label:{zh:'翻转磁铁 B',en:'Flip magnet B'}},
+      {key:'field',type:'button',value:true,label:{zh:'磁力线',en:'Field lines'}},
+      {key:'compasses',type:'button',value:true,label:{zh:'指南针',en:'Compasses'}},
+      {key:'clips',type:'button',value:true,label:{zh:'回形针',en:'Paperclips'}},
+      {key:'reset',type:'button',label:{zh:'重置',en:'Reset'}}
+    ]
+  },
+  {
+    id:'gear_train',room:'mechanics',
+    name:{zh:'齿轮传动',en:'Gear train'},
+    question:{zh:'大齿轮转一圈，小齿轮转几圈？',en:'How many times does the little gear turn when the big one turns once?'},
+    tryPrompt:{zh:'用手指绕着 A 转一圈，数一数 B 的绿箭头转几圈。加个中间轮再试！',en:'Spin A once with your finger. Count the turns of the green arrow on B. Try adding a middle gear!'},
+    answer:{zh:'A 每拨过一个齿，B 也走一个齿。A 有 16 个齿，B 只有 8 个齿，A 转一圈，B 就转两圈！挨着的齿轮转向相反。',en:'One tooth on A pushes one tooth on B. If A has 16 teeth and B has 8, one turn of A makes B turn twice! Neighbours turn opposite ways.'},
+    parentNote:{zh:'齿轮啮合时，两轮节圆上的线速度相同。B 与 A 的转速之比等于 A 与 B 的齿数之比。加一个中间轮会改变输出转向，传动比的大小不变。',en:'The pitch circles roll at the same speed at contact. Divide the teeth on A by those on B to get the speed of B relative to A. An idler reverses the output direction while keeping the speed ratio.'},
+    homeLab:{adultNeeded:false,title:{zh:'两只瓶子一起转',en:'Rolling bottles'},steps:{zh:'把两个空塑料瓶立在桌上，让瓶身挨在一起。轻轻转一个，另一个往哪边转？',en:'Stand two empty plastic bottles side by side. Hold them gently together and turn one. Which way does the other turn?'}},
+    controls:[
+      {key:'driver',type:'select',value:'16',options:teeth,label:{zh:'主动轮 A',en:'Gear A'}},
+      {key:'driven',type:'select',value:'8',options:teeth,label:{zh:'从动轮 B',en:'Gear B'}},
+      {key:'idler',type:'button',value:false,label:{zh:'加中间轮',en:'Add idler'},activeLabel:{zh:'取下中间轮',en:'Remove idler'}},
+      {key:'auto',type:'button',value:false,label:{zh:'自动转',en:'Auto-spin'},activeLabel:{zh:'暂停',en:'Pause'}},
+      {key:'reset',type:'button',label:{zh:'重置',en:'Reset'}}
+    ]
+  },
+  {
+    id:'light_shadows',room:'optics',
+    name:{zh:'影子与光影',en:'Light & shadows'},
+    question:{zh:'小木偶没变大，影子怎么变大了？',en:'How can a little puppet make a big shadow?'},
+    tryPrompt:{zh:'左右拖灯，移近或拉远。上下拖灯，再换个木偶，看看影子怎么变。',en:'Slide the lamp sideways to move it near or far. Drag it up and down. Try another puppet.'},
+    answer:{zh:'木偶挡住了光，屏上就有了影子。灯越近，木偶挡住的光越多，影子就越大。把灯举高，影子会往下移。',en:'The puppet blocks light and makes a shadow on the screen. A closer lamp spreads the shadow wider. Lift the lamp and the shadow moves down.'},
+    parentNote:{zh:'把灯看成点光源，光沿直线传播。屏幕上的放大倍数取决于灯到屏幕和灯到木偶的垂直距离之比。灯升高时，一部分影子落在桌上，屏上露出的影子变短。',en:'Light travels in straight lines from a point source. Magnification is the ratio of the perpendicular distances from the light to the screen and to the puppet. A higher lamp sends part of the shadow onto the table, shortening the part on the screen.'},
+    homeLab:{adultNeeded:true,title:{zh:'手影小剧场',en:'Hand shadows'},steps:{zh:'请大人用手电照墙，把手放在光里。手靠近灯，再靠近墙，哪次影子大？',en:'Ask an adult to shine a torch at a wall. Hold your hand in the beam. Move it near the light, then near the wall. When is the shadow bigger?'}},
+    controls:[
+      {key:'figure',type:'select',value:'Cat',label:{zh:'木偶',en:'Puppet'},options:{
+        Cat:{zh:'木头猫',en:'Wooden cat'},Robot:{zh:'木头机器人',en:'Robot'},Pine:{zh:'松树',en:'Pine tree'}}},
+      {key:'morning',type:'button',value:true,label:{zh:'早晨',en:'Morning'}},
+      {key:'noon',type:'button',value:false,label:{zh:'正午',en:'Noon'}},
+      {key:'evening',type:'button',value:false,label:{zh:'傍晚',en:'Evening'}},
+      {key:'reset',type:'button',label:{zh:'重置',en:'Reset'}}
+    ]
   }
 ]

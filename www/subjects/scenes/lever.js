@@ -96,7 +96,7 @@ export function lever(root,node) {
       beam.position.set(x-x*Math.cos(a),height-x*Math.sin(a),0)
       gold.emissiveIntensity=balanced?2.5+Math.sin(time*4):0
       const side=i=>sides[i].length?sides[i].join(' + ')+' = '+Number(sums[i].toFixed(2)):'0'
-      hud.text=t('左 ','Left ')+side(0)+'  ⚖  '+t('右 ','Right ')+side(1)
-      hud.hint=balanced?t('平衡啦！✨','Balanced! ✨'):torque<0?t('左边下沉','Left dips'):t('右边下沉','Right dips')
+      hud.text=t('左 ','Left ')+side(0)+'  ·  '+t('右 ','Right ')+side(1)
+      hud.hint=balanced?t('平衡啦！','Balanced!'):torque<0?t('左边下沉','Left dips'):t('右边下沉','Right dips')
     }}
 }

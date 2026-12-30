@@ -164,7 +164,7 @@ function molecularStage(root) {
       light.material.color.set(0xffba20).multiplyScalar(2.4)
     })
     return phase<2?t('反应前 · 反应物','Before · Reactants'):
-      phase<4.5?t('断键重组中 ⚡','Breaking & forming bonds ⚡'):
+      phase<4.5?t('断键重组中','Breaking & forming bonds'):
       phase<6.8?t('反应后 · 生成物','After · Products'):t('再看一次 ↻','Replay ↻')
   }
   return {group,update}
