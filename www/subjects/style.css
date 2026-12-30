@@ -173,6 +173,12 @@ details[open] { padding-bottom:18px }
 @container (max-width:350px) {
   .viewport[data-model=seed_sprout] .pill { font-size:clamp(.75rem,4cqw,.82rem); padding-inline:7px }
   .viewport:is([data-model=pulley_system],[data-model=sound_waves],[data-model=seed_sprout],[data-model=inclined_plane],[data-model=buoyancy_tank],[data-model=optical_prism],[data-model=circuit_lab_v2]) + .camera #reset span { display:none }
+  .viewport[data-model=optical_prism]:lang(en) + .camera { gap:3px }
+  .viewport[data-model=optical_prism]:lang(en) + .camera .hint { padding-inline:4px }
+}
+/* Leave room for both draggable objects in the longer English prism hint. */
+@container (max-width:390px) {
+  .viewport[data-model=optical_prism]:lang(en) + .camera #reset span { display:none }
 }
 meter { width:48%; margin-right:2%; height:10px }
 meter::-webkit-meter-optimum-value { background:var(--ochre) }
@@ -224,7 +230,7 @@ fieldset button[aria-pressed=true] { background:var(--jade); color:var(--surface
   .bench:has([data-model=inclined_plane],[data-model=buoyancy_tank],[data-model=optical_prism],[data-model=circuit_lab_v2]) p { padding-bottom:0 }
 }
 @media(max-width:370px) {
-  .bench:has([data-model=inclined_plane],[data-model=buoyancy_tank]) fieldset button[name] {
-    font-size:.84rem; padding-inline:2px
+  .bench:has([data-model=inclined_plane],[data-model=buoyancy_tank],[data-model=circuit_lab_v2]) fieldset button[name] {
+    font-size:clamp(.8rem,4vw,.92rem); padding-inline:2px
   }
 }
