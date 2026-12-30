@@ -253,10 +253,65 @@
     };
   }
 
+  // Idealised n-channel switch. A high gate enables the path, even if the
+  // source currently carries a zero. Each time slot includes all three gates.
+  function transistor(gate, source = 1) {
+    integer(gate, 0, 1);
+    return { conducting: gate === 1, output: gate & integer(source, 0, 1) };
+  }
+
+  function pulses(value) {
+    return Array.from(binary(value, 4), (digit, i) => {
+      const bit = Number(digit);
+      const gates = [];
+      let level = bit;
+      for (let j = 0; j < 3; j++) {
+        const stage = transistor(level);
+        gates.push(stage.conducting);
+        level = stage.output;
+      }
+      return { bit, weight: 8 >> i, gates, received: level };
+    });
+  }
+
+  // This little program adds two register values and stores the answer.
+  function chipTrace(a, b) {
+    const result = integer(a, 0, 15) + integer(b, 0, 15);
+    const bits = binary(result, 4);
+    return {
+      a, b, result, bits,
+      steps: ['cu', 'registers', 'alu', 'cache', 'result'],
+    };
+  }
+
+  function bootTrace() {
+    return { steps: ['power', 'disk', 'ram', 'cpu', 'screen'], picture: 'smiley' };
+  }
+
+  function keyTrace(picture) {
+    if (!['smiley', 'heart'].includes(picture)) throw new RangeError('Boot before typing');
+    return { steps: ['keyboard', 'cpu', 'ram', 'screen'], picture: picture === 'smiley' ? 'heart' : 'smiley' };
+  }
+
+  // Elapsed milliseconds, independent of render rate. In the +1 chain each
+  // step needs its predecessor, so only one GPU lane can advance at a time.
+  function race(task, elapsed) {
+    if (!['paint', 'chain'].includes(task) || !Number.isFinite(elapsed) || elapsed < 0)
+      throw new RangeError('Invalid race');
+    const parallel = task === 'paint';
+    const total = parallel ? 64 : 16, lanes = parallel ? 64 : 1;
+    const cpuTime = 60 * total, gpuTime = 300 * total / lanes;
+    const cpu = Math.min(total, Math.floor(elapsed / 60));
+    const gpu = Math.min(total, lanes * Math.floor(elapsed / 300));
+    const winner = elapsed < Math.min(cpuTime, gpuTime) ? null : cpuTime < gpuTime ? 'cpu' : 'gpu';
+    return { cpu, gpu, total, winner, done: cpu === total && gpu === total };
+  }
+
   return Object.freeze({
     WEIGHTS, binary, parts, toggle, carry, choices, PICTURES, pixelRows, draw,
     cleanWord, encode, gate, truthTable, abacusValue, slideBead, decodeCard, punch,
     PROGRAMS, machine, editTape, activeRule, step,
     search, middle, compare, narrow,
+    transistor, pulses, chipTrace, bootTrace, keyTrace, race,
   });
 });

@@ -331,3 +331,79 @@ test('16-door cabinet locks exactly the excluded range and reveals the last door
     assert.equal(s.high, secret);
   }
 });
+
+test('an insulated gate selects conduction independently of the input level', () => {
+  for (const source of [0, 1]) {
+    assert.deepEqual(C.transistor(0, source), { conducting: false, output: 0 });
+    assert.deepEqual(C.transistor(1, source), { conducting: true, output: source });
+  }
+  assert.equal(C.transistor(1).output, 1);
+  for (const v of [true, -1, 2, .5, '1']) {
+    assert.throws(() => C.transistor(v), RangeError);
+    assert.throws(() => C.transistor(1, v), RangeError);
+  }
+});
+
+test('four time slots preserve zeros and propagate through all three gates, MSB first', () => {
+  for (const [value, word] of [[8, '1000'], [5, '0101'], [12, '1100'], [15, '1111'], [0, '0000']]) {
+    assert.equal(C.pulses(value).map(p => p.received).join(''), word);
+  }
+  for (let n = 0; n <= 15; n++) {
+    const packets = C.pulses(n);
+    assert.deepEqual(packets.map(p => p.weight), [8, 4, 2, 1]);
+    assert.equal(packets.reduce((sum, p) => sum + p.received * p.weight, 0), n);
+    for (const p of packets) {
+      assert.equal(p.bit, Number(!!(n & p.weight)));
+      assert.deepEqual(p.gates, Array(3).fill(!!p.bit));
+    }
+  }
+  for (const n of [-1, 16, 8.1]) assert.throws(() => C.pulses(n), RangeError);
+});
+
+test('the chip fetches, reads, adds and stores before displaying a four-bit result', () => {
+  assert.deepEqual(C.chipTrace(3, 5), {
+    a: 3, b: 5, result: 8, bits: '1000', steps: ['cu', 'registers', 'alu', 'cache', 'result'],
+  });
+  for (let a = 0; a <= 15; a++) for (let b = 0; a + b <= 15; b++) {
+    const trace = C.chipTrace(a, b);
+    assert.equal(trace.result, a + b);
+    assert.equal(trace.bits, C.binary(a + b, 4));
+  }
+  for (const args of [[-1, 5], [0, .5], [8, 8], [16, 0]]) assert.throws(() => C.chipTrace(...args), RangeError);
+});
+
+test('boot loads the OS and each keystroke draws the next picture through RAM', () => {
+  const boot = C.bootTrace();
+  assert.deepEqual(boot, { steps: ['power', 'disk', 'ram', 'cpu', 'screen'], picture: 'smiley' });
+  const first = C.keyTrace(boot.picture);
+  assert.deepEqual(first, { steps: ['keyboard', 'cpu', 'ram', 'screen'], picture: 'heart' });
+  assert.equal(C.keyTrace(first.picture).picture, 'smiley');
+  assert.throws(() => C.keyTrace(''), RangeError);
+});
+
+test('64 independent pixels flash together, while a dependent chain favors the CPU', () => {
+  assert.equal(C.race('paint', 299).gpu, 0);
+  assert.deepEqual(C.race('paint', 300), { cpu: 5, gpu: 64, total: 64, winner: 'gpu', done: false });
+  assert.deepEqual(C.race('chain', 960), { cpu: 16, gpu: 3, total: 16, winner: 'cpu', done: false });
+  for (const [task, winner] of [['paint', 'gpu'], ['chain', 'cpu']]) {
+    const finish = {};
+    let prev = C.race(task, 0);
+    assert.equal(prev.winner, null);
+    for (let ms = 1; ms <= 5000; ms++) {
+      const now = C.race(task, ms);
+      for (const id of ['cpu', 'gpu']) {
+        assert.ok(now[id] >= prev[id] && now[id] <= now.total);
+        if (id === 'cpu' || task === 'chain') assert.ok(now[id] - prev[id] <= 1);
+        if (now[id] === now.total) finish[id] ??= ms;
+      }
+      assert.equal(now.winner, finish[winner] ? winner : null);
+      assert.equal(now.done, !!(finish.cpu && finish.gpu));
+      prev = now;
+    }
+    assert.ok(prev.done);
+    assert.ok(finish[winner] * 4 < Math.max(finish.cpu, finish.gpu));
+    assert.deepEqual(C.race(task, 1e6), prev);
+  }
+  for (const ms of [-1, Infinity, NaN]) assert.throws(() => C.race('paint', ms), RangeError);
+  assert.throws(() => C.race('other', 0), RangeError);
+});

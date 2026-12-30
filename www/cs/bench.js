@@ -165,6 +165,18 @@ export class Bench {
     return mesh;
   }
 
+  // Dense arrays share a draw call. The instance buffers have their own
+  // lifetime in Three, separate from both the geometry and its finish.
+  instances(parent, mat, geometry, positions) {
+    const batch = this.own(new T.InstancedMesh(this.own(geometry), mat, positions.length));
+    const matrix = new T.Matrix4();
+    positions.forEach(([x, y, z, sx = 1, sy = 1, sz = 1], i) => {
+      batch.setMatrixAt(i, matrix.makeScale(sx, sy, sz).setPosition(x, y, z));
+    });
+    parent.add(batch);
+    return batch;
+  }
+
   box(parent, mat, x, y, z, w, h, d, r = .05, b = .035) {
     const g = this.shared('box' + [w, h, d, r, b], () => rounded(w, h, d, r, b));
     return this.mesh(parent, g, mat, x, y, z);
@@ -189,9 +201,9 @@ export class Bench {
     return mesh;
   }
 
-  wire(parent, mat, points, r = .03) {
+  wire(parent, mat, points, r = .03, segments = Math.max(points.length * 3, 16)) {
     const path = new T.CatmullRomCurve3(points.map(p => new T.Vector3(...p)));
-    const g = new T.TubeGeometry(path, Math.max(points.length * 3, 16), r, 10, false);
+    const g = new T.TubeGeometry(path, segments, r, 10, false);
     this.mesh(parent, g, mat, 0, 0, 0);
     return path;
   }
@@ -269,7 +281,7 @@ export class Bench {
     this.shadow(w, h);
   }
 
-  shadow(w, h) {
+  shadow(w, h, parent = this.root) {
     this.width = w;
     this.height = h;
     // Two penumbras keep the feet grounded, including on software WebGL.
@@ -284,7 +296,7 @@ export class Bench {
         ctx.roundRect((cw - w * 50) / 2 - cw, (ch - h * 50) / 2, w * 50, h * 50, 20);
         ctx.fill();
       });
-      const mesh = this.decal(this.root, map, dx, dy, -.65, dw, dh);
+      const mesh = this.decal(parent, map, dx, dy, -.65, dw, dh);
       mesh.material.opacity = alpha;
       mesh.renderOrder = -2;
     }

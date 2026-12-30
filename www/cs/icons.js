@@ -1,4 +1,4 @@
-// Miniatures of the four instruments, with a shared enamel and brass palette.
+// Instrument miniatures share an enamel and brass palette.
 const drawings = {
   binary: `<path d="M16 1v2M4 6l2 2m22-2-2 2M1 16h3m24 0h3" stroke="#e8a02f" stroke-width="2.4"/>
     <path fill="#ffd65d" d="M11 23c0-3-4.7-4.9-4.7-10a9.7 9.7 0 1 1 19.4 0c0 5.1-4.7 7-4.7 10z"/>
@@ -15,6 +15,17 @@ const drawings = {
   search: `<rect x="3" y="3" width="26" height="25" rx="3" fill="#e7a157"/>
     <path d="M16 4v24M3 15.5h26M7 9h4m10 0h4M7 21h4m10 0h4M7 29v1m18-1v1"/>
     <path d="M8 6h4m8 0h4M8 18h4m8 0h4" stroke="#ffde88"/>`,
+  silicon: `<path fill="#7dbacd" d="M2 14h28v12H2z"/><path fill="#418492" d="M2 22h28v5H2z"/>
+    <path fill="#ffcc65" d="M3 10h6v7H3zm20 0h6v7h-6z"/><path d="M7 19h18" stroke="#fffbd1"/>
+    <rect x="12" y="8" width="8" height="6" rx="1" fill="#ef7445"/><path d="M16 8V3m-3 0h6"/> `,
+  chip: `<path d="M3 8v16m26-16v16M8 2h16M8 30h16" stroke-width="3" stroke-dasharray="1 6" stroke="#bc7527"/>
+    <rect x="5" y="4" width="22" height="24" rx="4" fill="#fff1cf"/>
+    <rect x="8" y="7" width="16" height="18" rx="2" fill="#53bcae"/><path d="M8 16h16m-10 1v8"/>
+    <path d="M16 7h8v9h-8z" fill="#ffa54b"/>`,
+  machine: `<rect x="2" y="3" width="28" height="21" rx="4" fill="#ffecb6"/>
+    <rect x="5" y="6" width="22" height="14" rx="2" fill="#38918d"/>
+    <path d="M12 10v1m8-1v1m-8 3q4 5 8 0" stroke="#fffbd6"/>
+    <path d="M12 24v3m8-3v3M6 29h20"/><path d="M24 22h2" stroke="#ce5525"/>`,
   target: `<circle cx="15" cy="17" r="13" fill="#e96544"/><circle cx="15" cy="17" r="9" fill="#fff7df"/>
     <circle cx="15" cy="17" r="4.5" fill="#ec6146"/><path d="m15 17 11-11m-4 4 1-5 5-4v4h3l-4 4z" fill="#52ac9d"/>`,
 };
@@ -23,6 +34,10 @@ export function miniature(name) {
 }
 
 const icons = {
+  power: '<path d="M12 2v10M7 5a9 9 0 1 0 10 0"/>',
+  send: '<path d="m2 10 20-8-8 20-3-9zM11 13 22 2"/>',
+  key: '<rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h.1m4 0h.1m4 0h.1m4 0h.1M7 15h10"/>',
+  flag: '<path d="M5 22V3c5-5 9 4 16 0v11c-7 4-11-5-16 0"/><path fill="currentColor" d="M6 4h4v4H6zm5 6h4v4h-4zm5-4h4v4h-4z" stroke="none"/>',
   sound: '<path d="M3 9v6h4l5 4V5L7 9zm13-1q3 4 0 8m3-11q6 7 0 14"/>',
   muted: '<path d="M3 9v6h4l5 4V5L7 9zm13 1 5 5m0-5-5 5"/>',
   lamps: '<path d="M9 17c0-3-4-4-4-9a7 7 0 1 1 14 0c0 5-4 6-4 9zM9 20h6m-4 3h2M12 17v-6l-2-2m2 2 2-2"/>',
