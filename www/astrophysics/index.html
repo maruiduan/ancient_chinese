@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN" class="print museum">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#fbf8f0">
+  <meta name="color-scheme" content="light">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:">
+  <title data-en="Astrophysics Lab · lucca">天体物理实验室 · lucca</title>
+  <meta name="description" content="发射探测器、剖开恒星、追踪黑洞旁的光，探索日月食、四季与宇宙的尺度。" data-en="Fly to Mars, look inside stars, trace light past a black hole and explore eclipses, seasons and cosmic distances.">
+  <link rel="canonical" href="https://www.lucca.top/astrophysics/index.html">
+  <link rel="icon" href="/favicon.ico">
+  <link rel="stylesheet" href="../shared/print.css?v=4dca22df64df">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="seal" aria-hidden="true">L</span><span class="wordmark">lucca</span>
+      <h1 data-en="Astrophysics Lab">天体物理实验室</h1>
+    </div>
+    <div class="links">
+      <a href="/" id="home" aria-label="返回首页" data-en-label="Back home">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+        <span data-en="Home">返回首页</span>
+      </a>
+      <div class="language" role="group" aria-label="语言" data-en-label="Language">
+        <button data-lang="zh">中文</button><span aria-hidden="true">/</span><button data-lang="en">EN</button>
+      </div>
+    </div>
+  </header>
+  <main>
+    <nav id="labs" aria-label="天体物理实验" data-en-label="Astrophysics labs">
+      <button data-lab="orbits">
+        <svg viewBox="0 0 36 36" aria-hidden="true">
+          <ellipse cx="18" cy="18" rx="17" ry="10" transform="rotate(-36 18 18)"/>
+          <circle class="wash" cx="12" cy="22" r="5"/><path d="M8 20q4 4 8 4"/>
+          <circle class="accent" cx="26" cy="6.8" r="3.2"/>
+        </svg><span data-en="Orbits">轨道</span>
+      </button>
+      <button data-lab="stars">
+        <svg viewBox="0 0 36 36" aria-hidden="true">
+          <path class="wash" d="M18 6a12 12 0 1 0 12 12H18z"/>
+          <path class="detail" d="M18 11a7 7 0 0 0 0 14c4 0 7-3 7-7M23 6l1-3m3 6 3-3m0 7 3-1"/>
+          <circle class="accent" cx="18" cy="18" r="3"/>
+          <path d="M4 18H1m17 14v3M8 28l-2 2M8 8 6 6m22 22 2 2"/>
+        </svg><span data-en="Stars">恒星</span>
+      </button>
+      <button data-lab="black-hole">
+        <svg viewBox="0 0 36 36" aria-hidden="true">
+          <circle cx="18" cy="18" r="6"/><circle class="accent" cx="18" cy="18" r="3"/>
+          <path d="M2 6q12 0 17 3t15 8M2 30q12 0 17-3t15-8"/>
+          <path class="detail" d="M2 13q7 0 11 3M2 23q7 0 11-3"/>
+        </svg><span data-en="Black hole">黑洞</span>
+      </button>
+      <button data-lab="eclipses-seasons">
+        <svg viewBox="0 0 36 36" aria-hidden="true">
+          <circle class="wash" cx="17" cy="18" r="10"/>
+          <path class="detail" d="M17 4V1m0 34v-3M7 8 5 6m2 22-2 2M4 18H1"/>
+          <path d="M21 9a10 10 0 0 0 0 18 10 10 0 1 0 0-18zM24 8a12 12 0 0 1 0 20"/>
+        </svg><span data-en="Sky">天象</span>
+      </button>
+      <button data-lab="cosmic-scale">
+        <svg viewBox="0 0 36 36" aria-hidden="true">
+          <circle cx="15" cy="21" r="10"/><circle class="wash" cx="15" cy="21" r="5"/>
+          <path d="M15 6A15 15 0 0 0 1 16m19 19a15 15 0 0 0 10-15"/>
+          <path class="detail" d="m15 21 9-9"/><path class="accent" d="m28 1 1.5 5.5L35 8l-5.5 1.5L28 15l-1.5-5.5L21 8l5.5-1.5z"/>
+        </svg><span data-en="Scale">尺度</span>
+      </button>
+    </nav>
+    <article id="lab" aria-labelledby="title">
+      <div class="heading">
+        <h2 id="title"></h2>
+        <div id="modes" role="group" aria-label="实验模式" data-en-label="Experiment modes"></div>
+        <button id="reset" aria-label="重新开始" data-en-label="Reset">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 1.8 6.3M4 5v6h6"/></svg>
+        </button>
+      </div>
+      <figure>
+        <div id="stage"><canvas role="img" aria-describedby="hint result"></canvas></div>
+        <figcaption>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 14V5a1.5 1.5 0 0 1 3 0v6-1a1.5 1.5 0 0 1 3 0v2-1a1.5 1.5 0 0 1 3 0v2-1a1.5 1.5 0 0 1 3 0v4c0 4-2 6-6 6h-1c-3 0-4.4-1.6-6-3.5L3.6 14a1.6 1.6 0 0 1 2.3-2.2L8 14M5 4 2 6l3 2M15 4l3 2-3 2"/></svg>
+          <span id="hint"></span><output id="result" role="status"></output>
+        </figcaption>
+      </figure>
+      <div id="controls"></div>
+    </article>
+    <details class="explain-toggle">
+      <summary>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h5q4 0 4 3 0-3 4-3h5v15h-5q-4 0-4 2 0-2-4-2H3zM12 7v14M6 9h3m-3 4h3m6-4h3m-3 4h3"/></svg>
+        <span data-en="Data &amp; physics">数据与原理</span>
+      </summary>
+      <dl id="reading"></dl>
+      <div id="tools"></div>
+      <aside>
+        <section>
+          <svg viewBox="0 0 42 42" aria-hidden="true">
+            <circle class="wash" cx="21" cy="21" r="12"/>
+            <ellipse transform="rotate(-38 21 21)" cx="21" cy="21" rx="21" ry="6"/>
+            <path d="M13 12q7 7 15 0m-7-3q-7 10 0 24m0-24q7 10 0 24"/>
+            <circle class="accent" cx="36" cy="8" r="3"/>
+          </svg>
+          <div><h3 data-en="The Physics Behind It">背后的物理</h3><p id="idea"></p></div>
+        </section>
+        <section>
+          <svg viewBox="0 0 42 42" aria-hidden="true">
+            <path d="m5 25 13-6 3 6-13 6zm12-8L34 8l5 10-17 9zM4 24l4 9m11-6L10 39m9-12 9 12m-9-12v12"/>
+            <path class="wash" d="m31 9 6 10 3-2-5-10z"/><path class="detail" d="M12 4v9M8 8h8"/>
+          </svg>
+          <div><h3 data-en="What Is This Used For?">这能用来干嘛？</h3><p id="use"></p></div>
+        </section>
+      </aside>
+    </details>
+  </main>
+  <noscript>请打开 JavaScript 来做实验。 Enable JavaScript to explore.</noscript>
+</body>
+</html>
