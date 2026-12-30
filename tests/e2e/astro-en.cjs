@@ -85,8 +85,9 @@ async function english(send, guwen, www, mobile) {
   assert.deepEqual(await evaluate('[...document.querySelectorAll(".name")].map(el => el.innerText)'),
     ['Classical Chinese', 'English', 'AI', 'Astronomy', 'Astrophysics Lab', 'River of Time', 'Science Halls',
       'Computing Hall', 'Phonics', 'Math Ideas', 'Music and Rhythm Math', 'Geometry Hall',
-      'Life & Biology', 'Civics Sandbox', 'Hanzi and Pinyin Workshop', 'Optics & Illusions']);
-  for (const hall of ['astro', 'astrophysics', 'history', 'phonics', 'math', 'music', 'geometry', 'biology', 'civics', 'hanzi', 'optics'])
+      'Life & Biology', 'Civics Sandbox', 'Hanzi and Pinyin Workshop', 'Engineering Workshop', 'Optics & Illusions']);
+  for (const hall of ['astro', 'astrophysics', 'history', 'phonics', 'math', 'music', 'geometry', 'biology',
+    'civics', 'hanzi', 'engineering', 'optics'])
     assert.ok(await evaluate(`document.querySelector('a[href="/${hall}/index.html?lang=en"]')`));
   assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'));
   assert.doesNotMatch(await evaluate('document.querySelector("main").innerText'), /[一-鿿]/);

@@ -11,6 +11,7 @@ from put_oss_object import put_object
 ORIGIN = 'https://lucca-www.oss-cn-hongkong.aliyuncs.com/'
 REQUIRED = (
     'shared/disciplines.js',
+    'shared/physics/cannon-es.js',
     'shared/three/addons/controls/OrbitControls.js',
     'shared/mc-sprites.js',
     'shared/pinyin-audio.js',

@@ -37,10 +37,13 @@ class SharedAssetsTests(unittest.TestCase):
         self.assertLessEqual(set('生命与生物馆Life & Biology'), covered)
         self.assertLessEqual(set('社会与政治沙盘Civics Sandbox'), covered)
         self.assertLessEqual(set('汉字与拼音工坊Hanzi and Pinyin Workshop'), covered)
+        self.assertLessEqual(set('3D 机械工程工坊Engineering Workshop'), covered)
         self.assertLessEqual(set('光影与视错觉工坊Optics & Illusions'), covered)
         previous = {shared / 'fonts' / name for name in build_www_fonts.PREVIOUS_TITLE_EXTRAS}
+        readme = (shared / 'fonts/README.md').read_text(encoding='utf-8')
         for subset in previous:
             self.assertIn(build_www_fonts.digest(subset)[:12], subset.name)
+            self.assertIn(subset.name, readme)
             self.assertNotIn(subset.name, home)
         self.assertEqual(set((shared / 'fonts').glob('title*.woff2')), {shared / path, shared / extra, *previous})
 
@@ -48,7 +51,7 @@ class SharedAssetsTests(unittest.TestCase):
         version = build_www_fonts.digest(ROOT / 'www/shared/print.css')[:12]
         for path in [*build_www_fonts.PAGES, ROOT / 'www/pinyin/index.html']:
             page = path.read_text(encoding='utf-8')
-            prefix = '..' if path.parent.name in ('math', 'astrophysics', 'geometry', 'biology') else ''
+            prefix = '..' if path.parent.name in ('math', 'astrophysics', 'geometry', 'biology', 'engineering') else ''
             self.assertIn(f'href="{prefix}/shared/print.css?v={version}"', page, path)
 
     def test_hall_policy_is_local_and_route_specific(self):
@@ -56,7 +59,8 @@ class SharedAssetsTests(unittest.TestCase):
             headers = dict(oss_headers.persistent_pairs(oss_headers.WWW_BUCKET, path))
             return headers['content-security-policy']
 
-        for key in ('geometry/index.html', 'biology/index.html', 'civics/index.html', 'optics/index.html'):
+        for key in ('geometry/index.html', 'biology/index.html', 'civics/index.html',
+                    'engineering/index.html', 'optics/index.html'):
             page = (ROOT / 'www' / key).read_text(encoding='utf-8')
             meta = re.search(r'http-equiv="Content-Security-Policy" content="([^"]+)"', page).group(1)
             self.assertNotRegex(page, r'<style\b|\sstyle=|<script(?![^>]*\bsrc=)')
@@ -66,8 +70,9 @@ class SharedAssetsTests(unittest.TestCase):
                 self.assertNotIn("'wasm-unsafe-eval'", active)
                 self.assertNotIn("'unsafe-inline'", active)
                 self.assertNotIn('https:', active)
-        for path in ('optics/other.html', 'hanzi/other.html', 'civics/other.html', 'biology/other.html', 'geometry/other.html',
-                     'astrophysics/index.html', 'math/index.html', 'music/index.html', 'index.html'):
+        for path in ('optics/other.html', 'engineering/other.html', 'hanzi/other.html', 'civics/other.html',
+                     'biology/other.html', 'geometry/other.html', 'astrophysics/index.html',
+                     'math/index.html', 'music/index.html', 'index.html'):
             self.assertEqual(policy(path), oss_headers.WWW_CSP)
 
     def test_hanzi_policy_allows_only_local_modules_and_the_import_map(self):
@@ -87,6 +92,7 @@ class SharedAssetsTests(unittest.TestCase):
 
     def test_required_shared_files_exist(self):
         names = shared_names(ROOT / 'www')
+        self.assertIn('shared/physics/cannon-es.js', REQUIRED)
         for name in REQUIRED:
             self.assertIn(name, names)
             self.assertGreater((ROOT / 'www' / name).stat().st_size, 100)
@@ -108,7 +114,7 @@ class SharedAssetsTests(unittest.TestCase):
         self.assertEqual(re.findall(r"""href=["'](/pinyin[^"']*)["']""", page),
                          [])
         for hall in ('astro', 'astrophysics', 'history', 'subjects', 'cs', 'phonics', 'math', 'music',
-                     'geometry', 'biology', 'civics', 'hanzi', 'optics'):
+                     'geometry', 'biology', 'civics', 'hanzi', 'engineering', 'optics'):
             self.assertEqual(page.count(f'/{hall}/index.html'), 1, hall)
         self.assertNotIn('气球闯关', page)
 
