@@ -212,7 +212,7 @@
       <div class="title">${btn('home','‹ 返回','plain')}<strong>${round.title} · ${round.count+1}/${round.list.length}</strong>${toggle}</div>
       <div class="track"><div id="meter"></div></div>
       <div class="title"><b>${q.retry?'再练一次 · ':''}${write?'见字秒写':marking?'标调快选':'听音秒选'}</b><span id="clock">${write?'':'听完再选'}</span></div>
-      ${!write?`<div class="row">${btn('hear','🔊 再听一遍','primary replay')}
+      ${!write?`<div class="row">${btn('hear','<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8m3-11q7 7 0 14"/></svg> 再听一遍','primary replay')}
         ${round.mode==='sanpin'?btn('slow','慢速拆读','sand slow'):''}</div>
         ${marking?`<h2 class="target">${c.tone} 声 · 点要标调的字母</h2>
           <div class="choices letters">${[...c.base].map((ch,i)=>

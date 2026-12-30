@@ -38,12 +38,12 @@ export function mount(root, ui, hallId, exhibitId) {
   function refreshStars() {
     $('.hall-list').innerHTML = HALLS.map(
       (h) => `<button class="${h === hall ? 'active' : ''}" data-hall="${h.id}">${h.name}
-      <span>★ ${h.exhibits.filter((e) => ui.discovered.has(star(e))).length}/${h.exhibits.length}</span></button>`,
+      <span>${t("已发现", "Found")} ${h.exhibits.filter((e) => ui.discovered.has(star(e))).length}/${h.exhibits.length}</span></button>`,
     ).join('')
     $('.exhibits').innerHTML = hall.exhibits
       .map(
         (e) =>
-          `<button class="${e === exhibit ? 'active' : ''} ${ui.discovered.has(star(e)) ? 'lit' : ''}" data-exhibit="${e.id}">${ui.discovered.has(star(e)) ? '★ ' : ''}${e.name}</button>`,
+          `<button class="${e === exhibit ? 'active' : ''} ${ui.discovered.has(star(e)) ? 'lit' : ''}" data-exhibit="${e.id}">${ui.discovered.has(star(e)) ? '✓ ' : ''}${e.name}</button>`,
       )
       .join('')
     const strip = $('.hall-list'),
@@ -136,7 +136,7 @@ export function mount(root, ui, hallId, exhibitId) {
       $('.reset').disabled = false
       $('#hall-zoom').hidden = false
       egg.hidden = !hasEasterEgg
-      egg.textContent = '✦ ' + (exhibit.easterEggLabel ?? easterEggHint ?? t("找找小彩蛋", "Find a surprise"))
+      egg.textContent = exhibit.easterEggLabel ?? easterEggHint ?? t("找找小彩蛋", "Find a surprise")
       // Prefetch the next exhibit in this hall when idle so switching feels instant.
       const idx = hall.exhibits.indexOf(exhibit)
       const nextEx = hall.exhibits.length > 1 ? hall.exhibits[(idx + 1) % hall.exhibits.length] : null

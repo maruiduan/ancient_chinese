@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" class="print auto-paper">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#f6f3ec" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#16150f" media="(prefers-color-scheme: dark)">
-<meta name="lucca-home-version" content="2026-12-29.1">
+<meta name="theme-color" content="#fbf8f0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#20201d" media="(prefers-color-scheme: dark)">
+<meta name="lucca-home-version" content="2026-12-30.1">
 <title data-en="lucca · Classical Chinese, English, AI, Astronomy and River of Time">lucca · 古文、英语、AI、天文、时间长河</title>
 <meta name="description" data-en="Reading and learning notes, a 3D space museum and a history museum." content="古文、英语、AI、天文、时间长河。读书学习记录、3D 互动天文馆与历史博物馆。">
 <link rel="canonical" href="https://www.lucca.top/">
@@ -40,66 +40,148 @@ _hmt.push(["_trackPageview", "/"]);
 </script>
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23a33a2b'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='%23f6f3ec' font-family='serif'%3EL%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/shared/print.css?v=85881fb33155">
 <style>
-:root{--bg:#f6f3ec;--card:#fffdf8;--ink:#2b2822;--sub:#5a5348;--line:#e6e0d3;--accent:#a33a2b;--seal:#a33a2b}
-@media (prefers-color-scheme:dark){:root{--bg:#16150f;--card:#1f1d17;--ink:#e9e4d8;--sub:#c8bfb0;--line:#2e2b23;--accent:#d06a55}}
-*{box-sizing:border-box;margin:0;padding:0}
-html,body{background:var(--bg);color:var(--ink)}
-body{font-family:"Songti SC","Noto Serif SC","Source Han Serif SC","STSong",serif;min-height:100vh;-webkit-font-smoothing:antialiased;
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:1rem/1.6 var(--sans);
  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-.wrap{max-width:880px;margin:0 auto;padding:64px 24px 40px}
-header{margin-bottom:44px}
-.brand{display:flex;align-items:center;gap:12px}
-.seal{width:34px;height:34px;border-radius:7px;background:var(--seal);color:#f6f3ec;display:grid;place-items:center;font-size:18px}
-h1{font-size:28px;font-weight:600;letter-spacing:.06em}
-.tag{margin-top:18px;color:var(--sub);font-size:15px;letter-spacing:.12em}
-.sec{font-size:14px;color:var(--sub);letter-spacing:.3em;margin-bottom:14px}
-.grid{display:grid;gap:14px;grid-template-columns:1fr}
-@media (min-width:720px){.grid{grid-template-columns:repeat(2,1fr)}.wrap{padding-top:110px}h1{font-size:32px}}
-.card{position:relative;display:flex;flex-direction:column;gap:10px;min-height:132px;padding:22px 22px 20px;border-radius:16px;
- background:var(--card);border:1px solid var(--line);color:inherit;text-decoration:none;transition:transform .2s,border-color .2s,box-shadow .2s;
- -webkit-tap-highlight-color:transparent;touch-action:manipulation}
-a.card *{pointer-events:none}
-/* 悬停效果只给鼠标设备：触屏上 :hover 会让 iOS/微信把第一次点按当成“悬停”，要点两次才进入 */
-@media (hover:hover) and (pointer:fine){a.card:hover{transform:translateY(-2px);border-color:var(--accent);box-shadow:0 8px 24px rgba(0,0,0,.06)}}
-a.card:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
-a.card:active{transform:scale(.98);border-color:var(--accent)}
-.top{display:flex;align-items:center;justify-content:space-between}
-.name{font-size:24px;font-weight:600;letter-spacing:.1em}
-.desc{color:var(--sub);font-size:14px;line-height:1.7}
-.badge{font-size:12px;padding:3px 9px;border-radius:999px;border:1px solid var(--line);color:var(--sub);font-family:system-ui,sans-serif}
-.live .badge{color:var(--accent);border-color:var(--accent)}
-.arrow{margin-top:auto;color:var(--accent);font-size:14px;letter-spacing:.1em}
-.off{opacity:.55;cursor:default}
-footer{margin-top:56px;color:var(--sub);font-size:14px;letter-spacing:.1em;text-align:center}
-footer .copy{margin:0}
-.language{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:12px;background:var(--card)}
-.language button{font:600 14px system-ui;background:none;color:var(--ink);border:0;border-radius:11px;cursor:pointer;min-width:44px;min-height:42px}
-.language [aria-pressed=true]{background:var(--ink);color:var(--card)}
-:lang(en) .name{letter-spacing:.02em}
+.wrap{max-width:72rem;margin:auto;padding:32px 16px}
+header,.brand,.language{display:flex;align-items:center}
+header{justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:24px}
+.brand{gap:12px}
+h1,.seal,.name{font:400 2.125rem/1.3 "Lucca Title",var(--song);font-synthesis:none;margin:0}
+.seal{display:grid;place-items:center;color:#fbf8f0;background:#9b3325;width:1.65em;height:1.65em;
+ font-size:1.375rem;border-radius:4px 3px 5px 2px;outline:1px solid #fbf8f0;outline-offset:-4px;transform:rotate(-3deg)}
+.language{gap:4px}
+.language button{font:600 1rem/1.4 var(--sans);background:none;color:var(--soft);border:none;cursor:pointer;min-width:44px;min-height:44px;padding:0 8px}
+.language [aria-pressed=true]{color:var(--seal);text-decoration:underline;text-underline-offset:.5em;text-decoration-thickness:2px}
+main{border-top:2px solid var(--ink);border-bottom:1px solid var(--ink);counter-reset:chapter}
+.card{display:grid;grid-template-columns:1.5rem minmax(0,1fr) clamp(60px,19vw,80px);align-items:center;
+ gap:4px 12px;min-height:6.5rem;padding:14px 0;color:inherit;text-decoration:none;touch-action:manipulation;counter-increment:chapter}
+.card+.card{border-top:1px solid var(--rule)}
+.card::before{content:counter(chapter,decimal-leading-zero);font:1rem/1.3 Georgia,serif;
+ font-variant-numeric:tabular-nums;color:var(--seal);align-self:end;padding-bottom:.3em}
+.card *{pointer-events:none}
+.name{font-size:1.5rem;letter-spacing:.03em;align-self:end}
+.name:lang(en){letter-spacing:0;line-height:1.5}
+@media (max-width:375px){.name:lang(en){font-size:1.25rem}}
+.desc{margin:0;color:var(--soft);grid-column:2;align-self:start;text-wrap:pretty}
+svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.plate{grid-column:3;grid-row:1/3;width:100%;color:var(--soft)}
+.red{stroke:var(--seal)}.solid{fill:var(--seal);stroke:none}.paper{fill:var(--paper)}.wash{fill:var(--tint)}
+.landscape{display:none}
+footer{font-size:.875rem;color:var(--muted);margin-top:24px}
+:focus-visible{outline:2px solid var(--seal);outline-offset:3px}
+.card:active .name{color:var(--seal)}
+.card:focus-visible .name{color:var(--seal);text-decoration:underline;text-underline-offset:.25em;text-decoration-thickness:1px}
+/* Touch links must work on the first tap, including in iOS web views. */
+@media (hover:hover) and (pointer:fine){
+  .card:hover .plate{color:var(--seal)}
+  .card:hover .name,.language button:hover{color:var(--seal);text-decoration:underline;text-underline-offset:.25em;text-decoration-thickness:1px}
+}
+@media (prefers-reduced-motion:no-preference){.name,.plate{transition:color .14s}}
+@media (min-width:720px){
+  .wrap{display:grid;grid-template-columns:minmax(10rem,1fr) minmax(0,3fr);column-gap:clamp(32px,6vw,96px);
+    padding:clamp(48px,10vh,112px) 32px 48px}
+  header{flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:24px;margin:0}
+  h1{font-size:clamp(2.125rem,4.5vw,2.75rem)}.seal{font-size:1.625rem}
+  .landscape{display:block;width:100%;max-width:16rem;margin-top:auto;color:var(--soft);stroke-width:1.3}
+  main{grid-area:1/2/3/3}
+  .card{grid-template-columns:2rem minmax(0,1fr) 6rem;min-height:7.25rem;column-gap:16px}
+  .name{font-size:1.75rem}.desc{font-size:1.0625rem}
+  footer{grid-area:2/1;align-self:end}
+}
+@media (min-width:1040px){
+  .card{grid-template-columns:2rem 6.75rem 8.75rem 1fr;gap:4px 24px}
+  .card::before{align-self:center;padding:0}
+  .plate{grid-area:1/2}
+  .name{grid-column:3;align-self:center}
+  .desc{grid-column:4;align-self:center}
+  .card:lang(en){grid-template-columns:2rem 6rem minmax(0,1fr)}
+  .card:lang(en) .plate{grid-row:1/3}
+  .card:lang(en) .name{align-self:end}
+  .card:lang(en) .desc{grid-column:3;align-self:start}
+  .card:lang(en)::before{grid-row:1/3}
+}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <div class="brand"><div class="seal">L</div><h1>lucca</h1><div class="language" role="group" aria-label="语言" data-en="Language">
-            <button data-lang="zh" aria-label="切换到中文" data-en="Switch to Chinese">中</button>
-            <button data-lang="en" aria-label="Switch to English">EN</button>
-          </div></div>
-    <p class="tag" data-en="Read · Learn · Take notes">读书 · 学习 · 记录</p>
+    <div class="brand"><div class="seal" aria-hidden="true">L</div><h1>lucca</h1></div>
+    <div class="language" role="group" aria-label="语言" data-en="Language">
+      <button data-lang="zh" aria-label="切换到中文" data-en="Switch to Chinese">中</button>
+      <button data-lang="en" aria-label="Switch to English">EN</button>
+    </div>
+    <svg class="landscape" viewBox="0 0 240 186" aria-hidden="true">
+      <circle class="solid" cx="158" cy="38" r="19"/>
+      <path d="M18 88l31-29 10 4 27-33 15 17 7-1 34 40m-85-4 11-12 18-40-10 39m31-23-3 9 12 16m7-5 16-10 14 13 28-24 7 1 31 35m-47-13 10-23 4 18"/>
+      <path class="wash" d="M7 100q19-24 46-25l13 5 15-4 33 15 18-2q33-26 59-21l29 21-14 34-170 1z"/>
+      <path d="M45 88h16m7 0h18m-27 6h42m33 0h13m-9-5h37m-7 5h29M8 100q74-8 110 16 42-25 111-16l-13 45q-59-4-98 17-41-21-97-17z" class="paper"/>
+      <path d="M118 116v46M23 109q53-4 87 13m-83-5q42-3 74 10m-71-2q48 0 76 12m-73-4q37-1 57 8m123-32q-55-3-86 13m83-5q-49-2-72 10m68-2q-42-1-77 12m76-4q-38-1-59 8"/>
+      <path class="red" stroke-width="2" d="M9 112H3l12 43q56-6 96 15h15q37-21 96-15l12-43h-7"/>
+      <path d="M21 150q56-4 87 13m108-13q-57-4-86 13M96 12q7 0 10 5 5-5 12-4m-69 20q6-1 10 4 4-4 9-4"/>
+    </svg>
   </header>
-  <div class="sec" data-en="Modules">模块</div>
-  <main class="grid" id="grid">
-    <a class="card live" href="https://guwen.lucca.top/"><div class="top"><span data-en="Classical Chinese" class="name">古文</span></div><p data-en="Read the Zizhi Tongjian, Records of the Grand Historian, Guwen Guanzhi, Tang poems, Song lyrics, Laozi, the Analects, poetry criticism and textbook passages with line-by-line notes and translations." class="desc">通鉴、史记、古文观止、唐诗、宋词、老子、论语、词话、课文，逐句注译。</p><span class="arrow" data-en="Enter →">进入 →</span></a>
-    <a class="card live" href="https://en.lucca.top/"><div class="top"><span data-en="English" class="name">英语</span></div><p data-en="Five speeches from easier to harder, around CET-4 level." class="desc">五篇演讲，由易到难，适合四级左右。</p><span class="arrow" data-en="Enter →">进入 →</span></a>
-    <a class="card live" href="https://ai.lucca.top/"><div class="top"><span data-en="AI" class="name">AI</span></div><p data-en="19 articles in two parts, with 8 on large language models and 11 on AI agents." class="desc">十九篇，分两部分：大模型 8 篇，智能体 11 篇。</p><span class="arrow" data-en="Enter →">进入 →</span></a>
-    <a class="card live" href="/astro/index.html"><div class="top"><span data-en="Astronomy" class="name">天文</span></div><p data-en="Explore the solar system, a star’s life, the Milky Way, Earth, the Moon and the seasons in an interactive 3D museum." class="desc">3D 互动天文馆：太阳系、恒星一生、银河系、地月与四季。</p><span class="arrow" data-en="Enter →">进入 →</span></a>
-    <a class="card live" href="/history/index.html"><div class="top"><span data-en="River of Time" class="name">时间长河</span></div><p data-en="From the birth of the universe to today, explore five timelines, see what happened around the world at the same time and visit 12 halls in 3D." class="desc">从宇宙诞生到今天：五条时间线、同时代世界与 12 座 3D 展厅。</p><span class="arrow" data-en="Enter →">进入 →</span></a>
-    <a class="card live" href="/subjects/index.html"><div class="top"><span data-en="Science Halls" class="name">学科馆</span></div><p data-en="Hands-on 3D physics &amp; chemistry wonders: ask why, drag and test models yourself, then reveal the answer." class="desc">动手玩 3D 物理与化学奇妙现象：先猜为什么，再拖一拖、点一点，自己试出答案。</p><span class="arrow" data-en="Enter →">进入 →</span></a>
+  <main id="grid">
+    <a class="card live" href="https://guwen.lucca.top/"><span data-en="Classical Chinese" class="name">古文</span>
+      <p data-en="Tap a character to hear it, then read the line in translation." class="desc">点字听读音，逐句看译文。</p>
+      <svg class="plate" viewBox="0 0 96 72" aria-hidden="true">
+        <path class="wash" d="M16 51 35 12l41 7v8L58 62l-42-7z"/>
+        <path class="paper" d="M16 51 35 12l41 7-19 39z"/>
+        <path d="m23 50 18-37m-7 10 6 1m-10 8 6 1m-11 8 6 1m-12 6 8 1m34 6 12-24"/>
+        <path class="red" d="m49 19 18 3-4 9-18-3zM50 24l10 1"/>
+        <path d="m80 13 4 2-15 32-4-2zM66 46q-6 4-4 11 2-4 6-5l1-5"/>
+      </svg>
+    </a>
+    <a class="card live" href="https://en.lucca.top/"><span data-en="English" class="name">英语</span>
+      <p data-en="Listen to five speeches and repeat each line." class="desc">听五篇演讲，一句一句跟读。</p>
+      <svg class="plate" viewBox="0 0 96 72" aria-hidden="true">
+        <path class="wash" d="M24 40H16l-6 2V25l6 2h8Q40 24 56 12v45Q40 44 24 40Z"/>
+        <path d="M16 27v13m8-13v13m-4 0 4 17h9l-5-16m9-14 13-6M55 11h5v47h-5z"/>
+        <path class="red" stroke-width="2.4" d="M68 30v9m5-17v25m5-20v15m5-11v7"/>
+      </svg>
+    </a>
+    <a class="card live" href="https://ai.lucca.top/"><span data-en="AI" class="name">AI</span>
+      <p data-en="See how a model picks the next word." class="desc">试试看，模型会接哪个词？</p>
+      <svg class="plate" viewBox="0 0 96 72" aria-hidden="true">
+        <path d="M19 17h12l17 19-17 19H19m0-19h29m0 0 16-19h14M48 36h30M48 36l16 19h14"/>
+        <path class="red" stroke-width="2.6" d="M19 36h29l16-19h14"/>
+        <path class="wash" d="M10 12h10v10H10zm0 38h10v10H10zm63 0h10v10H73zm0-19h10v10H73z"/>
+        <circle class="paper" cx="48" cy="36" r="6"/><path class="solid" d="M9 30h12v12H9zm63-19h12v12H72z"/>
+      </svg>
+    </a>
+    <a class="card live" href="/astro/index.html"><span data-en="Astronomy" class="name">天文</span>
+      <p data-en="Turn the solar system and compare planet sizes." class="desc">转动太阳系，比一比行星大小。</p>
+      <svg class="plate" viewBox="0 0 96 72" aria-hidden="true">
+        <g transform="rotate(-24 48 36)">
+          <circle class="wash" cx="48" cy="36" r="21"/>
+          <path d="M31 24q16 6 34 0M28 30q18 6 40 0M30 47q18 5 36 0M35 53q13 3 26 0"/>
+          <path class="red" d="M27 31C-41 46 137 46 69 31M27 28C-58 51 154 51 69 28"/>
+        </g>
+        <circle class="solid" cx="77" cy="51" r="4"/>
+      </svg>
+    </a>
+    <a class="card live" href="/history/index.html"><span data-en="River of Time" class="name">时间长河</span>
+      <p data-en="Drag the timeline to compare China with the world." class="desc">拖动年表，对照中国与世界。</p>
+      <svg class="plate" viewBox="0 0 96 72" aria-hidden="true">
+        <path d="M10 26h11l7 6h11l7-10h8l5 4h27M10 52h11l7-7h11l7 10h8l5-4h27M10 10v6m9-6v3m10-3v3m9-3v6m10-6v3m10-3v3m9-3v6m10-6v3m9-3v3"/>
+        <path class="red" d="M49 12v49"/><circle class="solid" cx="49" cy="22" r="4"/><circle class="solid" cx="49" cy="55" r="4"/>
+        <path d="M12 33h9m-9 4h5m45 6h16m-16-4h9"/>
+      </svg>
+    </a>
+    <a class="card live" href="/subjects/index.html"><span data-en="Science Halls" class="name">学科馆</span>
+      <p data-en="Make a prediction, then try a physics or chemistry experiment." class="desc">先猜结果，再做理化实验。</p>
+      <svg class="plate" viewBox="0 0 96 72" aria-hidden="true">
+        <path class="wash" d="M17 55V24h35v31a6 6 0 0 1-6 6H23a6 6 0 0 1-6-6Z"/>
+        <path d="M17 24h-5l5 6m1 4h8m-8 7h4m-4 7h8m2 6h16"/>
+        <path class="paper" d="M55 11h15v4h-3v17l15 24q3 6-4 6H47q-7 0-4-6l15-24V15h-3z"/>
+        <path class="red" d="M52 46q4-3 11 0t11 0m-25 6h27M56 57h11"/>
+        <circle cx="61" cy="38" r="2"/><circle class="solid" cx="36" cy="14" r="4"/><circle class="red" cx="43" cy="6" r="2"/>
+      </svg>
+    </a>
   </main>
-  <footer>
-    <div class="copy">© <span id="y">2026</span> lucca.top</div>
-  </footer>
+  <footer>© <span id="y">2026</span> lucca.top</footer>
 </div>
 <script>
 document.getElementById('y').textContent=new Date().getFullYear();

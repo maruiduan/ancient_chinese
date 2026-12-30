@@ -77,8 +77,8 @@ try {
 const badge = document.createElement('span')
 badge.id = 'discovery-badge'
 badge.setAttribute('aria-live', 'polite')
-function countStars() {
-  badge.textContent = t(`★ 已点亮 ${discovered.size} 颗时间星`, `★ ${discovered.size} time ${discovered.size === 1 ? "star" : "stars"}`)
+function countDiscoveries() {
+  badge.textContent = t(`已发现 ${discovered.size} 项`, `${discovered.size} found`)
 }
 function discover(id) {
   if (discovered.has(id)) return
@@ -88,10 +88,7 @@ function discover(id) {
   } catch {
     /* Private browsing */
   }
-  countStars()
-  badge.classList.remove('pop')
-  void badge.offsetWidth
-  badge.classList.add('pop')
+  countDiscoveries()
   view?.refreshStars?.()
 }
 
@@ -109,7 +106,7 @@ function hook(id, question, answer) {
   const lit = discovered.has(id)
   return `<div class="hook-box ${lit ? 'lit' : ''}">
     <button data-discover="${id}" aria-expanded="false">
-      <b>${question}</b><span>${lit ? t("★ 再看答案", "★ See the answer again") : t("☆ 揭晓答案，点亮时间星", "☆ See the answer and light a star")}</span>
+      <b>${question}</b><span>${lit ? t("再看答案", "See the answer again") : t("揭晓答案", "Show answer")}</span>
     </button><p hidden>${answer}</p></div>`
 }
 
@@ -206,7 +203,7 @@ main.addEventListener('click', async (event) => {
     const answer = button.nextElementSibling
     answer.hidden = !answer.hidden
     button.setAttribute('aria-expanded', String(!answer.hidden))
-    button.querySelector('span').textContent = answer.hidden ? t("★ 再看答案", "★ See the answer again") : t("★ 收起答案", "★ Hide answer")
+    button.querySelector('span').textContent = answer.hidden ? t("再看答案", "See the answer again") : t("收起答案", "Hide answer")
     button.parentElement.classList.add('lit')
     discover(id)
   }
@@ -279,7 +276,7 @@ async function changeLanguage(lang) {
   url.searchParams.set('lang', lang)
   history.replaceState(history.state, '', url)
   renderHeader(await ensureEnData())
-  countStars()
+  countDiscoveries()
   if (search.value.trim()) find()
   const restore = {
     ...view?.snapshot?.(),
@@ -316,11 +313,11 @@ async function start() {
   ;({ searchTimeline, ALL_CARDS, TRACKS, getContemporaries } = catalogue)
   window.addEventListener('hashchange', () => route())
   onLangChange(changeLanguage)
-  countStars()
+  countDiscoveries()
   renderHeader(translations)
   progress(60, t("正在连接六个时代…", "Linking six eras…"))
   const initialView = await route()
-  progress(82, t("正在点亮时间星…", "Lighting up the time stars…"))
+  progress(82, t("正在读取发现记录…", "Loading discoveries…"))
   await initialView?.ready
   progress(100, t("准备好了，出发吧！", "Ready to explore!"))
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) {

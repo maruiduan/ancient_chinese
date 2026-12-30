@@ -14,6 +14,8 @@ export function mount(root, ui, hall, exhibit, restore) {
   let lastChoice, mode, index, score, order, round, answered
   const total = () => modes[mode].rounds.length
 
+  const scoreLabel = () => t(`答对 ${score} 题`, `${score} correct`)
+
   function start(i) {
     mode = i
     score = index = 0
@@ -26,14 +28,14 @@ export function mount(root, ui, hall, exhibit, restore) {
     answered = false
     order = []
     if (!round) {
-      game.innerHTML = `<div class="celebrate"><strong>✦ ★ ✦</strong><h2>${t(`完成了全部 ${total()} 关！`, `You finished all ${total()} rounds!`)}</h2>
+      game.innerHTML = `<div class="celebrate"><h2>${t(`完成了全部 ${total()} 关！`, `You finished all ${total()} rounds!`)}</h2>
         <p>${t(`你答对了 ${score} 道题。`, `You got ${score} right. `)}${score === total() ? t("满分！去挑战另一种玩法吧。", "Perfect score! Try another game.") : t("再来一次，看看能不能刷新纪录？", "Try again and see if you can beat your score!")}</p>
         <button class="primary" data-mode="${mode}">${t("再玩一次", "Play again")}</button></div>`
       return
     }
     const choices =
       mode === 1 ? round.items.map((i) => i.label) : mode === 0 ? [round.a, round.b] : round.options
-    game.innerHTML = `<div class="row score"><b>${t(`第 ${index + 1} / ${total()} 关`, `Round ${index + 1} of ${total()}`)}</b><progress value="${index}" max="${total()}"></progress><strong>★ ${score}</strong></div>
+    game.innerHTML = `<div class="row score"><b>${t(`第 ${index + 1} / ${total()} 关`, `Round ${index + 1} of ${total()}`)}</b><progress value="${index}" max="${total()}"></progress><strong>${scoreLabel()}</strong></div>
       <h2>${round.title ?? round.question ?? t("谁更早？", "Which Came First?")}</h2>
       ${mode === 1 ? `<p>${t("从最早到最晚，依次点选。点错了可以撤回。", "Tap from earliest to latest. You can undo a pick.")}</p>` : ''}
       <div class="choices">${choices.map((c, i) => `<button data-choice="${i}"><b>${mode === 1 ? '·' : String.fromCharCode(65 + i)}</b>${c}</button>`).join('')}</div>
@@ -70,9 +72,9 @@ export function mount(root, ui, hall, exhibit, restore) {
     game.querySelectorAll('[data-choice]').forEach((b) => (b.disabled = true))
     if (correct && !restoring) score++
     game.querySelector('progress').value = index + 1
-    game.querySelector('strong').textContent = '★ ' + score
+    game.querySelector('strong').textContent = scoreLabel()
     game.querySelector('.feedback').innerHTML = `<div class="${correct ? 'celebrate' : ''}">
-      <b>${correct ? t("✦ 答对啦！又找到一条线索！", "✦ You got it! Another clue found!") : t("差一点，来看看线索吧。", "Good try! Here’s a clue.")}</b><p>${explanation}</p>
+      <b>${correct ? t("答对了。", "Correct.") : t("再看看这条线索。", "Here’s a clue.")}</b><p>${explanation}</p>
       <button class="primary" data-next>${index + 1 === total() ? t("查看成绩", "See score") : t("下一关 →", "Next round →")}</button></div>`
   }
   root.addEventListener('click', (e) => {

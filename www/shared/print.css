@@ -1,0 +1,80 @@
+/* Opt-in paper colours and type stacks. Game scenes and timeline labels keep their own styles. */
+@font-face {
+  font-family: "Lucca Title";
+  src: url(fonts/title.119c308d3c3b.woff2) format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Lucca Pinyin";
+  src: url(fonts/pinyin.c3a7098ae05d.woff2) format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+:where(:root.print) {
+  --paper: #fbf8f0;
+  --surface: #fffdf8;
+  --tint: #f1ecdd;
+  --ink: #24221e;
+  --soft: #4b4942;
+  --muted: #625c52;
+  --seal: #9b3325;
+  --jade: #245e52;
+  --ochre: #835118;
+  --rule: #ddd6c7;
+  --edge: #8b8170;
+  --sans: "PingFang SC", "Noto Sans CJK SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  --song: "Songti SC", "Noto Serif CJK SC", "Noto Serif SC", "Source Han Serif SC", STSong, serif;
+  --pinyin: "Lucca Pinyin", "Helvetica Neue", Roboto, "Segoe UI", Arial, var(--sans);
+}
+@media (prefers-color-scheme: dark) {
+  :root.print.auto-paper {
+    --paper: #20201d;
+    --surface: #272822;
+    --tint: #34352f;
+    --ink: #ffefe5;
+    --soft: #e2dbcc;
+    --muted: #cac2b3;
+    --seal: #ff9f88;
+    --jade: #a4d9c7;
+    --ochre: #edc185;
+    --rule: #44453d;
+    --edge: #989381;
+  }
+}
+
+/* Museum identifiers and navigation only. Never change scene label metrics. */
+.museum header, .museum footer, .museum #modes, .museum #controls,
+.museum aside, .museum .steps, .museum .eras {
+  font-family: var(--sans);
+}
+.museum h1, .museum h2 {
+  font-family: Georgia, var(--song);
+  font-weight: 400;
+  line-height: 1.35;
+  letter-spacing: .02em;
+}
+.museum:lang(en) :is(h1, h2) {
+  font-family: Georgia, serif;
+  letter-spacing: 0;
+}
+.museum .brand h1 { font-size: 1.875rem }
+.museum .brand > svg { width: 44px; height: 44px }
+.museum nav :is(a, button) {
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.museum :is(.language [aria-pressed=true], #lang-toggle[aria-pressed=true] span:last-child,
+  #lang-toggle[aria-pressed=false] span:first-child) {
+  color: var(--seal);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: .45em;
+}
+@media (max-width: 860px) {
+  .museum .brand h1 { font-size: 1.4375rem }
+  .museum:lang(en) .brand h1 { font-size: 1.375rem }
+  .museum .brand > svg { width: 32px; height: 32px }
+  .museum nav :is(a, button) { font-size: .9375rem }
+}
