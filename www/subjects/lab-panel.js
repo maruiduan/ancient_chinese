@@ -4,7 +4,7 @@ import { pick,t,isEn } from './i18n.js'
 const elements={
   H:['氢','Hydrogen'],C:['碳','Carbon'],O:['氧','Oxygen'],N:['氮','Nitrogen'],
   S:['硫','Sulfur'],Fe:['铁','Iron'],Cu:['铜','Copper'],Ag:['银','Silver'],
-  Ca:['钙','Calcium'],Mg:['镁','Magnesium'],Na:['钠','Sodium'],Cl:['氯','Chlorine'],I:['碘','Iodine']
+  Ca:['钙','Calcium'],Mg:['镁','Magnesium'],Na:['钠','Sodium'],K:['钾','Potassium'],Cl:['氯','Chlorine'],I:['碘','Iodine']
 }
 function legend(model) {
   const symbols=new Set(model.reactants.atoms.map(a=>a.element))

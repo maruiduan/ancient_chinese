@@ -1,5 +1,5 @@
 import { t, localizeGameItem } from '../i18n.js'
-import { WHICH_FIRST_PAIRS, SORT_CHALLENGES, QUIZ_QUESTIONS } from '../data/index.js'
+import { WHICH_FIRST_PAIRS, SORT_CHALLENGES, QUIZ_QUESTIONS } from '../data/games.js'
 
 export function mount(root, ui, hall, exhibit, restore) {
   const modes = [

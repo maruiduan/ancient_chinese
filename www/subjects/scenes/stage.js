@@ -158,6 +158,7 @@ export function openStage(createScene,host,id,next,state,progress,onChange) {
     activeScene=await createScene(id,root,state,onChange)
     const map=await environment
     if(disposed) return activeScene.dispose?.()
+    if(activeScene.polarRange) [controls.minPolarAngle,controls.maxPolarAngle]=activeScene.polarRange
     scene=studio(activeScene.boutique || activeScene.darkStage)
     scene.environment=map
     scene.environmentIntensity=activeScene.boutique?.16:.22

@@ -20,9 +20,10 @@ export const substances=[
   substance('co2_breath','呼出的气','Exhaled breath','CO₂','#d9e6f7'),
   substance('magnesium','镁条','Magnesium','Mg','#cfd7e3',true)
 ]
-export const cpk={H:0xf4f7fb,C:0x3b4252,O:0xe63946,N:0x3b82f6,S:0xfacc15,
-  Fe:0xd96b27,Cu:0xd97736,Ag:0xd4dce6,Ca:0x4ade80,Mg:0x22c55e,
-  Na:0xa855f7,Cl:0x2dd4bf,I:0x9333ea}
+// The atom spheres and the element key share these sRGB swatches.
+export const cpk={H:0xf4f7fb,C:0x3b4252,O:0xed1c40,N:0x2861ec,S:0xfacc15,
+  Fe:0x7d92ab,Cu:0xd96a36,Ag:0xdce5f0,Ca:0x8bd635,Mg:0x00ac7a,
+  Na:0xa855f7,K:0xe34fa0,Cl:0x2dd4bf,I:0x6533bc}
 
 // Each index follows one atom. Half-order links mark lattice contacts.
 // Labels override the first occurrence of each element for changing ions.
@@ -252,7 +253,7 @@ export const reactions=[
     'Mg + 2AgNO₃ → Mg(NO₃)₂ + 2Ag↓',text('金属置换回收银，镁也能牺牲自己保护热水器内胆。','Metal displacement recovers silver. Magnesium also protects water heaters by corroding first.'),'#defaff',{silverTree:'rapid',bubbles:.8},swap('Mg','Ag')),
   reaction('iron_nail+cuso4',text('铁钉穿铜衣','A copper coat'),text('铁 + 硫酸铜 → 硫酸亚铁 + 铜','Iron + copper sulfate → iron sulfate + copper'),
     text('铁把电子交给铜离子，红铜附在钉上，蓝水变浅绿。','Iron gives electrons to copper ions. Copper coats the nail and blue fades to pale green.'),
-    'Fe + CuSO₄ → FeSO₄ + Cu',text('废液回收铜、钢件表面镀铜的置换底层','Copper recovery and displacement coatings on steel'),'#acd9af',{copperPlating:true},swap('Fe','Cu')),
+    'Fe + CuSO₄ → FeSO₄ + Cu',text('废液回收铜、钢件表面镀铜的置换底层','Copper recovery and displacement coatings on steel'),'#83e3be',{copperPlating:true},swap('Fe','Cu')),
   reaction('copper_wire+agno3',text('银树开花','Silver branches'),text('铜 + 硝酸银 → 硝酸铜 + 银','Copper + silver nitrate → copper nitrate + silver'),
     text('银在铜丝上结晶，溶进水里的铜离子让水变蓝。','Silver grows on the wire. Dissolved copper ions turn the liquid blue.'),
     'Cu + 2AgNO₃ → Cu(NO₃)₂ + 2Ag',text('摄影废液回收银、实验室的银树展示','Silver recovery from photographic waste and silver tree demonstrations'),'#53c8ff',{silverTree:'wire'},swap('Cu','Ag')),
