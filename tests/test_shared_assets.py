@@ -30,6 +30,7 @@ class SharedAssetsTests(unittest.TestCase):
         self.assertLessEqual(set('计算机启蒙馆Computing Hall自然拼读Phonics数学启蒙Math Ideas'), covered)
         self.assertLessEqual(set('音乐与节拍数学馆Music and Rhythm Math'), covered)
         self.assertLessEqual(set('几何图形馆Geometry Hall'), covered)
+        self.assertLessEqual(set('汉字与拼音工坊Hanzi and Pinyin Workshop'), covered)
         self.assertEqual(set((shared / 'fonts').glob('title*.woff2')), {shared / path, shared / extra})
 
     def test_pages_use_current_print_css(self):
@@ -53,6 +54,19 @@ class SharedAssetsTests(unittest.TestCase):
             self.assertNotIn('https:', active)
         for path in ('geometry/other.html', 'math/index.html', 'music/index.html', 'index.html'):
             self.assertEqual(policy(path), oss_headers.WWW_CSP)
+
+    def test_hanzi_policy_allows_only_local_modules_and_the_import_map(self):
+        import base64
+        import hashlib
+        page = (ROOT / 'www/hanzi/index.html').read_text(encoding='utf-8')
+        imports = re.search(r'<script type="importmap">(.*?)</script>', page).group(1)
+        digest = base64.b64encode(hashlib.sha256(imports.encode()).digest()).decode()
+        meta = re.search(r'http-equiv="Content-Security-Policy" content="([^"]+)"', page).group(1)
+        headers = dict(oss_headers.persistent_pairs(oss_headers.WWW_BUCKET, 'hanzi/index.html'))
+        for active in (headers['content-security-policy'], meta):
+            self.assertIn(f"script-src 'self' 'sha256-{digest}';", active)
+            self.assertNotIn("'unsafe-inline'", active)
+            self.assertNotIn('https:', active)
 
     def test_required_shared_files_exist(self):
         names = shared_names(ROOT / 'www')

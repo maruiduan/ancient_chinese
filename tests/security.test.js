@@ -245,6 +245,7 @@ test('lucca homepage lists live modules without 已上线 badges', () => {
   for (const domain of ['guwen', 'en', 'ai']) {
     assert.ok(withoutScripts.includes(`href="https://${domain}.lucca.top/"`));
   }
+  assert.ok(withoutScripts.includes('href="/hanzi/index.html"'));
   assert.doesNotMatch(html, /<iframe/);
   assert.equal(withoutScripts.includes('stats.html'), false);
   assert.equal(withoutScripts.includes('详细统计'), false);

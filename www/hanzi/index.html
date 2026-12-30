@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN" class="print museum">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#fbf8f0">
+  <meta name="color-scheme" content="light">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self' 'sha256-wwWbWCnBG2hOgAdmqloXLlsUMvbjubi7EebO72NN99U='; style-src 'self'; img-src 'self' data:">
+  <title data-en="Hanzi &amp; Pinyin Workshop · lucca">汉字文明与拼音工坊 · lucca</title>
+  <meta name="description" content="汉字能做什么？给马铭的 3D 汉字工坊，结绳记事、推演书体、拼字、坐四声过山车、印出自己的名字。" data-en="Tie knots, explore Chinese scripts, build characters, ride the tones and print your name in a hands-on 3D workshop.">
+  <link rel="canonical" href="https://www.lucca.top/hanzi/index.html">
+  <link rel="icon" href="/favicon.ico">
+  <link rel="stylesheet" href="/shared/print.css?v=4dca22df64df">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="importmap">{"imports":{"three":"/shared/three/three.module.js"}}</script>
+  <script src="/astro/language.js" defer></script>
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="voice" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z" fill="currentColor"/><path d="M16 8q4 4 0 8m3-11q7 7 0 14"/></symbol>
+    <symbol id="back" viewBox="0 0 24 24"><path d="M21 12H3m8-8-8 8 8 8"/></symbol>
+    <symbol id="again" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2 7M4 4v7h7"/></symbol>
+    <symbol id="hand" viewBox="0 0 24 24"><path d="M8 14V6a2 2 0 1 1 4 0v5a2 2 0 0 1 4 0v1a2 2 0 0 1 4 0v5l-3 5H9l-6-8q-1-3 2-2l3 2ZM4 7a6 6 0 1 1 12-2"/></symbol>
+    <symbol id="rope" viewBox="0 0 48 44">
+      <path d="M4 10q20 10 40 0M4 14q20 10 40 0" fill="#ecbf77"/>
+      <g fill="#db9b50"><path d="M11 15q-1-9 5-5l2 10q-3 6-6 1zM29 19l3-10q5-4 5 4l-2 9q-5 4-6-3Z"/></g>
+      <path d="M23 19v6m3-6v6M21 39l2-6m5 6-2-6m-2 6v-5" class="red"/>
+      <circle cx="24.5" cy="29" r="5.5" fill="#83b3a1"/><circle cx="24.5" cy="29" r="2" fill="#fff6e5"/>
+    </symbol>
+    <symbol id="pot" viewBox="0 0 48 44">
+      <path d="M14 6h20q-5 5 4 11t-6 22H16Q1 23 10 17t4-11" fill="#da855f"/><ellipse cx="24" cy="6" rx="11" ry="3" fill="#f9d5a6"/>
+      <path d="M8 19q16 6 32 0M9 26q15 6 30 0M13 21l4 7 6-5 6 5 6-7"/>
+    </symbol>
+    <symbol id="shell" viewBox="0 0 48 44">
+      <path d="M23 4 14 6l-2 8-6 2 3 14 5 1 4 9 6-3 6 3 4-9 5-1 3-14-6-2-2-8-9-2Z" fill="#ecd5a8"/>
+      <path d="m24 4-1 10m1 15v8M12 14l5 2m19-2-5 2M14 31l4-3m16 3-4-3"/><path d="M17 24l2-5 2 6 3-11 3 11 2-6 2 5" class="red"/>
+    </symbol>
+    <symbol id="scroll" viewBox="0 0 48 44">
+      <path d="M6 7q18 4 35 0v29q-18 4-35 0Z" fill="#f4cf8b"/><path d="M13 9v28m7-27v28m7-28v28m7-29v28M5 14q19 4 38 0M5 30q19 4 38 0"/>
+      <rect x="3" y="5" width="6" height="33" rx="3" fill="#c58144"/><rect x="38" y="5" width="6" height="33" rx="3" fill="#c58144"/>
+    </symbol>
+    <symbol id="brush" viewBox="0 0 48 44">
+      <path d="M5 10h26v30H5Z" fill="#fff9e7"/><path class="red" d="M8 35h5m-5-3h5"/>
+      <path d="m21 21 17-18q5-2 5 4L26 26Z" fill="#e7ae59"/><path d="M22 21q-8 1-8 12 10 0 12-8Z" fill="#4b3931"/><path d="m24 18 5 5m-3-7 5 5"/>
+    </symbol>
+  </svg>
+  <header>
+    <div class="brand">
+      <a href="/" id="home" aria-label="返回首页" data-en="Back home"><svg><use href="#back"/></svg><span>lucca</span></a>
+      <h1 data-en="Hanzi &amp; Pinyin">汉字与拼音工坊</h1>
+    </div>
+    <button id="why"><svg><use href="#voice"/></svg><span data-en="Why Hanzi?">为什么要学汉字？</span></button>
+    <div class="language"><button data-lang="zh">中</button><span>/</span><button data-lang="en">EN</button></div>
+  </header>
+  <main>
+    <nav aria-label="汉字能做什么" data-en="What can characters do?">
+      <button data-station="origins" aria-label="汉字起源与载体" data-en="Origins and surfaces"><svg><use href="#scroll"/></svg><span data-en="Origins">汉字起源</span></button>
+      <button data-station="evolution" aria-label="书体变身与毛笔书法" data-en="Scripts and calligraphy"><svg><use href="#brush"/></svg><span data-en="Scripts">书体变身</span></button>
+      <button data-station="radicals">
+        <svg viewBox="0 0 48 44"><rect x="3" y="22" width="20" height="19" rx="3" fill="#f6cc8b"/><rect x="25" y="22" width="20" height="19" rx="3" fill="#91bead"/><rect x="14" y="2" width="20" height="19" rx="3" fill="#eca48a"/>
+          <path d="M9 26h8v11H9zm0 5h8m12 6q3-3 3-11h7v11h-2m-4-7h5m-5 4h5M19 9h10m-5-4v12m-5-2 5-6 5 6"/></svg>
+        <span data-en="Build">造字密码</span>
+      </button>
+      <button data-station="pinyin" aria-label="汉字发声，注音与拼音" data-en="Pronunciation and pinyin">
+        <svg viewBox="0 0 48 44"><path d="M6 16v22m12-8v8m13-22v22m11-29v29M4 38h41"/><path d="M3 14Q20 49 29 17Q37-5 45 12" stroke="#287367" stroke-width="4"/><circle cx="12" cy="12" r="7" fill="#e97757"/></svg>
+        <span data-en="Pinyin">汉字发声</span>
+      </button>
+      <button data-station="printing" aria-label="印字盖章，印刷术与印章" data-en="Print and stamp">
+        <svg viewBox="0 0 48 44"><path d="M14 22q6-5 2-10c-5-12 21-12 16 0q-4 5 2 10Z" fill="#89b9a2"/><rect x="7" y="21" width="34" height="11" rx="3" fill="#eac88a"/><path class="red" d="M9 34h30m-31 5h32" stroke-width="3"/><path d="M17 16h14"/></svg>
+        <span data-en="Print">印字盖章</span>
+      </button>
+    </nav>
+    <article aria-labelledby="title">
+      <section id="stage">
+        <canvas aria-label="互动工作台"></canvas>
+        <div class="headline">
+          <button id="listen" aria-label="听一听" data-en="Listen"><svg><use href="#voice"/></svg></button>
+          <h2 id="title"></h2>
+          <button id="reset" aria-label="视角复位" data-en="Reset view"><svg><use href="#again"/></svg></button>
+        </div>
+        <div class="feedback"><output id="reading"></output><span class="tip"><svg><use href="#hand"/></svg><span id="hint"></span></span></div>
+        <div role="status" id="subtitle" hidden></div>
+      </section>
+      <section class="tools">
+        <div id="modes"></div>
+        <div id="controls"></div>
+      </section>
+    </article>
+    <details>
+      <summary><svg viewBox="0 0 24 24"><path d="M2 5q5-2 10 1 5-3 10-1v15q-5-2-10 1-5-3-10-1zM12 6v15"/></svg><span data-en="Read together with Dad">爸爸共读资料</span></summary>
+      <aside lang="zh-CN">
+        <section>
+          <h3>一　为什么要学汉字？</h3>
+          <p>先问马铭，想给明天的自己留什么秘密？试着用绳结记下今天发现的三只蜗牛。明天再看，能猜出是三只什么吗？写下“蜗牛”，就能把名字、画面和故事送到明天。</p>
+          <p>今天只玩他最想玩的那一站。请他给爸爸当向导，读一块路牌、印一张名字卡，或者把新发现的字画给你猜。能用一个字办成一件事，就值得庆祝。</p>
+        </section>
+        <section>
+          <h3>二　换件工具，线条怎么变？</h3>
+          <p>结绳可以记数，大小结的含义由你们约定。半坡陶器上的刻画符号也能引人猜想。它们的确切含义、与文字的关系还没有定论。这里按材料展开体验，许多材料曾经同时使用。</p>
+          <p>商代的龟甲兽骨上已有成体系的文字。刀尖转弯费力，刻线常细直、有棱角。试试刻“山”。毛笔能在一片片竹简和细密的丝织品缣帛上写字，简用绳编起，字竖着排，从右往左读。再换上吸水的宣纸，看墨怎样沿纤维散开。</p>
+        </section>
+        <section>
+          <h3>三　从画山到写山</h3>
+          <p>把山峰转一转，再推时代杆。甲骨文像刻出的轮廓，青铜器上的金文常见浑厚圆润的线条。小篆匀称修长。隶变中，许多弧线拉直、笔画简省，更便于快写。隶书横向舒展，长横起笔圆、收笔挑，像“蚕头燕尾”。</p>
+          <p>楷书笔画分明、结构方正，适合做识读的范本。行书顺着手势牵连、省笔，写得快。书体曾并行发展。这里用手绘示意比较特征，楷、行用今天熟悉的简体，古文字在不同器物上还有异写。</p>
+          <p>请爸爸写一条快线，马铭画一条慢线。按下去，笔毫铺开；停一停，墨色加深；提起来，笔锋收尖。试着用同一个“永”写出安静和奔跑两种心情。</p>
+        </section>
+        <section>
+          <h3>四　拆开一个字，能猜到什么？</h3>
+          <p>象形把看见的样子画下来，比如“木”有枝和根。会意把意思放在一起，“人”靠着“木”就能“休”。用日月一起亮来记“明”，再让孩子给两个“木”编个故事。游戏里的拆法有些是帮助记忆的联想。</p>
+          <p>形声字的形旁提示意义类别，声旁提示相近的读音。请找一找“清、晴、睛”里相同的“青”。声旁是线索，读音和声调可能变化。偏旁是字的组成部分，部首是给字典归类的标志。</p>
+          <p>音译借汉字的声音记录外来词。听 coffee，再说“咖啡”，两个口字旁还让人想到喝。沙发、巧克力、坦克也可以比声音，别把每个字的意思硬凑成词义。</p>
+        </section>
+        <section>
+          <h3>五　两块积木怎样拼出一个音？</h3>
+          <p>反切借两个熟字给生字注音。上字取声母，下字取韵母和古声调。“东，德红切”“同，徒红切”的下字都属古平声，后来平声分化，今天读 dōng 和 tóng。积木标的是普通话读音，不能直接照搬今天“红”的二声。</p>
+          <p>“古＋忽→姑”是用今音拼 g 和 ū 的小游戏。《广韵》里“姑”用“古胡切”。可以对照<a href="https://humanum.arts.cuhk.edu.hk/Lexis/lexi-mf/search.php?word=姑">香港中文大学汉语多功能字库</a>。</p>
+          <p>现代汉语拼音把声音写成字母和调号，方便读生字、查字典、打字。让手指跟小球一起走，高平、上扬、先降后升、急降。第三声这里读单字的完整调形，连起来说时还会变。</p>
+        </section>
+        <section>
+          <h3>六　给自己的书盖个章</h3>
+          <p>把“山水日月”印出来，看看哪一面是反字。雕版把整页刻在一块板上，改一个字很费工。活字一个字一块，可以拆开再排。试着排出“马铭”“山水”，只换一块再印一次。</p>
+          <p>印章像古人的签名，独特的刻纹能帮人核验身份。篆字的线条可以盘曲、匀整地排进方形印面。翻过寿山石印章看看反字。朱文留下凸起的字，印出红线；白文把字刻下去，印出红底白字。让马铭挑一枚“铭”，为今天的作品署名。</p>
+        </section>
+      </aside>
+    </details>
+  </main>
+</body>
+</html>

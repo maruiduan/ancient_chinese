@@ -58,6 +58,10 @@ GEOMETRY_CSP = (
     "script-src 'self'; style-src 'self'; img-src 'self' data:; form-action 'self'"
 )
 
+# OrbitControls imports "three" through the same pinned import map as Science Halls.
+HANZI_CSP = GEOMETRY_CSP.replace("script-src 'self';",
+    "script-src 'self' 'sha256-wwWbWCnBG2hOgAdmqloXLlsUMvbjubi7EebO72NN99U=';")
+
 # Only this exact route runs the bilingual WebGL game and plays external recordings.
 # Do not broaden the homepage / original game policy.
 FLUENCY_CSP = (
@@ -111,6 +115,8 @@ def persistent_pairs(bucket: str, key: str) -> tuple[tuple[str, str], ...] | Non
             csp = FLUENCY_CSP
         elif bucket == WWW_BUCKET and key == "geometry/index.html":
             csp = GEOMETRY_CSP
+        elif bucket == WWW_BUCKET and key == "hanzi/index.html":
+            csp = HANZI_CSP
         elif bucket == WWW_BUCKET and key in {"history/index.html", "subjects/index.html"}:
             csp = HISTORY_CSP
         pairs.append(("content-security-policy", csp))
