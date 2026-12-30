@@ -1,0 +1,252 @@
+import { DEG, TAU, wrap, lunarGeometry, MOON_DISC, SUN_DISC, UMBRA, PENUMBRA,
+  seasonAt, PERIHELION } from '../physics-core.js';
+import { t } from '../i18n.js';
+import { controls, readings, choices, range, hint } from '../ui.js';
+import { path, paint, disc, label, line, arrow, earth, sun, planet, radial, random,
+  steel, gold, mint, coral, white, ink, rule } from '../draw.js';
+
+const phases = [
+  ['新月','New moon'],['娥眉月','Waxing crescent'],['上弦月','First quarter'],['盈凸月','Waxing gibbous'],
+  ['满月','Full moon'],['亏凸月','Waning gibbous'],['下弦月','Last quarter'],['残月','Waning crescent'],
+];
+const events = {
+  totalSolar:['日全食','Total solar eclipse'], partialSolar:['日偏食','Partial solar eclipse'],
+  totalLunar:['月全食 · 血月','Total lunar eclipse'], partialLunar:['月偏食','Partial lunar eclipse'],
+  penumbral:['半影月食','Penumbral eclipse'],
+};
+
+function split(c,w,h,second) {
+  const splitX = w*.55;
+  line(c,splitX,17,splitX,h-17,rule);
+  label(c,t('太空视角','Space view'),splitX/2,24,mint,14);
+  label(c,second,(w+splitX)/2,24,mint,14);
+  return { x:splitX/2, y:h/2, right:(w+splitX)/2, r:Math.min(splitX*.34,(h-125)/2) };
+}
+
+function shadow(c,x,y,r,length,endWidth) {
+  const top = [x,y-r], bottom = [x,y+r];
+  const end = x+length;
+  const spread = 2*r-endWidth;
+  path(c,[top,[end,y-spread],[end,y+spread],bottom],'#e8bc7c81',.9,'#e8bc7c40');
+  path(c,[top,[end,y-endWidth],[end,y+endWidth],bottom],'#acbde26b',.9,'#03060eba');
+}
+
+function nightside(c,x,y,r,angle) {
+  c.beginPath();
+  c.arc(x,y,r,angle+Math.PI/2,angle+Math.PI*1.5);
+  paint(c,'#071025c9');
+}
+
+function lunarView(c,x,y,r,angle,tilt,model) {
+  const { eclipse,lit,separation } = model;
+  const a = angle*DEG;
+  const bearing = Math.atan2(Math.sin(tilt*DEG)*Math.cos(a),Math.sin(a));
+  const dx = Math.cos(bearing)*separation, dy = -Math.sin(bearing)*separation;
+  if (eclipse === 'totalSolar' || eclipse === 'partialSolar') {
+    const rand = random();
+    disc(c,x,y,r*1.55,radial(c,x,y,r*1.55,white,white,'#fdc97800'));
+    for (let i=0;i<220;i++) {
+      const k = rand()*TAU, length = r*(1+rand()**2*(.24+.24*Math.cos(2*k)**2));
+      line(c,x+Math.cos(k)*r,y+Math.sin(k)*r,x+Math.cos(k)*length,y+Math.sin(k)*length,'#fff4d455',1.2);
+    }
+    disc(c,x,y,r,'#ffe4a2',white,2);
+    c.save();
+    c.beginPath();
+    c.arc(x,y,r*1.45,0,TAU);
+    c.clip();
+    disc(c,x+dx*r/SUN_DISC,y+dy*r/SUN_DISC,r*MOON_DISC/SUN_DISC,'#040813');
+    c.restore();
+    return;
+  }
+  // Orthographic projection: the terminator is a half ellipse. Its signed
+  // semi-axis goes from +R through 0 to −R as the lit fraction goes 0→1.
+  disc(c,x,y,r,'#273245','#657286');
+  c.save();
+  c.translate(x,y);
+  if (angle > 180) c.scale(-1,1);
+  c.beginPath();
+  c.arc(0,0,r,-Math.PI/2,Math.PI/2);
+  for (let i=0;i<=100;i++) {
+    const p = Math.PI/2-i*Math.PI/100;
+    c.lineTo((1-2*lit)*r*Math.cos(p),r*Math.sin(p));
+  }
+  c.clip();
+  planet(c,0,0,r,'moon');
+  c.restore();
+  if (!eclipse) return;
+  c.save();
+  c.beginPath();
+  c.arc(x,y,r,0,TAU);
+  c.clip();
+  const factor = r/MOON_DISC;
+  const sx = x-dx*factor, sy = y-dy*factor;
+  disc(c,sx,sy,PENUMBRA*factor,radial(c,sx,sy,PENUMBRA*factor,'#241828dd','#241828a6','#24182800'));
+  disc(c,sx,sy,UMBRA*factor,radial(c,sx,sy,UMBRA*factor,'#6e2615ef','#b64a24de','#ff955cc9'));
+  c.restore();
+}
+
+export function moon(s) {
+  s.angle ??= 90;
+  s.tilt ??= 5.1;
+  let view, model;
+  const read = readings(t('月相','Phase'),t('亮面','Sunlit'),t('偏角','Offset'),t('食象','Eclipse'));
+  const angle = range('moon-angle',t('月球位置','Moon angle'),0,360,.01,s.angle,v=>v.toFixed(2)+'°',v=>{s.angle=v;update();});
+  const inclination = range('inclination',t('轨道倾角','Inclination'),0,5.1,.01,s.tilt,v=>v.toFixed(2)+'°',v=>{s.tilt=v;update();});
+  const samples = [[0,0],[180,5.1],[180,0],[90,5.1]];
+  const presets = choices([[0,t('日全食','Total solar')],[1,t('满月','Full moon')],[2,t('月全食','Blood moon')],[3,t('上弦月','First quarter')]],
+    -1,i=>{ [s.angle,s.tilt] = samples[i];update(); },'presets');
+  const tilts = choices([[0,t('0° 对齐','0° Aligned')],[5.1,t('5.1° 实际','5.1° Actual')]],s.tilt,v=>{s.tilt=v;update();});
+  controls(angle,presets,inclination,tilts);
+  function update() {
+    angle.set(s.angle);
+    inclination.set(s.tilt);
+    const phase = ((s.angle % 360) + 360) % 360;
+    presets.select(samples.findIndex(([a,b])=>a===phase && b===s.tilt));
+    tilts.select(s.tilt);
+    model = lunarGeometry(s.angle,s.tilt);
+    read(t(...phases[model.phase]),(100*model.lit).toFixed(1)+'%',model.separation.toFixed(2)+'°',
+      model.eclipse ? t(...events[model.eclipse]) : t('无','None'));
+    hint(model.eclipse ? t('试着调大倾角','Increase the tilt') : t('拖动左侧月球','Drag the Moon'));
+  }
+  update();
+  function draw(c,w,h) {
+    const {x,y,right,r} = split(c,w,h,t('地球视角','Earth view'));
+    const tiltOffset = s.tilt/5.1*.41, ry = r*.83;
+    view = {x,y,r,ry,tiltOffset};
+    const a = s.angle*DEG, earthR = r*.24, moonR = r*.105;
+    const mx = x-r*Math.cos(a), my = y+ry*Math.sin(a)-r*tiltOffset*Math.cos(a);
+    c.save();
+    c.beginPath();
+    c.rect(1,40,x*2-2,h-85);
+    c.clip();
+    for (let i=-4;i<=4;i++) {
+      const v = y+i*r*.25;
+      line(c,0,v,2*x,v,'#ffde9d38');
+      arrow(c,4,v,x*.31,v,gold+'b0',1);
+    }
+    c.setLineDash([4,4]);
+    path(c,Array.from({length:121},(_,i)=>{
+      const b = i*TAU/120;
+      return [x-r*Math.cos(b),y+ry*Math.sin(b)-r*tiltOffset*Math.cos(b)];
+    }),steel,1.3);
+    c.setLineDash([]);
+    shadow(c,x,y,earthR,r*1.55,earthR*.47);
+    shadow(c,mx,my,moonR,r*1.16,0);
+    earth(c,x,y,earthR,false);
+    nightside(c,x,y,earthR,Math.PI);
+    planet(c,mx,my,moonR,'moon');
+    nightside(c,mx,my,moonR,Math.PI);
+    disc(c,mx,my,moonR+5,null,white+'b5',1.2);
+    c.restore();
+    const size = Math.min(w*.13,h*.265);
+    lunarView(c,right,y,size,s.angle,s.tilt,model);
+    label(c,t('阳光 →','Sun →'),x,54,gold,12);
+    const legend = [t('半影','Penumbra'),t('本影','Umbra')];
+    for (let i=0;i<2;i++) {
+      const u = x*(.56+i*.93);
+      disc(c,u,h-42,5,i?'#03060e':'#b69665',steel);
+      label(c,legend[i],u,h-22,steel,12);
+    }
+    const title = t(...(events[model.eclipse] || phases[model.phase]));
+    label(c,title,right,h-31,model.eclipse ? coral : white,w<500?14:17,'center',w*.41);
+  }
+  return { draw, drag(px,py) {
+    if (!view || px > view.x*2) return;
+    const {x,y,r,ry,tiltOffset} = view;
+    const cos = (x-px)/r, sin = (py-y+r*tiltOffset*cos)/ry;
+    s.angle = Math.round(wrap(Math.atan2(sin,cos)/DEG,360)*100)/100;
+    update();
+  }};
+}
+
+const quarters = [['春分','March equinox'],['夏至','June solstice'],['秋分','Sept. equinox'],['冬至','Dec. solstice']];
+const squash = .79;
+function orbitPoint(x,y,r,longitude,au) {
+  return [x-r*au*Math.sin(longitude*DEG),y-r*au*squash*Math.cos(longitude*DEG)];
+}
+
+function beam(c,x,y,width,height,sunlight) {
+  const { altitude,spread,declination } = sunlight;
+  const ground = y+height*.24, a = altitude*DEG;
+  const size = Math.min(width*.13,34);
+  const radius = width*.46;
+  c.save();
+  c.beginPath();
+  c.rect(x-radius,y-height*.32,radius*2,height*.63);
+  c.clip();
+  if (altitude>0) {
+    const footprint = size*spread, d = height+width;
+    // Face the Sun: it crosses north of the zenith at extreme obliquity.
+    const dx = (declination>40 ? 1 : -1)*d*Math.cos(a), dy = -d*Math.sin(a);
+    const left = x-footprint/2, right = x+footprint/2;
+    path(c,[[left,ground],[right,ground],[right+dx,ground+dy],[left+dx,ground+dy]],gold,1.3,'#ffcb722e');
+    const l = Math.min(width*.32,height*.3);
+    arrow(c,x+dx*l/d,ground+dy*l/d,x,ground,gold,1.6);
+    c.beginPath();
+    const north = declination>40;
+    c.arc(x,ground,width*.21,north ? -a : Math.PI,north ? 0 : Math.PI+a);
+    paint(c,null,mint,1.5);
+    line(c,left,ground,right,ground,gold,6);
+  }
+  line(c,x-radius,ground,x+radius,ground,white,1.5);
+  for (let i=-8;i<=8;i++) line(c,x+i*radius/9,ground+4,x+i*radius/9-5,ground+10,rule);
+  c.restore();
+  label(c,'α = '+altitude.toFixed(1)+'°',x,y-height*.246,white,15);
+  const title = altitude<=0 ? t('太阳在地平线下','Below horizon') : 'A = '+spread.toFixed(2)+' A₀';
+  label(c,title,x,height-31,gold,14);
+}
+
+export function seasons(s) {
+  s.angle ??= 90;
+  s.tilt ??= 23.5;
+  let model, view;
+  const read = readings(t('正午高度','Noon angle'),t('昼长','Daylight'),t('辐照度','Irradiance'),t('日地距离','Distance'));
+  const move = v => { s.angle=v; update(); };
+  const tilt = v => { s.tilt=v; update(); };
+  const orbit = range('earth-angle',t('地球位置','Orbit angle'),0,360,1,s.angle,v=>v+'°',move);
+  const axis = range('tilt',t('地轴倾角','Axial tilt'),0,98,.5,s.tilt,v=>v+'°',tilt);
+  const presets = choices(quarters.map((q,i)=>[i*90,t(...q)]),s.angle,move);
+  const tilts = choices([[0,t('无倾角','No tilt'),'0°'],[23.5,t('地球','Earth'),'23.5°'],[98,t('天王星','Uranus'),'98°']],s.tilt,tilt,'triple presets');
+  controls(orbit,presets,axis,tilts);
+  hint(t('拖动地球换季','Drag Earth to change seasons'));
+  function update() {
+    orbit.set(s.angle);
+    axis.set(s.tilt);
+    presets.select(s.angle%360);
+    tilts.select(s.tilt);
+    model = seasonAt(s.angle,s.tilt);
+    read(model.altitude.toFixed(1)+'°',model.daylight.toFixed(1)+' h',Math.round(model.intensity)+' W/m²',model.distance.toFixed(3)+' AU');
+  }
+  update();
+
+  function draw(c,w,h) {
+    const {x,y,r,right} = split(c,w,h,t('地面光束 · 40°N','Ground · 40° N'));
+    view = {x,y,r};
+    const pos = a => orbitPoint(x,y,r,a,seasonAt(a,s.tilt).distance);
+    const [ex,ey] = pos(s.angle), radius = r*.237;
+    c.setLineDash([4,4]);
+    path(c,Array.from({length:181},(_,i)=>pos(i*2)),steel,1.4);
+    c.setLineDash([]);
+    line(c,x,y,ex,ey,gold);
+    sun(c,x,y,r*.176);
+    for (const [i,a] of [PERIHELION,PERIHELION-180].entries()) {
+      const [u,v] = pos(a);
+      disc(c,u,v,3.5,i?mint:gold);
+      const target = i ? x*.54 : x*1.46;
+      const top = y-r*1.26;
+      line(c,u,v,target,top+13,rule);
+      label(c,i?t('7 月 · 远','Jul · far'):t('1 月 · 近','Jan · near'),target,top,i?mint:gold,12);
+    }
+    earth(c,ex,ey,radius,false);
+    nightside(c,ex,ey,radius,Math.atan2(y-ey,x-ex));
+    const dx = Math.sin(s.tilt*DEG)*radius*1.6, dy = -Math.cos(s.tilt*DEG)*radius*1.6;
+    line(c,ex-dx,ey-dy,ex+dx,ey+dy,white,2);
+    disc(c,ex+dx,ey+dy,3,coral);
+    line(c,ex+dy*.6,ey-dx*.6,ex-dy*.6,ey+dx*.6,white+'9e');
+    label(c,t('北极','North')+'  ·  '+s.tilt+'°',x,h-31,coral,14);
+    beam(c,right,y,w*.45,h,model);
+  }
+  return { draw, drag(px,py) {
+    if (view && px<view.x*2) move(Math.round(wrap(Math.atan2(view.x-px,(view.y-py)/squash)/DEG,360)));
+  }};
+}

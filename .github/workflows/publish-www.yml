@@ -12,6 +12,7 @@ on:
       - www/sitemap.xml
       - www/shared/**
       - www/astro/**
+      - www/astrophysics/**
       - www/history/**
       - www/subjects/**
       - www/cs/**

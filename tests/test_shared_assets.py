@@ -26,14 +26,17 @@ class SharedAssetsTests(unittest.TestCase):
                 glyphs = set(map(chr, font.getBestCmap()))
             missing = set(build_www_fonts.characters(role)) - glyphs
             self.assertFalse(missing, f'{role} is missing {missing}')
+            if role == 'title-extra':
+                self.assertEqual(glyphs, set(build_www_fonts.characters(role)))
+                self.assertTrue(covered.isdisjoint(glyphs))
             covered.update(glyphs)
-        self.assertLessEqual(set('计算机启蒙馆Computing Hall自然拼读Phonics数学启蒙Math Ideas'), covered)
+        self.assertLessEqual(set('天体物理实验室Astrophysics Lab计算机启蒙馆Computing Hall自然拼读Phonics数学启蒙Math Ideas'), covered)
 
     def test_pages_use_current_print_css(self):
         version = build_www_fonts.digest(ROOT / 'www/shared/print.css')[:12]
         for path in [*build_www_fonts.PAGES, ROOT / 'www/pinyin/index.html']:
             page = path.read_text(encoding='utf-8')
-            prefix = '..' if path == ROOT / 'www/math/index.html' else ''
+            prefix = '..' if path.parent.name in ('math', 'astrophysics') else ''
             self.assertIn(f'href="{prefix}/shared/print.css?v={version}"', page, path)
 
     def test_required_shared_files_exist(self):
@@ -59,6 +62,7 @@ class SharedAssetsTests(unittest.TestCase):
         self.assertEqual(re.findall(r"""href=["'](/pinyin[^"']*)["']""", page),
                          [])
         self.assertEqual(page.count('/astro/index.html'), 1)
+        self.assertEqual(page.count('/astrophysics/index.html'), 1)
         self.assertNotIn('气球闯关', page)
 
     def test_shared_js_is_revalidated(self):

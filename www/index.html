@@ -6,14 +6,14 @@
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#fbf8f0" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#20201d" media="(prefers-color-scheme: dark)">
-<meta name="lucca-home-version" content="2026-12-30.4">
-<title data-en="lucca · Classical Chinese, English, AI, Astronomy, River of Time, Science Halls, Computing Hall, Phonics and Math">lucca · 古文、英语、AI、天文、时间长河、学科馆、计算机启蒙馆、自然拼读、数学启蒙</title>
-<meta name="description" data-en="Read classical Chinese, practice English and phonics, and explore AI, astronomy, history, science, computing and math." content="古文、英语、AI、天文、时间长河、学科馆、计算机启蒙馆、自然拼读、数学启蒙。读书学习记录、3D 互动天文馆与历史博物馆。">
+<meta name="lucca-home-version" content="2026-12-30.5">
+<title data-en="lucca · Classical Chinese, English, AI, Astronomy, Astrophysics Lab, River of Time, Science Halls, Computing Hall, Phonics and Math">lucca · 古文、英语、AI、天文、天体物理实验室、时间长河、学科馆、计算机启蒙馆、自然拼读、数学启蒙</title>
+<meta name="description" data-en="Read classical Chinese, practice English and phonics, and explore AI, astronomy, astrophysics, history, science, computing and math." content="古文、英语、AI、天文、天体物理实验室、时间长河、学科馆、计算机启蒙馆、自然拼读、数学启蒙。读书学习记录、3D 互动天文馆与历史博物馆。">
 <link rel="canonical" href="https://www.lucca.top/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="lucca">
-<meta property="og:title" content="lucca · 古文、英语、AI、天文、时间长河、学科馆、计算机启蒙馆、自然拼读、数学启蒙">
-<meta property="og:description" content="古文、英语、AI、天文、时间长河、学科馆、计算机启蒙馆、自然拼读、数学启蒙。读书学习记录、3D 互动天文馆与历史博物馆。">
+<meta property="og:title" content="lucca · 古文、英语、AI、天文、天体物理实验室、时间长河、学科馆、计算机启蒙馆、自然拼读、数学启蒙">
+<meta property="og:description" content="古文、英语、AI、天文、天体物理实验室、时间长河、学科馆、计算机启蒙馆、自然拼读、数学启蒙。读书学习记录、3D 互动天文馆与历史博物馆。">
 <meta property="og:url" content="https://www.lucca.top/">
 <meta property="og:image" content="https://www.lucca.top/og.png">
 <meta property="og:image:width" content="1200">
@@ -21,8 +21,8 @@
 <meta property="og:image:alt" content="lucca · 古文、英语、AI、天文、时间长河">
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="lucca · 古文、英语、AI、天文、时间长河、学科馆、计算机启蒙馆、自然拼读、数学启蒙">
-<meta name="twitter:description" content="古文、英语、AI、天文、时间长河、学科馆、计算机启蒙馆、自然拼读、数学启蒙。读书学习记录、3D 互动天文馆与历史博物馆。">
+<meta name="twitter:title" content="lucca · 古文、英语、AI、天文、天体物理实验室、时间长河、学科馆、计算机启蒙馆、自然拼读、数学启蒙">
+<meta name="twitter:description" content="古文、英语、AI、天文、天体物理实验室、时间长河、学科馆、计算机启蒙馆、自然拼读、数学启蒙。读书学习记录、3D 互动天文馆与历史博物馆。">
 <meta name="twitter:image" content="https://www.lucca.top/og.png">
 <script>
 var _hmt = _hmt || [];
@@ -42,7 +42,7 @@ _hmt.push(["_trackPageview", "/"]);
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23a33a2b'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='%23f6f3ec' font-family='serif'%3EL%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="/shared/print.css?v=4dca22df64df">
 <style>
-@font-face{font-family:"Lucca Title Extra";src:url(/shared/fonts/title-extra.8fa12d319fea.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Lucca Title Extra";src:url(/shared/fonts/title-extra.23c8da7a9ccb.woff2) format("woff2");font-weight:400;font-display:swap}
 *{box-sizing:border-box}
 body{margin:0;background:var(--paper);color:var(--ink);font:1rem/1.6 var(--sans);
  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
@@ -98,6 +98,7 @@ footer{font-size:.875rem;color:var(--muted);margin-top:24px}
   .plate{grid-area:1/2}
   .name{grid-column:3;align-self:center}
   .cs-title:lang(zh){font-size:1.375rem;letter-spacing:.02em}
+  .lab-title:lang(zh){font-size:1.375rem;letter-spacing:.02em;text-wrap:balance}
   .desc{grid-column:4;align-self:center}
   .card:lang(en){grid-template-columns:2rem 6rem minmax(0,1fr)}
   .card:lang(en) .plate{grid-row:1/3}
@@ -162,6 +163,21 @@ footer{font-size:.875rem;color:var(--muted);margin-top:24px}
           <path class="red" d="M27 31C-41 46 137 46 69 31M27 28C-58 51 154 51 69 28"/>
         </g>
         <circle class="solid" cx="77" cy="51" r="4"/>
+      </svg>
+    </a>
+    <a class="card live" href="/astrophysics/index.html"><span data-en="Astrophysics Lab" class="name lab-title">天体物理实验室</span>
+      <p data-en="Fire a cannonball into orbit, fly to Mars and slow a clock near a black hole." class="desc">把炮弹送入轨道，飞向火星，看黑洞旁的钟变慢。</p>
+      <svg class="plate" viewBox="0 0 96 72" aria-hidden="true">
+        <g transform="rotate(-21 48 36)">
+          <ellipse cx="48" cy="36" rx="41" ry="23"/>
+          <path class="wash" d="M28 36 19 20q15-8 32-7zM28 36l53-14q9 7 8 14z"/>
+          <circle class="paper" cx="28" cy="36" r="12"/>
+          <path d="M16 36h24m-22-6q10 4 20 0m-20 12q10-4 20 0m-10-18q-11 12 0 24 11-12 0-24z"/>
+          <path class="red" stroke-width="2.2" d="M89 36c0 13-18 23-41 23"/>
+          <path class="red paper" d="M60 53q-8-1-16 6 9 6 17 1zm0 0 5-4-1 13-4-2"/>
+          <circle class="solid" cx="54" cy="57" r="2"/>
+        </g>
+        <path class="red" d="M14 9v10m-5-5h10m62 33v9m-4-4h8"/>
       </svg>
     </a>
     <a class="card live" href="/history/index.html"><span data-en="River of Time" class="name">时间长河</span>

@@ -8,8 +8,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 WWW = ROOT / "www"
 SHARED = WWW / "shared"
-PAGES = [WWW / name for name in ("index.html", "pinyin-fluency/index.html",
-         "pinyin/reflex/index.html", "astro/index.html", "history/index.html", "subjects/index.html",
+PAGES = [WWW / name for name in ("index.html", "pinyin-fluency/index.html", "pinyin/reflex/index.html",
+         "astro/index.html", "astrophysics/index.html", "history/index.html", "subjects/index.html",
          "cs/index.html", "phonics/index.html", "math/index.html")]
 PAGES.append(ROOT / "tools/pinyin/src/index.html")
 SOURCES = {
@@ -25,14 +25,14 @@ def digest(path):
 def characters(role):
     if role in ("title", "title-extra"):
         html = PAGES[0].read_text(encoding="utf-8")
-        labels = re.findall(r'<span data-en="([^"]+)" class="name( cs-title)?">([^<]+)', html)
-        if len(labels) != 9:
-            raise ValueError("Expected nine bilingual module titles")
-        # Only the homepage needs the Computing Hall glyphs absent from the shared titles.
-        shared = "Llucca" + "".join(en + zh for en, cs, zh in labels if not cs)
+        labels = re.findall(r'<span data-en="([^"]+)" class="name( (?:cs|lab)-title)?">([^<]+)', html)
+        if len(labels) != 10:
+            raise ValueError("Expected ten bilingual module titles")
+        # Keep new cards' additional glyphs in the homepage-only subset.
+        shared = "Llucca" + "".join(en + zh for en, extra, zh in labels if not extra)
         if role == "title":
             return shared
-        extra = "".join(en + zh for en, cs, zh in labels if cs)
+        extra = "".join(en + zh for en, marker, zh in labels if marker)
         return "".join(sorted(set(extra) - set(shared)))
     # Both the spelling keyboard and saved answers can contain decomposed tones.
     letters = "abcdefghijklmnopqrstuvwxyzāáǎàēéěèīíǐìōóǒòūúǔùüǖǘǚǜêńňǹḿ"
