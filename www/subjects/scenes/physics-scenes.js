@@ -452,15 +452,9 @@ const scenes = {
   },
 
   newtons_cradle(root,node) {
-    // Blender batched the strings separately. Reattach a pair to each pivot.
-    root.traverse(n => { if (n.isInstancedMesh) n.visible = false })
-    const pivots = list(5,i => {
-      const pivot = node('BallPivot_'+(i+1))
-      for (const z of [-.42,.42]) beam(pivot,0x746148,.008)(vector(0,0,z),vector(0,-1.1,0))
-      return pivot
-    })
+    const pivots = list(5,i => node('BallPivot_'+(i+1)))
     let time = 0, running = false, previous = 1
-    return {view:[3.5,2.65,.92,.22,.25],
+    return {studio:true,view:[4.26,3.12,.8,-.43,.27],
       action(key) { running = key === 'release'; time = 0; previous = 1 },
       update(dt,t,s) {
         if (running) time += dt
@@ -1133,45 +1127,52 @@ const scenes = {
   },
 
   eye_lens_focus(root,node) {
-    const rim=node('GlassesRim'), glasses=node('GlassesLens'), lens=node('CrystalLens').position
+    const glasses=node('GlassesLens'), lens=node('CrystalLens').position
     const source=node('ObjectTip').position, retina=node('Retina').position
-    const paths=list(3,()=>list(4,()=>beam(root,0xffd452,.009)))
-    const spot=new T.Mesh(new T.SphereGeometry(1,24,16),
-      new T.MeshBasicMaterial({color:0xffdf67,transparent:true,depthWrite:false,toneMapped:false}))
-    // Keep the retinal image readable through the opaque back of the eye.
-    spot.material.depthTest=false
-    spot.renderOrder=2
-    root.add(spot)
-    const focalDot=new T.Mesh(new T.SphereGeometry(.028,12,8),
-      new T.MeshBasicMaterial({color:0xfff5ab,toneMapped:false}))
-    root.add(focalDot)
+    const prescriptions=[node('Diverging'),node('Plano'),node('Converging')]
+    const paths=list(3,()=>list(4,()=>beam(root,0xffdc40,.008)))
+    const dashes=list(3,()=>list(6,()=>beam(root,0xffeb94,.005)))
+    function marker(radius,color,order) {
+      const dot=new T.Mesh(new T.SphereGeometry(radius,24,16),
+        new T.MeshBasicMaterial({color,transparent:true,depthWrite:false,depthTest:false,toneMapped:false}))
+      dot.renderOrder=order
+      root.add(dot)
+      return dot
+    }
+    const spot=marker(1,0xffdb33,2), dot=marker(.029,0xffffb4,3)
+    dot.name='FocalDot'
+    const focus=dot.position
     spot.position.copy(retina)
-    const focus=vector(), entry=vector(), exit=vector(), hit=vector()
-    return {darkStage:true,view:[3.4,1.95,.72,.04,.11],update(dt,t,s) {
-      rim.visible=glasses.visible=s.glasses
+    const entry=vector(), exit=vector(), hit=vector(), a=vector(), b=vector()
+    return {studio:true,darkStage:true,view:[4.32,2.91,.89,-.24,.12],update(dt,t,s) {
+      glasses.visible=s.glasses
       const error=s.vision==='near' ? -1 : s.vision==='far' ? 1 : 0
-      const offset=s.glasses ? 0 : error*.43
+      prescriptions.forEach((part,i)=>{ part.visible=i===error+1 })
+      const offset=s.glasses ? 0 : error*.38
       focus.copy(retina)
       focus.x+=offset
-      focalDot.position.copy(focus)
       paths.forEach(([incoming,corrected,refracted,extension],i)=>{
-        const h=(i-1)*.19
+        const h=(i-1)*.153
         exit.copy(lens)
         exit.y+=h
         entry.copy(glasses.position)
-        entry.y+=.09+h*(.6+error*.18)
+        // Diverging correction for myopia, converging for hyperopia.
+        entry.y+=h*((entry.x-source.x)/(exit.x-source.x)+error*.17)
         incoming(source,s.glasses ? entry : exit)
         corrected(entry,exit)
         corrected.material.visible=s.glasses
-        refracted(exit,focus)
-        // Nearsighted rays cross before reaching the retinal surface.
         hit.copy(retina)
         hit.y+=h*offset/(focus.x-lens.x)
+        refracted(exit,offset>0 ? hit : focus)
         extension(focus,hit)
         extension.material.visible=offset<0
+        dashes[i].forEach((dash,j)=>{
+          dash.material.visible=offset>0
+          if (offset>0) dash(a.lerpVectors(hit,focus,j/6),b.lerpVectors(hit,focus,(j+.55)/6))
+        })
       })
-      spot.scale.setScalar(offset ? .145 : .036)
-      spot.material.opacity=offset ? .42 : 1
+      spot.scale.setScalar(offset ? .11 : .045)
+      spot.material.opacity=offset ? .38 : 1
     }}
   },
 

@@ -334,6 +334,13 @@ test('hot water speeds dissolution and each object settles at its density bounda
     tower.state.object = object
     tower.advance(140)
     assert.equal(tower.node('DropObject').position.y, height)
+    if (object === 'bolt') {
+      const { Box3 } = await import('../www/shared/three/three.module.js')
+      const nut = tower.node('Nut')
+      nut.updateWorldMatrix(true, true)
+      const bottom = new Box3().setFromObject(nut, true).min.y
+      assert.ok(Math.abs(bottom - .135) < .001, `Nut bottom ${bottom} should touch the inner floor`)
+    }
   }
 })
 
@@ -366,4 +373,45 @@ test('only emulsified oil stays dispersed after shaking stops', async () => {
     advance(300)
     assert.equal(node('OilLayer').visible,!emulsifier)
   }
+})
+
+test('the cradle transfers the selected number of balls to the opposite side', async () => {
+  const {state,action,advance,node} = await loadPhysics('newtons_cradle')
+  const pivots = [1,2,3,4,5].map(i=>node('BallPivot_'+i))
+  const raised = () => pivots.filter(p=>Math.abs(p.rotation.z)>.1)
+  for (let count=1;count<=3;count++) {
+    state.ballsCount=count
+    action('release')
+    advance(1)
+    assert.deepEqual(raised(),pivots.slice(0,count))
+    advance(40)
+    assert.deepEqual(raised(),pivots.slice(-count))
+  }
+})
+
+test('the eye focuses before or behind the retina until corrected', async () => {
+  const {state,advance,node} = await loadPhysics('eye_lens_focus')
+  const retina=node('Retina').position
+  for (const [vision,side] of [['normal',0],['near',-1],['far',1]]) {
+    for (const glasses of [false,true]) {
+      Object.assign(state,{vision,glasses})
+      advance(1)
+      assert.equal(node('GlassesLens').visible,glasses)
+      const shapes = ['Diverging','Plano','Converging']
+      assert.deepEqual(shapes.filter(name=>node(name).visible),[shapes[side+1]])
+      const focus=node('FocalDot').position
+      assert.equal(Math.sign(focus.x-retina.x),glasses ? 0 : side)
+      assert.equal(focus.y,retina.y)
+    }
+  }
+})
+
+test('updated models and menu thumbnails use matching cache revisions', async () => {
+  const {exhibitAsset} = await import('../www/subjects/assets.js')
+  for (const id of ['newtons_cradle','eye_lens_focus','density_rainbow','lemon_battery']) {
+    const model = new URL(exhibitAsset(id))
+    assert.ok(model.searchParams.get('v'))
+    assert.equal(new URL(exhibitAsset(id,true)).search,model.search)
+  }
+  assert.equal(new URL(exhibitAsset('gyroscope')).search,'')
 })

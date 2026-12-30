@@ -322,87 +322,142 @@ const scenes = {
   },
 
   density_rainbow(root,node) {
-    paint(node('TallCylinder'),0xd8f3ff,.13)
-    const layers = ['Honey','Soap','Water','Oil','Alcohol'].map((name,i)=>{
-      const layer = node('Layer_'+name)
-      paint(layer,[0xdd6908,0x00b96c,0x108cff,0xffcf02,0xfa477d][i],.51)
-      return layer
-    })
-    const drop = node('DropObject')
-    paint(drop,0x6820a1)
-    // Keep the GLB drop as the moving pivot for all four shapes.
-    const shapes = add(drop,new T.Group())
-    shapes.scale.setScalar(1/drop.scale.x)
-    const brick = add(shapes,new T.Mesh(new T.BoxGeometry(.23,.14,.16)))
-    paint(brick,0xf6381e)
-    for (const x of [-.055,.055]) {
-      const stud = ball(brick,.033,0xf6381e)
-      stud.position.set(x,.07,0)
+    const layers = ['Honey','Soap','Water','Oil','Alcohol'].map(name=>node('Layer_'+name))
+    for (const layer of layers) {
+      for (const mesh of layer.children) {
+        // Composite the liquids over the transparent glass foot at every viewing angle.
+        mesh.renderOrder=1
+        mesh.material=new T.MeshPhongMaterial({color:mesh.material.color,transparent:true,
+          emissive:mesh.material.color,emissiveIntensity:.38,shininess:55,specular:0x555555,toneMapped:false})
+      }
     }
-    const cork = add(shapes,new T.Mesh(new T.CylinderGeometry(.09,.08,.2,16)))
-    paint(cork,0xba7438)
-    const nut = add(shapes,new T.Mesh(new T.TorusGeometry(.08,.04,10,6)))
-    paint(nut,0x364054).metalness = .55
-    const objects = {grape:[drop,.69],lego:[brick,.97],cork:[cork,1.57],bolt:[nut,.25]}
+    const drop = node('DropObject')
+    const objects = {grape:[node('Grape'),.69],lego:[node('Brick'),.97],
+      cork:[node('Cork'),1.57],bolt:[node('Nut'),.25]}
+    // Keep enlarged dry samples by the glass for comparison.
+    for (const [key,x] of [['grape',-.882],['cork',.882]]) {
+      const sample=add(root,objects[key][0].clone(),x,.363,0)
+      sample.scale.setScalar(1.68)
+    }
+    for (const [part] of Object.values(objects)) drop.add(part)
+    // Stand the nut on a hex face at the inner floor, keeping the drop pivot unchanged.
+    const [nut,nutHeight]=objects.bolt
+    nut.rotation.x=PI/2
+    const floor=.135
+    nut.position.set(0,floor+.146*cos(PI/6)-nutHeight,.085)
+    const shadow=add(root,new T.Mesh(new T.CircleGeometry(1,24),
+      new T.MeshBasicMaterial({color:0x321909,transparent:true})),0,floor+.001,.12+nut.position.z)
+    shadow.rotation.x=-PI/2
+    shadow.scale.set(.146,.105,1)
+    root.traverse(o=>{
+      if (o.material?.transparent) {
+        o.material.depthWrite=false
+        o.material.side=T.FrontSide
+      }
+    })
     let selected, height, swirl = 0
-    return {view:[2.3,2.55,.89,.2,.21],update(dt,t,s) {
+    return {studio:true,view:[3.22,2.73,.8,-.165,.165],update(dt,t,s) {
       const [object,target] = objects[s.object]
       if (selected!==object) {
         selected = object
-        height = 1.91
-        drop.material.visible = object===drop
-        for (const part of shapes.children) part.visible = part===object
+        height = 2
+        for (const part of drop.children) part.visible = part===object
       }
       swirl = approach(swirl,1-s.settle/100,dt)
-      height = approach(height,target,dt,3.8)
-      drop.position.set(.08*swirl*cos(3*t),height+.04*swirl*sin(t*3),.12)
+      height = approach(height,target,dt,object===nut ? 6 : 3.8)
+      const y=height+.04*swirl*sin(t*3)
+      drop.position.set(.08*swirl*cos(3*t),object===nut ? Math.max(nutHeight,y) : y,.12)
+      shadow.visible=object===nut && y<nutHeight+.08
+      shadow.position.x=drop.position.x
+      shadow.material.opacity=.85*clamp(1-(y-nutHeight)/.08)
       layers.forEach((layer,i)=>{
         layer.rotation.z = .11*swirl*sin(t*3+i)
         layer.rotation.x = .09*swirl*cos(t*3+i)
-        layer.scale.y = .38+.13*swirl
-        layer.material.opacity = .51-.22*swirl
+        layer.scale.y = 1+.32*swirl
+        for (const mesh of layer.children) {
+          mesh.material.opacity = (i===0 ? .64 : .54)-.25*swirl
+        }
       })
     }}
   },
 
   lemon_battery(root,node) {
-    const cells = series(4,i=>['Lemon_','Copper_','Zinc_'].map(prefix=>node(prefix+(i+1))))
-    const socket = node('BulbSocket'), bulb = paint(node('LEDBulb'),0xe4bc59)
-    bulb.emissive.set(0xffdc39)
-    const light = lamp(root,0,.69,-.29,0xffda37)
-    const copper = new T.MeshStandardMaterial({color:0xcd6326,roughness:.3,metalness:.32})
-    const terminal = (part,x,y)=>part.position.clone().add(vec(x,y,0))
-    function wire(a,b,rise) {
+    const fruit=node('Fruit'), socket=node('BulbSocket'), bulb=node('LEDBulb').material
+    bulb.emissive.set(0xffc72e)
+    const light = lamp(root,0,.91,-.29,0xffda37)
+    const halo = add(root,new T.Sprite(new T.SpriteMaterial({
+      transparent:true,depthWrite:false,blending:T.AdditiveBlending,color:0xffad0d
+    })),0,.85,-.39)
+    const glow=new Uint8Array(64*64*4)
+    for (let i=0;i<4096;i++) {
+      const r=Math.hypot(i%64-32,Math.floor(i/64)-32)/32
+      glow.set([255,255,255,255*Math.max(0,1-r)**2],4*i)
+    }
+    halo.material.map=new T.DataTexture(glow,64,64)
+    halo.material.map.needsUpdate=true
+    const fruits=[]
+    const cells=series(4,i=>{
+      const cell=node('Lemon_'+(i+1))
+      const lemon=add(cell,i ? fruit.clone() : fruit)
+      fruits.push(lemon)
+      lemon.rotation.x=-.07
+      const shadow=add(cell,new T.Mesh(new T.PlaneGeometry(.9,.9),new T.MeshBasicMaterial({
+        map:halo.material.map,color:0x240d02,transparent:true,depthWrite:false
+      })),0,-.313,0)
+      shadow.rotation.x=-PI/2
+      return cell
+    })
+    const leads = [0xb41919,0x243848].map(color=>
+      new T.MeshStandardMaterial({color,roughness:.32}))
+    let wires=[], count, brightness=.2, phase=0
+    function wire(a,b,rise,material) {
       const mid = vec().lerpVectors(a,b,.5)
       mid.y = Math.max(a.y,b.y)+rise
-      const path = new T.QuadraticBezierCurve3(a,mid,b)
-      const tube = add(root,new T.Mesh(new T.TubeGeometry(path,32,.014,8,false),copper))
-      const electrons = cloud(tube,5,0xffff51,true)
-      return (active,phase)=>{
-        tube.visible = active
-        if (active) electrons.draw((dot,i)=>{
-          path.getPointAt((phase+i/5)%1,dot.position)
-          dot.scale.setScalar(.025)
-        })
+      if (rise<.2) {
+        mid.z+=.28
+        mid.y-=.21
       }
+      const path = new T.CatmullRomCurve3([a,a.clone().add(vec(0,.078,0)),mid,
+        b.clone().add(vec(0,.078,0)),b])
+      const tube = add(root,new T.Mesh(new T.TubeGeometry(path,48,.018,8),material))
+      const electrons = cloud(tube,5,0xffff51,true)
+      wires.push({tube,path,electrons})
     }
-    // Electrons travel from zinc to copper through each external connection.
-    const first = wire(terminal(socket,-.13,.04),terminal(cells[0][1],0,.07),.51)
-    const links = cells.map(([,cu,zinc],i)=>({
-      input:i && wire(terminal(cells[i-1][2],0,.11),terminal(cu,0,.07),.22),
-      output:wire(terminal(zinc,0,.11),terminal(socket,.13,.04),.56)
-    }))
-    let brightness = .2, phase = 0
-    return {view:[3.12,2.38,.42,.16,.94],update(dt,t,s) {
-      brightness = approach(brightness,[0,.025,.23,.64,1][s.lemons],dt)
-      phase += dt*(.23+.34*brightness)
-      first(true,phase)
-      cells.forEach((parts,i)=>{
-        parts.forEach(part=>part.visible=i<s.lemons)
-        if (i) links[i].input(i<s.lemons,phase)
-        links[i].output(i===s.lemons-1,phase)
+    function connect(n) {
+      for (const {tube,electrons} of wires) {
+        root.remove(tube)
+        tube.geometry.dispose()
+        electrons.mesh.dispose()
+        electrons.mesh.geometry.dispose()
+        electrons.material.dispose()
+      }
+      wires=[]
+      const terminal=(cell,sign)=>cell.position.clone().add(vec(.139*sign,.636,0))
+      cells.forEach((cell,i)=>{
+        cell.visible=i<n
+        const x=(i-(n-1)/2)*(n===2 ? 1.03 : .733)
+        cell.position.set(x,.566,.49-.38*x*x)
+        fruits[i].rotation.y=x<0 ? -.77 : .77
+        if (i && i<n) wire(terminal(cells[i-1],1),terminal(cell,-1),.11,leads[1])
       })
-      bulb.emissiveIntensity = brightness*4
+      // Electron flow along each lead is from zinc towards copper.
+      wire(socket.position.clone().add(vec(-.265,.26,0)),terminal(cells[0],-1),.29,leads[0])
+      wire(terminal(cells[n-1],1),socket.position.clone().add(vec(.265,.26,0)),.29,leads[1])
+    }
+    return {studio:true,view:[3.96,2.83,.58,-.04,.63],update(dt,t,s) {
+      if (count!==s.lemons) {
+        count=s.lemons
+        connect(count)
+      }
+      brightness = approach(brightness,[0,.025,.23,.64,1][count],dt)
+      phase += dt*(.23+.34*brightness)
+      for (const {path,electrons} of wires) electrons.draw((dot,i)=>{
+        path.getPointAt((phase+i/5)%1,dot.position)
+        dot.scale.setScalar(.026)
+      })
+      halo.material.opacity=brightness
+      halo.scale.setScalar(.5+.75*brightness)
+      bulb.emissiveIntensity = brightness*5
       light.intensity = brightness**2*1.8
     }}
   },
