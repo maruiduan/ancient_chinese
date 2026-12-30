@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 600" preserveAspectRatio="none">
+  <defs>
+    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="12"/></filter>
+    <g id="sprig">
+      <path d="M0 0Q100 28 204 175" stroke="#808245" fill="none" stroke-width="6"/>
+      <path d="M50 25Q32 109 84 131 98 69 50 25M83 47Q112-8 180 12 148 63 83 47M118 75Q97 135 159 183 169 123 118 75M147 103Q199 45 267 92 206 121 147 103M179 145Q241 145 265 211 218 203 179 145"/>
+    </g>
+  </defs>
+  <g filter="url(#soft)">
+    <path d="M250-30 560 620H375L85-30zm135 0 310 650h62L447-30zM-100 122l258 498h112L-48-30Z" fill="#fffef3" opacity=".62"/>
+    <g fill="#797637" opacity=".16">
+      <use href="#sprig" transform="translate(1240 -30) scale(-1.3 1.2)"/>
+      <use href="#sprig" transform="translate(1270 80) rotate(-28) scale(-1.15 1.3)"/>
+      <use href="#sprig" transform="translate(-90 27) rotate(12)"/>
+      <use href="#sprig" transform="translate(-60 246) rotate(24) scale(.85 .8)"/>
+    </g>
+  </g>
+</svg>

@@ -23,9 +23,11 @@ let audio
 export function unlockAudio() {
   const Audio = globalThis.AudioContext || globalThis.webkitAudioContext
   if (!Audio) return
-  audio ??= new Audio()
-  if (audio.state === 'suspended') audio.resume().catch(() => {})
-  return audio
+  try {
+    if (!audio || audio.state === 'closed') audio = new Audio()
+    if (audio.state === 'suspended') audio.resume().catch(() => {})
+    return audio
+  } catch { /* The browser may expose AudioContext but block playback. */ }
 }
 
 export function playGentleChime(freq = 660) {

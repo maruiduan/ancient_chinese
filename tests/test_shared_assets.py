@@ -26,32 +26,40 @@ class SharedAssetsTests(unittest.TestCase):
                 glyphs = set(map(chr, font.getBestCmap()))
             missing = set(build_www_fonts.characters(role)) - glyphs
             self.assertFalse(missing, f'{role} is missing {missing}')
+            if role == 'title-extra':
+                self.assertEqual(glyphs, set(build_www_fonts.characters(role)))
+                self.assertTrue(covered.isdisjoint(glyphs))
             covered.update(glyphs)
+        self.assertLessEqual(set('天体物理实验室Astrophysics Lab'), covered)
         self.assertLessEqual(set('计算机启蒙馆Computing Hall自然拼读Phonics数学启蒙Math Ideas'), covered)
         self.assertLessEqual(set('音乐与节拍数学馆Music and Rhythm Math'), covered)
-        self.assertLessEqual(set('几何图形馆Geometry Hall'), covered)
+        self.assertLessEqual(set('几何图形馆Geometry Hall生命与生物馆Life & Biology'), covered)
         self.assertEqual(set((shared / 'fonts').glob('title*.woff2')), {shared / path, shared / extra})
 
     def test_pages_use_current_print_css(self):
         version = build_www_fonts.digest(ROOT / 'www/shared/print.css')[:12]
         for path in [*build_www_fonts.PAGES, ROOT / 'www/pinyin/index.html']:
             page = path.read_text(encoding='utf-8')
-            prefix = '..' if path in (ROOT / 'www/math/index.html', ROOT / 'www/geometry/index.html') else ''
+            prefix = '..' if path.parent.name in ('math', 'astrophysics', 'geometry', 'biology') else ''
             self.assertIn(f'href="{prefix}/shared/print.css?v={version}"', page, path)
 
-    def test_geometry_policy_is_local_and_route_specific(self):
+    def test_hall_policy_is_local_and_route_specific(self):
         def policy(path):
             headers = dict(oss_headers.persistent_pairs(oss_headers.WWW_BUCKET, path))
             return headers['content-security-policy']
 
-        page = (ROOT / 'www/geometry/index.html').read_text(encoding='utf-8')
-        meta = re.search(r'http-equiv="Content-Security-Policy" content="([^"]+)"', page).group(1)
-        for active in (policy('geometry/index.html'), meta):
-            self.assertIn("script-src 'self';", active)
-            self.assertNotIn("'wasm-unsafe-eval'", active)
-            self.assertNotIn("'unsafe-inline'", active)
-            self.assertNotIn('https:', active)
-        for path in ('geometry/other.html', 'math/index.html', 'music/index.html', 'index.html'):
+        for key in ('geometry/index.html', 'biology/index.html'):
+            page = (ROOT / 'www' / key).read_text(encoding='utf-8')
+            meta = re.search(r'http-equiv="Content-Security-Policy" content="([^"]+)"', page).group(1)
+            self.assertNotRegex(page, r'<style\b|\sstyle=|<script(?![^>]*\bsrc=)')
+            for active in (policy(key), meta):
+                self.assertIn("script-src 'self';", active)
+                self.assertIn("style-src 'self';", active)
+                self.assertNotIn("'wasm-unsafe-eval'", active)
+                self.assertNotIn("'unsafe-inline'", active)
+                self.assertNotIn('https:', active)
+        for path in ('biology/other.html', 'geometry/other.html', 'astrophysics/index.html',
+                     'math/index.html', 'music/index.html', 'index.html'):
             self.assertEqual(policy(path), oss_headers.WWW_CSP)
 
     def test_required_shared_files_exist(self):
@@ -72,11 +80,12 @@ class SharedAssetsTests(unittest.TestCase):
         self.assertIn('LuccaPinyinAudio', (ROOT / 'www/shared/pinyin-audio.js').read_text(encoding='utf-8'))
         self.assertIn('整体认读', (ROOT / 'www/shared/pinyin-rules.js').read_text(encoding='utf-8'))
 
-    def test_homepage_has_one_astro_entry(self):
+    def test_homepage_has_one_entry_for_each_hall(self):
         page = (ROOT / 'www/index.html').read_text(encoding='utf-8')
         self.assertEqual(re.findall(r"""href=["'](/pinyin[^"']*)["']""", page),
                          [])
-        self.assertEqual(page.count('/astro/index.html'), 1)
+        for hall in ('astro', 'astrophysics', 'history', 'subjects', 'cs', 'phonics', 'math', 'music', 'geometry', 'biology'):
+            self.assertEqual(page.count(f'/{hall}/index.html'), 1, hall)
         self.assertNotIn('气球闯关', page)
 
     def test_shared_js_is_revalidated(self):
