@@ -43,9 +43,32 @@ function watchCanvas() {
   document.addEventListener('securitypolicyviolation', e => console.error(e.effectiveDirective,e.blockedURI));
 }
 
+function inspectControls() {
+  const issues = [], range = document.createRange();
+  if (document.documentElement.scrollWidth > innerWidth) issues.push('page too wide');
+  for (const group of document.querySelectorAll('#labs, #controls'))
+    if (group.scrollWidth > group.clientWidth+1) issues.push('overflow ' + group.id);
+  for (const item of document.querySelectorAll('button, input, a, summary')) {
+    if (!item.checkVisibility()) continue;
+    const name = item.id || item.dataset.lab || item.textContent.trim();
+    if (item.offsetWidth < 44 || item.offsetHeight < 44) issues.push('small target ' + name);
+    if (item.scrollWidth > item.clientWidth+1) issues.push('button overflow ' + name);
+    // A button can fit its box by splitting a word. Allow breaks between words.
+    if (!item.matches('#labs button, #modes button, #controls button')) continue;
+    const text = document.createTreeWalker(item, NodeFilter.SHOW_TEXT);
+    for (let node; (node = text.nextNode());) {
+      for (const word of node.data.matchAll(/[A-Za-z]+/g)) {
+        range.setStart(node, word.index);
+        range.setEnd(node, word.index + word[0].length);
+        if (range.getClientRects().length > 1) issues.push('split word ' + word[0] + ' in ' + name);
+      }
+    }
+  }
+  return issues;
+}
+
 function inspectLab() {
   const issues = [], canvas = document.querySelector('#stage canvas');
-  if (document.documentElement.scrollWidth > innerWidth) issues.push('page too wide');
   const box = selector => document.querySelector(selector).getBoundingClientRect();
   const stage = box('#stage'), rail = box('.rail'), cue = box('#hint');
   if (stage.height < (innerWidth < 780 ? 340 : 480)) issues.push('small canvas');
@@ -53,11 +76,6 @@ function inspectLab() {
   if (rail.bottom + scrollY > innerHeight) issues.push('controls below fold');
   if (box('summary').top < rail.bottom) issues.push('notes overlap controls');
   if (cue.height > 30 || cue.right > box('#reset').left) issues.push('crowded cue');
-  for (const item of document.querySelectorAll('button, input, a, summary')) {
-    if (!item.checkVisibility()) continue;
-    if (item.offsetWidth < 44 || item.offsetHeight < 44) issues.push('small target ' + item.id);
-    if (item.scrollWidth > item.clientWidth+1) issues.push('button overflow ' + item.id);
-  }
   for (const node of document.querySelectorAll('#idea, #use, #reading, #hint'))
     if (!node.textContent.trim()) issues.push('empty ' + node.id);
   if (document.documentElement.lang === 'en' &&
@@ -89,6 +107,8 @@ async function geometry(send, site, www, mobile) {
   const { identifier } = await send('Page.addScriptToEvaluateOnNewDocument',{ source:'('+watchCanvas+')()' });
   const viewports = mobile ? [[390,844]] : [[1440,900],[1180,820]];
   const page = www + '/geometry/index.html';
+  const layout = `...(${inspectText})(),...(${inspectControls})()`;
+  const wideFont = 'document.documentElement.style.setProperty("--sans", "DejaVu Sans, monospace")';
   async function paint() {
     const result = await send('Runtime.evaluate',{
       expression:'new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))',
@@ -121,15 +141,15 @@ async function geometry(send, site, www, mobile) {
     await wait('document.fonts.status==="loaded"');
     const check = async name => {
       await paint();
-      const issues = await evaluate('[...('+inspectText+')(),...('+inspectLab+')()]');
+      const issues = await evaluate(`[${layout},...(${inspectLab})()]`);
       assert.deepEqual(issues,[],width+' '+name+' '+issues.join(', '));
       await wait('true'); // Includes CDP errors, network failures and CSP violations.
     };
-    // Exercise wider labels even when the local system font is narrow.
+    // Navigation and controls both use --sans, even when the local system font is narrow.
     async function checkWideControls(name) {
-      await evaluate('document.querySelector("#controls").style.fontFamily = "DejaVu Sans, monospace"');
+      await evaluate(wideFont);
       await check(name+' with wide controls');
-      await evaluate('document.querySelector("#controls").style.removeProperty("font-family")');
+      await evaluate('document.documentElement.style.removeProperty("--sans")');
     }
     async function notes(open,lang) {
       const state = await evaluate(`(() => {
@@ -256,6 +276,7 @@ async function geometry(send, site, www, mobile) {
     await reduced(true);
     await click('[data-lang=en]');
     await wait('document.querySelector("canvas[data-renderer]")');
+    await checkWideControls('English solids');
     await click('#slice');
     assert.match(await content('section'),/Square/);
     await click('#direction-corner');
@@ -395,6 +416,22 @@ async function geometry(send, site, www, mobile) {
     await click(card);
     await wait('document.querySelector("#title")?.innerText==="Shapes & Mirrors"');
     await send('Page.removeScriptToEvaluateOnNewDocument',block);
+
+    // On smaller phones, enlarged controls can scroll vertically but must still fit horizontally.
+    await send('Emulation.setDeviceMetricsOverride',{ width:320,height:844,mobile,deviceScaleFactor:2 });
+    await evaluate(wideFont);
+    const screens = ['#shape-polygon','[data-lab=area]','#proof-trapezoid','[data-lab=polyhedra]',
+      '[data-lab=tessellation]','#mode-tangram','[data-lab=circle-pi]','#mode-pizza'];
+    for (const selector of screens) {
+      await click(selector);
+      for (const scale of [100,125,150,200]) {
+        await evaluate(`document.documentElement.style.fontSize = "${scale}%"`);
+        await paint();
+        const issues = await evaluate(`[${layout}]`);
+        assert.deepEqual(issues,[],`320 ${selector} at ${scale}%: ${issues.join(', ')}`);
+      }
+    }
+    await wait('true');
   }
   await send('Page.removeScriptToEvaluateOnNewDocument',{ identifier });
 }
