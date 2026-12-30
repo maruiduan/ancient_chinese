@@ -98,6 +98,8 @@ async function civics(send, site, www, mobile) {
   await painted()
   await press(.684, .61) // Front row, to the right of the ballot box.
   await wait('document.querySelector("[data-decision=single]").ariaPressed==="true"', 10)
+  // The selected citizen crosses the ballot box during the half-second tap pulse.
+  await wait('!document.querySelector("#stage .pulse")')
   await painted()
   await press(.5, .49)
   await wait('document.querySelector("[data-decision=vote]").ariaPressed==="true"', 10)

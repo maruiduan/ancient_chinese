@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="zh-CN" class="print">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#fbf8f0">
+  <meta name="color-scheme" content="light">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:">
+  <title data-en="Life &amp; Biology 3D Lab · lucca">生命与生物 3D 实验室 · lucca</title>
+  <meta name="description" content="转动生命树，探访细胞工厂，拼出 DNA，看看小猫的遗传与免疫细胞的合作。" data-en="Turn the tree of life, explore a cell, pair DNA bases, mix kitten traits and join the immune team.">
+  <link rel="canonical" href="https://www.lucca.top/biology/index.html">
+  <link rel="icon" href="../favicon.ico">
+  <link rel="stylesheet" href="../shared/print.css?v=4dca22df64df">
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="modulepreload" href="../shared/three/three.module.js">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true">
+    <symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6m3-9q6 6 0 12"/></symbol>
+    <symbol id="quiet" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6m0-6-6 6"/></symbol>
+    <symbol id="replay" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></symbol>
+    <symbol id="turn" viewBox="0 0 24 24"><path d="M8 7c-9 2-9 9 0 10m8-10c9 2 9 9 0 10M5 13l4 4-4 3m14-9-4-4 4-3M12 4v16" /></symbol>
+    <symbol id="ruler" viewBox="0 0 24 24"><path d="m3 15 12-12 6 6L9 21zm3-3 3 3m0-6 2 2m1-5 3 3"/></symbol>
+    <symbol id="tree" viewBox="0 0 40 40">
+      <path fill="#80b694" d="M21 25Q2 25 5 12q0-6 8-6 8-11 15 0 13 2 8 14-2 6-15 5Z"/>
+      <path fill="#a8cd77" d="M19 26Q-1 28 3 17q4-7 11-3 12-4 10 8z"/>
+      <path d="M20 14v19m0-7-9-7m9 3 9-9m-17 22q8-1 8-6 0 5 8 6M6 35h28"/>
+      <circle fill="#fbad44" cx="13" cy="10" r="2.7"/>
+    </symbol>
+    <symbol id="cell" viewBox="0 0 40 40">
+      <path fill="#f8b7a4" d="M5 28C-3 12 15-2 30 6q15 11 2 25-17 12-27-3Z"/>
+      <path d="M8 26Q0 11 20 6m-7 25q13 6 20-7"/>
+      <circle fill="#a68ac6" cx="17" cy="19" r="7.4"/><circle fill="#ead6eb" cx="15" cy="17" r="2.5"/>
+      <path fill="#ffca62" d="M27 12q7-2 4 7-5 8-5 0Z"/><path d="m23 28 3-2m-13 1h3"/>
+    </symbol>
+    <symbol id="dna" viewBox="0 0 40 40">
+      <path stroke="#996441" stroke-width="2.8" d="m18 6 15 15M17 12l11 11M8 20l13 13M7 27l7 7M24 4l11 11"/>
+      <path stroke="#1e7972" stroke-width="4.4" d="M5 35C5-1 35 36 35 4"/>
+      <path stroke="#d86a46" stroke-width="4.4" d="M18 4c-7 17 12 19 3 32"/>
+    </symbol>
+    <symbol id="immune" viewBox="0 0 40 40">
+      <path fill="#9fcbd7" d="M20 3Q28 8 35 8c0 14-3 22-15 29C8 30 5 22 5 8Q14 7 20 3Z"/>
+      <path fill="#fff7d9" d="M20 7q5 4 11 4-1 16-11 21Q10 26 9 11q6-1 11-4Z"/>
+      <path stroke="#297565" stroke-width="4.8" d="m14 15 6 6 6-6m-6 6v5"/>
+    </symbol>
+    <symbol id="animal" viewBox="0 0 40 40">
+      <path fill="#ffb449" d="M24 20Q31 10 38 10q0 8-4 10 5 3 4 10-7 0-14-10ZM12 12l5-7q9 2 9 11M14 29l6 6 4-9"/>
+      <path fill="#f88440" d="M2 20C4 8 19 4 29 20 19 36 4 31 2 20Z"/>
+      <path fill="#fff5d5" d="M4 24q15 3 24-3-13 16-24 3Z" stroke="none"/>
+      <path fill="#fff5d5" d="M15 20q4-3 8 0-3 6-8 3Z"/>
+      <circle cx="9" cy="18" r="2.8" fill="#462e22"/><circle cx="8" cy="17" r=".9" stroke="none" fill="white"/>
+    </symbol>
+    <symbol id="plant" viewBox="0 0 40 40">
+      <path fill="#81b469" d="M19 37Q6 35 4 22q13 0 15 12 2-14 17-13-1 13-17 16Z"/><path d="M20 16v21"/>
+      <path fill="#ffba38" d="M17 6Q22-3 25 6q11-2 6 7 6 9-5 7-5 9-9 0-11 1-6-7-6-10 6-7Z"/>
+      <circle cx="21" cy="13" r="5.6" fill="#9b5631"/>
+    </symbol>
+    <symbol id="fungi" viewBox="0 0 40 40">
+      <path fill="#fff0cf" d="M16 17q2 5-3 14-1 7 7 6t7-6q-4-9-3-14Z"/>
+      <path fill="#e75e3b" d="M3 19C5-2 34-2 37 19q0 5-17 4T3 19Z"/>
+      <g fill="#fff3d6" stroke="none"><circle cx="11" cy="15" r="3.3"/><circle cx="21" cy="9" r="3"/><circle cx="27" cy="17" r="3.4"/></g>
+    </symbol>
+    <symbol id="bacteria" viewBox="0 0 40 40">
+      <path d="M14 26Q5 25 9 32q5 7-7 4M23 6l-2-4m10 14 5 1M12 14l-4-3m13 16 2 3"/>
+      <rect x="13" y="3" width="17" height="27" rx="8.5" transform="rotate(42 21 16)" fill="#72c0ba"/>
+      <path d="M16 22q-3-4 4-4t4-7M26 16l-2 2"/>
+    </symbol>
+    <symbol id="protist" viewBox="0 0 40 40">
+      <path d="M12 9 9 5m8 2-1-4m9 3 2-4m4 9 5-2m-5 8 5 1m-8 5 4 4m-11 1 2 6M11 32l-1 5M7 27l-4 1m4-9-4-1"/>
+      <path fill="#c0b5e8" d="M27 22C13 46-2 25 13 10 23-1 42 2 27 22Z"/>
+      <ellipse cx="18" cy="19" rx="4.4" ry="5.5" fill="#8566ae"/><circle cx="24" cy="11" r="2.7" fill="#fff7dc"/><circle cx="14" cy="28" r="2.4" fill="#fff7dc"/>
+    </symbol>
+    <symbol id="virus" viewBox="0 0 40 40">
+      <g stroke-width="3"><path d="M20 3v34M3 20h34M8 8l24 24M32 8 8 32"/><path d="M18 3h4m-4 34h4M3 18v4m34-4v4M6 10l4-4m20 28 4-4m-24 4-4-4M30 6l4 4"/></g>
+      <circle fill="#f3918a" cx="20" cy="20" r="12"/>
+      <path d="m13 19 4-5 8 2 2 7-7 4-6-3Zm4-5-1-5m9 7 5-2m-3 9 3 3m-10 1v5m-6-8-4 2"/>
+    </symbol>
+    <symbol id="nucleus" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="#c4ace3"/><circle cx="18" cy="20" r="7" fill="#8961b1"/><path d="M17 9Q34 6 30 22t-17 7"/></symbol>
+    <symbol id="mitochondria" viewBox="0 0 40 40"><path fill="#f9a15f" d="M4 20C18-6 48 10 31 28Q18 39 10 34 0 32 4 20Z"/><path d="M9 27q4-15 6-7t6-2q3-11 5 0t5-3"/></symbol>
+    <symbol id="ribosome" viewBox="0 0 40 40"><path stroke="#39797d" stroke-width="5" d="M6 14Q11 7 20 12t14-3M6 23q5-7 14-2t14-3M6 32q5-7 14-2t14-3"/><g fill="#f7b94d"><circle cx="14" cy="7" r="3"/><circle cx="7" cy="20" r="3"/><circle cx="28" cy="26" r="3"/></g></symbol>
+    <symbol id="membrane" viewBox="0 0 40 40"><path d="M8 10v20m12 0V10m12 0v20"/><g fill="#f59b94"><circle cx="8" cy="10" r="5"/><circle cx="20" cy="10" r="5"/><circle cx="32" cy="10" r="5"/><circle cx="8" cy="30" r="5"/><circle cx="20" cy="30" r="5"/><circle cx="32" cy="30" r="5"/></g></symbol>
+    <symbol id="chloroplast" viewBox="0 0 40 40"><ellipse cx="20" cy="20" rx="18" ry="12" fill="#9dd478"/><path d="M9 16h8m-8 4h8m-8 4h8m5-8h8m-8 4h8m-8 4h8"/></symbol>
+    <symbol id="vacuole" viewBox="0 0 40 40"><path d="M20 2 36 11v18L20 38 4 29V11Z" fill="#9dca83"/><path d="M20 9Q4 29 20 30 36 29 20 9Z" fill="#73cee1"/></symbol>
+  </svg>
+  <header>
+    <a href="/" id="home" aria-label="返回首页" data-label="Home"><span class="seal">L</span><span>lucca</span></a>
+    <h1 data-en="Life &amp; Biology 3D Lab">生命与生物 3D 实验室</h1>
+    <div class="language" role="group" aria-label="语言" data-label="Language">
+      <button data-lang="zh" lang="zh-CN">中文</button><button data-lang="en" lang="en">EN</button>
+    </div>
+    <button id="mute" aria-pressed="false" aria-label="静音" data-label="Mute"><svg aria-hidden="true"><use href="#speaker"/></svg></button>
+  </header>
+  <main>
+    <nav id="labs" aria-label="实验台" data-label="Stations">
+      <button data-lab="tree"><svg aria-hidden="true"><use href="#tree"/></svg><span data-en="Tree of Life">生物的种类</span></button>
+      <button data-lab="cell"><svg aria-hidden="true"><use href="#cell"/></svg><span data-en="Cell Factory">细胞工厂</span></button>
+      <button data-lab="dna"><svg aria-hidden="true"><use href="#dna"/></svg><span data-en="DNA &amp; Traits">DNA 与遗传</span></button>
+      <button data-lab="immune"><svg aria-hidden="true"><use href="#immune"/></svg><span data-en="Immunity">免疫大战</span></button>
+    </nav>
+    <article id="lab" aria-labelledby="title">
+      <div id="stage">
+        <canvas></canvas>
+        <div class="caption">
+          <div id="eyebrow"></div>
+          <div class="title-row">
+            <h2 id="title" aria-live="polite"></h2>
+            <button id="listen" aria-label="听一听" data-label="Listen"><svg aria-hidden="true"><use href="#speaker"/></svg></button>
+          </div>
+        </div>
+        <div class="tools">
+          <div id="modes"></div>
+          <button id="reset" aria-label="重置再玩" data-label="Reset"><svg aria-hidden="true"><use href="#replay"/></svg></button>
+        </div>
+        <div id="badges"></div>
+        <div id="hint"><svg aria-hidden="true"><use href="#turn"/></svg><span data-en="Drag to turn">拖动旋转</span></div>
+      </div>
+      <div id="controls"></div>
+    </article>
+    <details id="guide">
+      <summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg><span data-en="Parent Guide">爸爸共读资料</span></summary>
+      <div class="chapters">
+        <section>
+          <h3 data-en="01   What counts as life?">01　什么算生命？</h3>
+          <p data-en="Try finding two specimens with just one cell. E. coli has no membrane-bound nucleus. A paramecium has one. Both cells can feed and divide. Animals eat other organisms. Fungi absorb nutrients after digesting food outside their cells. Green plants use light to make sugars.">找找哪两件标本只有一个细胞。大肠杆菌没有核膜包住的细胞核，草履虫却有。它们都能获取营养、分裂繁殖。动物摄取食物，真菌在体外消化再吸收，绿色植物能利用光能制造糖。</p>
+          <p data-en="These five groups are a first look. Modern classifications also distinguish archaea, and protists span many branches. Some bacteria and protists make their own food. Badges and approximate lengths refer to these examples. The ruler steps by factors of ten.">这里按动物、植物、真菌、细菌和原生生物五组入门。现代分类还区分古菌，原生生物分属多个演化分支。有些细菌和原生生物也会自养。徽章和估算长度只指眼前的例子，标尺每大格相差十倍。</p>
+          <p data-en="A virus carries DNA or RNA in a protein coat but has no cell or working metabolism of its own. It evolves, yet it needs a living host cell to reproduce. That is why we put it at the edge of life.">病毒有遗传物质（DNA 或 RNA）和蛋白质外壳，却没有细胞结构，不能独立代谢。它能演化，复制却要依靠活的宿主细胞，所以我们把它放在生命边缘。</p>
+        </section>
+        <section>
+          <h3 data-en="02   Inside a cell">02　细胞里谁在忙？</h3>
+          <p data-en="Compare a typical animal cell with a green leaf cell. Both have a membrane that controls exchange, cytoplasm where many reactions take place, and a nucleus containing most of the DNA. Ribosomes build proteins. Some sit on the rough endoplasmic reticulum (ER), which helps process and transport them.">把典型动物细胞和绿色叶肉细胞轮流打开。两者都有控制物质进出的细胞膜、发生许多反应的细胞质，以及保存大部分 DNA 的细胞核。核糖体合成蛋白质，有些附着在粗面内质网上，内质网帮助加工和运输。</p>
+          <p data-en="Can you find mitochondria in both? Both use them to transfer energy from nutrients to ATP. A green leaf cell also has chloroplasts that use sunlight to make sugars, a cellulose wall outside the membrane and a large water-filled vacuole that helps keep the leaf firm.">两边都找得到线粒体吗？动植物细胞都用它把营养物质中的能量转到 ATP 中。绿色叶肉细胞还有利用光能制造糖的叶绿体，膜外有富含纤维素的细胞壁。中央大液泡储水，产生的膨压帮叶片挺立。</p>
+        </section>
+        <section>
+          <h3 data-en="03   From DNA to traits">03　从 DNA 到小猫</h3>
+          <p data-en="DNA winds around proteins to form chromatin. Before division, a copied chromosome can condense into an X with two sister chromatids. Unwind one to see the double helix. The two DNA strands pair through their bases, A with T and C with G. Genes are stretches of DNA.">DNA 缠绕在蛋白质上，构成染色质。细胞分裂时，已复制的染色体可凝缩成 X 形，两半是姐妹染色单体。展开其中一条，能看到 DNA 双螺旋。两条链通过碱基配对，A 配 T，C 配 G。基因是具有功能的 DNA 片段。</p>
+          <p data-en="Our imaginary kittens have two independent traits with complete dominance. Each parent passes on one random copy per gene. B gives ginger fur, bb gives white. E gives pointed ears, ee gives folded ears. With Bb and Bb, each kitten has a one-in-four chance of bb. Real cat colours and ears follow more complex rules.">玩具小猫有两对独立遗传、完全显性的性状。每个基因都从双亲各随机得到一个版本。有 B 是橘毛，bb 是白毛。有 E 是尖耳，ee 是折耳。试试 Bb 和 Bb，每只宝宝都有四分之一的机会得到 bb。真实猫的毛色和耳形遗传要复杂得多。</p>
+        </section>
+        <section>
+          <h3 data-en="04   The immune team">04　免疫小队怎样合作？</h3>
+          <p data-en="A virus can attach to a matching receptor on a cell. In this model its genetic material enters the cell and redirects cellular machinery to make viral parts. They assemble into new viruses that can leave and reach other cells.">病毒表面的结构可以与匹配的细胞受体结合。模型里，病毒的遗传物质进入细胞，借用细胞内的机器制造病毒部件，组装出的新病毒释放后可能到达其他细胞。</p>
+          <p data-en="Plasma cells derived from B cells make antibodies. Some antibodies cover viral binding sites, blocking entry into another cell. They can also tag particles for white blood cells such as macrophages to engulf and digest. The green glow shows fewer viruses outside. Infected cells may still need to be removed by other immune cells.">B 细胞分化成的浆细胞能分泌抗体。有些抗体遮住病毒的结合部位，阻止病毒进入下一个细胞。抗体也能给病毒做标记，方便巨噬细胞等白细胞吞噬和消化。绿光表示外面的病毒已被清除，已感染的细胞仍可能需要其他免疫细胞清除。</p>
+        </section>
+      </div>
+    </details>
+  </main>
+</body>
+</html>
