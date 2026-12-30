@@ -20,13 +20,12 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   '.glb': 'model/gltf-binary', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png',
   '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.ogg': 'audio/ogg' };
 
-const historyKey = 'history/index.html';
-const historyHeaders = JSON.parse(execFileSync('python3', ['-c', `
+const hallHeaders = JSON.parse(execFileSync('python3', ['-c', `
 import json, sys
 from oss_headers import WWW_BUCKET, persistent_pairs
-print(json.dumps(dict(persistent_pairs(WWW_BUCKET, sys.argv[1]))))
-`, historyKey], { cwd: path.resolve(__dirname, '../../scripts'), encoding: 'utf8' }));
-assert.ok(historyHeaders['content-security-policy']);
+print(json.dumps({key: dict(persistent_pairs(WWW_BUCKET, key)) for key in sys.argv[1:]}))
+`, 'history/index.html', 'music/index.html', 'geometry/index.html'], { cwd: path.resolve(__dirname, '../../scripts'), encoding: 'utf8' }));
+for (const headers of Object.values(hallHeaders)) assert.ok(headers['content-security-policy']);
 
 async function serve(root, headersByKey = {}) {
   const server = http.createServer((req, res) => {
@@ -682,7 +681,7 @@ async function run(scenario = exercise, commandTimeout = 15000) {
   child.stderr.on('data', chunk => { stderr += chunk; });
   try {
     const guwen = await serve(site);
-    const www = await serve(path.resolve(__dirname, '../../www'), { [historyKey]: historyHeaders });
+    const www = await serve(path.resolve(__dirname, '../../www'), hallHeaders);
     const driver = devtools(child, commandTimeout);
     await driver.attach();
     for (const mobile of [false, true]) await scenario(driver.send, guwen, www, mobile);
