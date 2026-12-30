@@ -12,11 +12,11 @@ export const CHEMISTRY_EXHIBITS = [
   {
     id:'chem_lab', room:'reactions',icon:'⚗',
     name:text('化学实验台','Chemistry lab'),
-    tagline:text('两种物质，十六种发现','Two ingredients, sixteen discoveries'),
+    tagline:text('两种物质，二十四种发现','Two ingredients, twenty-four discoveries'),
     question:text('气泡是从哪里来的？','Where do the bubbles come from?'),
     tryPrompt:text('拖试剂瓶到烧杯，或点选两种物质。先试醋和小苏打。','Drag bottles to the beaker or tap two ingredients. Try vinegar and baking soda.'),
     answer:text('醋里的酸和小苏打反应，生成二氧化碳。气体聚成小泡，跑到液面上。','Acid in vinegar reacts with baking soda to form carbon dioxide. The gas gathers into bubbles and escapes.'),
-    parentNote:text('分子视图突出变化的部分，省略旁观离子。颜色和速度是示意，酸碱指示剂的色调随浓度变化。','Models highlight changing groups and omit spectator ions. Timing and colours are illustrative. Indicator shades depend on concentration.'),
+    parentNote:text('分子视图突出变化的部分，有些旁观离子未画出。泡沫为放大示意，颜色和速度会变化，酸碱指示剂的色调随浓度变化。','Models highlight changing groups and may omit spectator ions. Foam is exaggerated. Timing and colours are illustrative. Indicator shades depend on concentration.'),
     homeLab:lab(false,text('纸上连连看','Match on paper'),text('只在屏幕上混合。在纸上画出你发现的三对搭档。','Mix only on screen. Draw three pairs you discovered on paper.')),
     controls:[button('clear',text('清空烧杯','Clear beaker')),button('molecules',text('🔬 放大看分子','🔬 Molecular view'))]
   },

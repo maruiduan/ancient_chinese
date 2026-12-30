@@ -195,16 +195,39 @@ test('updated models and menu thumbnails use matching cache revisions', async ()
 test('all reactions are bilingual, symmetric, safe to identify and conserve depicted atoms', async () => {
   const {substances,reactions,findReaction,quiet,cpk}=await import('../www/subjects/data/reactions.js')
   const ids=new Set(substances.map(s=>s.id))
-  assert.equal(ids.size,14)
+  assert.equal(substances.length,18)
+  assert.equal(ids.size,18)
   for (const s of substances) {
     assert.ok(s.name.zh && s.name.en && s.formula && s.color, s.id)
     assert.equal(typeof s.labOnly, 'boolean', s.id)
   }
-  for (const id of ['cuso4','agno3','limewater','h2o2','iodine']) {
+  for (const id of ['cuso4','agno3','limewater','h2o2','iodine','magnesium']) {
     assert.equal(substances.find(s => s.id === id).labOnly, true, id)
   }
-  assert.ok(reactions.length >= 16)
-  for (const r of reactions) {
+  assert.equal(reactions.length,24)
+  assert.equal(new Set(reactions.map(r=>r.id)).size,24)
+  const colours=['vinegar','lemon','soap','baking_soda','limewater','co2_breath']
+    .map(id=>findReaction('cabbage',id))
+  assert.deepEqual(colours.map(r=>r.subtitle.en),
+    ['Ruby red','Rose pink','Emerald green','Teal blue','Leaf green','Violet'])
+  const malachite=findReaction('baking_soda','cuso4')
+  assert.equal(malachite.title.en,'Green copper snow & fizz')
+  assert.deepEqual(malachite.molecules.products.atoms.filter(a=>a.element==='Cu').map(a=>a.label),
+    ['Cu²⁺','Cu²⁺'])
+  assert.equal(findReaction('copper_wire','vinegar').title.en,'Green copper coat')
+  const rust=findReaction('iron_nail','salt_water')
+  assert.equal(rust.chemEquation,'4Fe + 3O₂ + 2H₂O → 4FeOOH')
+  assert.equal(rust.chemEquation,rust.molecules.species)
+  assert.equal(new Set(colours.map(r=>r.vfx.color)).size,6)
+  assert.ok(colours.every(r=>r.id==='cabbage_ph' && r.title.en==='Red-cabbage pH rainbow'))
+  assert.equal(reactions.filter(r=>r.pair.includes('cabbage')).length,1)
+  for(const key of ['iodine+lemon','baking_soda+cuso4','iron_nail+agno3','copper_wire+vinegar','magnesium+agno3']) {
+    assert.ok(reactions.includes(findReaction(...key.split('+'))),key)
+  }
+  for (const r of new Set([...reactions,...colours])) {
+    assert.equal(r.pair.length,2)
+    assert.match(r.vfx.color,/^#[0-9a-f]{6}$/i)
+    assert.ok(Object.keys(r.vfx).length>1)
     const [a, b] = r.pair
     assert.ok(ids.has(a) && ids.has(b) && a !== b, r.id)
     assert.equal(findReaction(a, b), r, r.id)
@@ -216,8 +239,58 @@ test('all reactions are bilingual, symmetric, safe to identify and conserve depi
     const sides = Object.values(r.molecules).filter(v => v && Array.isArray(v.atoms))
     assert.equal(sides.length, 2, r.id)
     assert.deepEqual(sides[0].atoms.map(x => x.element), sides[1].atoms.map(x => x.element), r.id)
+    for(const {atoms,bonds} of sides) {
+      assert.ok(atoms.length>=6 && atoms.length<=24,r.pair.join('+'))
+      assert.ok(atoms.some(atom=>atom.label))
+      for(const {position} of atoms) {
+        assert.ok([2,3].includes(position.length) && position.every(Number.isFinite))
+      }
+      for(const [i,j,order=1] of bonds) {
+        assert.ok(i!==j && [i,j].every(k=>Number.isInteger(k) && atoms[k]))
+        assert.ok([.5,1,2].includes(order))
+      }
+    }
     for (const atom of sides[0].atoms) assert.ok(atom.element in cpk, atom.element)
   }
   assert.equal(findReaction('vinegar', 'starch'), quiet)
   assert.ok(quiet.title.zh && quiet.title.en && quiet.kidSummary.zh && quiet.kidSummary.en)
+})
+
+test('clearing molecules restores the bench and growing crystals have invertible transforms', async t => {
+  const { Matrix4 } = await import('../www/shared/three/three.module.js')
+  const ctx={fillRect(){},clearRect(){},fillText(){},strokeText(){},createRadialGradient:()=>({addColorStop(){}})}
+  globalThis.document={createElement:()=>({getContext:()=>ctx})}
+  globalThis.localStorage={getItem:()=> '["cabbage+soap","cabbage+lemon"]',setItem(){}}
+  t.after(()=>{delete globalThis.document; delete globalThis.localStorage})
+  const {state,action,advance,node}=await loadChemistry('chem_lab')
+  assert.deepEqual(state.discovered,['cabbage_ph'])
+  const shaft=node('NailShaft'), original=shaft.material
+  action('iron_nail')
+  action('cuso4')
+  advance(30,.1)
+  assert.notEqual(shaft.material,original)
+  for(const metal of ['copper_wire','iron_nail','magnesium']) {
+    action('molecules')
+    advance(1)
+    action('clear')
+    assert.equal(state.micro,false)
+    assert.equal(shaft.material,original)
+    action(metal)
+    action('agno3')
+    const matrix=new Matrix4()
+    let branches=0
+    for(let frame=0;frame<54;frame++) {
+      advance(1,.1)
+      node('BeakerGroup').traverseVisible(mesh=>{
+        if(!mesh.isInstancedMesh) return
+        if(mesh.geometry.type==='CylinderGeometry') branches=mesh.count
+        for(let i=0;i<mesh.count;i++) {
+          mesh.getMatrixAt(i,matrix)
+          const det=matrix.determinant()
+          assert.ok(Number.isFinite(det) && det>0,metal)
+        }
+      })
+    }
+    assert.equal(branches,112)
+  }
 })
