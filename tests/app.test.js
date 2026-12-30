@@ -314,6 +314,62 @@ test('continue and recent links restore saved offsets once, after fonts and layo
   }
 });
 
+test('only the active article and script can install faces from a late volume index', async () => {
+  const t = catalogReader(), urls = [], faces = new Set();
+  const paths = id => ({ s: 'css/fonts/kai/' + id + '-s.0123456789ab.woff2',
+    t: 'css/fonts/kai/' + id + '-t.0123456789ab.woff2', title: 'css/fonts/title/s0-0.123456789abc.woff2' });
+  let finish;
+  const delayed = new Promise(resolve => { finish = resolve; });
+  t.window.ASSET_URLS = { 'css/fonts/index/s0.json': 'css/fonts/index/s0.123456789abc.json' };
+  t.context.fetch = async url => { urls.push(url); return { ok: true, json: () => delayed }; };
+  t.context.document.fonts = faces;
+  t.window.FontFace = t.context.FontFace = class {
+    constructor(family, source, options) { Object.assign(this, { family, source, options }); }
+    async load() { return this; }
+  };
+  t.app.selectReadingFonts('s001');
+  t.app.selectReadingFonts('s002');
+  t.app.state.progress.font = 't';
+  t.app.selectReadingFonts('s002');
+  finish({ s001: paths('s001'), s002: paths('s002') });
+  await new Promise(setImmediate);
+  assert.deepEqual(urls, ['css/fonts/index/s0.123456789abc.json']);
+  assert.equal(faces.size, 2);
+  assert.ok([...faces].every(face => face.options.display === 'swap'));
+  assert.ok([...faces].some(face => face.source.includes(paths('s002').t)));
+  assert.ok([...faces].some(face => face.source.includes(paths('s002').title)));
+  t.app.clearReadingFonts();
+  assert.equal(faces.size, 0);
+});
+
+test('resume waits for a late font index and keeps a new position on immediate navigation', async () => {
+  const t = catalogReader(), scrolls = [];
+  const id = 'z01-01', key = 'gwgz-history-v1:y:' + id;
+  let finish;
+  const delayed = new Promise(resolve => { finish = resolve; });
+  t.context.fetch = async () => ({ ok: true, json: () => delayed });
+  t.window.FontFace = class {};
+  t.context.document.fonts = { ready: Promise.resolve() };
+  t.context.document.documentElement = { scrollHeight: 20000 };
+  t.window.innerHeight = 844;
+  t.window.scrollTo = (x, y) => { t.window.scrollY = y; scrolls.push(y); };
+  t.localStorage.setItem(key, '720');
+  t.context.sessionStorage.setItem('gwgz-resume', id);
+  Object.assign(t.app.state, { view: 'article', article: { id } });
+  t.app.selectReadingFonts(id);
+  t.app.beginReading();
+  await new Promise(setImmediate);
+  assert.deepEqual(scrolls, []);
+  finish({}); // An unavailable font must also allow the fallback layout to settle.
+  await new Promise(setImmediate);
+  assert.deepEqual(scrolls, [720]);
+  t.window.scrollY = 3200;
+  t.window.listeners.scroll();
+  t.context.location.hash = '#/';
+  await t.app.route();
+  assert.equal(t.localStorage.getItem(key), '3200');
+});
+
 test('a late font load cannot override manual scrolling or navigation', async () => {
   for (const action of ['scroll', 'navigate', 'next']) {
     const t = catalogReader();

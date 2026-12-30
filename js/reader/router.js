@@ -51,6 +51,7 @@
 
   function dispatchRoute() {
     stopReading();
+    clearReadingFonts();
     const hash = location.hash || "#/";
     const read = readRoute(hash);
     const vol = hash.match(/^#\/gwgz\/(\d{1,2})$/);

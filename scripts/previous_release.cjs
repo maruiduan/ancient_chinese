@@ -41,6 +41,25 @@ async function previousRelease(baseUrl, output, fetchImpl = fetch) {
   if (!mapText.includes(`window.SITE_BUILD = "${version.build}";`)) throw new Error('Previous map/version disagree');
   const urls = JSON.parse(mapText.split('window.ASSET_URLS = ')[1].split(';\n')[0]);
   const assets = [...new Set([...Object.values(urls), ...refs].filter(rel => HASH.test(rel)))];
+  const seen = new Set(assets);
+  const canonicalByRef = new Map(Object.entries(urls).map(([k, v]) => [v, k]));
+  // Volume indexes are themselves verified assets. Only follow their three
+  // same-origin font roles, never arbitrary URLs from downloaded JSON.
+  function addFonts(bytes) {
+    for (const faces of Object.values(JSON.parse(bytes))) {
+      if (Object.keys(faces).sort().join(',') !== 's,t,title') throw new Error('Incomplete font index');
+      for (const [role, rel] of Object.entries(faces)) {
+        const match = /^css\/fonts\/(kai|title)\/[a-z0-9-]+\.[a-f0-9]{12}\.woff2$/.exec(rel);
+        if (!match || match[1] !== (role === 'title' ? 'title' : 'kai')) throw new Error('Unsafe font index entry');
+        if (seen.has(rel)) continue;
+        resolve(rel);
+        seen.add(rel);
+        if (seen.size > 10000) throw new Error('Unexpected previous release size');
+        canonicalByRef.set(rel, rel.replace(HASH, '.woff2'));
+        assets.push(rel);
+      }
+    }
+  }
   for (const rel of assets) resolve(rel);
   if (assets.length > 10000) throw new Error('Unexpected previous release size');
   const absolute = path.resolve(output);
@@ -61,11 +80,12 @@ async function previousRelease(baseUrl, output, fetchImpl = fetch) {
         const rel = assets[cursor++];
         let bytes = rel === mapRef ? mapBytes : await read(rel, true);
         if (bytes === null) {
-          const canonical = Object.keys(urls).find(key => urls[key] === rel);
+          const canonical = canonicalByRef.get(rel);
           if (!canonical) throw new Error(`Previous release HTTP 404: ${rel}`);
           bytes = await read(canonical);
         }
         if (digest(bytes) !== rel.match(HASH)[1]) throw new Error(`Previous asset hash disagrees: ${rel}`);
+        if (rel.startsWith('css/fonts/index/')) addFonts(bytes);
         await write(rel, bytes);
       }
     });

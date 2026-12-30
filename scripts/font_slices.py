@@ -1,104 +1,160 @@
-"""Check (and optionally fix) that the self-hosted GW Serif slices cover every character the site shows.
+"""Audit the web fonts against the actual reader inventory, offline.
 
-  python3 scripts/font_slices.py          # check; exit 1 with the missing characters
-  python3 scripts/font_slices.py --fix    # build one extra slice for the missing characters
-
---fix needs the source font (Noto Serif SC variable, SIL OFL 1.1). It is downloaded from the
-google/fonts GitHub repo into ~/.cache/gw-fonts on first use, or pass --source path/to/font.ttf.
+Run after editing content or CSS. Pass --site DIR to also check every staged
+article font against its own simplified/traditional text and title.
 """
 from __future__ import annotations
 
 import argparse
+import json
 import re
-import subprocess
 import sys
-import urllib.request
+import unicodedata
+from collections import defaultdict
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-CSS = ROOT / "css/app.css"
-SLICES = ROOT / "css/fonts/xcz"
-HASHED = re.compile(r"\.[0-9a-f]{12}\.json$")
-FACE = re.compile(r'@font-face\{font-family:"GW Serif";[^}]*src:url\(fonts/xcz/(serif-400-\d+\.woff2)\)[^}]*unicode-range:([^}]+)\}')
-SOURCE_URL = "https://github.com/google/fonts/raw/main/ofl/notoserifsc/NotoSerifSC%5Bwght%5D.ttf"
+from fontTools.ttLib import TTFont
+
+import reader_fonts as reader
+import stamp_assets
+
+ROOT = reader.ROOT
+FACE = re.compile(r"@font-face\s*\{([^}]*)\}")
+RESERVED = re.compile("Andika|SIL|LXGW|霞鹜|霞鶩|遍黑|Plangothic", re.I)
 
 
-def site_chars() -> set[str]:
-    files = [p for p in (ROOT / "data").rglob("*.json") if not HASHED.search(p.name)]
-    files += [ROOT / "js/app.js", ROOT / "index.html"]
-    files += list((ROOT / "js/reader").glob("*.js"))
-    chars: set[str] = set()
-    for path in files:
-        chars |= {c for c in path.read_text(encoding="utf-8") if ord(c) >= 0x3400}
-    return chars
+def require(needed, actual, label):
+    missing = needed - actual
+    if missing:
+        summary = " ".join(f"U+{cp:04X} {chr(cp)}" for cp in sorted(missing)[:30])
+        raise ValueError(f"{label}: {len(missing)} missing glyphs: {summary}")
 
 
-def covered(css: str) -> tuple[set[str], list[str]]:
-    cov: set[str] = set()
-    names = []
-    for name, ranges in FACE.findall(css):
-        names.append(name)
-        for part in ranges.split(","):
-            a, _, b = part.strip()[2:].partition("-")
-            cov |= {chr(x) for x in range(int(a, 16), int(b or a, 16) + 1)}
-    return cov, names
+def cmap(path):
+    font = TTFont(path)
+    if font.flavor != "woff2" or font["OS/2"].usWeightClass != 400:
+        raise ValueError(f"{path}: expected WOFF2 Regular")
+    for name in font["name"].names:
+        if name.nameID in (1, 3, 4, 6, 16, 17) and RESERVED.search(name.toUnicode()):
+            raise ValueError(f"{path}: reserved font name")
+    glyphs = font.getBestCmap()
+    if not glyphs:
+        raise ValueError(f"{path}: empty Unicode cmap")
+    # Consult the glyph offsets and the signed contour count directly to
+    # avoid expanding millions of outlines when auditing a staged tree.
+    outlines = font.getTableData("glyf")
+    offsets = font["loca"].locations
+    for cp, name in glyphs.items():
+        gid = font.getGlyphID(name)
+        start, end = offsets[gid], offsets[gid + 1]
+        if not gid or (not chr(cp).isspace() and (end <= start or outlines[start:start + 2] == b"\0\0")):
+            raise ValueError(f"{path}: U+{cp:04X} maps to .notdef or an empty glyph")
+    if path.parent.name == "latin":
+        features = {r.FeatureTag for r in font["GPOS"].table.FeatureList.FeatureRecord}
+        if not {"mark", "mkmk"} <= features:
+            raise ValueError(f"{path}: missing tone-mark positioning features")
+    return set(glyphs)
 
 
-def missing() -> list[str]:
-    cov, names = covered(CSS.read_text(encoding="utf-8"))
-    for name in names:
-        if not (SLICES / name).is_file():
-            raise SystemExit(f"font_slices: css/app.css references missing file css/fonts/xcz/{name}")
-    return sorted(site_chars() - cov)
+def declared(ranges):
+    points = set()
+    for part in ranges.split(","):
+        match = re.fullmatch(r"U\+([0-9A-F]+)(?:-([0-9A-F]+))?", part.strip(), re.I)
+        if not match:
+            raise ValueError(f"Unsupported unicode-range: {part}")
+        a, b = int(match[1], 16), int(match[2] or match[1], 16)
+        if not a <= b <= 0x10FFFF:
+            raise ValueError(f"Invalid unicode-range: {part}")
+        span = set(range(a, b + 1))
+        if span & points:
+            raise ValueError(f"Duplicate unicode-range: {part}")
+        points |= span
+    return points
 
 
-def fix(source: Path | None) -> None:
-    chars = missing()
-    if not chars:
-        print("font_slices: nothing to add")
-        return
-    if source is None:
-        cache = Path.home() / ".cache/gw-fonts"
-        cache.mkdir(parents=True, exist_ok=True)
-        source = cache / "NotoSerifSC-VF.ttf"
-        if not source.is_file():
-            print("font_slices: downloading Noto Serif SC (OFL) …")
-            urllib.request.urlretrieve(SOURCE_URL, source)
-    css = CSS.read_text(encoding="utf-8")
-    _, names = covered(css)
-    n = max(int(x.split("-")[-1].split(".")[0]) for x in names) + 1
-    name = f"serif-400-{n:02d}.woff2"
-    text = Path("/tmp") / f"gw-slice-{n}.txt"
-    text.write_text("".join(chars), encoding="utf-8")
-    inst = source.with_name("NotoSerifSC-400.ttf")
-    if not inst.is_file():
-        subprocess.run([sys.executable, "-m", "fontTools.varLib.instancer", str(source), "wght=400", "-q", "-o", str(inst)], check=True)
-    subprocess.run([sys.executable, "-m", "fontTools.subset", str(inst), f"--text-file={text}", "--flavor=woff2",
-                    "--no-hinting", "--desubroutinize", f"--output-file={SLICES / name}"], check=True)
-    rng = ",".join(f"U+{ord(c):X}" for c in chars)
-    face = f'@font-face{{font-family:"GW Serif";font-weight:400;font-display:swap;src:url(fonts/xcz/{name}) format("woff2");unicode-range:{rng}}}\n'
-    last = list(FACE.finditer(css))[-1]
-    end = css.index("\n", last.end()) + 1
-    CSS.write_text(css[:end] + face + css[end:], encoding="utf-8")
-    print(f"font_slices: added css/fonts/xcz/{name} for {len(chars)} characters: {''.join(chars)}")
+def css_coverage(css, base):
+    coverage = defaultdict(set)
+    for block in FACE.findall(css):
+        fields = {key.strip(): value.strip() for key, value in
+                  (line.split(":", 1) for line in block.split(";") if ":" in line)}
+        if "url(" not in fields["src"]:
+            continue
+        url = stamp_assets.FONT_URL.search(fields["src"])
+        if not url or fields["font-display"] != "swap":
+            raise ValueError(f"Expected a versionable local font with swap: {fields['src']}")
+        path = base / url[0][4:-1]
+        family = fields["font-family"].strip('"')
+        points = declared(fields["unicode-range"])
+        if not points or coverage[family] & points:
+            raise ValueError(f"{path}: empty or overlapping unicode-range for {family}")
+        actual = cmap(path)
+        require(points, actual, path)
+        coverage[family].update(points)
+    return coverage
 
 
-def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--fix", action="store_true")
-    ap.add_argument("--source", type=Path)
-    args = ap.parse_args()
-    if args.fix:
-        fix(args.source)
-        return 0
-    chars = missing()
-    if chars:
-        print(f"font_slices: {len(chars)} characters are not in any GW Serif slice and would fall back to the system font:\n  {''.join(chars)}\n"
-              "Run: python3 -m pip install fonttools brotli && python3 scripts/font_slices.py --fix", file=sys.stderr)
-        return 1
-    print("font_slices: every character is covered")
-    return 0
+def readings():
+    letters = set(reader.PINYIN)
+    dictionary = json.loads((ROOT / "data/dict.json").read_text())
+    for entry in dictionary["chars"].values():
+        for key in ("py", "pySw"):
+            letters.update(entry.get(key) or "")
+    for record in json.loads((ROOT / "data/titles.json").read_text())["titles"].values():
+        letters.update(record[-1])
+    return letters
+
+
+def check(site=None):
+    root = site or ROOT
+    css = (root / "css/app.css").read_text()
+    faces = css_coverage(css, root / "css")
+    home = reader.homepage()
+    require(home, faces["GW Serif"], "home")
+    if faces["GW Serif"] != home:
+        raise ValueError("Homepage slice includes unrelated characters")
+    letters = readings()
+    required = reader.site_chars()
+    require(required, set.union(*faces.values()), "site")
+    kai = cmap(ROOT / "sources/fonts/kai.woff2")
+    titles = cmap(ROOT / "sources/fonts/title.woff2")
+    require(kai, faces["Lucca Lookup"], "dictionary")
+    rare = faces["Lucca Rare"]
+    body = kai | rare
+    count = 0
+    for _, work in reader.works():
+        title, text = reader.repertoire(work)
+        for token in reader.tokens(work):
+            if token.get("py"):
+                letters.update(token["py"])
+        require(title, titles, f"{work['id']} title")
+        for side in "st":
+            require(text[side], body, f"{work['id']} {side}")
+        count += 1
+    # Dictionary placeholders are ideographs, checked in the site inventory.
+    latin = "".join(c for c in letters if unicodedata.name(c, "").startswith(("LATIN ", "COMBINING ")))
+    phonetics = reader.PINYIN + latin + unicodedata.normalize("NFD", latin)
+    require(set(map(ord, phonetics)), faces["Lucca Pinyin"], "NFC/NFD pinyin")
+    if site:
+        indices, packs = reader.pack_plan(ROOT, kai)
+        checked = set()
+        for group, items in indices.items():
+            index = json.loads((site / f"css/fonts/index/{group}.json").read_text())
+            for key, roles in items.items():
+                for role, name in roles.items():
+                    hashed = stamp_assets.hashed_path(name, stamp_assets.digest((site / name).read_bytes()))
+                    if index[key][role] != hashed:
+                        raise ValueError(f"Stale font index: {key} {role}")
+                    if hashed not in checked:
+                        require(packs[name], cmap(site / hashed), name)
+                        checked.add(hashed)
+    print(f"font_slices: {len(required)} site characters, {len(rare)} rare fallbacks, "
+          f"{count} works in both scripts, 0 uncovered")
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--site", type=Path)
+    try:
+        check(parser.parse_args().site)
+    except (ValueError, OSError, KeyError) as exc:
+        sys.exit(f"font_slices: {exc}")

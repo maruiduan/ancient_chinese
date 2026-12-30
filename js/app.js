@@ -56,6 +56,7 @@
   // include reader/progress.js
   // include reader/history.js
   // include reader/data.js
+  // include reader/fonts.js
   // include reader/analytics.js
   // include reader/router.js
   // include reader/catalog.js

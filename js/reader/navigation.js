@@ -80,13 +80,9 @@
       a.textContent = item.label;
       crumbEl.appendChild(a);
     });
+    document.querySelector(".crumb").classList.toggle("long", !!crumbs.length && crumbs[crumbs.length - 1].label.length > 3);
     document.querySelector(".top").classList.toggle("has-back", crumbs.length > 0);
     syncReadTools(onArticle && state.article ? "article" : (onPiece ? "piece" : ""));
-    // The reading tools leave only part of the trail visible on narrow screens.
-    requestAnimationFrame(function () {
-      const trail = crumbEl.parentElement;
-      trail.scrollLeft = onArticle && reading ? trail.scrollWidth : 0;
-    });
     const tabbar = document.getElementById("tabbar");
     const dock = document.getElementById("dock");
     tabbar.hidden = reading;
@@ -95,7 +91,12 @@
     document.body.classList.toggle("is-piece", onPiece);
     document.body.classList.toggle("sheet-open", reading && !!state.verseTab);
     tabbar.querySelectorAll("a").forEach(function (a) {
-      a.classList.toggle("on", a.dataset.tab === tab);
+      const active = a.dataset.tab === tab;
+      a.classList.toggle("on", active);
+      if (active) {
+        a.setAttribute("aria-current", "page");
+        if (!reading && tabbar.clientWidth) tabbar.scrollLeft = a.offsetLeft - (tabbar.clientWidth - a.offsetWidth) / 2;
+      } else a.removeAttribute("aria-current");
     });
     const onRenjian = tab === "rjch";
     const onZztj = tab === "zztj";

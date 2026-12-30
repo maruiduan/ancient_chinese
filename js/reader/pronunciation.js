@@ -4,7 +4,10 @@
   }
 
   function normalizePy(py) {
-    return String(py || "").replace(/\u0261/g, "g").replace(/\u014b/g, "ng").replace(/\s+/g, " ").trim();
+    const text = String(py || "").replace(/\u0261/g, "g").replace(/\u014b/g, "ng").replace(/\s+/g, " ").trim();
+    // Some rare dictionary entries repeat the head character when the
+    // reading is unknown. Don't print it a second time in the ruby row.
+    return /^\p{Script=Han}$/u.test(text) ? "" : text;
   }
 
   function syllables(py) {

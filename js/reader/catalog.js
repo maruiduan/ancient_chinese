@@ -100,7 +100,6 @@
     closePopup();
     state.view = "hub";
     state.article = null;
-    const first = state.catalog.volumes[0].articles[0];
     const key = bookKey(state.progress.last);
     if (key && !state[key]) {
       const token = loadToken;
@@ -111,13 +110,9 @@
     const last = state.progress.last ? findArticleMeta(state.progress.last) : null;
     const wrap = document.createElement("article");
     wrap.className = "home";
-    const h1 = document.createElement("h1");
-    h1.textContent = (state.books && state.books.title) || "古文";
-    const lead = document.createElement("p");
-    lead.className = "lead";
-    lead.textContent = (state.books && state.books.lead) || "按原书次序读。点开字，看读音和本义。";
-    wrap.appendChild(h1);
-    wrap.appendChild(lead);
+    const cover = document.getElementById("frontispiece").content.cloneNode(true);
+    cover.querySelector("h1").textContent = (state.books && state.books.title) || "古文";
+    wrap.appendChild(cover);
     prependSyncTip(wrap);
 
     if (last) {
@@ -146,9 +141,9 @@
       wrap.appendChild(resume);
     }
 
-    appendRecent(wrap);
     const list = document.createElement("div");
     list.className = "book-list";
+    list.setAttribute("aria-label", "书目");
     bookList().forEach(function (book) {
       const card = document.createElement("a");
       card.className = "book-row";
@@ -157,15 +152,12 @@
       strong.textContent = book.title;
       const meta = document.createElement("span");
       meta.textContent = book.meta;
-      const detail = document.createElement("em");
-      if (book.id === "gwgz" && !last) detail.textContent = "从《" + first.title + "》开始";
-      else detail.textContent = book.detail;
       card.appendChild(strong);
       card.appendChild(meta);
-      card.appendChild(detail);
       list.appendChild(card);
     });
     wrap.appendChild(list);
+    appendRecent(wrap);
     main.replaceChildren(wrap);
     document.title = "古文 · 逐句注译 · lucca";
     syncChrome();

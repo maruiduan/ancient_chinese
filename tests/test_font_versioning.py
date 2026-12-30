@@ -1,3 +1,4 @@
+import json
 import re
 import sys
 import tempfile
@@ -6,9 +7,41 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import stamp_assets  # noqa: E402
+import stage_site  # noqa: E402
 
 
 class FontVersioningTest(unittest.TestCase):
+    def test_reader_index_carries_versioned_fonts_across_releases(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            body, title = "css/fonts/kai/s001-s.woff2", "css/fonts/title/s0-0.woff2"
+            index = "css/fonts/index/s0.json"
+            for rel, data in {
+                body: "kai", title: "title",
+                index: json.dumps({"s001": {"s": body, "t": body, "title": title}}),
+                "css/app.css": "", "js/app.js": "", "favicon.svg": "<svg/>",
+                "index.html": '<html data-build=""><link href="favicon.svg"><link href="css/app.css">'
+                              '<script src="js/asset-urls.js"></script><script src="js/app.js"></script></html>',
+            }.items():
+                (root / rel).parent.mkdir(parents=True, exist_ok=True)
+                (root / rel).write_text(data)
+            self.assertEqual(stamp_assets.main([tmp]), 0)
+            first = (root / index).read_bytes()
+            self.assertEqual(stamp_assets.main([tmp]), 0)
+            self.assertEqual(first, (root / index).read_bytes())
+            mapping = (root / "js/asset-urls.js").read_text()
+            self.assertIn(index, mapping)
+            self.assertNotIn("fonts/kai/", mapping)
+            faces = json.loads(first)["s001"]
+            self.assertEqual(faces["s"], faces["t"])
+            self.assertEqual(faces["s"], stamp_assets.hashed_path(body, stamp_assets.digest(b"kai")))
+            _, assets = stage_site.active_hashes(root)
+            self.assertEqual(assets[faces["s"]], b"kai")
+            self.assertEqual(assets[faces["title"]], b"title")
+            (root / faces["s"]).write_bytes(b"incorrect")
+            with self.assertRaisesRegex(ValueError, "hash disagrees"):
+                stage_site.active_hashes(root)
+
     def test_css_points_at_hashed_fonts_and_rerun_is_stable(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

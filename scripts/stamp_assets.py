@@ -30,8 +30,10 @@ CANONICAL_REFS = (
     ("favicon.svg", re.compile(r"favicon\.[0-9a-f]{12}\.svg")),
 )
 FONT_URL = re.compile(r"url\((fonts/[^)]+?)(?:\.[0-9a-f]{12})?(\.woff2?)\)")
-# First CJK slice. It covers most homepage title glyphs. Slice 00 is ASCII/punctuation.
+# Only the masthead and the nine book names belong in the first-screen slice.
 FIRST_SCREEN_FONT = "css/fonts/xcz/serif-400-01.woff2"
+FONT_INDEX = "css/fonts/index/"
+READING_FONT = re.compile(r"css/fonts/(kai|title)/([a-z0-9-]+)(?:\.([0-9a-f]{12}))?\.woff2")
 PRELOAD_FONT = re.compile(r"css/fonts/xcz/serif-400-01(?:\.[0-9a-f]{12})?\.woff2")
 OPTIONAL_REFS = (
     ("js/account.js", re.compile(r"js/account\.[0-9a-f]{12}\.js")),
@@ -121,6 +123,34 @@ def version_font_urls(root: Path) -> None:
     css_path.write_text(FONT_URL.sub(repl, css), encoding="utf-8")
 
 
+def index_fonts(items: dict, root: Path | None = None) -> dict[str, str]:
+    """Expand one volume's three roles. During stamping also rewrite the URLs."""
+    urls = {}
+    for faces in items.values():
+        if set(faces) != {"title", "s", "t"}:
+            raise ValueError("Incomplete reading font index")
+        for role, path in faces.items():
+            match = READING_FONT.fullmatch(path)
+            if not match or match[1] != ("title" if role == "title" else "kai"):
+                raise ValueError(f"Invalid reading font: {path}")
+            canonical = f"css/fonts/{match[1]}/{match[2]}.woff2"
+            if root:
+                path = hashed_path(canonical, digest((root / canonical).read_bytes()))
+                faces[role] = path
+            elif not match[3]:
+                raise ValueError(f"Unversioned reading font: {path}")
+            if urls.setdefault(canonical, path) != path:
+                raise ValueError(f"Conflicting font versions: {path}")
+    return urls
+
+
+def version_font_indices(root: Path) -> None:
+    for path in (root / FONT_INDEX).glob("*.json"):
+        items = json.loads(path.read_bytes())
+        index_fonts(items, root)
+        path.write_text(json.dumps(items, separators=(",", ":"), sort_keys=True))
+
+
 def main(args: list[str] | None = None) -> int:
     args = sys.argv[1:] if args is None else args
     if len(args) != 1:
@@ -134,6 +164,7 @@ def main(args: list[str] | None = None) -> int:
     reset_tree(root)
 
     version_font_urls(root)
+    version_font_indices(root)
     originals = collect(root)
     url_map: dict[str, str] = {}
     parts: list[str] = []
@@ -146,7 +177,10 @@ def main(args: list[str] | None = None) -> int:
         dest = root / dest_rel
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(path.read_bytes())
-        url_map[rel] = dest_rel
+        # The entry map only needs the volume indices. Include every file in
+        # the build digest, even when its URL is reached through an index.
+        if not READING_FONT.fullmatch(rel):
+            url_map[rel] = dest_rel
         parts.append(rel + ":" + file_hash)
 
     build = digest("".join(sorted(parts)).encode("utf-8"))
@@ -202,7 +236,7 @@ def main(args: list[str] | None = None) -> int:
         encoding="utf-8",
     )
     print(f"build {build}")
-    print(f"hashed {len(url_map)} files")
+    print(f"hashed {len(parts) + 1} files")
     return 0
 
 

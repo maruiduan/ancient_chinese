@@ -233,6 +233,11 @@
   }
 
   function stopReading() {
+    // A font swap can delay the scroll event until just before navigation.
+    // Flush the pending local offset while this article is still on screen.
+    if (scrollTimer && readingId === currentReadingId() && !HISTORY_SCOPE.test(readingId)) {
+      saveLocalY(readingId);
+    }
     clearTimeout(readTimer);
     clearTimeout(scrollTimer);
     readTimer = 0;
@@ -272,7 +277,11 @@
     requestAnimationFrame(function () {
       if (pendingResume !== restore) return;
       const afterFonts = function () { requestAnimationFrame(restore); };
-      if (document.fonts) document.fonts.ready.then(afterFonts, afterFonts);
+      // The volume index may still be in flight when the browser first
+      // resolves fonts.ready. Wait for its faces and the final ruby layout.
+      if (readingFonts) {
+        readingFonts.ready.then(() => document.fonts.ready).then(afterFonts, afterFonts);
+      } else if (document.fonts) document.fonts.ready.then(afterFonts, afterFonts);
       else afterFonts();
     });
   }
@@ -297,6 +306,16 @@
     }, 0);
   }
 
+  function saveLocalY(id) {
+    const key = historyKey() + ":y:" + id;
+    const y = Math.floor(window.scrollY);
+    if (!Number.isFinite(y) || y < 0) return;
+    try {
+      if (y) localStorage.setItem(key, String(y));
+      else localStorage.removeItem(key);
+    } catch (_) {}
+  }
+
   function rememberY() {
     if (!atRestoredPosition()) restoredPosition = null;
     if (!readingId) return;
@@ -305,18 +324,12 @@
     pendingResume = null;
     clearTimeout(scrollTimer);
     scrollTimer = setTimeout(function () {
+      scrollTimer = 0;
       const id = readingId;
       if (!id) return;
+      if (!HISTORY_SCOPE.test(id)) return saveLocalY(id);
       let y = Math.floor(window.scrollY || 0);
       if (!Number.isFinite(y) || y < 0) y = 0;
-      if (!HISTORY_SCOPE.test(id)) {
-        const key = historyKey() + ":y:" + id;
-        try {
-          if (y) localStorage.setItem(key, String(y));
-          else localStorage.removeItem(key);
-        } catch (_) {}
-        return;
-      }
       if (y > 200000) y = 200000;
       const item = historyState.recent.find(function (row) { return row.id === id; });
       if (item && item.y !== y) {
