@@ -3,6 +3,62 @@
 const assert = require('node:assert/strict');
 const { run, controls } = require('./browser.cjs');
 
+// Runs in Chrome. Measure individual lines so wrapped text and anonymous flex
+// items (e.g. the page number) participate without counting parent whitespace.
+function layoutIssues(width, height, lang) {
+  const issues = new Set();
+  const boxes = [];
+  const root = document.documentElement;
+  if (innerWidth !== width || innerHeight !== height || root.lang !== lang)
+    issues.add('unexpected viewport or language ' + [innerWidth, innerHeight, root.lang].join(' '));
+  if (root.scrollWidth > innerWidth) issues.add('page width ' + root.scrollWidth);
+  function record(el, rect, name, text = false) {
+    if (!rect.width || !rect.height) return;
+    if (rect.left < -1 || rect.right > innerWidth + 1) issues.add(name + ' outside viewport');
+    for (let parent = text ? el : el.parentElement; parent; parent = parent.parentElement) {
+      const style = getComputedStyle(parent);
+      if (style.display === 'inline') continue;
+      const bounds = parent.getBoundingClientRect();
+      const constrain = parent.matches('button,a,label,.frame,.pill,.hint,.pager,.bar,section,details');
+      if (((constrain || style.overflowX !== 'visible') &&
+           (rect.left < bounds.left - 1 || rect.right > bounds.right + 1)) ||
+          ((constrain || style.overflowY !== 'visible') &&
+           (rect.top < bounds.top - 1 || rect.bottom > bounds.bottom + 1))) {
+        issues.add(name + ' clips through ' + (parent.className || parent.localName));
+      }
+    }
+    for (const other of boxes) {
+      // A control contains its own text. Canvas overlays deliberately occupy
+      // the stage, so only measure their bounds against each other.
+      if ((!text && el.contains(other.el)) || (!other.text && other.el.contains(el))) continue;
+      const b = other.rect;
+      const dx = Math.min(rect.right,b.right) - Math.max(rect.left,b.left);
+      const dy = Math.min(rect.bottom,b.bottom) - Math.max(rect.top,b.top);
+      if (dx > 1 && dy > 1) issues.add(name + ' overlaps ' + other.name);
+    }
+    boxes.push({el, rect, name, text});
+  }
+  const selector = 'header,.bar,nav,a,button,.score,.pager,.filters,small,.star,img,svg,' +
+    '.frame,.camera,.pill,.hint,meter,label,input,select,output,aside section,details,summary,.lab span,.warning';
+  for (const el of document.querySelectorAll(selector)) {
+    if (!el.checkVisibility({opacityProperty:true,visibilityProperty:true})) continue;
+    const name = el.id || el.classList[0] || el.name || el.localName;
+    record(el, el.getBoundingClientRect(), name);
+    if (el.clientWidth && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1))
+      issues.add(name + ' content overflows');
+  }
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  while (walker.nextNode()) {
+    const node = walker.currentNode, el = node.parentElement;
+    if (el.closest('details:not([open])') && !el.closest('summary')) continue;
+    if (!node.data.trim() || el.closest('select') || getComputedStyle(el).visibility !== 'visible') continue;
+    range.selectNodeContents(node);
+    for (const rect of range.getClientRects()) record(el, rect, node.data.trim().slice(0,35), true);
+  }
+  return [...issues];
+}
+
 async function checkOrbit(send, evaluate, wait, hash) {
   // Let the model settle so its own animation cannot pass the drag check.
   const { x, y, step } = await evaluate(`(() => {
@@ -33,49 +89,87 @@ async function checkOrbit(send, evaluate, wait, hash) {
   assert.notEqual(await evaluate('afterDrag'), await evaluate('stillFrame'), 'OrbitControls drag ' + hash);
 }
 
-async function dragObject(send,evaluate,from,to) {
+async function dragObject(send,evaluate,from,to,touch=false) {
   const rect=await evaluate(`(()=>{
     savedCanvas.scrollIntoView({block:'center',behavior:'instant'});
     const {x,y,width,height}=savedCanvas.getBoundingClientRect();
     return {x,y,width,height};
   })()`);
   for(const [type,f] of [['mousePressed',0],['mouseMoved',.5],['mouseMoved',1],['mouseReleased',1]]) {
-    await send('Input.dispatchMouseEvent',{
-      type,button:'left',buttons:type==='mouseReleased'?0:1,
-      x:rect.x+rect.width*(from[0]+(to[0]-from[0])*f),
-      y:rect.y+rect.height*(from[1]+(to[1]-from[1])*f),
+    const x=rect.x+rect.width*(from[0]+(to[0]-from[0])*f);
+    const y=rect.y+rect.height*(from[1]+(to[1]-from[1])*f);
+    if(touch) {
+      const phase={mousePressed:'touchStart',mouseMoved:'touchMove',mouseReleased:'touchEnd'};
+      await send('Input.dispatchTouchEvent',{type:phase[type],touchPoints:type==='mouseReleased'?[]:[{x,y}]});
+    } else await send('Input.dispatchMouseEvent',{
+      type,button:'left',buttons:type==='mouseReleased'?0:1,x,y
     });
   }
 }
 
 async function subjects(send, guwen, www, mobile) {
   const { evaluate, wait, click, navigate } = controls(send);
+  // The stage caps simulation time per frame. Give software WebGL enough
+  // frames for multi-second animations even on a busy CI runner.
+  async function waitAnimation(condition) {
+    const deadline=Date.now()+60000;
+    while(Date.now()<deadline && !await evaluate(condition)) {
+      await send('Runtime.evaluate',{expression:'new Promise(resolve=>requestAnimationFrame(resolve))',awaitPromise:true});
+    }
+    await wait(condition);
+  }
   const resize = (width, height) => send('Emulation.setDeviceMetricsOverride', {
     width, height, deviceScaleFactor: 1, mobile: true,
   });
-  await resize(...(mobile ? [390, 844] : [1180, 820]));
+  const original = mobile ? [390,844] : [1180,820];
+  const lang = mobile ? 'en' : 'zh-CN';
+  async function audit(view) {
+    for (const size of [[390,844],[430,932],[820,1180],[1180,820]]) {
+      await resize(...size);
+      const problems = await evaluate(`(${layoutIssues})(${size[0]},${size[1]},"${lang}")`);
+      assert.deepEqual(problems, [], [view, lang, size.join('x')].join(' '));
+    }
+    await resize(...original);
+  }
+  await resize(...original);
   await send('Storage.clearDataForOrigin', { origin: www, storageTypes: 'all' });
   await navigate(www + '/subjects/index.html?lang=' + (mobile ? 'en' : 'zh'));
   await wait('document.querySelector("[data-hall]")');
   await evaluate(`window.addEventListener('securitypolicyviolation', e =>
     console.error('CSP', e.effectiveDirective, e.blockedURI))`);
+  await send('Emulation.setEmulatedMedia', {features:[{name:'prefers-reduced-motion',value:'reduce'}]});
   let stars = 0;
-  const totalExhibits = 7;
-  await evaluate("location.hash='physics/doppler_siren'");
-  await wait('location.hash==="#physics" && document.querySelector(".card")');
+  const totalExhibits = 8;
+  for(const route of ['physics/doppler_siren','physics/newton_cradle','physics/eye_lens_focus',
+    'chemistry/density_rainbow','chemistry/lemon_battery']) {
+    await evaluate('location.hash='+JSON.stringify(route));
+    await wait('location.hash==="#'+route.split('/')[0]+'" && document.querySelector(".card")');
+  }
   await evaluate("location.hash='tree'");
   await wait('document.querySelector("[data-hall]")');
-  for (const [hall, room, roomCount, hallCount] of [['physics','optics',2,4], ['chemistry','reactions',2,3]]) {
+  await audit('#tree');
+  for (const [hall, room, roomCount, hallCount] of [['physics','optics',1,6], ['chemistry','reactions',2,2]]) {
     await click('[data-hall="' + hall + '"]');
     await wait('document.querySelectorAll(".card").length === ' + hallCount);
+    await audit('#' + hall);
+    const rooms = await evaluate('Array.from(document.querySelectorAll("[data-room]"), b => b.dataset.room)');
+    for (const filter of rooms.filter(Boolean)) {
+      await click('[data-room="' + filter + '"]');
+      await audit('#' + hall + '/' + filter);
+    }
     await click('[data-room="' + room + '"]');
     assert.equal(await evaluate('document.querySelectorAll(".card").length'), roomCount);
+    if (hall==='physics') {
+      await click('[data-room="circuits"]');
+      assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".card"), a=>a.hash)'), ['#physics/circuit_board']);
+    }
     await click('[data-room=""]');
     if (!stars) assert.deepEqual(await evaluate(`performance.getEntriesByType('resource')
       .filter(r => /[.]glb|cannon-es|stage[.]js|three[.]module/.test(r.name)).map(r => r.name)`), []);
 
     const ids = await evaluate('Array.from(document.querySelectorAll(".card"), a => a.hash)');
     for (const hash of ids) {
+      console.log('Checking',hash);
       await click('a[href="' + hash + '"]');
       await wait('document.querySelector("fieldset:enabled") && document.querySelector("canvas")');
       await evaluate(`(() => {
@@ -90,7 +184,8 @@ async function subjects(send, guwen, www, mobile) {
         requestAnimationFrame(()=>window.beforeFrame = sample());
       })()`);
       await wait('beforeFrame && savedCanvas.getContext("webgl2")');
-      if (/newton_cradle|chem_lab/.test(hash)) {
+      await audit(hash);
+      if (/pulley_hoist|chem_lab/.test(hash)) {
         await checkOrbit(send, evaluate, wait, hash);
         await click('#reset');
         await evaluate('window.beforeFrame = null; requestAnimationFrame(() => window.beforeFrame = sample())');
@@ -114,16 +209,81 @@ async function subjects(send, guwen, www, mobile) {
         await click('[name=release]');
         await wait('Number(savedCanvas.dataset.marbleX)>'+ (start+.25));
       }
+      if (hash.endsWith('lever_balance')) {
+        await wait('document.querySelector(".readout").textContent.includes("4kg×3 = 12")');
+        await dragObject(send,evaluate,[.5,mobile?.57:.6],[.59,.6]);
+        await wait('document.querySelector(".readout").textContent.includes("4kg×4 = 16")');
+        await click('[name=reset]');
+        await wait('document.querySelector(".readout").textContent.includes("4kg×3 = 12")');
+        await click('[name=balance]');
+        await wait('/平衡啦|Balanced/.test(document.querySelector(".hint").textContent)');
+      }
+      if (hash.endsWith('circuit_board')) {
+        const current = amps => wait('document.querySelector(".readout").textContent.endsWith("· '+amps+' A")');
+        await current(0);
+        const blade=[mobile?.36:.37,mobile?.61:.65];
+        await dragObject(send,evaluate,blade,blade);
+        await current(.25);
+        const bulb=[.5,mobile?.47:.45];
+        await dragObject(send,evaluate,bulb,[.63,.46]);
+        await current(0);
+        await click('[name=parallel]');
+        await current(.5);
+        const parked=[mobile?.37:.395,.48];
+        await dragObject(send,evaluate,parked,parked);
+        await current(1);
+        await dragObject(send,evaluate,bulb,[.5,mobile?.39:.38]);
+        await current(.25);
+        await click('[name=short]');
+        await wait('document.querySelector(".readout.danger")?.textContent.includes("⚠")');
+        await click('[name=power]');
+        await current(0);
+        assert.equal(await evaluate('!!document.querySelector(".danger")'),false);
+      }
+      const readout='document.querySelector(".readout").textContent';
+      if (hash.endsWith('pulley_hoist')) {
+        await dragObject(send,evaluate,mobile?[.617,.402]:[.595,.38],[.60,.70],mobile);
+        await wait('/10 N.*1[.]00 m/.test('+readout+')');
+        await click('[name=double]');
+        await click('[name=pull]');
+        await waitAnimation('/5 N.*1[.]00 m.*0[.]50 m/.test('+readout+')');
+      }
+      if (hash.endsWith('buoyancy_tank')) {
+        await dragObject(send,evaluate,mobile?[.702,.643]:[.705,.721],[.36,.4],mobile);
+        await wait('/0[.]24/.test('+readout+')');
+        await click('[name=clay]');
+        await wait('/沉|Sinks/.test('+readout+')');
+        await click('[name=boat]');
+        await click('[name=salt]');
+        await wait('/1[.]25.*(浮|Floats)/.test('+readout+')');
+      }
+      if (hash.endsWith('flame_colors')) {
+        const dish=mobile?[.339,.651]:[.349,.716];
+        await dragObject(send,evaluate,mobile?[.301,.515]:[.315,.521],dish,mobile);
+        await wait('/铜|Copper/.test('+readout+')');
+        await dragObject(send,evaluate,dish,mobile?[.388,.447]:[.396,.426],mobile);
+        await wait('/烟花|Fireworks/.test('+readout+')');
+        await dragObject(send,evaluate,mobile?[.722,.362]:[.707,.305],[.71,.64],mobile);
+        await waitAnimation('/火灭了|Out/.test(document.querySelector(".hint").textContent)');
+        await click('[name=cover]');
+        await wait('/罩住|Cover/.test(document.querySelector(".hint").textContent)');
+        await click('[name=K]');
+        await waitAnimation('/(烟花|Fireworks).*(钾|Potassium)/.test('+readout+')');
+      }
       if (hash.endsWith('chem_lab')) {
         if(!mobile) {
           await dragObject(send,evaluate,[.27,.46],[.5,.59]);
           await wait('document.querySelector("[name=vinegar]").getAttribute("aria-pressed")==="true"');
           await click('[name=clear]');
         }
+        // Keep the repeated pours within SwiftShader's frame budget. The drag
+        // above and the layout assertions below use the full viewport.
+        if (!mobile) await resize(440,844);
         await click('[name=vinegar]');
         await click('[name=baking_soda]');
-        await wait('savedCanvas.dataset.reacting==="true"');
+        await waitAnimation('savedCanvas.dataset.reacting==="true"');
         await wait('/CO₂|二氧化碳/.test(document.querySelector(".reaction").textContent)');
+        await audit(hash + ' macro reaction');
       }
       const language = await evaluate('document.documentElement.lang');
       const values = await evaluate(`(() => {
@@ -135,7 +295,6 @@ async function subjects(send, guwen, www, mobile) {
             el.dispatchEvent(new Event('input', { bubbles:true }));
           }
         }
-        document.querySelector('fieldset [name=ballsCount]') && document.querySelector('[name=release]').click();
         return Array.from(document.querySelectorAll('fieldset input, select'), el => [el.value, el.checked]);
       })()`);
       await evaluate(`window.changed = false;
@@ -148,11 +307,47 @@ async function subjects(send, guwen, www, mobile) {
       if(hash.endsWith('chem_lab')){
         await click('[name=molecules]');
         await wait('document.querySelector("[name=molecules]").getAttribute("aria-pressed")==="true"');
+        await wait('/Reactants|反应物/.test(document.querySelector(".readout").textContent)');
+        assert.equal(await evaluate('document.querySelectorAll(".cpk circle").length'),3);
+        assert(await evaluate('document.querySelector(".cpk").textContent.includes("CO₂")'));
+        await audit(hash + ' molecular');
+        if (!mobile) await resize(1180,820);
+        assert(await evaluate('document.documentElement.scrollWidth <= innerWidth'));
+        if (!mobile) {
+          await resize(820,1180);
+          assert(await evaluate('document.documentElement.scrollWidth <= innerWidth'));
+          await resize(1180,820);
+        }
         await click('[name=molecules]');
+        assert.equal(await evaluate('document.querySelector(".cpk")'), null);
         await click('[name=clear]');
+        if (!mobile) {
+          await resize(440,844);
+          // Clearing directly from molecular view used to leave the silver tree black.
+          await click('[name=iron_nail]');
+          await click('[name=cuso4]');
+          await wait('savedCanvas.dataset.reacting==="true"');
+          await click('[name=molecules]');
+          await wait('document.querySelector(".cpk") && /Reactants|反应物/.test(document.querySelector(".readout").textContent)');
+          await click('[name=clear]');
+          await wait('savedCanvas.dataset.reacting==="false"');
+          await click('[name=copper_wire]');
+        }
         await click('[name=agno3]');
+        if (!mobile) {
+          await wait('savedCanvas.dataset.reacting==="true"');
+          await evaluate(`window.silverFrames=[];
+            requestAnimationFrame(function check(){
+              silverFrames.push(sample());
+              if(silverFrames.length<12) requestAnimationFrame(check);
+            })`);
+          await wait('silverFrames.length===12');
+          assert(await evaluate('silverFrames.every(Boolean) && new Set(silverFrames).size>1'));
+          await resize(1180,820);
+        }
         assert.ok(await evaluate('document.querySelector(".warning")'));
       }
+      await audit(hash + ' interacted');
       await click('#lang');
       assert.notEqual(await evaluate('document.documentElement.lang'), language, hash);
       assert(await evaluate('savedCanvas === document.querySelector("canvas")'), hash);
@@ -160,7 +355,9 @@ async function subjects(send, guwen, www, mobile) {
         el => [el.value, el.checked])`), values, hash);
       await click('#reveal');
       assert.equal(await evaluate('document.querySelector(".score").textContent'), '★ ' + (++stars) + ' / ' + totalExhibits);
+      await click('#lang');
       await click('summary');
+      await audit(hash + ' expanded');
       await click('#reset');
       const fits = 'document.documentElement.scrollWidth <= innerWidth && document.querySelector(".viewport").offsetHeight >= ';
       assert(await evaluate(fits + 320), hash);
@@ -171,6 +368,7 @@ async function subjects(send, guwen, www, mobile) {
         await wait('window.portraitFrame');
         await resize(1180, 820);
       }
+      console.log('Layout passed', lang, hash, 'at all four sizes');
       await click('.pager a');
       await wait('document.querySelector(".card") && !document.querySelector("canvas")');
     }
@@ -186,7 +384,7 @@ async function subjects(send, guwen, www, mobile) {
   await wait('document.querySelector("[data-hall]")');
   await send('Page.reload');
   await wait('document.querySelector(".score")?.textContent === "★ ' + totalExhibits + ' / ' + totalExhibits + '"');
-  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll("[data-hall] strong"), e=>e.textContent)'), ['★ 4 / 4','★ 3 / 3']);
+  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll("[data-hall] strong"), e=>e.textContent)'), ['★ 6 / 6','★ 2 / 2']);
   console.log('Science Halls passed', mobile ? 'phone' : 'tablet');
 }
 
