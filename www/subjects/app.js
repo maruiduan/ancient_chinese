@@ -74,7 +74,7 @@ function menu() {
 
 function control(c) {
   const {key,type} = c, value = state[key], label = pick(c.label)
-  if (type === 'button') return `<button name="${key}">${label}</button>`
+  if (type === 'button') return `<button name="${key}"${typeof value==='boolean' ? ` aria-pressed="${value}"` : ''}>${value && c.activeLabel ? pick(c.activeLabel) : label}</button>`
   if (type === 'toggle') return `<label><input name="${key}" type="checkbox" ${value?'checked':''}>${label}</label>`
   if (type === 'select') return `<label>${label}<select name="${key}">${Object.entries(c.options).map(([id,opt]) =>
     `<option value="${id}" ${value===id?'selected':''}>${pick(opt)}</option>`).join('')}</select></label>`
@@ -194,7 +194,11 @@ async function route() {
     }, key => {
       if (labPanel) return labPanel(main,state)
       const input = main.querySelector(`fieldset [name="${key}"]`)
-      if (input.type === 'checkbox') input.checked = state[key]
+      if (input.tagName === 'BUTTON') {
+        if (typeof state[key] === 'boolean') input.setAttribute('aria-pressed',state[key])
+        const c=current.controls.find(c=>c.key===key)
+        input.textContent=pick(state[key] && c.activeLabel || c.label)
+      } else if (input.type === 'checkbox') input.checked = state[key]
       else input.value = state[key]
       if (input.type === 'range') input.nextElementSibling.value = input.value + current.controls.find(c => c.key === key).unit
     })

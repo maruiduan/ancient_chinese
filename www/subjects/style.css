@@ -148,3 +148,5 @@ meter+meter::-webkit-meter-optimum-value { background:#55cbd4 }
   .hint { max-width:38%; font-size:.73rem; padding:4px 8px; left:6px; bottom:10px }
   .chips { grid-template-columns:repeat(3,1fr) }
 }
+fieldset button[aria-pressed=true] { background:#146450; box-shadow:inset 0 0 0 2px #75dabb }
+.pill { max-width:calc(100% - 24px) }
