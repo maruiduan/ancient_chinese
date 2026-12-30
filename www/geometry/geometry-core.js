@@ -26,13 +26,14 @@ export function regularPolygon(sides, radius = 3) {
 const det = ([x, y], [u, v]) => x * v - y * u;
 const next = (p, i) => p[(i + 1) % p.length];
 export const area = p => Math.abs(p.reduce((sum, v, i) => sum + det(v, next(p, i)), 0)) / 2;
-export const rightAngle = angle => Math.abs(angle - 90) <= 2.5;
+export const rightAngle = angle => Math.round(angle) === 90;
+function interiorAngle(points,i) {
+  const u = sub(points.at(i-1),points[i]), w = sub(next(points,i),points[i]);
+  return Math.atan2(Math.abs(det(u,w)),dot(u,w)) * 360 / TAU;
+}
 export function measure(p) {
   const sides = p.map((v, i) => distance(v, next(p, i)));
-  const angles = p.map((v, i) => {
-    const u = sub(p.at(i - 1), v), w = sub(next(p, i), v);
-    return Math.atan2(Math.abs(det(u, w)), dot(u, w)) * 360 / TAU;
-  });
+  const angles = p.map((_,i) => interiorAngle(p,i));
   const groups = [];
   const ticks = sides.map(side => {
     const equal = length => Math.abs(length - side) < 1e-6;
@@ -78,17 +79,55 @@ export function splitPolygon(points, { origin, direction }) {
   return halves;
 }
 export function movable(points, minSide) {
-  // Keep every other corner strictly on the inside of each directed edge.
+  // Keep all corners strictly convex, including at the whole-degree
+  // precision used by the dial, the paper labels and the spoken reading.
   return points.every((p, i) => {
-    const q = next(points, i);
-    return distance(p, q) >= minSide && points.every(v =>
+    const q = next(points, i), angle = Math.round(interiorAngle(points,i));
+    return angle > 0 && angle < 180 && distance(p, q) >= minSide && points.every(v =>
       v === p || v === q || det(sub(q, p), sub(v, p)) > .06);
   });
 }
 
-// Rotate the second copy about the shared sloping edge's midpoint.
-// Its footprint can cross the first during the turn. Count the original
-// sheet once throughout the demonstration.
+// Presets snap to the pegs. Regular vertices start between pegs and a full
+// grid step can exceed their entire convex range. Follow the pointer until
+// the first short edge or flattened corner, even on a fast drag.
+export function moveCorner(points, index, target, regular) {
+  const from = points[index], next = points.slice();
+  const to = target.map((x,i) => {
+    const limit = i ? 3 : 4;
+    return clamp(regular ? x : Math.round(x),-limit,limit);
+  });
+  next[index] = to;
+  if (!movable(next,.93)) {
+    if (!regular) return points;
+    let lo = 0, hi = 1;
+    const at = t => from.map((v,k)=>mix(v,to[k],t));
+    for (let i=0; i<14; i++) {
+      const mid = (lo+hi)/2;
+      next[index] = at(mid);
+      if (movable(next,.93)) lo = mid;
+      else hi = mid;
+    }
+    next[index] = at(lo);
+  }
+  return distance(from,next[index])>1e-6 ? next : points;
+}
+
+// Only translate or turn while the bottom clears the base and its inlay.
+// The triangle and trapezoid copies start stacked on the base.
+export function blockPose(progress, cut) {
+  const start = cut ? .19 : 0, end = .91;
+  const travel = clamp((progress-start)/(end-start),0,1);
+  const lift = cut ? clamp((progress-.105)/(start-.105),0,1) : 1;
+  const lower = clamp((1-progress)/(1-end),0,1);
+  const rest = .021, stack = .375, rise = cut ? .24 : .61;
+  const bottom = rest+stack*lift*lower+rise*Math.sin(Math.PI*travel);
+  return { travel, bottom, start, end, peak:rest+stack+rise };
+}
+
+// A right triangle or right trapezoid and its half-turned twin form a
+// rectangle. Turn the raised copy around its centroid while sliding it,
+// so a long base does not sweep the piece off the workbench.
 export function rearrange(kind, b, h, top, t) {
   if (kind === 'parallelogram') {
     const cut = Math.floor(b / 3);
@@ -97,11 +136,12 @@ export function rearrange(kind, b, h, top, t) {
     return { fixed, moving, area: b * h, copies: 1, cut };
   }
   const a = kind === 'triangle' ? 0 : top;
-  const left = Math.floor((b - a) / 2);
-  const fixed = [[0, h], [left, 0], [left + a, 0], [b, h]];
+  const fixed = [[0, h], [0, 0], [a, 0], [b, h]];
   if (!a) fixed.splice(1, 1);
   const pivot = center(fixed.slice(-2));
-  const moving = fixed.map(p => add(pivot, rotate(sub(p, pivot), -Math.PI * t)));
+  const origin = center(fixed);
+  const pos = add(origin,scale(sub(pivot,origin),2*t));
+  const moving = fixed.map(p => add(pos, rotate(sub(p, origin), -Math.PI * t)));
   return { fixed, moving, area: (a + b) * h / 2, copies: 2, pivot };
 }
 
@@ -116,23 +156,46 @@ export function rolling(d, t) {
 export function pizza(n, r, t) {
   const half = Math.PI / n;
   const step = r * Math.sin(half), height = r * Math.cos(half);
-  // Peel the wedges away from the hub, turn them about their middles,
-  // then slide two combs of tips into the gaps in the opposite row.
-  const peel = clamp(t / .2, 0, 1);
-  const spread = clamp((t - .2) / .5, 0, 1);
-  const join = clamp((t - .7) / .3, 0, 1);
-  const wedges = Array.from({ length: n }, (_, i) => {
-    const sign = i % 2 ? 1 : -1;
-    const start = (2 * i + 1) * half - Math.PI / 2;
-    const turn = sign * Math.PI / 2 - start;
-    const angle = start + Math.atan2(Math.sin(turn), Math.cos(turn)) * spread;
-    const axis = polar(r * (.55 + .2 * peel), start);
-    const x = (i - (n - 1) / 2) * step;
-    const y = sign * (.55 * r + mix(.08 * r, -height / 2, join));
-    const tip = sub([mix(axis[0],x,spread), mix(axis[1],y,spread)], polar(.55 * r,angle));
-    return { tip, angle, half, area: half * r * r };
+  // Lift alternate sectors before opening the two fans. The tips follow
+  // arcs of increasing radius. In the straight limit their spacing within
+  // each row tends to one chord, with a half-chord offset between rows.
+  const open = clamp((t-.1)/.6,0,1);
+  const join = clamp((t-.75)/.25,0,1);
+  const bend = 1-open;
+  // Opposite fans already alternate when each has an odd number of
+  // sectors. With even counts, shift them a half-sector each way.
+  const stagger = n%4 === 0 ? bend : 0;
+  const offset = r*(.1*clamp(open*5,0,1) + .48*Math.sin(Math.PI*open)**2);
+  const wedges = Array.from({length:n},(_,i) => {
+    const sign = i%2 ? 1 : -1;
+    const col = Math.floor(i/2)-(n/2-1)/2;
+    const phase = half*(4*col-stagger);
+    const theta = bend*phase;
+    const angle = sign*(Math.PI/2-theta);
+    const span = step*open*phase/(2*half);
+    const x = span*(theta ? Math.sin(theta)/theta : 1) + sign*step*open/2;
+    const y = sign*(mix(offset,-height/2,join) - span*(theta ? 2*Math.sin(theta/2)**2/theta : 0));
+    return { tip:[x,y],angle,half,area:half*r*r };
   });
   return { wedges, width: n * step, height, area: Math.PI * r * r };
+}
+
+// On paper there is no lift. Open two contiguous semicircles on opposite
+// sides of the diameter, then use the same straight rows and join as in 3D.
+export function paperSectors(n,r,t) {
+  if (t>=.7) return pizza(n,r,t).wedges;
+  const open = t/.7, half = Math.PI/n, bend = half*(1-open);
+  // Adjacent tips lie on a circle with angular spacing 2*bend. Choose its
+  // radius so adjacent arc endpoints meet on their common angle bisector.
+  const radius = r*Math.sin(half-bend)/Math.sin(bend);
+  const edge = Math.cos((n/2-1)*bend);
+  return Array.from({length:n},(_,i) => {
+    const sign = i%2 ? 1 : -1;
+    const theta = (2*Math.floor(i/2)-(n/2-1))*bend;
+    const x = radius*Math.sin(theta)+sign*r*Math.sin(half)*open/2;
+    const y = sign*(radius*(Math.cos(theta)-edge)+.1*r*open);
+    return { tip:[x,y],angle:sign*(Math.PI/2-theta),half };
+  });
 }
 
 // Each pair gives a square's column and row on the unfolded sheet.
@@ -143,8 +206,9 @@ export const cubeNets = {
   zigzag: [[0,0], [1,0], [1,1], [2,1], [2,2], [3,2]],
   step: [[0,0], [-1,0], [1,0], [2,0], [-1,-1], [1,1]],
 };
+const cuboidHalfHeight = .8;
 function boxFaces(kind, net, fold) {
-  const [w, h, d] = kind === 'cube' ? [1, 1, 1] : [1.5, .8, 1];
+  const [w, h, d] = kind === 'cube' ? [1, 1, 1] : [1.5, cuboidHalfHeight, 1];
   const cells = cubeNets[kind === 'cube' ? net : 'cross'];
   const c = Math.cos(fold * Math.PI / 2), s = Math.sin(fold * Math.PI / 2);
   const frames = [{ p: [0,-h,0], u: [1,0,0], v: [0,0,1], n: [0,1,0], w, d, h }];
@@ -176,6 +240,20 @@ function pyramidFaces(triangular, fold) {
     return [floor[i], next(floor, i), [x, -1 + slant * Math.sin(angle), z]];
   });
   return [floor, ...sides];
+}
+
+// End flaps of an equilateral triangular prism rise 90 degrees. The
+// rectangular walls travel 120 degrees to meet above the base centre.
+function prismFaces(fold) {
+  const h = Math.sqrt(3), y = -h/2, a = Math.PI*fold/2;
+  const [run,rise] = polar(2,fold*TAU/3);
+  const faces = [[[-1.4,y,-1],[1.4,y,-1],[1.4,y,1],[-1.4,y,1]]];
+  for (const sign of [-1,1]) {
+    const x = sign*1.4, z = sign*(1+run);
+    faces.push([[-1.4,y,sign],[1.4,y,sign],[1.4,y+rise,z],[-1.4,y+rise,z]]);
+    faces.push([[x,y,-1],[x,y,1],[x+sign*h*Math.cos(a),y+h*Math.sin(a),0]]);
+  }
+  return faces;
 }
 
 export function tiltX([x, y, z], a) {
@@ -216,6 +294,7 @@ function curvedFaces(cone, fold) {
 }
 export function solidFaces(kind, fold = 1, net = 'cross') {
   if (kind === 'cube' || kind === 'cuboid') return boxFaces(kind, net, fold);
+  if (kind === 'prism') return prismFaces(fold);
   if (roundSolid(kind)) return curvedFaces(kind === 'cone', fold);
   return pyramidFaces(kind === 'tetrahedron', fold);
 }
@@ -240,11 +319,13 @@ export function crossSection(kind, height = 0, tilt = 0, diagonal = false) {
   const angle = diagonal && tilt === 55 ? Math.atan(Math.SQRT2) : tilt * Math.PI / 180;
   const [c, s] = polar(1, angle), a = diagonal ? Math.SQRT1_2 : 1, b = diagonal ? a : 0;
   const normal = [a*s, c, b*s], u = [b, 0, -a], v = [a*c, -s, b*c];
-  const origin = scale(normal, height * (kind === 'cuboid' ? .8 : 1));
+  const heightVector = scale(normal, kind === 'cuboid' ? cuboidHalfHeight : 1);
+  const origin = scale(heightVector, height);
   const inSpace = ([x,y]) => add(origin, add(scale(u, x), scale(v, y)));
   const hits = [];
   const signed = p => dot(sub(p, origin), normal);
-  for (const face of solidFaces(kind)) {
+  const faces = solidFaces(kind);
+  for (const face of faces) {
     face.forEach((p, i) => {
       const q = next(face, i), a = signed(p), b = signed(q);
       if (Math.abs(a) > 1e-8 && a * b >= 0) return;
@@ -280,8 +361,13 @@ export function crossSection(kind, height = 0, tilt = 0, diagonal = false) {
   } else if (polygon.length === 5) name = 'pentagon';
   else if (polygon.length === 6 && measure(polygon).ticks.every(n => n === 1)) name = 'regularHexagon';
   else name = 'hexagon';
-  const plane = [[-1.6,-1.6], [1.6,-1.6], [1.6,1.6], [-1.6,1.6]].map(inSpace);
-  return { polygon, points, plane, name, normal, origin };
+  // The pane moves only along its normal. Project the entire solid once
+  // per orientation so the frame and handle stay fixed during a slide.
+  const vertices = faces.flat();
+  const reach = axis => Math.max(1.6,...vertices.map(p=>Math.abs(dot(p,axis))+.12));
+  const x = reach(u), y = reach(v);
+  const plane = [[-x,-y], [x,-y], [x,y], [-x,y]].map(inSpace);
+  return { polygon, points, plane, name, normal, origin, heightVector };
 }
 
 // In this order: two large, one medium, two small, square, parallelogram.
@@ -337,3 +423,19 @@ export function matchingPose(piece, target) {
   }
   return null;
 }
+
+// Keep the original puzzle collection available to existing callers.
+export const silhouettes = {
+  square: [
+    [[0,0],[0,4],[2,2]], [[0,4],[4,4],[2,2]], [[2,0],[4,0],[4,2]],
+    [[0,0],[2,0],[1,1]], [[2,2],[3,1],[3,3]], [[1,1],[2,0],[3,1],[2,2]],
+    [[3,1],[4,2],[4,4],[3,3]],
+  ].map(piece => piece.map(p => scale(p,Math.SQRT1_2))),
+  cat:puzzles.cat, boat:puzzles.sailboat, house:puzzles.house,
+  swan: [
+    [[0,0],[2,0],[2,2]], [[2,0],[4,0],[2,2]], [[2,-2],[4,-2],[3,-1]],
+    [[3,0],[4,-1],[4,0]], [[2,-3],[2,-2],[1,-2]], [[2,-3],[3,-3],[3,-2],[2,-2]],
+    [[3,0],[4,-1],[4,-2],[3,-1]],
+  ],
+  rocket:puzzles.rocket,
+};
