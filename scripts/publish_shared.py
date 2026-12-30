@@ -16,6 +16,7 @@ REQUIRED = (
     'shared/pinyin-audio.js',
     'shared/pinyin-rules.js',
     'shared/three/three.module.js',
+    'shared/three-loader.js',
     'shared/three/addons/loaders/GLTFLoader.js',
 )
 

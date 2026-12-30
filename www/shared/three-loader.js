@@ -1,8 +1,4 @@
 import * as THREE from './three/three.module.js'
-import { MeshoptDecoder } from './three/addons/libs/meshopt_decoder.module.js'
-import { GLTFLoader } from './three/addons/loaders/GLTFLoader.js'
-
-MeshoptDecoder.ready?.catch?.(() => {})
 
 const models = new Map()
 let maxAnisotropy = 1
@@ -16,11 +12,21 @@ function resolveURL(url, baseUrl) {
   return new URL(url, baseUrl ? new URL(baseUrl, base) : base).href
 }
 
+// Procedural exhibits only use resource disposal. Keep the decoder (and
+// its WebAssembly initialization) off pages that never request a GLB.
+async function loadModel(key, progress) {
+  const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
+    import('./three/addons/loaders/GLTFLoader.js'),
+    import('./three/addons/libs/meshopt_decoder.module.js'),
+  ])
+  MeshoptDecoder.ready?.catch?.(() => {})
+  return new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(key, progress)
+}
+
 // Cache the unmodified scene so normalized and raw callers share a request.
 function requestModel(key, report) {
   if (!models.has(key)) {
-    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-    const pending = loader.loadAsync(key, (event) => {
+    const pending = loadModel(key, (event) => {
       if (!report) return
       const total = event.total || 0
       const loaded = event.loaded || 0
