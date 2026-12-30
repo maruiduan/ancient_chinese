@@ -15,7 +15,7 @@ let room = '', current, stage, state, revealed, loading, failed
 
 function renderHeader() {
   header.innerHTML = `<div class="bar">
-    <a class="brand" href="#tree">✧ Lucca · ${t('学科馆', 'Science Halls')}</a>
+    <a class="brand" href="#tree">Lucca · ${t('学科馆', 'Science Halls')}</a>
     <nav><a href="/index.html">${t('首页','Home')}</a>
     <a href="/astro/index.html">${t('天文馆','Planetarium')}</a>
     <a href="/history/index.html">${t('时间长河','River of Time')}</a></nav>

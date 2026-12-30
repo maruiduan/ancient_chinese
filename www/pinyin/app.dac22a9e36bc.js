@@ -906,6 +906,8 @@ function nextCampQ() {
   var q = campQuestion(); if (!q) return endChapter(true);
   q.T = qTime(); q.shown = performance.now(); q.t0 = null; q.done = false; q.wrong = false; A.q = q;
   var pr = $('#qPrompt'), sp = $('#qSpeak');
+  // Only Pinyin is fitted inline. Restore the CSS size when reusing the prompt.
+  pr.style.fontSize = '';
   if (q.type === 'f') { pr.className = 'q-prompt py'; pr.innerHTML = label(q.k); sp.hidden = false; }
   else if (q.type === 'p') { pr.className = 'q-prompt hz'; pr.innerHTML = q.c; sp.hidden = true; }
   else { pr.className = 'q-prompt pic'; pr.innerHTML = '<img src="' + WART[q.pic]() + '" alt=""><span class="pic-word hz">' + q.c + '</span>'; sp.hidden = true; }

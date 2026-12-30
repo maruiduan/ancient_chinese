@@ -16,7 +16,7 @@
     <link rel="modulepreload" href="./data/catalogue.js" />
     <link rel="preload" href="./style.css" as="style" />
     <style>
-      #boot-loader{position:fixed;inset:0;z-index:100;display:grid;place-content:center;justify-items:center;text-align:center;background:var(--paper);color:#a33a2b;transition:opacity .35s;font:1rem/1.6 var(--sans)}
+      #boot-loader{position:fixed;inset:0;z-index:100;display:grid;place-content:center;justify-items:center;text-align:center;background:var(--paper);color:var(--seal);transition:opacity .35s;font:1rem/1.6 var(--sans)}
       #boot-loader.done{opacity:0;pointer-events:none}
       #boot-loader[hidden]{display:none}
       #boot-loader a{position:absolute;top:12px;right:3vw;padding:10px;text-decoration:none;color:#5a5348}
@@ -24,7 +24,7 @@
       #boot-loader small{color:#5a5348;font-size:14px}
       #boot-loader [role=progressbar]{width:min(70vw,280px);height:5px;background:#e6e0d3;border-radius:6px;margin:22px 0 12px}
       #boot-progress-bar{display:block;transform-origin:left;transform:scaleX(var(--loaded,0));height:100%;background:var(--seal);border-radius:inherit;transition:transform .18s}
-      #loader-pct{font-variant-numeric:tabular-nums;margin-left:8px;color:#a33a2b}
+      #loader-pct{font-variant-numeric:tabular-nums;margin-left:8px;color:var(--seal)}
       .time-facts{display:grid;width:min(88vw,420px);margin:24px 0 5vh;color:#514637}
       .time-facts span{grid-area:1/1;opacity:0;animation:time-fact 25s linear infinite}
       .time-facts span:nth-child(2){animation-delay:5s}

@@ -124,6 +124,24 @@ test("a failed fluency write restores the previous adventure and keeps both in m
   assert.deepEqual(g.downloads.at(-1).data, original);
 });
 
+test("only the last wrong choice is marked, and only the example uses Pinyin in feedback", async () => {
+  const { UI, document, get } = await island();
+  const click = dataset => document.listeners.click({ target: { closest: () => ({ dataset }) } });
+  await click({ act: "practiceMaterial", skill: "py_yw", mech: "rule" });
+  const options = UI.task.ruleOptions;
+  for (const [index, option] of options.entries()) {
+    if (option.correct) continue;
+    await click({ act: "ruleAnswer", index });
+    const panel = get("#modal").innerHTML;
+    assert.equal(panel.match(/class="[^"]*\bwrong\b[^"]*"/g)?.length, 1);
+    assert.match(panel, new RegExp(`wrong" data-act="ruleAnswer" data-index="${index}"`));
+    assert.doesNotMatch(panel, /class="feedback error"[^<]*<span class="py">/);
+  }
+  await click({ act: "ruleAnswer", index: options.findIndex(o => o.correct) });
+  assert.doesNotMatch(get("#modal").innerHTML, /\bwrong\b/);
+  assert.match(get("#modal").innerHTML, /class="feedback success">✓ <span class="py">[^<]+<\/span> · /);
+});
+
 test("atlas navigation and close cancel search and ignore stale callbacks", async () => {
   const { UI, showPage, closePanel, get, document, timers } = await island();
   for (const leave of [() => showPage("settings"), closePanel, () => showPage("atlas")]) {

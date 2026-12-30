@@ -38,6 +38,26 @@ test("published pinyin stylesheet matches its source and hash", () => {
   assert.equal(read("www/pinyin/" + name), css);
 });
 
+test("Camp restores CSS sizing when a fitted prompt is reused for Hanzi or a picture", () => {
+  for (const type of ["p", "i"]) {
+    const prompt = { style: { fontSize: "48px" }, classList: { add() {} } };
+    const document = {
+      querySelector: s => s === "#qPrompt" ? prompt : { style: {} },
+      querySelectorAll: () => [],
+    };
+    game({ document, type }, `
+      A = { ch: CHAPTERS[0], i: 0, hearts: 3 };
+      campQuestion = () => ({ type, c: "马", k: "ma3", pic: "horse", opts: [] });
+      WART.horse = spriteURL = () => "";
+      loadBuf = async () => {};
+      later = () => {};
+      nextCampQ();
+    `);
+    assert.equal(prompt.className, type === "p" ? "q-prompt hz" : "q-prompt pic");
+    assert.equal(prompt.style.fontSize, "");
+  }
+});
+
 test("self-grading cannot finish a choice question or change its score", () => {
   const g = game();
   for (const t of ["i", "p", "f"]) {

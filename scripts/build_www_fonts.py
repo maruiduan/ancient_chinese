@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WWW = ROOT / "www"
 SHARED = WWW / "shared"
 PAGES = [WWW / name for name in ("index.html", "pinyin-fluency/index.html",
-         "pinyin/reflex/index.html", "astro/index.html", "history/index.html")]
+         "pinyin/reflex/index.html", "astro/index.html", "history/index.html", "subjects/index.html")]
 PAGES.append(ROOT / "tools/pinyin/src/index.html")
 SOURCES = {
     "title": "050080d9255a86808f2945bffac582b31ef32bc36411ce29563b4961670c66f9",
@@ -59,6 +59,7 @@ def build(role, path):
         font["name"].setName(value, key, 3, 1, 0x409)
     font.flavor = "woff2"
     folder = SHARED / "fonts"
+    folder.mkdir(parents=True, exist_ok=True)
     temp = folder / (role + ".woff2")
     font.save(temp)
     check = TTFont(temp)
@@ -82,6 +83,11 @@ def stamp(names):
         text = re.sub(r"/shared/print\.css(?:\?v=[0-9a-f]{12})?",
                       "/shared/print.css?v=" + digest(css)[:12], text)
         page.write_text(text, encoding="utf-8")
+    # Retire only generated subsets after their replacements are referenced.
+    for role, name in names.items():
+        for old in (SHARED / "fonts").glob(f"{role}.{'[0-9a-f]' * 12}.woff2"):
+            if old.name != name and old.name not in source:
+                old.unlink()
 
 
 if __name__ == "__main__":

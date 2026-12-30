@@ -1,13 +1,11 @@
 :root {
   color-scheme: light;
-  --ink: #2b2822;
   --sub: var(--muted);
-  --accent: #a33a2b;
+  --accent: var(--seal);
   --gold: #b8842f;
-  --jade: #2f7256;
   --card: var(--surface);
   --line: var(--rule);
-  --serif: Georgia, 'Songti SC', 'Noto Serif CJK SC', serif;
+  --serif: Georgia, var(--song);
   --tone: var(--accent);
 }
 * {
@@ -168,8 +166,6 @@ nav a,
   min-height: 44px;
 }
 nav a {
-  font-size: 17px;
-  font-weight: bold;
   padding: 8px 6px;
   border-bottom: 3px solid transparent;
 }
@@ -857,14 +853,6 @@ input[type='range'] {
   h2 {
     font-size: 1.3125rem;
   }
-  .brand > svg {
-    width: 36px;
-    height: 38px;
-  }
-  #discovery-badge {
-    font-size: .875rem;
-    padding: 4px 8px;
-  }
   .search {
     order: 4;
     flex-basis: 100%;
@@ -883,7 +871,6 @@ input[type='range'] {
     justify-content: space-between;
   }
   nav a {
-    font-size: 14px;
     gap: 4px;
     padding: 9px 2px;
   }
@@ -929,7 +916,6 @@ input[type='range'] {
   }
   nav a {
     flex-direction: column;
-    font-size: 13px;
   }
   .contemporaries:not(.compact),
   .subject-grid {
@@ -1027,6 +1013,7 @@ html[lang=en] .hall-info, html[lang=en] .contemporaries > div { overflow-wrap: a
 }
 .eras button::before {
   content: "";
+  box-sizing: border-box;
   position: absolute;
   left: 0;
   bottom: 0;
@@ -1144,7 +1131,7 @@ html[lang=en] .hall-info, html[lang=en] .contemporaries > div { overflow-wrap: a
   .steps span:not(#discovery-badge), .zoom input { display: none; }
   .zoom { gap: 1px; }
   .zoom output { width: 44px; font-size: 14px; }
-  .steps #discovery-badge { white-space: normal; text-align: center; line-height: 1.2; padding: 4px; }
+  .steps #discovery-badge { white-space: normal; text-align: center; line-height: 1.2; }
 }
 .entry.panel {
   margin: 16px 0;
@@ -1273,9 +1260,8 @@ html[lang=en] .hall-info, html[lang=en] .contemporaries > div { overflow-wrap: a
 .dynasty-hero h2 { font-size: clamp(36px, 4.6vw, 64px); line-height: 1.1; margin: 15px 0; }
 .dynasty-hero strong { color: var(--dye); font: bold 21px var(--serif); }
 .dynasty-hero p { margin: 6px 0; }
-.dynasty-hero .hook-box { background: #fffaf0f5; margin: 0 0 12px; box-shadow: 0 6px 26px #6844100a; }
-.dynasty-hero .hook-box.lit { border-color: var(--jade) }
-.hook-box button { padding: 22px; }
+.dynasty-hero .hook-box { margin: 0 0 12px; }
+.dynasty-hero .hook-box button { padding: 22px; }
 .dynasty-hero .hook-box p { padding: 0 22px 16px; }
 .dynasty h3 {
   font-size: clamp(23px, 2.5vw, 32px);
@@ -1361,8 +1347,8 @@ html[lang=en] .hall-info, html[lang=en] .contemporaries > div { overflow-wrap: a
   .dynasty-hero, .dynasty-timeline, .artifact-grid { grid-template-columns: minmax(0,1fr); gap: 0; }
   .dynasty-hero { gap: 16px; padding: 22px; }
   .landscape { height: 50%; }
-  .dynasty-hero .hook-box.lit { border-color: var(--jade) }
-.hook-box button { padding: 14px; }
+  .dynasty-hero .hook-box button { padding: 14px; }
+  .dynasty-hero .hook-box p { padding-inline: 14px; }
   .dynasty-event:nth-child(even) { top: 0; }
   .dynasty h3 { margin: 30px 0 16px; }
   .portrait-grid, .artifact-grid { gap: 12px; }

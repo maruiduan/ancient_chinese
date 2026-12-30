@@ -460,7 +460,7 @@ function showSolar(page, fromBelt) {
     ['compare', tr('3D 大小比一比'), 'size'],
     ['ruler', tr('距日距离标尺'), 'ruler'],
   ])
-    button(modes, icon(svg) + title, () => solarPage(key), page === key, key);
+    button(modes, icon(svg) + title, () => solarPage(key), page === key, key).classList.add('solar-mode');
   if (page !== 'overview') backTo(tr('太阳系全景'), () => solarPage());
   if (page === 'ruler') {
     ruler();

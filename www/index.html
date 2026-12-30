@@ -73,10 +73,11 @@ svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-l
 footer{font-size:.875rem;color:var(--muted);margin-top:24px}
 :focus-visible{outline:2px solid var(--seal);outline-offset:3px}
 .card:active .name{color:var(--seal)}
+.card:focus-visible .name{color:var(--seal);text-decoration:underline;text-underline-offset:.25em;text-decoration-thickness:1px}
 /* Touch links must work on the first tap, including in iOS web views. */
 @media (hover:hover) and (pointer:fine){
   .card:hover .plate{color:var(--seal)}
-  .card:hover .name,.card:focus-visible .name,.language button:hover{color:var(--seal);text-decoration:underline;text-underline-offset:.25em;text-decoration-thickness:1px}
+  .card:hover .name,.language button:hover{color:var(--seal);text-decoration:underline;text-underline-offset:.25em;text-decoration-thickness:1px}
 }
 @media (prefers-reduced-motion:no-preference){.name,.plate{transition:color .14s}}
 @media (min-width:720px){

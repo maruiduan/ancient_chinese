@@ -17,13 +17,13 @@ button:disabled{opacity:.55;cursor:default}
  button:hover:enabled{background:var(--tint);border-color:var(--ink)}
  button.primary:hover:enabled,.tabs .active:hover:enabled,.routecell.selected:hover:enabled{background:#79261c}
 }
-.gold{color:var(--ochre)}
 .ghost{border-color:transparent;background:transparent}
 .small{font-size:.875rem;padding:6px 10px}
 .muted,.caption,.task-note,.metriclabel,.state,.desc,.meaning,.zone-num{color:var(--muted)}
 .caption,.task-note,.metriclabel,.state,.desc,.meaning,.zone-num,.zone-card .foot,.notice{font-size:.875rem;line-height:1.6}
 .eyebrow,.pill,.badge,.tag-pill{color:var(--jade);font-size:.875rem;font-weight:600;letter-spacing:.04em}
 .pill,.badge,.tag-pill{display:inline-flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums}
+.gold{color:var(--ochre)}
 .dot,.status-dot{width:8px;height:8px;background:var(--jade);border-radius:50%;flex:none}
 h1,h2,h3,p{margin-top:0}
 h1,h2,.brand-title{font:400 1.5rem/1.35 Georgia,var(--song);letter-spacing:.02em;margin-bottom:8px}
@@ -37,14 +37,14 @@ summary{cursor:pointer}
 #world,#movePad button{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #labels{pointer-events:none;overflow:hidden}
 #questCard:empty,#dragonStatus:empty{visibility:hidden}
-.world-object-label{position:absolute;color:var(--surface);background:#153631;padding:5px 10px;border-radius:4px;font-size:.875rem;white-space:nowrap;transform:translate(-50%,-100%)}
+.world-object-label{position:absolute;padding:5px 10px;font-size:.875rem;white-space:nowrap;transform:translate(-50%,-100%)}
 #hud{pointer-events:none;padding:24px 32px;display:flex;flex-direction:column;justify-content:space-between;gap:8px}
 #hud button,#hud .interactive{pointer-events:auto}
 .topbar,.bottomBar,.brand,.toolbar,.hotbar,.row,.tabs,.actions,.badge-list,.support-list,.questline,.tag-pills{display:flex;align-items:center;gap:12px}
 .topbar,.bottomBar,.spread,.actions{justify-content:space-between}
 .topbar{align-items:start}
 .bottomBar{margin-top:auto;align-items:end}
-.brand,.toolbar,.hotbar,#questCard,#regionLabel,.keyhint,#dragonStatus,#focusHint,#compass,#deliveryPanel,#toast{background:var(--surface);border:1px solid var(--edge);border-radius:4px}
+.brand,.toolbar,.hotbar,.world-object-label,#questCard,#regionLabel,.keyhint,#dragonStatus,#focusHint,#compass,#deliveryPanel,#toast{background:var(--surface);border:1px solid var(--edge);border-radius:4px}
 .brand{padding:10px 16px;flex:none}
 .brand-title{margin:0}
 .toolbar,.hotbar,.row,.tabs,.actions,.support-list,.badge-list,.tag-pills{flex-wrap:wrap}
@@ -74,13 +74,16 @@ summary{cursor:pointer}
 #dragonStatus strong{display:block;color:var(--jade)}
 #deliveryPanel{position:fixed;top:12px;left:50%;transform:translateX(-50%);width:min(670px,94vw);padding:12px;z-index:10;text-align:center}
 #deliveryPanel p{margin:6px 0}
-#toast{position:fixed;left:50%;top:72px;transform:translateX(-50%);z-index:45;padding:12px 16px;max-width:min(620px,90vw);width:max-content;pointer-events:none;opacity:0;transition:opacity .18s}
+#toast{position:fixed;left:50%;top:72px;transform:translateX(-50%);padding:12px 16px;max-width:min(620px,90vw);width:max-content;pointer-events:none;opacity:0;transition:opacity .18s}
 #toast.show{opacity:1}
-#overlays{z-index:20;pointer-events:none;display:grid;grid-template-rows:minmax(0,1fr) auto}
+#overlays{--welcome-width:clamp(26rem,37vw,36rem);z-index:45;pointer-events:none;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
 #modal{pointer-events:auto;min-height:0;background:#24221e55;display:none;align-items:center;justify-content:center;padding:24px}
 #modal.open{display:flex}
-/* A speech error should leave both the question and the controls visible. */
-#modal.open + #toast.show{position:static;transform:none;width:100%;max-width:none;border-radius:0;text-align:center}
+/* Keep the warning below the controls for the entire fade, then reclaim its row. */
+#modal.open + #toast{position:static;transform:none;width:100%;max-width:none;border:0;border-radius:0;background:var(--tint);text-align:center;display:grid;grid-template-rows:1fr;transition:opacity .18s,grid-template-rows .18s,padding-block .18s}
+#modal.open + #toast:not(.show){grid-template-rows:0fr;padding-block:0}
+#modal.open + #toast span{overflow:hidden}
+#modal.open[data-page=welcome] + #toast{width:var(--welcome-width);justify-self:end}
 .panel{width:min(100%,1050px);max-height:100%;overflow:auto;overscroll-behavior:contain;position:relative;background:var(--paper);border:1px solid var(--edge);border-radius:8px;padding:32px;overflow-wrap:break-word}
 .panel:focus{outline:none}
 .panel.narrow,#modal[data-page=fluency] .panel{max-width:720px}
@@ -93,11 +96,12 @@ summary{cursor:pointer}
 .grid2,.grid3,.mission-layout,.material-grid,.bins,.pairgrid,.option-grid,.routegrid,.tonegrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .grid3,.routegrid{grid-template-columns:repeat(3,minmax(0,1fr))}
 .card,.material-card{padding:16px 0;border-top:1px solid var(--rule)}
-.panelhead + .grid2 > .card:first-child{padding-top:0;border-top:0}
-@media(min-width:571px){.panelhead + .grid2 > .card:nth-child(2){padding-top:0;border-top:0}}
+.panelhead + .grid2 > .card:not(button):first-child{padding-top:0;border-top:0}
+@media(min-width:571px){.panelhead + .grid2 > .card:not(button):nth-child(2){padding-top:0;border-top:0}}
 .card p{color:var(--soft)}
 button.card{padding:16px;border-color:var(--edge)}
-.card.active{border-left:3px solid var(--seal);background:var(--tint)}
+.card.active{border-left:3px solid var(--seal);background:var(--tint);padding-inline:16px}
+.card.locked{opacity:.65}
 .zone-card{display:flex;flex-direction:column;text-align:left;position:relative}
 .zone-card h3{margin:12px 0 8px;padding-right:40px}
 .zone-card .desc{flex:1;font-weight:400}
@@ -124,14 +128,16 @@ input[type=checkbox]{width:18px;height:18px;vertical-align:middle}
 .slot{border:1px dashed var(--edge);display:grid;place-items:center}
 .option,.routecell{font-size:1.375rem;min-height:72px;padding:8px;line-height:1.45}
 .option.smalltext,.routecell{font-size:1rem}
-.selected,.correct,.paired{border-color:var(--jade);background:var(--tint);color:var(--jade);text-decoration:underline;text-underline-offset:.2em}
+.selected,.correct{border-color:var(--jade);background:var(--tint);color:var(--jade);text-decoration:underline;text-underline-offset:.2em}
+button.option.wrong{border-color:var(--seal);background:var(--tint);color:var(--seal);text-decoration:line-through}
+.paircol .paired,.tile.used{border-color:var(--rule);background:var(--tint);opacity:.4}
 .feedback.success,.metric,.big-number{color:var(--jade)}
 .actions{margin-top:20px}
 .score-beads{display:flex;gap:4px}
 .score-beads i{width:10px;height:10px;background:var(--rule)}
 .score-beads i.done{background:var(--jade)}
 .segment-word{font-size:2.125rem;gap:0}
-.cut{min-width:0;padding:0;width:22px;border:0;color:var(--edge);font-size:1.25rem}
+.cut{min-width:0;padding:0;width:22px;border:0;border-radius:0;background:transparent;color:var(--edge);font-size:1.25rem}
 .cut.on{background:var(--tint);color:var(--seal)}
 .keyboard{gap:4px}
 .keyboard button{padding:4px;font-size:1.25rem}
@@ -170,16 +176,17 @@ th,td{text-align:left;padding:8px;border-bottom:1px solid var(--rule);vertical-a
 .tag-pill{border-bottom:1px solid var(--rule)}
 
 /* Typeset only the stimulus, never a phonics task or the surrounding controls. */
-.py,[data-track=py] :is(.target,.option:not([data-act=ruleAnswer]),.tile,.segment-word,.spelling-entry,.keyboard button,[data-act=pairLeft],.placed,.rule-examples,.feedback,.routecell){
+.py,[data-track=py] :is(.target,.option:not([data-act=ruleAnswer]),.tile,.segment-word,.spelling-entry,.keyboard button,[data-act=pairLeft],.placed,.rule-examples,.routecell){
  font-family:var(--pinyin);font-weight:700;letter-spacing:0;font-synthesis:none}
 :is(.target.py,[data-track=py] .target){font-size:clamp(2.75rem,6vw,3.75rem);line-height:1.45}
-:is(.target.py,[data-track=py] .target).sentence,#deliveryPanel .py{font-size:clamp(1.625rem,4vw,2rem);line-height:1.65;text-align:left}
+:is(.target.py,[data-track=py] .target).sentence,#deliveryPanel .py{font-size:clamp(1.625rem,4vw,2rem);line-height:1.65}
+.target.py.word{font-size:clamp(2rem,5vw,2.75rem)}
 [data-track=py] :is(.option:not([data-act=ruleAnswer]),.tile,[data-act=pairLeft],.routecell){font-size:clamp(1.5rem,3vw,1.875rem);line-height:1.4}
 [data-track=py] .option-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,9.5rem),1fr))}
 [data-track=py] .keyboard button{font-size:1.5rem}
 #fl-stimulus{border-block:1px solid var(--rule);background:var(--surface);padding:24px 12px}
 #modal[data-page=welcome]{justify-content:flex-end;padding:0;background:none}
-#modal[data-page=welcome] .panel{width:clamp(26rem,37vw,36rem);height:100%;border:0;border-left:1px solid var(--edge);border-radius:0;padding:0 clamp(24px,3.5vw,56px)}
+#modal[data-page=welcome] .panel{width:var(--welcome-width);height:100%;border:0;border-left:1px solid var(--edge);border-radius:0;padding:0 clamp(24px,3.5vw,56px)}
 .welcome{display:flex;flex-direction:column;justify-content:center;min-height:100%;padding:24px 0;gap:24px}
 .welcome-top{margin-bottom:auto}
 .welcome-title{font-size:2.25rem;margin:0 0 8px}
@@ -209,8 +216,9 @@ th,td{text-align:left;padding:8px;border-bottom:1px solid var(--rule);vertical-a
  #modal{padding:10px}
 }
 @media(max-width:740px){
+ #overlays{--welcome-width:100%}
  #modal[data-page=welcome]{align-items:end}
- #modal[data-page=welcome] .panel{width:100%;height:auto;max-height:72%;padding:0 20px;border:0;border-top:1px solid var(--edge)}
+ #modal[data-page=welcome] .panel{height:auto;max-height:72%;padding:0 20px;border:0;border-top:1px solid var(--edge)}
  .welcome{padding:12px 0 max(12px,env(safe-area-inset-bottom));gap:12px}
  .welcome-title{font-size:1.75rem;margin-bottom:4px}
  .welcome-actions{gap:8px}
@@ -259,6 +267,8 @@ th,td{text-align:left;padding:8px;border-bottom:1px solid var(--rule);vertical-a
  #questCard .row{margin:0}
  #focusHint{bottom:112px}
  .welcome{gap:8px;padding-block:12px}
+}
+@media(max-width:740px) and (max-height:540px){
  #modal[data-page=welcome] .panel{max-height:90%}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -273,7 +283,7 @@ th,td{text-align:left;padding:8px;border-bottom:1px solid var(--rule);vertical-a
  <button id="useNearby" disabled></button>
  <button data-move="ArrowRight">→</button>
  <button data-move="ArrowDown">↓</button>
-</div><div id="overlays"><div id="modal"></div><div id="toast" role="status" aria-live="polite"></div></div>
+</div><div id="overlays"><div id="modal"></div><div id="toast" role="status" aria-live="polite"><span></span></div></div>
 <div id="loading" class="loading"><div><div class="eyebrow">DRAGONWORD ISLES</div><div class="loader"></div><h2 id="loadingText">正在加载群岛 · Loading the islands</h2><p id="loadingSub">首次加载需要网络 · Internet required for first load</p><p><a href="https://www.lucca.top/">返回 lucca 首页</a></p><button id="retryLoad" style="display:none">重试 / Retry</button>
 <button id="loadingFluency" type="button" class="primary" data-act="fluency">拼音快读 / Pinyin Fluency</button></div></div>
 <input type="file" id="savefile" class="savefile" accept=".json,application/json"><input type="file" id="modelfile" class="modelfile" accept=".glb,model/gltf-binary">
@@ -482,7 +492,7 @@ let UI={page:null,args:{},quest:null,task:null,feedback:null,delivery:false,last
 let world=null,toastTimer=null,session=uid(),lastReportCache=null;
 function tr(k,...v){let text=(TEXT[k]||[k,k])[S.settings.lang==='en'?1:0];return v.reduce((t,x,i)=>t.replaceAll('{'+i+'}',x),text);}
 function loc(obj){return typeof obj==='string'?obj:obj?.[S.settings.lang]||obj?.zh||'';}
-function toast(text){$('#toast').textContent=text;$('#toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),4200);}
+function toast(text){$('#toast span').textContent=text;$('#toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),4200);}
 function save(){lastReportCache=null;try{localStorage.setItem(STORE,JSON.stringify(S));storageAvailable=true;}catch{storageAvailable=false;toast(tr('storageFail'));}}
 function logEvent(type,data={}){S.events.push({id:uid(),type,time:Date.now(),session,turn:S.turn,...data});save();}
 function markSeen(mid,help=false){if(!S.seen[mid])S.seen[mid]={first:Date.now(),last:Date.now(),count:0};S.seen[mid].last=Date.now();S.seen[mid].count++;if(help)S.seen[mid].help=true;save();}
@@ -708,6 +718,7 @@ function startDiagnostic(track){
 function nextTask(){
  AudioEngine.stop();UI.delivery=false;world?.clearDelivery();
  if(!UI.quest)return;
+ UI.feedback=null;
  if(UI.quest.index>=UI.quest.queue.length){finishQuest();return;}
  const spec=UI.quest.queue[UI.quest.index],m=MATERIAL.get(spec.material);
  UI.task={...spec,id:uid(),help:0,errors:[],tries:0,solved:false,created:Date.now(),transfer:!S.seen[m.id],selected:[],cuts:[],typed:'',matched:[],pairs:[],buckets:[[],[]],activeCard:null,audioReady:false};
@@ -811,11 +822,12 @@ async function autoTaskAudio(){
  }
 }
 function taskError(t){if(t.skill==='py_umlaut')return 'error_umlaut';if(t.skill==='py_three')return 'error_medial';if(t.skill==='py_nasal'||/py_f_(an|en|in|ang|eng|ing)$/.test(t.skill))return 'error_nasal';if(t.skill.startsWith('py_i_')||t.skill==='py_contrast')return 'error_initial';return {listen:'error_sound',letter:'error_sound',order:'error_order',segment:'error_order',dictate:t.skill==='py_mark'?'error_mark':'error_spelling',tone:'error_tone',sort:'error_pattern',replace:'error_pattern',rule:'error_pattern',match:'error_sound',route:'error_reading',delivery:'error_reading',read:'error_reading',events:'error_reading'}[t.mechanic]||'error_pattern';}
-function response(ok,detail=''){
+function response(ok,detail='',choice){
  const t=UI.task;if(!t||t.solved)return;
  if(['listen','dictate','tone','letter','order','replace'].includes(t.mechanic)&&!t.visual&&!t.audioReady){toast(tr('soundUnavailableTask'));return;}
  t.tries++;
- if(!ok){const code=taskError(t);t.errors.push(code);logEvent('wrong',{skill:t.skill,material:t.material,question:t.id,code,region:UI.quest.region});UI.feedback={ok:false,detail:detail||specificHint(t,false)};syncActive();renderQuest();return;}
+ const custom=detail?(t.mechanic==='replace'?{example:detail}:{detail}):null;
+ if(!ok){const code=taskError(t);t.errors.push(code);logEvent('wrong',{skill:t.skill,material:t.material,question:t.id,code,region:UI.quest.region});UI.feedback={ok:false,wrong:choice,...(custom||{detail:specificHint(t)})};syncActive();renderQuest();return;}
  t.solved=true;AudioEngine.stop();t.result=t.help>=2?'modelled':t.help===1||t.errors.length?'hinted':'independent';
  const m=MATERIAL.get(t.material),previous=S.attempts.filter(a=>a.skill===t.skill),last=previous.at(-1);
  const spaced=!!last&&(S.turn-last.turn>=5||Date.now()-last.time>=86400000);
@@ -829,7 +841,8 @@ function response(ok,detail=''){
  if(UI.quest.mode==='main'&&['py','en'].includes(REGION.get(UI.quest.region).track)){S.repairs[UI.quest.region]=Math.max(S.repairs[UI.quest.region]||0,Math.floor((UI.quest.index+1)/2));world?.refreshProgress();}
  if(UI.quest.region==='dragon'&&UI.quest.mode==='main'&&(UI.quest.index+1)%2===0){S.finale=Math.max(S.finale,Math.floor((UI.quest.index+1)/2));world?.refreshProgress();}
  if(UI.quest.region==='home'&&UI.quest.index===0){S.homeCrystal=true;world?.dragonRespond();}
- const meaning=['word','syllable'].includes(m.type)?m.text+' · '+(m.hanzi||m.meaning.zh):tr('good');UI.feedback={ok:true,detail:detail||meaning};syncActive();renderHUD();renderQuest();world?.celebrate();
+ const meaning=['word','syllable'].includes(m.type)?{example:m.text,detail:m.hanzi||m.meaning.zh}:{detail:tr('good')};
+ UI.feedback={ok:true,...(custom||meaning)};syncActive();renderHUD();renderQuest();world?.celebrate();
 }
 function adaptDiagnostic(ok){
  const q=UI.quest;const level=clamp((q.probeLevel||4)+(ok?1:-1),1,q.track==='py'?8:10);q.probeLevel=level;
@@ -850,25 +863,33 @@ function finishQuest(){
 function resumeQuest(){if(!S.active){startQuest();return;}UI.quest=JSON.parse(JSON.stringify(S.active));UI.task=UI.quest.task;delete UI.quest.task;if(!UI.task){nextTask();return;}
  const oldMat=MATERIAL.get(UI.task.material);
  if(!UI.task.solved&&UI.task.mechanic==='order'&&oldMat?.track==='py'&&oldMat.type==='syllable'&&UI.task.parts.join('')!==oldMat.text){UI.task.selected=[];prepareTask(UI.task);assignEvidence(UI.task);syncActive();}UI.page='quest';UI.delivery=false;world?.clearDelivery();if(S.region!==UI.quest.region)world?.enter(UI.quest.region);UI.feedback=null;renderPage();if(!UI.task.solved)autoTaskAudio();}
-function specificHint(t,reveal=false){
+function demoFeedback(t){
+ const m=MATERIAL.get(t.material),en=S.settings.lang==='en';
+ if(t.mechanic==='rule')return {detail:loc(t.ruleOptions.find(x=>x.correct))};
+ if(t.mechanic==='replace')return {example:t.from+' → '+t.to};
+ if(t.mechanic==='route')return {example:t.route.map(i=>t.places[i]).join(' → ')};
+ if(t.mechanic==='events')return {example:m.events.join(' → ')};
+ if(t.mechanic==='read'||t.mechanic==='delivery')return {example:m.answer};
+ if(t.mechanic==='tone')return {example:m.text,detail:m.tone===5?(en?'neutral':'轻声'):(en?'tone ':'第 ')+m.tone};
+ return {example:(m.track==='py'&&t.mechanic==='order'?t.parts:m.parts)?.join(' · ')||m.text};
+}
+function specificHint(t){
  const m=MATERIAL.get(t.material),s=SKILL.get(t.skill),en=S.settings.lang==='en';
- if(reveal){
-  if(t.mechanic==='rule')return loc(t.ruleOptions.find(x=>x.correct));
-  if(t.mechanic==='replace')return `${t.from} → ${t.to}`;
-  if(t.mechanic==='route')return t.route.map(i=>t.places[i]).join(' → ');
-  if(t.mechanic==='events')return m.events.join(' → ');
-  if(t.mechanic==='read'||t.mechanic==='delivery')return m.answer;
-  if(t.mechanic==='tone')return `${m.text} · ${m.tone===5?(en?'neutral':'轻声'):(en?'tone ':'第 ')+m.tone}`;
-  return (m.track==='py'&&t.mechanic==='order'?t.parts:m.parts)?.join(' · ')||m.text;
- }
  switch(t.mechanic){case 'order':return en?'Listen again. Start with the first sound or syllable; place one tile at a time.':'再听一次。先找第一个声音或音节，每次放一块。';case 'segment':if(m.track==='py')return en?'Find the initial first, then the medial and remaining final.':'先找声母，再找到介音和剩下的韵母。';return en?'Keep sh, ch, th, ng and a vowel team together when they represent one sound. Adjacent consonants keep separate sounds.':'sh、ch、th、ng 及表示一个音的元音组合不拆开；相邻辅音通常各保留一个音。';case 'tone':return en?'Follow the pitch: level, rising, low-turning, falling, or short and light.':'跟着高低变化：平、升、低转、降，还是短而轻。';case 'dictate':return en?'Say it slowly to yourself. Check the start, middle and end. For Pinyin, remember the tone.':'自己慢慢读，检查开头、中间和结尾；拼音还要检查声调。';case 'route':return en?'Follow first, then, last. A visited place can be clicked again only when the instruction repeats it.':'找出“先、再、最后”，依次走，不要跳过中间地点。';case 'read':case 'delivery':case 'events':return en?'Find the sentence about the required object, place or action. Use that sentence as evidence.':'找出写物品、位置或动作的那一句，按这句提供的信息判断。';case 'replace':return en?'Change only the marked position. Compare how the new word looks and sounds.':'只改标出的那一处，比较新词的拼写和读音。';case 'sort':return en?'Compare the sound in the word with each box label. Read all letters before choosing.':'把词里的声音与两个箱子标签比较，读完再放。';default:return loc(s.demo);}
+}
+function renderFeedback(t,m){
+ if(!UI.feedback)return '';
+ const {ok,example,detail}=UI.feedback;
+ const sample=example&&m.track==='py'?`<span class="py">${esc(example)}</span>`:esc(example);
+ return `<div class="feedback ${ok?'success':'error'}">${ok?'✓ ':'↻ '}${sample}${example&&detail?' · ':''}${esc(detail)}${t.solved?`<br><small>${esc(tr(t.result))}</small>`:''}</div>`;
 }
 function renderQuest(){
  const t=UI.task,q=UI.quest;if(!t||!q)return;const m=MATERIAL.get(t.material),s=SKILL.get(t.skill),lang=m.track,mech=t.mechanic;
+ const wrongClass=choice=>UI.feedback?.wrong===choice?' wrong':'';
  let inner='';const instruction=t.visual?(S.settings.lang==='zh'?'观察书写，完成对应的字块练习。':'Look at the writing and complete the tile task.'):mech==='segment'&&m.track==='py'?(S.settings.lang==='zh'?'点字母间的缝隙，分出声母、介音和韵母。j/q/x 后的 u 仍按 ü 拼读。':'Mark the initial, medial and final. Written u after j/q/x still represents ü.'):mech==='match'&&m.track==='en'?(S.settings.lang==='zh'?'先听右侧声音，再把单词和声音配对。':'Hear each sound on the right, then pair each word with its sound.'):tr(mech==='letter'?(t.sound?'letterSoundTask':'letterNameTask'):MECH_NAME[mech]);
  if(t.preflight){openPanel(pageHead(m.title||tr('support'),tr('supportNote'))+`<div class="eyebrow">${m.wordCount} WORDS · STAGE ${m.stage+1}</div><h3 style="margin-top:20px">${esc(tr('support'))}</h3><div class="support-list">${m.support.map(w=>`<button data-act="supportWord" data-word="${esc(w)}">${soundIcon} ${esc(w)}${m.supportGloss?.[w]?`<small style="display:block;font-size:14px;opacity:.8">${esc(m.supportGloss[w])}</small>`:''}</button>`).join('')||`<p>${esc(tr('readNow'))}</p>`}</div><div class="notice">${esc(tr('supportNote'))}</div>${m.priorSupport?.length?`<details><summary>${S.settings.lang==='zh'?'前面已支持的词（可复听）':'Earlier support words (review)'}</summary><div class="support-list">${m.priorSupport.map(w=>`<button data-act="supportWord" data-word="${esc(w)}">${soundIcon} ${esc(w)}${m.supportGloss?.[w]?`<small style="display:block;font-size:14px;opacity:.8">${esc(m.supportGloss[w])}</small>`:''}</button>`).join('')}</div></details>`:''}${btn('readNow','preflightDone','primary')}`);return;}
  const status=`<p class="task-note" id="audio-status">${!t.visual&&['listen','dictate','tone','letter','order','replace'].includes(mech)&&!t.audioReady?esc(tr('audioBlocked')):''}</p>`;
- if(mech==='listen'||mech==='letter')inner=`<div class="target">${t.visual?esc(m.upper||m.text):soundIcon}</div>${status}<div class="option-grid">${t.options.map(id=>`<button class="option" data-act="answerMaterial" data-id="${esc(id)}" ${t.solved?'disabled':''}>${esc(MATERIAL.get(id).text)}</button>`).join('')}</div>`;
+ if(mech==='listen'||mech==='letter')inner=`<div class="target">${t.visual?esc(m.upper||m.text):soundIcon}</div>${status}<div class="option-grid">${t.options.map(id=>`<button class="option${wrongClass(id)}" data-act="answerMaterial" data-id="${esc(id)}" ${t.solved?'disabled':''}>${esc(MATERIAL.get(id).text)}</button>`).join('')}</div>`;
  if(mech==='order')inner=`${t.visual?`<div class="target">${esc(m.text)}</div>`:''}<div class="task-note">${esc(m.track==='py'?(t.spellingOnly?tr('spellBlocks'):tr('syllableBlocks')):m.chunked?tr('readingChunks'):m.segmented?tr('phonemeBlocks'):tr('spellBlocks'))}</div><div class="slots">${t.selected.length?t.selected.map(i=>`<button class="tile" data-act="removeTile" data-index="${i}">${esc(t.bank.find(x=>x.id===i).text)}</button>`).join(''):t.parts.map(()=>'<span class="slot">·</span>').join('')}</div><div class="tilebank">${t.bank.map(x=>`<button class="tile ${t.selected.includes(x.id)?'used':''}" data-act="tile" data-index="${x.id}" ${t.selected.includes(x.id)||t.solved?'disabled':''}>${esc(x.text)}</button>`).join('')}</div>${status}`;
  if(mech==='segment')inner=`<div class="segment-word">${[...t.segText].map((c,i)=>`${esc(c)}${i<t.segText.length-1?`<button class="cut ${t.cuts.includes(i+1)?'on':''}" data-act="cut" data-index="${i+1}" aria-label="${esc((S.settings.lang==='en'?'Cut after ':'在此处分开 ')+(i+1))}" aria-pressed="${t.cuts.includes(i+1)}">│</button>`:''}`).join('')}</div><p class="caption" style="text-align:center">${esc(tr(m.track==='py'?'syllableBlocks':'phonemeBlocks'))} · ${t.cuts.length+1}</p>`;
  if(mech==='dictate')inner=`<div class="target">${soundIcon}</div>${m.track!=='py'?'':`<p class="task-note">${esc(t.skill==='py_mark'?flTxt('请把调号标在相应字母上；轻声不标，不接受数字声调。','Use a tone mark on the correct letter; leave neutral tones unmarked. No tone digits in this exercise.'):flTxt('可输入带调拼音（liú、lǜ），也可写数字声调（liu2、lv4）。','Enter marked Pinyin (liú, lǜ) or use tone digits (liu2, lv4).'))}</p>`}<input type="text" class="spelling-entry" id="spell" value="${esc(t.typed)}" aria-label="${esc(tr('dictating'))}" autocomplete="off" autocapitalize="off" spellcheck="false" ${t.solved?'disabled':''}><div class="keyboard">${[...'abcdefghijklmnopqrstuvwxyz',...(m.track==='py'?['ü','ā','á','ǎ','à','ē','é','ě','è','ī','í','ǐ','ì','ō','ó','ǒ','ò','ū','ú','ǔ','ù','ǖ','ǘ','ǚ','ǜ',' ']:[])].map(x=>`<button data-act="key" data-char="${esc(x)}">${x===' '?'␣':esc(x)}</button>`).join('')}<button data-act="backspace">⌫</button></div>${status}`;
@@ -876,12 +897,12 @@ function renderQuest(){
  if(mech==='replace')inner=`<div class="rule-examples">${esc(t.from)} → <span style="color:var(--jade)">${t.parts.map((x,i)=>i===t.changeIndex?'□':esc(x)).join('')}</span></div><p class="task-note">${t.soundPosition?esc(S.settings.lang==='zh'?{first:'改变开头的声音。',middle:'改变中间的声音。',last:'改变结尾的声音。'}[t.soundPosition]:{first:'Change the first sound. ',middle:'Change the middle sound. ',last:'Change the last sound. '}[t.soundPosition]):''}${S.settings.lang==='zh'?'听新词后，只改一处。':'Hear the new word, then change one part.'}</p><button data-act="hearReplacement">${soundIcon} ${esc(tr('listen'))}</button>${status}<div class="tilebank">${t.choices.map(c=>`<button class="tile" data-act="replacement" data-char="${esc(c)}" ${t.solved?'disabled':''}>${esc(c)}</button>`).join('')}</div>`;
  if(mech==='match')inner=`<div class="pairgrid"><div class="paircol">${t.left.map(id=>`<button class="${t.matched.includes(id)?'paired':''} ${t.pairLeft===id?'selected':''}" data-act="pairLeft" data-id="${esc(id)}" ${t.matched.includes(id)||t.solved?'disabled':''}>${esc(MATERIAL.get(id).text)}</button>`).join('')}</div><div class="paircol">${t.right.map((id,i)=>`<button class="${t.matched.includes(id)?'paired':''}" data-act="pairRight" data-id="${esc(id)}" ${t.matched.includes(id)||t.solved?'disabled':''}>${m.track==='py'?esc(MATERIAL.get(id).hanzi):soundIcon+' '+String.fromCharCode(65+i)}</button><button class="small ghost" data-act="pairHear" data-id="${esc(id)}">${esc(tr('listen'))} ${String.fromCharCode(65+i)}</button>`).join('')}</div></div>`;
  if(mech==='sort')inner=`<div class="tilebank">${t.cards.map(c=>`<button class="tile ${t.activeCard===c.mid?'selected':''} ${t.buckets.flat().includes(c.mid)?'used':''}" data-act="sortCard" data-id="${esc(c.mid)}" ${t.buckets.flat().includes(c.mid)||t.solved?'disabled':''}>${esc(MATERIAL.get(c.mid).text)}</button>`).join('')}</div><div class="bins">${t.binLabels.map((l,i)=>`<button class="bin" data-act="bin" data-index="${i}"><h3>${esc(loc(l))}</h3><div class="placed">${t.buckets[i].map(id=>esc(MATERIAL.get(id).text)).join(' · ')}</div></button>`).join('')}</div>`;
- if(mech==='rule')inner=`<div class="rule-examples">${esc(t.ruleExamples)}</div><div class="stack equal-options" style="margin-top:18px">${t.ruleOptions.map((o,i)=>`<button class="option smalltext" data-act="ruleAnswer" data-index="${i}" ${t.solved?'disabled':''}>${esc(loc(o))}</button>`).join('')}</div>`;
+ if(mech==='rule')inner=`<div class="rule-examples">${esc(t.ruleExamples)}</div><div class="stack equal-options" style="margin-top:18px">${t.ruleOptions.map((o,i)=>`<button class="option smalltext${wrongClass(i)}" data-act="ruleAnswer" data-index="${i}" ${t.solved?'disabled':''}>${esc(loc(o))}</button>`).join('')}</div>`;
  if(mech==='delivery')inner=`<div class="target sentence ${lang}">${esc(m.text)}</div>${m.question?`<h3>${esc(m.question)}</h3>`:''}<p class="task-note">${esc(tr('deliveryTask'))}</p>${btn('check','enterDelivery','primary')}`;
- if(mech==='read')inner=`${m.title?`<h3>${esc(m.title)}</h3>`:''}<div class="target ${m.type==='story'?'story':'sentence'} ${lang}">${esc(m.text)}</div><h3>${esc(m.question||tr('readTask'))}</h3><div class="option-grid">${t.options.map((o,i)=>`<button class="option smalltext" data-act="readAnswer" data-index="${i}" ${t.solved?'disabled':''}>${esc(o)}</button>`).join('')}</div>`;
+ if(mech==='read')inner=`${m.title?`<h3>${esc(m.title)}</h3>`:''}<div class="target ${m.type==='story'?'story':'sentence'} ${lang}">${esc(m.text)}</div><h3>${esc(m.question||tr('readTask'))}</h3><div class="option-grid">${t.options.map((o,i)=>`<button class="option smalltext${wrongClass(i)}" data-act="readAnswer" data-index="${i}" ${t.solved?'disabled':''}>${esc(o)}</button>`).join('')}</div>`;
  if(mech==='events')inner=`<div class="target story">${esc(m.text)}</div><div class="slots" style="flex-direction:column;align-items:stretch">${t.selected.map(i=>`<button class="small" data-act="removeTile" data-index="${i}">${esc(t.bank.find(x=>x.id===i).text)}</button>`).join('')||'① → ② → ③'}</div><div class="stack" style="margin-top:12px">${t.bank.map(x=>`<button class="${t.selected.includes(x.id)?'used':''}" data-act="tile" data-index="${x.id}" ${t.selected.includes(x.id)||t.solved?'disabled':''}>${esc(x.text)}</button>`).join('')}</div>`;
  if(mech==='route')inner=`<div class="target sentence ${lang}">${esc(t.routeText)}</div><div class="routegrid">${t.places.map((p,i)=>`<button class="routecell ${t.selected.includes(i)?'selected':''}" data-act="routeCell" data-index="${i}">${t.selected.includes(i)?t.selected.indexOf(i)+1+'. ':''}${esc(p)}</button>`).join('')}</div><p class="task-note">${t.selected.map(i=>esc(t.places[i])).join(' → ')}</p>`;
- const feedback=UI.feedback?`<div class="feedback ${UI.feedback.ok?'success':'error'}">${UI.feedback.ok?'✓ ':'↻ '}${esc(UI.feedback.detail)}${t.solved?`<br><small>${esc(tr(t.result))}</small>`:''}</div>`:'';
+ const feedback=renderFeedback(t,m);
  const canCheck=['order','segment','dictate','events','route'].includes(mech);
  const stage=q.region==='dragon'?` · ${tr('finale'+Math.min(3,Math.floor(q.index/2)+1))}`:'';
  openPanel(pageHead(loc(s.name),tr(q.mode==='diagnosis'?'diagnosticNote':q.mode==='fast'?'fastNote':'noTime'))+`<div class="row spread" style="margin-bottom:15px"><span class="pill">${esc(tr(lang))}${esc(stage)}</span><div class="row"><span class="caption">${q.index+1} / ${q.queue.length}</span><span class="score-beads">${q.queue.map((_,i)=>`<i class="${i<q.index||i===q.index&&t.solved?'done':''}"></i>`).join('')}</span></div></div><div class="mission-layout"><div class="mission-main" data-track="${lang}"><div class="task-title">${esc(instruction)}</div>${m.neutralSpeech?`<p class="task-note">${esc(tr('neutralContext'))}</p>`:''}${t.visual?mcPicMat(m):''}${mcTags(m)}${inner}${feedback}<div class="actions"><div class="row">${canCheck&&!t.solved?btn('undo','undo','ghost small'):''}${btn('exitQuest','exitQuest','ghost small')}</div>${t.solved?btn('next','nextTask','primary'):canCheck?btn('check','checkTask','primary'):''}</div></div><aside class="mission-aside"><div class="eyebrow">${esc(tr('help'))}</div><p>${esc(tr('readingHelp'))}</p>${btn('replay','replay')}${btn('hint','hint')}${btn('demo','demo')}${btn('whole','whole')}${btn('stop','audioStop','ghost small')}<p class="caption">${esc(tr('noPenalty'))}</p>${!t.visual&&!t.audioReady&&['listen','dictate','tone','letter','order','replace'].includes(mech)?btn('switchVisual','switchVisual','small'):''}</aside></div>`);
@@ -908,7 +929,7 @@ function renderMaterial(){const m=MATERIAL.get(UI.args.id),s=SKILL.get(UI.args.s
  const possible=s.mechanics.filter(mech=>eligible(s,mech).some(x=>x.id===m.id));
  const methods=possible.length?possible:m.type==='story'?['read','events']:m.type==='sentence'?['delivery','read']:['listen','order','dictate'];
  const phonemes=m.phonemes?.length?`<h3>${esc(tr('phonemeBlocks'))}</h3><div class="support-list">${m.phonemes.map(p=>`<button data-act="phoneme" data-code="${p}">/${esc(ipa(p))}/ ${soundIcon}</button>`).join('')}</div><p class="caption">${esc(tr('soundCount'))}: ${m.phonemes.length} · ${esc(tr('audioUnverified'))}</p>`:'';
- openPanel(pageHead(m.title||m.text,loc(s.name),false,pyClass(m))+`<div class="grid2"><div>${mcPicMat(m)}${mcTags(m)}<div class="target ${pyClass(m)} ${m.type==='sentence'||m.text.length>30?'sentence':''}">${esc(m.text)}</div>${m.hanzi?`<p class="muted" style="text-align:center">${esc(m.hanzi)}</p>`:`<p class="muted" style="text-align:center">${esc(m.meaning.zh)}</p>`}<div class="row">${btn('whole','hearMaterial','primary','data-id="'+m.id+'"')}${btn('demo','materialParts','','data-id="'+m.id+'"')}</div>${m.type==='letter'?`<div class="notice">${esc(tr('letterNameTask'))}: <button class="small" data-act="hearMaterial" data-id="${m.id}">${m.upper} ${soundIcon}</button><p>${esc(tr('letterSoundTask'))}: ${esc(m.example)}</p></div>`:''}${phonemes}${m.trickyParts?`<p class="notice">${m.trickyParts.map((p,i)=>i===1?`<strong style="color:var(--ochre);text-decoration:underline">${esc(p)}</strong>`:esc(p)).join('')}<br>${esc(S.settings.lang==='zh'?'金色部分需要特别注意；其他部分结合已学规则。':'Notice the highlighted unusual part; decode the rest using learned patterns.')}</p>`:''}</div><div><h3>${esc(tr('knowledge'))}</h3><p class="help-text">${esc(loc(s.demo))}</p><div class="rule-examples ${pyClass(m)}">${esc(m.parts?.join(' · ')||m.text)}</div><p class="caption">${esc(m.track==='py'&&m.type==='syllable'?tr('syllableExample'):m.chunked?tr('readingChunks'):m.segmented?tr('phonemeBlocks'):tr('spellBlocks'))}</p><div class="stack">${methods.map(mech=>`<button data-act="practiceMaterial" data-id="${m.id}" data-skill="${s.id}" data-mech="${mech}">${esc(tr(MECH_NAME[mech]))}</button>`).join('')}</div><button class="ghost small" style="margin-top:14px" data-act="oral" data-id="${m.id}">${esc(tr('confirmOral'))}</button></div></div>`);
+ openPanel(pageHead(m.title||m.text,loc(s.name),false,m.title?'':pyClass(m))+`<div class="grid2"><div>${mcPicMat(m)}${mcTags(m)}<div class="target ${pyClass(m)} ${m.type==='sentence'||m.text.length>30?'sentence':''}">${esc(m.text)}</div>${m.hanzi?`<p class="muted" style="text-align:center">${esc(m.hanzi)}</p>`:`<p class="muted" style="text-align:center">${esc(m.meaning.zh)}</p>`}<div class="row">${btn('whole','hearMaterial','primary','data-id="'+m.id+'"')}${btn('demo','materialParts','','data-id="'+m.id+'"')}</div>${m.type==='letter'?`<div class="notice">${esc(tr('letterNameTask'))}: <button class="small" data-act="hearMaterial" data-id="${m.id}">${m.upper} ${soundIcon}</button><p>${esc(tr('letterSoundTask'))}: ${esc(m.example)}</p></div>`:''}${phonemes}${m.trickyParts?`<p class="notice">${m.trickyParts.map((p,i)=>i===1?`<strong style="color:var(--ochre);text-decoration:underline">${esc(p)}</strong>`:esc(p)).join('')}<br>${esc(S.settings.lang==='zh'?'金色部分需要特别注意；其他部分结合已学规则。':'Notice the highlighted unusual part; decode the rest using learned patterns.')}</p>`:''}</div><div><h3>${esc(tr('knowledge'))}</h3><p class="help-text">${esc(loc(s.demo))}</p><div class="rule-examples ${pyClass(m)}">${esc(m.parts?.join(' · ')||m.text)}</div><p class="caption">${esc(m.track==='py'&&m.type==='syllable'?tr('syllableExample'):m.chunked?tr('readingChunks'):m.segmented?tr('phonemeBlocks'):tr('spellBlocks'))}</p><div class="stack">${methods.map(mech=>`<button data-act="practiceMaterial" data-id="${m.id}" data-skill="${s.id}" data-mech="${mech}">${esc(tr(MECH_NAME[mech]))}</button>`).join('')}</div><button class="ghost small" style="margin-top:14px" data-act="oral" data-id="${m.id}">${esc(tr('confirmOral'))}</button></div></div>`);
 }
 const IPA={AA:'ɑ',AE:'æ',AH:'ʌ',AO:'ɔ',AW:'aʊ',AY:'aɪ',B:'b',CH:'tʃ',D:'d',DH:'ð',EH:'ɛ',ER:'ɝ',EY:'eɪ',F:'f',G:'g',HH:'h',IH:'ɪ',IY:'i',JH:'dʒ',K:'k',L:'l',M:'m',N:'n',NG:'ŋ',OW:'oʊ',OY:'ɔɪ',P:'p',R:'ɹ',S:'s',SH:'ʃ',T:'t',TH:'θ',UH:'ʊ',UW:'u',V:'v',W:'w',Y:'j',Z:'z',ZH:'ʒ'};
 function ipa(p){return p==='AH0'?'ə':p==='ER0'?'ɚ':IPA[p.replace(/[012]/g,'')]||p;}
@@ -1051,7 +1072,7 @@ function renderFluency(){
  if(run.done){openPanel(pageHead(name,flTxt('本轮快读结果','Read-aloud results'))+flSummary(run));return;}
  const {m,due,fresh}=run.cards[run.index];
  const sub=run.mode==='practice'?flTxt(due?'隔日复习':'练习','Practice'):flTxt(run.coach?'旁听者判分 · 不提示':'自评 · 不提示',run.coach?'Observer scoring · no cues':'Self-rating · no cues');
- const promptHtml='<div class="target py '+(m.type==='syllable'?'':'sentence')+'" lang="zh-Latn-pinyin" id="fl-stimulus">'+esc(m.text)+'</div>';
+ const promptHtml='<div class="target py '+m.type+'" lang="zh-Latn-pinyin" id="fl-stimulus">'+esc(m.text)+'</div>';
  let inner='';
  if(run.phase==='prompt'){
   inner='<p class="task-note">'+esc(flTxt(m.type==='sentence'?'整句连着读，遇到标点可以停顿。':run.mode==='practice'?'先读，再听示范。':'请直接读出声。','Read aloud as soon as you see it.'))+'</p>'+promptHtml;
@@ -1123,13 +1144,13 @@ document.addEventListener('click',async e=>{
  case 'diagnose':startDiagnostic(b.dataset.track);break;
  case 'resume':resumeQuest();break;
  case 'exitQuest':syncActive();closePanel();break;
- case 'nextTask':if(t?.solved){UI.quest.index++;UI.feedback=null;nextTask();}break;
+ case 'nextTask':if(t?.solved){UI.quest.index++;nextTask();}break;
  case 'replay':if(!t)return; if(['listen','dictate','tone','order','letter','replace'].includes(t.mechanic))autoTaskAudio();else{helpUsed(2);if(t.mechanic==='route')await AudioEngine.speak(t.routeSpeech||t.routeText,m.track,'requested-target');else await AudioEngine.material(m,'requested-target');}break;
  case 'whole':if(t){helpUsed(2);if(t.mechanic==='route')AudioEngine.speak(t.routeSpeech||t.routeText,m.track,'requested-target');else if(t.mechanic==='replace')autoTaskAudio();else AudioEngine.material(m,'requested-target');}break;
  case 'hint':if(t){helpUsed(1);UI.feedback={ok:false,detail:specificHint(t)};renderQuest();}break;
- case 'demo':if(t){helpUsed(2);UI.feedback={ok:false,detail:specificHint(t,true)};renderQuest();if(t.mechanic==='replace')autoTaskAudio();else if(t.mechanic==='route')AudioEngine.speak(t.routeSpeech||t.routeText,m.track,'requested-target');else if(t.mechanic!=='rule')AudioEngine.parts(m);}break;
+ case 'demo':if(t){helpUsed(2);UI.feedback={ok:false,...demoFeedback(t)};renderQuest();if(t.mechanic==='replace')autoTaskAudio();else if(t.mechanic==='route')AudioEngine.speak(t.routeSpeech||t.routeText,m.track,'requested-target');else if(t.mechanic!=='rule')AudioEngine.parts(m);}break;
  case 'audioStop':AudioEngine.stop();break;
- case 'answerMaterial':if(t)response(id===t.material);break;
+ case 'answerMaterial':if(t)response(id===t.material,'',id);break;
  case 'answerTone':if(t)response(index===t.answer);break;
  case 'tile':if(t&&!t.solved&&!t.selected.includes(index)){t.selected.push(index);syncActive();renderQuest();}break;
  case 'removeTile':if(t&&!t.solved){t.selected=t.selected.filter(i=>i!==index);syncActive();renderQuest();}break;
@@ -1145,8 +1166,8 @@ document.addEventListener('click',async e=>{
  case 'pairRight':if(t&&!t.solved){if(!t.pairLeft){toast(tr('selectFirst'));break;}if(m.track==='en'&&!(t.heardPairs||[]).includes(id)){toast(tr('replay'));break;}if(t.pairLeft===id){t.matched.push(id);t.pairLeft=null;if(t.matched.length===t.pairItems.length)response(true);else{syncActive();renderQuest();}}else{response(false);}}break;
  case 'sortCard':if(t&&!t.solved){t.activeCard=id;syncActive();renderQuest();}break;
  case 'bin':if(t&&!t.solved&&t.activeCard){const c=t.cards.find(c=>c.mid===t.activeCard);if(c.bin===index){t.buckets[index].push(c.mid);t.activeCard=t.cards.find(x=>!t.buckets.flat().includes(x.mid))?.mid;if(!t.activeCard)response(true);else{syncActive();renderQuest();}}else response(false);}break;
- case 'ruleAnswer':if(t)response(t.ruleOptions[index].correct);break;
- case 'readAnswer':if(t)response(t.options[index]===m.answer);break;
+ case 'ruleAnswer':if(t)response(t.ruleOptions[index].correct,'',index);break;
+ case 'readAnswer':if(t)response(t.options[index]===m.answer,'',index);break;
  case 'routeCell':if(t&&!t.solved){if(t.selected.length>=3)t.selected=[];t.selected.push(index);syncActive();renderQuest();}break;
  case 'preflightDone':if(t){t.preflight=false;syncActive();renderQuest();autoTaskAudio();}break;
  case 'supportWord':AudioEngine.speak(b.dataset.word,'en','preteach-support');break;
@@ -1312,7 +1333,9 @@ class IslandWorld{
    document.fonts.load(ctx.font,text).then(()=>{if(group===this.deliveryGroup)draw();}).catch(()=>{});
   }
   tex.colorSpace=this.T.SRGBColorSpace;
-  return new this.T.Sprite(new this.T.SpriteMaterial({map:tex,depthTest:false}));
+  const sprite=new this.T.Sprite(new this.T.SpriteMaterial({map:tex,depthTest:false}));
+  sprite.scale.set(7.4,1.25,1);
+  return sprite;
  }
  interactive(group,action,key,id=null){group.userData={action,key,id};this.interactives.push(group);this.labels.push({obj:group,key,id});return group;}
 
@@ -1521,7 +1544,7 @@ async function boot(){
   const timer=new Promise((_,reject)=>setTimeout(()=>reject(new Error('CDN timeout')),22000));
   const [THREE,{GLTFLoader}]=await Promise.race([Promise.all([import('three'),import('/shared/three/addons/loaders/GLTFLoader.js')]),timer]);
   try{world=new IslandWorld(THREE,GLTFLoader);}catch(e){console.error('3D initialization:',e);$('#loadingText').textContent=tr('webglFail');$('#loadingSub').textContent=e.message;$('#retryLoad').style.display='inline-block';return;}
-  $('#loading').style.display='none';if(!S.welcome&&!UI.page)showPage('welcome');if(UI.page)world.drawCover();if(!storageAvailable)toast(tr('storageFail'));
+  $('#loading').style.display='none';if(!S.welcome&&!UI.page)showPage('welcome');if(UI.page)world?.drawCover();if(!storageAvailable)toast(tr('storageFail'));
  }catch(e){console.error('CDN load:',e);$('#loadingText').textContent=tr('cdnFail');$('#loadingSub').textContent=tr('network');$('#retryLoad').style.display='inline-block';}
 }
 $('#retryLoad').addEventListener('click',()=>location.reload());

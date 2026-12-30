@@ -109,12 +109,10 @@ header:has(nav:empty) + main #modes {
   visibility: hidden;
 }
 nav button {
-  font-weight: bold;
   color: var(--sub);
   padding: 8px 6px;
   border-radius: 0;
   border-bottom: 3px solid transparent;
-  font-size: 17px;
 }
 nav button[aria-pressed='true'] {
   color: var(--accent);
@@ -601,7 +599,6 @@ footer.wrap {
     margin-top: 10px;
   }
   nav button {
-    font-size: 14px;
     flex-direction: column;
     gap: 3px;
     padding: 8px 0;
@@ -609,9 +606,6 @@ footer.wrap {
   .brand {
     padding: 10px 0 0;
     gap: 5px;
-  }
-  .brand svg {
-    width: 36px;
   }
   h2 {
     font-size: 1.3125rem;
@@ -707,11 +701,8 @@ footer.wrap {
   }
 }
 @media (max-width: 490px) {
-  #modes [data-testid='overview'],
-  #modes [data-testid='compare'],
-  #modes [data-testid='ruler'] {
+  #modes .solar-mode {
     padding: 4px 5px;
-    font-size: 13px;
   }
   #controls > .row:has(input[type='checkbox']) {
     justify-content: space-between;
@@ -1439,14 +1430,15 @@ html:lang(en) #labels :is(span,button) {
 }
 @media (max-width: 600px) {
   .brand h1 span:first-child { display: none }
-  .brand .museum-links { gap: 6px }
+  .brand .museum-links { margin-left: 0; gap: 6px }
   .brand a { display: grid; align-items: center; text-align: center; min-width: 44px; margin: 0; padding: 0 }
   .brand { padding-top: 4px }
   #modes { margin: 8px 0 }
-  #modes:has([data-testid='overview']) { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)) }
-  #modes:has([data-testid='overview']) button { margin: 0; padding-inline: 2px; font-size: .875rem }
+  #modes:has(.solar-mode) { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)) }
+  #modes:has(.solar-mode) button { margin: 0; padding-inline: 2px; font-size: .875rem }
+  html:lang(en) #modes:has(.solar-mode) button { line-height: 1.3 }
   nav { padding-bottom: 0 }
-  nav button { white-space: normal; line-height: 1.3 }
+  .museum nav button { white-space: normal; line-height: 1.3 }
   html:lang(en) nav button { gap: 3px; font-size: .875rem; overflow-wrap: normal }
   html:lang(en) nav svg { display: none }
   html:lang(en) #controls .selector { width: 100% }
@@ -1472,15 +1464,5 @@ html:lang(en) .measure b { overflow-wrap: anywhere }
 @media (max-width: 800px) {
   html:lang(en) #modes:has(.hall) {
     grid-template-columns: repeat(2, minmax(0,1fr)) 60px;
-  }
-}
-@media (max-width: 600px) {
-  html:lang(en) #modes:has([data-testid='overview']) {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  html:lang(en) #modes:has([data-testid='overview']) button {
-    line-height: 1.3;
-    margin: 0;
   }
 }
