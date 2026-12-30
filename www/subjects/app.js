@@ -1,3 +1,4 @@
+import { exhibitAsset } from './assets.js'
 import { HALLS, BRANCHES } from './data/halls.js'
 import { setLang, t, pick } from './i18n.js'
 import { countStars, isLit, lightStar, playGentleChime, unlockAudio } from './stars.js'
@@ -58,7 +59,7 @@ function menu() {
     <div class="grid">${hall.exhibits.map(({id,name,room:r},i) => room && r !== room ? '' :
       `<a class="card" href="#${hall.id}/${id}"><small>${number(i)}</small>
       <span class="star">${isLit(id) ? '★' : '☆'}</span>
-      <img width="680" height="480" src="./assets/previews/${id}.webp" alt="">
+      <img width="680" height="480" src="${exhibitAsset(id,true)}" alt="">
       <h2>${pick(name)}</h2>${hall.exhibits[i].tagline ? `<p>${pick(hall.exhibits[i].tagline)}</p>` : ''}</a>`).join('')}</div>`
   for (const btn of main.querySelectorAll('[data-room]')) btn.addEventListener('click', () => {
     room = btn.dataset.room

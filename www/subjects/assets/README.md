@@ -57,3 +57,7 @@ These 10 models bring Physics Hall to 40 exhibits and Science Halls to 70.
 - heat_fluid — siphon_water
 
 Keep the walker aligned with the rope at y = 0.98 and the crank centred on RotorAxle. Preserve the transparent surfaces and the positions of the lenses, retina, tube ends and water surfaces. The scenes add the moving pivots, light paths, wires, particles and sound waves at runtime.
+
+## Refined optical bench, cradle, density tower and lemon battery
+
+Run `blender -b -P scripts/science_models.py` from the repository root with Blender 4.2.9. For each of the four generated files, run `gltf-transform meshopt /tmp/science-refinement/ID.glb www/subjects/assets/models/ID.glb` with glTF Transform 4.5.1. Preserve the named parent nodes when compressing. The browser adds the studio reflections, wood grain, citrus pores, light rays, moving samples and wiring. Capture the default browser canvas for the matching 680 × 480 WebP and bump the corresponding revision in `www/subjects/assets.js` for both files.
