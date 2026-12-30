@@ -27,7 +27,10 @@ class SharedAssetsTests(unittest.TestCase):
             missing = set(build_www_fonts.characters(role)) - glyphs
             self.assertFalse(missing, f'{role} is missing {missing}')
             covered.update(glyphs)
-        self.assertLessEqual(set('计算机启蒙馆Computing Hall自然拼读Phonics数学启蒙Math Ideas几何图形馆Geometry Hall'), covered)
+        self.assertLessEqual(set('计算机启蒙馆Computing Hall自然拼读Phonics数学启蒙Math Ideas'), covered)
+        self.assertLessEqual(set('音乐与节拍数学馆Music and Rhythm Math'), covered)
+        self.assertLessEqual(set('几何图形馆Geometry Hall'), covered)
+        self.assertEqual(set((shared / 'fonts').glob('title*.woff2')), {shared / path, shared / extra})
 
     def test_pages_use_current_print_css(self):
         version = build_www_fonts.digest(ROOT / 'www/shared/print.css')[:12]
@@ -48,7 +51,7 @@ class SharedAssetsTests(unittest.TestCase):
             self.assertNotIn("'wasm-unsafe-eval'", active)
             self.assertNotIn("'unsafe-inline'", active)
             self.assertNotIn('https:', active)
-        for path in ('geometry/other.html', 'math/index.html', 'index.html'):
+        for path in ('geometry/other.html', 'math/index.html', 'music/index.html', 'index.html'):
             self.assertEqual(policy(path), oss_headers.WWW_CSP)
 
     def test_required_shared_files_exist(self):

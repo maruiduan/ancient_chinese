@@ -23,7 +23,8 @@ FILES = ('robots.txt', 'sitemap.xml', 'favicon.ico', 'og.png', FLUENCY_PAGE, 'in
 ORIGIN = 'https://lucca-www.oss-cn-hongkong.aliyuncs.com/'
 MODULE_URLS = {'https://guwen.lucca.top/', 'https://en.lucca.top/', 'https://ai.lucca.top/',
                '/astro/index.html', '/history/index.html', '/subjects/index.html',
-               '/cs/index.html', '/phonics/index.html', '/math/index.html', '/geometry/index.html'}
+               '/cs/index.html', '/phonics/index.html', '/math/index.html', '/music/index.html',
+               '/geometry/index.html'}
 
 
 class Links(HTMLParser):
@@ -56,12 +57,14 @@ def validate(root: Path):
                             if p.is_file() and p != root / 'phonics/index.html')
     math_assets = sorted(p.relative_to(root).as_posix() for p in (root / 'math').rglob('*')
                          if p.is_file() and p != root / 'math/index.html')
+    music_assets = sorted(p.relative_to(root).as_posix() for p in (root / 'music').rglob('*')
+                          if p.is_file() and p != root / 'music/index.html')
     geometry_assets = sorted(p.relative_to(root).as_posix() for p in (root / 'geometry').rglob('*')
                              if p.is_file() and p != root / 'geometry/index.html')
     order = (*FILES[:-1], *astro_assets, 'astro/index.html', *subject_assets, 'subjects/index.html',
              *cs_assets, 'cs/index.html', *phonics_assets, 'phonics/index.html',
-             *math_assets, 'math/index.html', *geometry_assets, 'geometry/index.html',
-             *history_assets, 'history/index.html', 'index.html')
+             *math_assets, 'math/index.html', *music_assets, 'music/index.html',
+             *geometry_assets, 'geometry/index.html', *history_assets, 'history/index.html', 'index.html')
     bodies = {name: (root / name).read_bytes() for name in order}
     links = Links()
     links.feed(bodies['index.html'].decode('utf-8'))
@@ -95,6 +98,12 @@ def validate(root: Path):
                  'labs/derivative.js', 'labs/geometry.js', 'labs/galton.js'):
         if not bodies.get('math/' + name):
             raise ValueError('Missing Math asset: ' + name)
+    if 'https://www.lucca.top/music/index.html' not in locations:
+        raise ValueError('Homepage sitemap is missing Music')
+    for name in ('index.html', 'app.js', 'styles.css', 'music-core.js', 'audio.js', 'ui.js',
+                 'xylophone.js', 'rhythm.js', 'waves.js'):
+        if not bodies.get('music/' + name):
+            raise ValueError('Missing Music asset: ' + name)
     if 'https://www.lucca.top/geometry/index.html' not in locations:
         raise ValueError('Homepage sitemap is missing Geometry Hall')
     for name in ('index.html', 'app.js', 'styles.css', 'geometry-core.js', 'ui.js', 'draw.js', 'studio.js',
