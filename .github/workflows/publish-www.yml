@@ -22,6 +22,7 @@ on:
       - www/geometry/**
       - www/biology/**
       - www/civics/**
+      - www/hanzi/**
       - www/pinyin-fluency/**
       - scripts/publish_shared.py
       - scripts/oss_headers.py

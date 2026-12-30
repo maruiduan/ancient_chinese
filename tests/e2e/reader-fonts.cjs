@@ -138,8 +138,9 @@ async function verify(send, origin, www, mobile) {
   await rendered('.body .zi[data-han="𡾊"]', 'LuccaRare-Regular');
   assert.equal(await evaluate('document.querySelector(\'.body .zi[data-han="𡾊"]\').textContent'), '𡾊');
   await evaluate('location.hash = "#/"');
-  await wait(`document.querySelector('.resume h2') && [...document.fonts].some(f =>
-    f.family.includes('Lucca Title') && f.status === 'loaded')`);
+  // A preloaded face can be registered before Chrome lays out the new heading.
+  await wait(`document.querySelector('.resume h2')?.offsetWidth && document.fonts.status === 'loaded' &&
+    [...document.fonts].some(f => f.family.includes('Lucca Title') && f.status === 'loaded')`);
   await rendered('.resume h2', 'LuccaTitle-Regular');
   assert.ok(await evaluate(`![...document.fonts].some(f => f.family.includes('Lucca Kai'))`));
   for (const [route, selector] of [['shiji', '.shiji-item b'], ['gwgz', '.resume h2'], ['gwgz/1', '.piece .title']]) {

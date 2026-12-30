@@ -36,6 +36,7 @@ class SharedAssetsTests(unittest.TestCase):
         self.assertLessEqual(set('几何图形馆Geometry Hall'), covered)
         self.assertLessEqual(set('生命与生物馆Life & Biology'), covered)
         self.assertLessEqual(set('社会与政治沙盘Civics Sandbox'), covered)
+        self.assertLessEqual(set('汉字与拼音工坊Hanzi and Pinyin Workshop'), covered)
         previous = {shared / 'fonts' / name for name in build_www_fonts.PREVIOUS_TITLE_EXTRAS}
         for subset in previous:
             self.assertIn(build_www_fonts.digest(subset)[:12], subset.name)
@@ -64,9 +65,24 @@ class SharedAssetsTests(unittest.TestCase):
                 self.assertNotIn("'wasm-unsafe-eval'", active)
                 self.assertNotIn("'unsafe-inline'", active)
                 self.assertNotIn('https:', active)
-        for path in ('civics/other.html', 'biology/other.html', 'geometry/other.html', 'astrophysics/index.html',
-                     'math/index.html', 'music/index.html', 'index.html'):
+        for path in ('hanzi/other.html', 'civics/other.html', 'biology/other.html', 'geometry/other.html',
+                     'astrophysics/index.html', 'math/index.html', 'music/index.html', 'index.html'):
             self.assertEqual(policy(path), oss_headers.WWW_CSP)
+
+    def test_hanzi_policy_allows_only_local_modules_and_the_import_map(self):
+        import base64
+        import hashlib
+        page = (ROOT / 'www/hanzi/index.html').read_text(encoding='utf-8')
+        imports = re.search(r'<script type="importmap">(.*?)</script>', page).group(1)
+        digest = base64.b64encode(hashlib.sha256(imports.encode()).digest()).decode()
+        meta = re.search(r'http-equiv="Content-Security-Policy" content="([^"]+)"', page).group(1)
+        headers = dict(oss_headers.persistent_pairs(oss_headers.WWW_BUCKET, 'hanzi/index.html'))
+        for active in (headers['content-security-policy'], meta):
+            self.assertIn(f"script-src 'self' 'sha256-{digest}';", active)
+            self.assertIn("style-src 'self';", active)
+            self.assertNotIn("'wasm-unsafe-eval'", active)
+            self.assertNotIn("'unsafe-inline'", active)
+            self.assertNotIn('https:', active)
 
     def test_required_shared_files_exist(self):
         names = shared_names(ROOT / 'www')
@@ -90,8 +106,8 @@ class SharedAssetsTests(unittest.TestCase):
         page = (ROOT / 'www/index.html').read_text(encoding='utf-8')
         self.assertEqual(re.findall(r"""href=["'](/pinyin[^"']*)["']""", page),
                          [])
-        for hall in ('astro', 'astrophysics', 'history', 'subjects', 'cs', 'phonics',
-                     'math', 'music', 'geometry', 'biology', 'civics'):
+        for hall in ('astro', 'astrophysics', 'history', 'subjects', 'cs', 'phonics', 'math', 'music',
+                     'geometry', 'biology', 'civics', 'hanzi'):
             self.assertEqual(page.count(f'/{hall}/index.html'), 1, hall)
         self.assertNotIn('气球闯关', page)
 
