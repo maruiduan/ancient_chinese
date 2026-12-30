@@ -113,7 +113,10 @@ def persistent_pairs(bucket: str, key: str) -> tuple[tuple[str, str], ...] | Non
         csp = WWW_CSP if bucket == WWW_BUCKET else GUWEN_CSP
         if bucket == WWW_BUCKET and key == "pinyin-fluency/index.html":
             csp = FLUENCY_CSP
-        elif bucket == WWW_BUCKET and key in {"geometry/index.html", "biology/index.html", "civics/index.html", "earth/index.html"}:
+        elif bucket == WWW_BUCKET and key in {
+            "geometry/index.html", "biology/index.html", "civics/index.html",
+            "engineering/index.html", "earth/index.html",
+        }:
             csp = LOCAL_HALL_CSP
         elif bucket == WWW_BUCKET and key == "hanzi/index.html":
             csp = HANZI_CSP

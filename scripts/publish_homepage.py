@@ -25,7 +25,7 @@ MODULE_URLS = {'https://guwen.lucca.top/', 'https://en.lucca.top/', 'https://ai.
                '/astro/index.html', '/astrophysics/index.html', '/history/index.html', '/subjects/index.html',
                '/cs/index.html', '/phonics/index.html', '/math/index.html', '/music/index.html',
                '/geometry/index.html', '/biology/index.html', '/civics/index.html', '/hanzi/index.html',
-               '/earth/index.html'}
+               '/engineering/index.html', '/earth/index.html'}
 
 
 class Links(HTMLParser):
@@ -70,6 +70,8 @@ def validate(root: Path):
                            if p.is_file() and p != root / 'civics/index.html')
     hanzi_assets = sorted(p.relative_to(root).as_posix() for p in (root / 'hanzi').rglob('*')
                           if p.is_file() and p != root / 'hanzi/index.html')
+    engineering_assets = sorted(p.relative_to(root).as_posix() for p in (root / 'engineering').rglob('*')
+                                if p.is_file() and p != root / 'engineering/index.html')
     earth_assets = sorted(p.relative_to(root).as_posix() for p in (root / 'earth').rglob('*')
                           if p.is_file() and p != root / 'earth/index.html')
     order = (*FILES[:-1], *astro_assets, 'astro/index.html', *astrophysics_assets, 'astrophysics/index.html',
@@ -78,7 +80,8 @@ def validate(root: Path):
              *math_assets, 'math/index.html', *music_assets, 'music/index.html',
              *geometry_assets, 'geometry/index.html', *biology_assets, 'biology/index.html',
              *civics_assets, 'civics/index.html', *hanzi_assets, 'hanzi/index.html',
-             *earth_assets, 'earth/index.html', *history_assets, 'history/index.html', 'index.html')
+             *engineering_assets, 'engineering/index.html', *earth_assets, 'earth/index.html',
+             *history_assets, 'history/index.html', 'index.html')
     bodies = {name: (root / name).read_bytes() for name in order}
     links = Links()
     links.feed(bodies['index.html'].decode('utf-8'))
@@ -125,6 +128,10 @@ def validate(root: Path):
                  'labs/cell-factory.js', 'labs/dna-heredity.js', 'labs/virus-immune.js'):
         if not bodies.get('biology/' + name):
             raise ValueError('Missing Biology asset: ' + name)
+    for name in ('index.html', 'app.js', 'styles.css', 'studio.js', 'models.js', 'audio.js', 'i18n.js',
+                 'workshop.svg', 'station-gears.js', 'station-bridges.js', 'station-engine.js', 'station-catapult.js'):
+        if not bodies.get('engineering/' + name):
+            raise ValueError('Missing Engineering asset: ' + name)
     for name in ('subjects/scenes/rgbe.js', 'subjects/assets/env/studio_small_09_256.hdr'):
         if not bodies.get(name):
             raise ValueError('Missing Biology studio asset: ' + name)

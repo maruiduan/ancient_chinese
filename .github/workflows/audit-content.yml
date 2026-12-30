@@ -89,6 +89,8 @@ jobs:
         run: node tests/e2e/civics.cjs
       - name: Test Hanzi Workshop, touch gestures and Canvas fallback in Chrome
         run: node tests/e2e/hanzi.cjs
+      - name: Test Engineering Workshop mechanisms, launches and touch controls in Chrome
+        run: node tests/e2e/engineering.cjs
       - name: Test Earth and Weather Workshop gestures, language and WebGL in Chrome
         run: node tests/e2e/earth.cjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
