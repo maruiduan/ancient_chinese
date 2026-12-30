@@ -285,15 +285,16 @@ function press(root) {
     }
   }
   return {
-    operate,
-    targets:[hitBox(frame,[0,1.98,0],3.4,3.96,2.1),hitBox(handle,[0,.14,0],2.24,.84,2.24)],
+    operate,frame,
+    padding:[hitBox(frame,[0,1.98,0],3.4,3.96,2.1),hitBox(handle,[0,.14,0],2.24,.84,2.24)],
   };
 }
 
 export function fossils({root,$,showText,t,sound,announce}) {
-  const {covers,bones}=strata(root);
-  const tool=brush(root);
-  const machine=press(root);
+  const assembly=group(root);
+  const {covers,bones}=strata(assembly);
+  const tool=brush(assembly);
+  const machine=press(assembly);
   const dust=particles(root,59,0xe9bc79);
   let time,found,cut,goal,phase,destination,transition;
   function uncover(count) {
@@ -335,7 +336,18 @@ export function fossils({root,$,showText,t,sound,announce}) {
   const actions=['compact','fire','cool'];
   for (const action of actions) $('#'+action).onclick=()=>transform(action);
   return {
-    targets:[...machine.targets,hitBox(root,[-2,2.21,.1],6,4.42,3.8),hitBox(tool,[0,1,0],.83,2.16,.53)],
+    // Raycaster ignores visibility. Pick the actual surfaces on pointerdown
+    // so even a partially swept layer can only intercept what it still covers.
+    get targets() {
+      const targets=[];
+      assembly.traverseVisible(part=>{
+        if (!part.isMesh || part.material.transparent) return;
+        if (part.isInstancedMesh) part.computeBoundingSphere();
+        targets.push(part);
+      });
+      return targets;
+    },
+    fallbackTargets:[...machine.padding,hitBox(tool,[0,1,0],.83,2.16,.53)],
     span:7.684,
     reset() {
       time=found=goal=0;
@@ -344,7 +356,7 @@ export function fossils({root,$,showText,t,sound,announce}) {
       uncover(0);
     },
     grab(part) {
-      if (machine.targets.includes(part)) {
+      if (machine.frame.getObjectById(part.id)) {
         return {tap:()=>transform(phase==='loose'?'compact':phase==='melt'?'cool':'fire')};
       }
       const from=cut;

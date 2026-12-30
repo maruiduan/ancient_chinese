@@ -117,7 +117,7 @@ function arrow(parent,x,y,direction) {
 }
 
 export function volcano({root,$,showText,sound}) {
-  let push, target, pressure, erupt, clock, fold=0, edge=-1.22, split=0, base, summit, zoom;
+  let push, target, pressure, erupt, clock, fold=0, edge=-1.22, split=0, base, summit, zoom, aim;
   const molten=fire(0xf44d10,.38), gold=fire(0xffad25);
   const mantle=group(root);
   const drift=x=>.1*Math.sin(2.2*x)+.066*Math.sin(3.2*x+.7);
@@ -206,6 +206,7 @@ export function volcano({root,$,showText,sound}) {
   const bombs=particles(root,50,fire(0xef3610));
   const ash=particles(root,45,0x684439);
   const steam=particles(root,10,paint(0xe3d6bf,{transparent:true,opacity:.59,depthWrite:false}),new T.SphereGeometry(1,12,9));
+  const peak=new T.Vector3(), steamRise=1.32, steamDrift=.49;
   const seeds=Array.from({length:96},()=>[rand(),rand(),rand(),rand()]);
   const slider=$('#plates');
 
@@ -229,10 +230,15 @@ export function volcano({root,$,showText,sound}) {
     ridge.position.set(edge+split*.5,1.14,0);
     woods.position.set(-.12*push,.24*fold,0);
     base=2.655+.17*fold;
-    const h=1.84+push*.76;
+    const restHeight=1.84, h=restHeight+push*.76;
     mountain.position.set(1.18-.17*push,base,.235);
     mountain.scale.y=h;
     summit=base+h;
+    // Frame the tip of the steam at the end of its flight, including the
+    // extra lift during an eruption. Separation keeps the resting view.
+    const boost=smoothstep(fold,.77,.98);
+    aim=.84*fold+.91*boost;
+    peak.set(mountain.position.x+steamDrift,base+Math.max(restHeight,h)+steamRise*(1+.5*boost),.15);
     chamber.position.x=mountain.position.x;
     pipe.scale.y=base-1.11;
     // Leave room for the mantle wedge between the advancing slab and pocket.
@@ -290,6 +296,7 @@ export function volcano({root,$,showText,sound}) {
   }
   return {
     targets:[...ocean,...continent],
+    peak,
     reach:4.66,
     get span() { return 7.15+zoom; },
     reset() {
@@ -322,8 +329,9 @@ export function volcano({root,$,showText,sound}) {
           slide(.52);
         }
       }
-      const aim=.84*fold+.91*smoothstep(fold,.77,.98);
-      zoom=Math.abs(aim-zoom)<.003 || reduced ? aim : lerp(zoom,aim,1-Math.exp(-dt*5));
+      // A slider jump can lift the entire plume in one frame. Reserve its
+      // headroom immediately and ease back in only as the mountain subsides.
+      zoom=zoom-aim<.003 || reduced ? aim : lerp(zoom,aim,1-Math.exp(-dt*5));
       needle.rotation.z=(.5-pressure/100)*1.4*Math.PI;
       showText('#pressure',Math.round(pressure)+'%');
       const level=erupt?1:pressure/100;
@@ -341,7 +349,7 @@ export function volcano({root,$,showText,sound}) {
       const plume=erupt?1.5:1;
       for (let i=0;i<10;i++) {
         const u=(clock*.46+i/10)%1, s=(.085+.21*u)*Math.sin(Math.PI*u)*plume;
-        steam.put(i,mountain.position.x+Math.sin(clock*2+i)*.095+u*u*.49,summit+u*1.32*plume,.15+seeds[i][3]*.18,s,s*1.12,s);
+        steam.put(i,mountain.position.x+Math.sin(clock*2+i)*.095+u*u*steamDrift,summit+u*steamRise*plume,.15+seeds[i][3]*.18,s,s*1.12,s);
       }
       steam.draw();
       spray(embers,96,erupt,.045,1.17);

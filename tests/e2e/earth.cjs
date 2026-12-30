@@ -14,6 +14,16 @@ async function simulate() {
   let eruptions=0;
   const options={$,showText(){},t:zh=>zh,sound(kind) { if (kind==='eruption') eruptions++; }};
   const plates=volcano({...options,root:new T.Group()});
+  // Jump straight to full compression. Even an 8 ms frame needs as much
+  // room as the settled view, which reduced motion gives us immediately.
+  plates.reset();
+  $('#plates').value=100;
+  $('#plates').dispatchEvent(new Event('input'));
+  plates.update(1/120,false);
+  const firstSpan=plates.span;
+  plates.update(0,true);
+  const fullSpan=plates.span;
+
   plates.reset();
   $('#collide').click();
   for (let i=0;i<300 && !eruptions;i++) plates.update(1/120,false);
@@ -43,7 +53,7 @@ async function simulate() {
   $('#breeze').value=0;
   $('#breeze').dispatchEvent(new Event('input'));
   weather.update(1/120,false);
-  return {eruptions,compression:$('#plates').value,stream:stream(),channel:channel()};
+  return {firstSpan,fullSpan,eruptions,compression:$('#plates').value,stream:stream(),channel:channel()};
 }
 
 async function workshop(send, site, www, mobile) {
@@ -165,12 +175,26 @@ async function workshop(send, site, www, mobile) {
   }
   await drag(.35,.52,.57,.52);
   await find('恐龙骨');
+  const {width:w,height:h}=await evaluate(oldCanvas+'.getBoundingClientRect().toJSON()');
+  const tapColumn=()=>drag(234/w,239/h);
+  if (mobile) {
+    // The left brass post shows through the space left by the top veneer.
+    // Reuse the same canvas pixel after excavating all three layers.
+    await drag(32/w,110/h,142/w,110/h);
+    await tapColumn();
+    await rock('沉积岩');
+    assert.match(await evaluate(reading('find')),/恐龙骨/);
+    await click('#compact');
+    await rock('松散沉积物');
+  }
   await click('#dig');
   await find('菊石');
   await click('#dig');
   await find('三叶虫');
-  await click('#compact');
+  if (mobile) await tapColumn();
+  else await click('#compact');
   await rock('沉积岩');
+  assert.match(await evaluate(reading('find')),/三叶虫/);
   assert.match(await evaluate(reading('status')),/压实.*沉积岩/);
   assert.match(await evaluate(reading('compact')),/风化/);
   await click('#fire');
@@ -213,6 +237,7 @@ async function workshop(send, site, www, mobile) {
       expression:'('+simulate.toString()+')()',awaitPromise:true,returnByValue:true,
     });
     assert.ok(!exceptionDetails,exceptionDetails?.exception?.description);
+    assert.equal(result.value.firstSpan,result.value.fullSpan,'Frame the plume from the first compressed frame');
     assert.equal(result.value.eruptions,1);
     assert.equal(result.value.compression,'-35');
     assert.ok(result.value.stream>0 && result.value.channel>0,'Runoff must keep flowing downhill');

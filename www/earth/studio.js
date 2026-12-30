@@ -73,7 +73,9 @@ export function studio(canvas, availabilityChanged) {
     const below=(depth,h)=>depth*Math.sin(pitch)+h*stretch*Math.cos(pitch);
     const rest=mobile ? 2.07 : 1.65;
     const drop=Math.max(rest,below(5.46*x+2.17*z,.72),below(4.57*x+1.52*z+.42,.9));
-    const span=(framedSpan ?? 7.15)*stretch+(mobile ? .35 : 0)+drop-rest;
+    // A turn can lift an off-center plume above the usual framing.
+    const peak=current?.peak?.clone().multiply(bench.scale).applyEuler(bench.rotation).y ?? 0;
+    const span=Math.max((framedSpan ?? 7.15)*stretch+(mobile ? .35 : 0)-rest,peak)+drop;
     const bottom=mobile ? (current?.footroom ?? 68) : 62;
     // Keep the caption clear of the model. Beside it on a wide bench,
     // above it on a narrow one. Never let zoom change that choice.
@@ -112,7 +114,9 @@ export function studio(canvas, availabilityChanged) {
     const x=e.clientX, y=e.clientY;
     bench.updateMatrixWorld();
     ray.setFromCamera({x:2*(x-bounds.left)/bounds.width-1,y:1-2*(y-bounds.top)/bounds.height},camera);
-    const [hit]=ray.intersectObjects(current.targets,false);
+    let [hit]=ray.intersectObjects(current.targets,false);
+    // Extra touch area around thin parts must never occlude a visible surface.
+    if (!hit && current.fallbackTargets) [hit]=ray.intersectObjects(current.fallbackTargets,false);
     // Keep the picked part and scale for the entire gesture, even if the
     // experiment moves the part or changes the framing underneath a finger.
     pointer={id:e.pointerId,x,y,unit,yaw,tilt,drag:hit && current.grab(hit.object,hit.point)};
