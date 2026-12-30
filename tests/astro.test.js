@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 
-test('首页恰有十一张卡片，包含天体物理实验室和音乐与节拍数学馆', () => {
+test('首页恰有十二张卡片，包含天体物理实验室、音乐与节拍数学馆和几何图形馆', () => {
   const html = read('www/index.html');
   const cards = [...html.matchAll(/<a class="card [^"]+" href="([^"]+)".*?class="name(?: [^"]+)?">([^<]+)/g)];
   assert.deepEqual(
@@ -22,6 +22,7 @@ test('首页恰有十一张卡片，包含天体物理实验室和音乐与节�
       ['自然拼读', '/phonics/index.html'],
       ['数学启蒙', '/math/index.html'],
       ['音乐与节拍数学馆', '/music/index.html'],
+      ['几何图形馆', '/geometry/index.html'],
     ],
   );
   const labels = cards.map(m => m[2]).join('、');

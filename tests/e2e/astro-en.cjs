@@ -76,17 +76,16 @@ async function english(send, guwen, www, mobile) {
   await navigate(www + '/');
   await wait('document.querySelector("[data-lang=zh]")?.ariaPressed === "true" && document.querySelector(".name")?.textContent === "古文"');
   await wait('document.readyState === "complete" && document.fonts.status === "loaded"');
-  assert.deepEqual(await evaluate(`['.lab-title', '.music-title'].map(selector => {
-    const el = document.querySelector(selector);
-    return el.offsetHeight <= Math.ceil(parseFloat(getComputedStyle(el).lineHeight)) && el.scrollWidth <= el.clientWidth;
-  })`), [true, true], 'Both Chinese titles should fit on one line');
+  assert.deepEqual(await evaluate(`[...document.querySelectorAll(".card .name")].filter(el =>
+    el.offsetHeight > Math.ceil(parseFloat(getComputedStyle(el).lineHeight)) || el.scrollWidth > el.clientWidth
+  ).map(el => el.innerText)`), [], 'Chinese titles should fit on one line');
   await send('Emulation.setDeviceMetricsOverride', viewport);
   await click('[data-lang=en]');
   await wait('document.querySelector(".name")?.textContent === "Classical Chinese"');
   assert.deepEqual(await evaluate('[...document.querySelectorAll(".name")].map(el => el.innerText)'),
     ['Classical Chinese', 'English', 'AI', 'Astronomy', 'Astrophysics Lab', 'River of Time', 'Science Halls',
-      'Computing Hall', 'Phonics', 'Math Ideas', 'Music and Rhythm Math']);
-  for (const hall of ['astro', 'astrophysics', 'history', 'phonics', 'math', 'music'])
+      'Computing Hall', 'Phonics', 'Math Ideas', 'Music and Rhythm Math', 'Geometry Hall']);
+  for (const hall of ['astro', 'astrophysics', 'history', 'phonics', 'math', 'music', 'geometry'])
     assert.ok(await evaluate(`document.querySelector('a[href="/${hall}/index.html?lang=en"]')`));
   assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'));
   assert.doesNotMatch(await evaluate('document.querySelector("main").innerText'), /[一-鿿]/);
@@ -97,6 +96,10 @@ async function english(send, guwen, www, mobile) {
   await wait('document.querySelector(\'a.card[href="/music/index.html?lang=en"]\')');
   await click('a.card[href="/music/index.html?lang=en"]');
   await wait('document.documentElement?.lang === "en" && document.querySelector("#keys .key")');
+  await click('#home');
+  await wait('document.querySelector(\'a.card[href="/geometry/index.html?lang=en"]\')');
+  await click('a.card[href="/geometry/index.html?lang=en"]');
+  await wait('document.documentElement?.lang === "en" && document.querySelector("#title")?.textContent === "Shapes & Mirrors"');
   await navigate(www + '/astro/index.html');
   await wait(ready + ' && document.documentElement.lang === "en"');
   await scene('tab-quiz');

@@ -33,14 +33,30 @@ class SharedAssetsTests(unittest.TestCase):
         self.assertLessEqual(set('天体物理实验室Astrophysics Lab'), covered)
         self.assertLessEqual(set('计算机启蒙馆Computing Hall自然拼读Phonics数学启蒙Math Ideas'), covered)
         self.assertLessEqual(set('音乐与节拍数学馆Music and Rhythm Math'), covered)
-        self.assertEqual(list((shared / 'fonts').glob('title-extra.*.woff2')), [shared / extra])
+        self.assertLessEqual(set('几何图形馆Geometry Hall'), covered)
+        self.assertEqual(set((shared / 'fonts').glob('title*.woff2')), {shared / path, shared / extra})
 
     def test_pages_use_current_print_css(self):
         version = build_www_fonts.digest(ROOT / 'www/shared/print.css')[:12]
         for path in [*build_www_fonts.PAGES, ROOT / 'www/pinyin/index.html']:
             page = path.read_text(encoding='utf-8')
-            prefix = '..' if path.parent.name in ('math', 'astrophysics') else ''
+            prefix = '..' if path.parent.name in ('math', 'astrophysics', 'geometry') else ''
             self.assertIn(f'href="{prefix}/shared/print.css?v={version}"', page, path)
+
+    def test_geometry_policy_is_local_and_route_specific(self):
+        def policy(path):
+            headers = dict(oss_headers.persistent_pairs(oss_headers.WWW_BUCKET, path))
+            return headers['content-security-policy']
+
+        page = (ROOT / 'www/geometry/index.html').read_text(encoding='utf-8')
+        meta = re.search(r'http-equiv="Content-Security-Policy" content="([^"]+)"', page).group(1)
+        for active in (policy('geometry/index.html'), meta):
+            self.assertIn("script-src 'self';", active)
+            self.assertNotIn("'wasm-unsafe-eval'", active)
+            self.assertNotIn("'unsafe-inline'", active)
+            self.assertNotIn('https:', active)
+        for path in ('geometry/other.html', 'astrophysics/index.html', 'math/index.html', 'music/index.html', 'index.html'):
+            self.assertEqual(policy(path), oss_headers.WWW_CSP)
 
     def test_required_shared_files_exist(self):
         names = shared_names(ROOT / 'www')
@@ -64,7 +80,7 @@ class SharedAssetsTests(unittest.TestCase):
         page = (ROOT / 'www/index.html').read_text(encoding='utf-8')
         self.assertEqual(re.findall(r"""href=["'](/pinyin[^"']*)["']""", page),
                          [])
-        for hall in ('astro', 'astrophysics', 'history', 'subjects', 'cs', 'phonics', 'math', 'music'):
+        for hall in ('astro', 'astrophysics', 'history', 'subjects', 'cs', 'phonics', 'math', 'music', 'geometry'):
             self.assertEqual(page.count(f'/{hall}/index.html'), 1, hall)
         self.assertNotIn('气球闯关', page)
 
