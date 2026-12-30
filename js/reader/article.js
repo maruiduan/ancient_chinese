@@ -30,7 +30,7 @@
     // Coalesce late decorations into one redraw, skipping cached or failed data.
     if (missing.length) details.then(function () {
       if (token !== loadToken || !missing.some(key => state[key])) return;
-      renderArticle(true);
+      renderArticle(true, "details");
       refreshPopup();
     });
   }
@@ -40,8 +40,8 @@
     return state.progress.font === "t" ? tok.t : tok.s;
   }
 
-  function renderArticle(keepScroll) {
-    const y = keepScroll ? window.scrollY : 0;
+  function renderArticle(keepScroll, reason) {
+    const anchor = keepScroll && readingAnchor(reason);
     const art = state.article;
     const font = state.progress.font;
     const title = font === "t" ? art.title.t : art.title.s;
@@ -92,8 +92,7 @@
     main.replaceChildren(wrap);
     document.title = title + " · 古文";
     syncChrome();
-    window.scrollTo(0, y);
-    scheduleBalance();
+    scheduleBalance(restoreReadingAnchor(anchor));
     if (!keepScroll && pageReader === historyUser) trackAccount({ type: "page_view", pieceId: art.id });
     beginReading();
   }

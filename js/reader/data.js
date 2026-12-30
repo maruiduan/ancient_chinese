@@ -153,8 +153,7 @@
   function refreshPopup() {
     const open = state.popupTok;
     if (!open) return;
-    const anchor = open.anchor && open.anchor.isConnected ? open.anchor : null;
-    openPopup(open.tok, open.index, anchor);
+    openPopup(open.tok, open.index, popupAnchor());
   }
 
   const POETRY = {

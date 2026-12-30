@@ -99,6 +99,31 @@
     return host;
   }
 
+  function restoreTitleAnchor(anchor) {
+    const old = anchor.closest(TITLE_SCOPE) || anchor.closest("a");
+    if (!old) return null;
+    const title = Array.from(document.querySelectorAll(TITLE_SCOPE)).find(function (el) {
+      return el.tagName === old.tagName && el.href === old.href && el.textContent === old.textContent && titleHost(el);
+    });
+    if (!title) return null;
+    // Titles are plain text on redraw. Wrap the same occurrence, even for a repeated character.
+    const range = document.createRange();
+    range.selectNodeContents(old);
+    range.setEndBefore(anchor);
+    let offset = range.toString().length;
+    const walker = document.createTreeWalker(title, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (offset < node.length) {
+        range.setStart(node, offset);
+        range.setEnd(node, offset + anchor.textContent.length);
+        range.surroundContents(anchor);
+        return anchor;
+      }
+      offset -= node.length;
+    }
+    return null;
+  }
+
   function openTitleChar(host, hit) {
     // 链接里常把篇名、序号、作者分开排；只取这个字所在的那一段文字。
     let own = hit.node.parentNode;
@@ -122,6 +147,8 @@
       range.surroundContents(anchor);
     }
     return ensureTitles().then(function () {
+      if (!anchor.isConnected) anchor = restoreTitleAnchor(anchor);
+      if (!anchor) return;
       const tok = titleTok(full, index);
       openPopup(tok, 0, anchor);
       anchor.classList.add("on");

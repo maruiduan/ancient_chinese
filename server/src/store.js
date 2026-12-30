@@ -226,13 +226,13 @@ function createTableStore(client, codec) {
       let read = {};
       try { recent = JSON.parse(cols.recent || "[]"); } catch (_) { recent = []; }
       try { read = JSON.parse(cols.read || "{}"); } catch (_) { read = {}; }
-      return { recent: recent, read: read };
+      return { recent: recent, read: read, revision: cols.revision };
     },
-    async putState(userId, row) {
+    async putState(userId, row, previous) {
       await put("state", "userId", userId, [
         { recent: JSON.stringify(row.recent || []) },
         { read: JSON.stringify(row.read || {}) },
-      ]);
+      ], previous);
     },
     async deleteState(userId) { await remove("state", "userId", userId); },
   };
