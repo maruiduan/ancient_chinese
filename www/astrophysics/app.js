@@ -89,7 +89,7 @@ function mount(id, reset = false) {
   $('#result').setAttribute('aria-live',factory === seasons || factory === lens ? 'off' : 'polite');
   if (reset) lab.states[key] = {};
   experiment = factory(lab.states[key] ??= {}, lab.mode);
-  canvas.classList.toggle('interactive', !!experiment.drag);
+  canvas.classList.toggle('interactive', !!(experiment.drag || experiment.scrub || experiment.tap));
   canvas.classList.toggle('scrub', !!experiment.scrub);
   refresh();
 }
@@ -101,11 +101,11 @@ function drag(event) {
   if (Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) > 6) pointer.moved = true;
   if (!start && experiment.tap && !pointer.moved) return;
   if (experiment.scrub) experiment.scrub(event.clientX, rect.width, start);
-  else experiment.drag(event.clientX - rect.left, event.clientY - rect.top, start);
+  else experiment.drag?.(event.clientX - rect.left, event.clientY - rect.top, start);
   refresh();
 }
 canvas.onpointerdown = event => {
-  if ((!experiment.drag && !experiment.scrub) || !event.isPrimary || event.button !== 0 || pointer !== null) return;
+  if (!canvas.classList.contains('interactive') || !event.isPrimary || event.button !== 0 || pointer !== null) return;
   // A tab switch and a touch can arrive in the same frame. Hit testing uses
   // the new scene's projection, which is established on its first draw.
   if (!ready) {

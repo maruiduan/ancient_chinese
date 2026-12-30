@@ -51,7 +51,7 @@ button,select {
 button:disabled { color: #837d71; background: #f5f1e7; border-color: var(--rule); box-shadow: none; cursor: default }
 :focus-visible { outline: 3px solid var(--ochre); outline-offset: 2px }
 header,.brand,.links,.language,.line,figcaption { display: flex; align-items: center }
-header { justify-content: space-between; margin-bottom: 16px; gap: 6px }
+header { justify-content: space-between; margin-bottom: 16px; gap: 6px; flex-wrap: wrap }
 .brand,.links { gap: 14px }
 .seal {
   font: 26px/1 Georgia, serif;
@@ -150,7 +150,7 @@ canvas.interactive:active { cursor: grabbing }
 #reading div { text-align: center; padding: 0 5px; display: grid; align-content: center; gap: 3px }
 #reading div + div { border-left: 1px solid var(--rule) }
 #reading.six div:nth-child(4) { border: none }
-dt { color: var(--muted); font-size: .875rem; line-height: 1.4 }
+dt { color: var(--muted); font-size: .875rem; line-height: 1.4; overflow-wrap: anywhere }
 dd { font: 600 clamp(1.05rem,1.45vw,1.32rem)/1.3 Georgia,var(--sans); overflow-wrap: anywhere }
 #reading div:first-child dd { color: var(--seal) }
 #reading dd.long { font-size: 1rem }
@@ -161,6 +161,7 @@ figcaption {
   gap: 7px;
   color: var(--soft);
   line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 figcaption svg { width: 20px; color: var(--seal) }
 #result { margin-left: auto; font-size: 1.08em; font-weight: 600; color: var(--jade); text-align: right }
@@ -304,14 +305,15 @@ section p { color: var(--soft); text-wrap: pretty }
 }
 @media (max-width: 600px) {
   body { padding-inline: 13px }
+  main { container-type: inline-size }
   .wordmark,#home span,.language::before { display: none }
   .brand,.links { gap: 6px }
   .seal { width: 32px; height: 32px; font-size: 20px }
   .museum .brand h1 { padding: 0; border: none; font-size: 1.25rem }
   .museum:lang(en) .brand h1 { font-size: 1.15rem }
   .language button { padding: 0 3px; font-size: .9375rem }
-  #labs { grid-template-columns: repeat(5,minmax(max-content,1fr)); padding: 4px; gap: 1px }
-  .museum #labs button { padding: 5px 1px; font-size: .8rem; gap: 3px }
+  #labs { display: flex; flex-wrap: wrap; padding: 4px; gap: 1px }
+  .museum #labs button { flex: 1 0 auto; padding: 5px 1px; font-size: .8rem; gap: 3px }
   .museum:lang(en) #labs button { font-size: .75rem }
   .museum:lang(en) :is(button,dt) { line-height: 1.5 }
   .museum h2 { font-size: 1.375rem }
@@ -326,10 +328,11 @@ section p { color: var(--soft); text-wrap: pretty }
   figcaption { font-size: .875rem; padding: 5px 11px; min-height: 38px; gap: 6px }
   #controls,.explain-toggle { font-size: .9375rem }
   .row { gap: 6px }
-  .row button { gap: 5px; font-size: .875rem }
+  .row button { gap: 5px; font-size: .875rem; overflow-wrap: anywhere }
   .row.four button { font-size: .825rem; padding: 5px 2px }
 }
 @media (max-width: 370px) {
+  header { column-gap: 2px }
   .museum .brand h1,.museum:lang(en) .brand h1 { font-size: 1rem }
   .language,.links { gap: 0 }
   .row.four button { font-size: .75rem }
@@ -356,9 +359,24 @@ section p { color: var(--soft); text-wrap: pretty }
 #lab[data-mode=stars] [data-value="1"] { --size: 14px; --star: #fff4b6; --limb: #ec9431 }
 #lab[data-mode=stars] [data-value="8"] { --size: 23px; --star: #ffc575; --limb: #c0442a }
 #lab[data-mode=stars] [data-value="25"] { --size: 19px; --star: #dcf2ff; --limb: #4678bd }
-.row.stepper { grid-template-columns: 46px 1fr 46px; align-items: center }
+.row.stepper { grid-template-columns: 46px minmax(0,1fr) 46px; align-items: center }
 .stepper .range { display: block }
-.stepper .line { flex-direction: row; align-items: center }
+.stepper .line { flex-direction: row; align-items: center; gap: 6px; flex-wrap: wrap }
 .stepper output { font-size: 1rem }
 #controls [role=status] { font-weight: 600; color: var(--jade); text-align: center }
 #controls [role=status]:empty { display: none }
+
+/* Reflow compact groups when enlarged text leaves too little room per item. */
+@container (width < 18rem) {
+  #modes .row,.shells { grid-template-columns: 1fr }
+  figcaption { flex-wrap: wrap }
+  .row.four,.milestones,#reading.six { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  .milestones button:last-child { grid-column: auto }
+  #reading.six div:nth-child(odd) { border: none }
+  #reading.six div:nth-child(4) { border-left: 1px solid var(--rule) }
+  .row.triple { display: flex; flex-wrap: wrap }
+  .row.triple button { flex: 1 0 auto }
+  .clock { display: flex; flex-direction: column }
+  .with-action button,.wide button { flex-direction: column }
+  .stepper output { line-height: 1.55 }
+}

@@ -123,6 +123,7 @@ export function range(id, title, min, max, step, initial, format, update) {
 
 export function readings(...names) {
   const list = $('#reading');
+  list.replaceChildren();
   list.className = names.length === 6 ? 'six' : '';
   const values = names.map(name => {
     const cell = element('div'), value = element('dd');

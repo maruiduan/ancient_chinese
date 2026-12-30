@@ -87,7 +87,8 @@ export function lens(s, laser) {
   update();
 
   function draw(c,w,h) {
-    const x = w*.45, y = h*.5, unit = Math.min((h-62)/13.8,w/19.5);
+    // Centre the scene below the labels so the top chevron fits at maximum aim.
+    const top = 34, x = w*.45, y = (h+top)/2, unit = Math.min((h-62)/13.8,w/19.5);
     const a = .41, dx = Math.cos(a), dy = Math.sin(a);
     view = { x,y,unit,dx,dy };
     const screen = ([u,v]) => [x+u*unit,y-v*unit];
@@ -95,7 +96,7 @@ export function lens(s, laser) {
     label(c,t('光子球','Photon sphere')+' · 1.5 rₛ',w-15,21,mint,13,'right');
     c.save();
     c.beginPath();
-    c.rect(0,34,w,h-34);
+    c.rect(0,top,w,h-top);
     c.clip();
     for (const d of [3,5,7,9]) disc(c,x,y,d*unit,null,'#a7b9d01c');
     disc(c,x,y,1.5*unit,'#442e2a');

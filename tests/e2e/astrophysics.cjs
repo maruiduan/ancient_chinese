@@ -9,11 +9,23 @@ const { inspectText } = require('./layout-overlaps.cjs');
 function observe() {
   document.addEventListener('securitypolicyviolation', e => console.error(e.effectiveDirective,e.blockedURI));
   const ctx = CanvasRenderingContext2D.prototype;
-  const clear = ctx.clearRect, fill = ctx.fillText;
+  const clear = ctx.clearRect, fill = ctx.fillText, ellipse = ctx.ellipse;
   ctx.clearRect = function(...args) {
     this.canvas.labels = [];
     this.canvas.rendered = document.querySelector('#lab')?.dataset.mode + document.documentElement.lang;
+    if (this.canvas.surface) {
+      this.canvas.yaw = document.querySelector('#rotation').valueAsNumber;
+      this.canvas.surface = {};
+    }
     clear.apply(this,args);
+  };
+  ctx.ellipse = function(x,y) {
+    // The seeded surface keeps each granule's latitude between rotations.
+    if (this.canvas.surface && x) {
+      const {a,c,e} = this.getTransform();
+      this.canvas.surface[y] = a*x+c*y+e;
+    }
+    ellipse.apply(this,arguments);
   };
   ctx.fillText = function(text,x,y,maxWidth) {
     const m = this.measureText(text);
@@ -24,7 +36,7 @@ function observe() {
   };
 }
 
-function audit() {
+function audit(viewportWidth) {
   const $ = s => document.querySelector(s);
   const c = $('canvas'), issues = [];
   const box = c.getBoundingClientRect();
@@ -44,8 +56,11 @@ function audit() {
   }
   if (!$('#modes').matches('[role=group]') || $('#modes').ariaLabel !== (en ? 'Experiment modes' : '实验模式'))
     issues.push('missing localized mode group');
-  if (document.documentElement.scrollWidth>innerWidth || $('#labs').scrollWidth>$('#labs').clientWidth)
-    issues.push('horizontal overflow');
+  // Mobile Chrome can expand innerWidth to accommodate overflowing content.
+  if (document.documentElement.scrollWidth>viewportWidth) issues.push('horizontal overflow');
+  for (const node of document.querySelectorAll('#labs,#controls,#tools,#reading')) {
+    if (node.checkVisibility() && node.scrollWidth>node.clientWidth+1) issues.push('overflow in '+node.id);
+  }
   for (const node of document.querySelectorAll('button,a,input,select,summary')) {
     const rect = node.getBoundingClientRect();
     if (!node.checkVisibility()) continue;
@@ -56,6 +71,9 @@ function audit() {
   if (!cue || (en ? cue.split(/\s+/).length > 5 : cue.length > 10)) issues.push('invalid cue '+cue);
   if ($('#controls p')) issues.push('paragraph in controls');
   if (!$('#result').checkVisibility() || !$('#result').textContent.trim()) issues.push('missing visible feedback');
+  const continuous = ['seasons','lens','laser'].includes($('#lab').dataset.mode);
+  if ($('#result').ariaLive !== (continuous ? 'off' : 'polite') || $('.range output:not([aria-live=off])'))
+    issues.push('incorrect live feedback');
   for (const id of ['#idea','#use']) {
     const copy = $(id).textContent;
     if (copy.length <= 5 || /\p{Script=Han}/u.test(copy) === en) issues.push('missing localized explanation '+id);
@@ -83,7 +101,7 @@ function audit() {
 async function testLab(send,_,base,mobile) {
   const { evaluate,wait,click,navigate } = controls(send);
   const { identifier } = await send('Page.addScriptToEvaluateOnNewDocument',{source:'('+observe+')()'});
-  const sizes = mobile ? [[390,844]] : [[1440,900],[1180,820]];
+  const sizes = mobile ? [[390,844],[320,640]] : [[1440,900],[1180,820]];
   await send('Emulation.setTouchEmulationEnabled',{enabled:mobile,maxTouchPoints:5});
   for (const [width,height] of sizes) {
     // A hash-only navigation deliberately preserves the selected sub-mode.
@@ -101,13 +119,13 @@ async function testLab(send,_,base,mobile) {
         return Math.abs(canvas.width - rect.width * devicePixelRatio) < 1 &&
           Math.abs(canvas.height - rect.height * devicePixelRatio) < 1;
       })()`);
-      const issues=await evaluate('[...('+inspectText+')(),...('+audit+')()]');
+      const issues=await evaluate('[...('+inspectText+')(),...('+audit+')('+width+')]');
       assert.deepEqual(issues,[],width+' '+name+' '+issues.join(', '));
     };
     const tab = id => click('[data-lab="'+id+'"]');
     const mode = i => click('#modes button:nth-child('+i+')');
     const summary = 'details.explain-toggle > summary';
-    const explanations = async lang => {
+    const explanations = async (lang,name) => {
       const en = lang === 'en';
       const state = () => evaluate(`(() => {
         const details = document.querySelector('details.explain-toggle');
@@ -130,7 +148,12 @@ async function testLab(send,_,base,mobile) {
       assert.equal(expanded.open, true);
       assert.deepEqual(expanded.titles, en ? ['The Physics Behind It','What Is This Used For?'] : ['背后的物理','这能用来干嘛？']);
       assert.deepEqual(expanded.visible, [true,true]);
-      await check(lang+' explanations');
+      await check(name+' expanded');
+      if (width===320) {
+        await evaluate('document.documentElement.style.fontSize="200%"');
+        await check(name+' expanded 200% text');
+        await evaluate('document.documentElement.style.fontSize=""');
+      }
       await click(summary);
       assert.deepEqual(await state(), closed);
     };
@@ -141,7 +164,7 @@ async function testLab(send,_,base,mobile) {
       await wait('document.querySelector("#reading").checkVisibility() && document.querySelector("#reading").innerText.includes('+JSON.stringify(value)+')',attempts);
       await click(summary);
     };
-    const drag = async (from,to,otherPointer=false) => {
+    const drag = async (from,to,{otherPointer,via}={}) => {
       const box = await evaluate(`(()=>{
         const canvas=document.querySelector('canvas');
         canvas.scrollIntoView({block:'center',behavior:'instant'});
@@ -151,8 +174,9 @@ async function testLab(send,_,base,mobile) {
         if (i===1 && otherPointer) await evaluate(`['pointerup','pointercancel','lostpointercapture'].forEach(type =>
           document.querySelector('canvas').dispatchEvent(new PointerEvent(type,{pointerId:9999})))`);
         const t=Math.min(1,i/2);
-        const point={x:box.left+box.width*(from[0]+t*(to[0]-from[0])),
-          y:box.top+box.height*(from[1]+t*(to[1]-from[1]))};
+        const point=i===1 && via ? {x:box.left+box.width*from[0]+via[0],y:box.top+box.height*from[1]+via[1]} :
+          {x:box.left+box.width*(from[0]+t*(to[0]-from[0])),
+            y:box.top+box.height*(from[1]+t*(to[1]-from[1]))};
         if (mobile) await send('Input.dispatchTouchEvent',{
           type:['touchStart','touchMove','touchMove','touchEnd'][i],touchPoints:i===3?[]:[point],
         });
@@ -168,12 +192,13 @@ async function testLab(send,_,base,mobile) {
       await text('h1',lang==='zh'?'天体物理实验室':'Astrophysics Lab');
       const checkMode = async name => {
         await check(lang+' '+name);
-        await explanations(lang);
+        await explanations(lang,lang+' '+name);
         if (mobile) {
           // Exercise wider Linux system fonts even when Chrome has a
           // different default for system-ui. Preserve the normal run above.
           await evaluate(`document.documentElement.style.setProperty('--sans','"DejaVu Sans", "Noto Sans CJK SC", sans-serif')`);
           await check(lang+' '+name+' Linux fallback');
+          await explanations(lang,lang+' '+name+' Linux fallback');
           await evaluate('document.documentElement.style.removeProperty("--sans")');
         }
       };
@@ -188,17 +213,20 @@ async function testLab(send,_,base,mobile) {
         }
       }
     }
-    if (width!==1180) {
+    if (width===1440 || width===390) {
       await tab('orbits');
       await mode(1);
       await drag([.5,.5],[.5,.5]);
       await wait('!document.querySelector("#pause").disabled');
       await click('#pause');
-      await drag([.7,.5],[.4,.5],true);
+      await drag([.7,.5],[.4,.5],{otherPointer:true});
       await wait('document.querySelector("#speed").valueAsNumber < 7.9');
-      await click('#areas');
+      assert.ok(await evaluate('document.querySelector("#areas").disabled && !document.querySelector("#reading.six")'));
       await range('speed',7.9);
+      await reading('10.68 × 10⁶ km²');
+      await click('#areas');
       await reading('Circular');
+      assert.equal(await evaluate('document.querySelectorAll("#reading dd").length'),4);
       await click('#fire');
       await wait('!document.querySelector("#pause").disabled');
       await click('#pause');
@@ -207,10 +235,15 @@ async function testLab(send,_,base,mobile) {
       await check('horizon');
       await range('speed',11.2);
       await reading('Escape');
+      await click('#areas');
+      await reading('Area per sector');
       await mode(2);
       await check('Mars departure');
-      const aspect = await evaluate('document.querySelector("canvas").clientHeight / document.querySelector("canvas").clientWidth');
-      await drag([.5+.082*aspect,.176],[.5+.296*aspect,.355]);
+      const [w,h] = await evaluate('(()=>{const c=document.querySelector("canvas");return [c.clientWidth,c.clientHeight]})()');
+      const orbit = Math.min(w-54,h-76)/3.84;
+      const marsPoint = (a,extra=0) => [.5+(1.524*orbit+extra)*Math.cos(a)/w,.5-(1.524*orbit+extra)*Math.sin(a)/h];
+      // Start at the outside of the coral ring and drag onto the gold target.
+      await drag(marsPoint(1.338,Math.max(22,orbit*.15+6)+2),marsPoint(.454));
       await text('#result','Aligned');
       await click('#reset');
       await drag([.3,.5],[.5,.5]);
@@ -218,12 +251,21 @@ async function testLab(send,_,base,mobile) {
       await click('#align');
       await reading('Aligned');
       await click('#fire');
-      await reading('Encounter',350);
+      await text('#hint','Drag to change date');
+      // Each rendered frame advances at most four days, including on software GPU runners.
+      await reading('Encounter',750);
       await text('#controls','Closest pass');
       const closest = await evaluate('document.querySelector("#controls [role=status]").textContent');
       assert.match(closest, /^Closest pass [\d,]+ km$/);
       assert.ok(Number(closest.replace(/\D/g,'')) <= 577000);
       await check('Mars intercept');
+      await text('#hint','Drag Mars');
+      // At the encounter Mars is on the far side. Moving it to twelve o'clock
+      // must set its departure angle, independent of horizontal drag distance.
+      await drag(marsPoint(2.838),marsPoint(Math.PI/2));
+      assert.ok(await evaluate('document.querySelector("#wait-days").valueAsNumber>700'));
+      await text('#result','Off target');
+      assert.equal(await evaluate('document.querySelector("#controls [role=status]").textContent'),'');
       await tab('stars');
       await drag([.6,.5],[.3,.5]);
       await wait('document.querySelector("#rotation").valueAsNumber < 30');
@@ -231,6 +273,18 @@ async function testLab(send,_,base,mobile) {
       await wait('document.querySelector("canvas").labels.some(l=>l.text==="He → C/O")');
       await drag([.5,.5],[.5,.5]);
       await wait('document.querySelector("canvas").labels.some(l=>l.text==="C/O → Ne/Si")');
+      await evaluate('document.querySelector("canvas").surface={}');
+      const surface = async yaw => {
+        await range('rotation',yaw);
+        await wait('document.querySelector("canvas").yaw==='+yaw);
+        return evaluate('document.querySelector("canvas").surface');
+      };
+      for (const [yaw,delta] of [[-58,10],[58,-10]]) {
+        const before = await surface(yaw), after = await surface(yaw+delta);
+        const seen = Object.keys(before).filter(y=>y in after);
+        assert.ok(seen.length>20 && seen.every(y=>(after[y]-before[y])*delta>0),'granules moved against rotation at '+yaw);
+      }
+      await evaluate('delete document.querySelector("canvas").surface');
       await range('mass',25);
       await range('age',94);
       await reading('Si → Fe');
@@ -272,9 +326,16 @@ async function testLab(send,_,base,mobile) {
       await reading('Partial solar eclipse');
       await range('inclination',0);
       await check('solar eclipse');
+      await drag([.7,.5],[.74,.5]);
+      await text('#result','Partial solar eclipse');
+      const partial = await evaluate('document.querySelector("#moon-angle").value');
+      await drag([.75,.5],[.75,.5]);
+      assert.equal(await evaluate('document.querySelector("#moon-angle").value'),partial);
       await drag([.275,.67],[.48,.5]);
       await reading('Total lunar eclipse');
       await check('blood moon');
+      await drag([.7,.5],[.8,.5]);
+      await text('#result','Partial lunar eclipse');
       await range('moon-angle',359);
       await click('#play');
       await text('#result','Total solar eclipse');
@@ -287,18 +348,47 @@ async function testLab(send,_,base,mobile) {
       await wait('document.querySelector("#tilt").valueAsNumber>23.5');
       await drag([.12,.5],[.45,.5]);
       await wait('document.querySelector("#earth-angle").value==="270"');
+      await range('tilt',49.5);
+      const ground = async title => {
+        await wait('document.querySelector("canvas").labels.some(l=>l.text==='+JSON.stringify(title)+')');
+        return evaluate(`(() => {
+          const c=document.querySelector('canvas');
+          const pixels=c.getContext('2d').getImageData(c.width*.56,c.height*.74+4*devicePixelRatio,c.width*.42,16*devicePixelRatio);
+          return pixels.data.reduce((sum,n)=>sum+n,0);
+        })()`);
+      };
+      const lowSun = await ground('0.5°');
+      await drag([.8,.6],[.8,.5]);
+      assert.ok(await evaluate('document.querySelector("#tilt").valueAsNumber<40'));
       await range('tilt',98);
       await reading('0 W/m²');
+      assert.equal(lowSun,await ground('Below horizon'),'light leaked below the ground');
+      for (const [angle,tilt] of [[0,23.5],[180,23.5],[0,0]]) {
+        await range('tilt',tilt);
+        await range('earth-angle',angle);
+        await drag([.8,.6],[.8,.5]);
+        assert.ok(await evaluate('parseFloat(document.querySelector("#reading dd").textContent)>50'));
+      }
       await tab('cosmic-scale');
       await check('globe');
       const initial = await evaluate('document.querySelector("#longitude").valueAsNumber');
       await drag([.5,.4],[.5,.2]);
       await wait('document.querySelector("#longitude").valueAsNumber!=='+initial);
+      await range('scale',7.105);
       await click('#larger');
       await wait('document.querySelector("canvas").labels.some(l=>l.text==="Moon orbit")');
+      await range('scale',8.585);
       await click('#smaller');
-      await drag([.3,.5],[.6,.5]);
+      await wait('document.querySelector("canvas").labels.some(l=>l.text==="Earth")');
+      await drag([.3,.5],[.6,.5],{via:[5,7]});
       await wait('document.querySelector("#scale").valueAsNumber > 10');
+      await range('scale',0);
+      assert.ok(await evaluate('document.querySelector("#smaller").disabled'));
+      await drag([.2,.3],[.2,.3]);
+      assert.equal(await evaluate('document.querySelector("#scale").value'),'0');
+      await range('scale',27);
+      assert.ok(await evaluate('document.querySelector("#larger").disabled'));
+      await range('scale',7.105);
       await click(summary);
       await click('.milestones button:last-child');
       await click(summary);

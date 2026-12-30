@@ -61,9 +61,20 @@ export function cannon(s) {
   s.speed ??= 9.6;
   s.time ??= 0;
   s.areas ??= true;
-  let flight = cannonOrbit(s.speed), points, centre, px, viewport;
-  const read = readings(t('轨道','Orbit'), t('速度','Speed'), t('高度','Altitude'), t('偏心率','Eccentricity'),
-    t('每格时间','Time per sector'),t('每格面积','Area per sector'));
+  let flight = cannonOrbit(s.speed), points, centre, px, viewport, read, step, sectorValues;
+  function syncAreas() {
+    areas.disabled = flight.kind === 'suborbital';
+    const visible = s.areas && !areas.disabled;
+    areas.setAttribute('aria-pressed',visible);
+    if (!read || visible !== !!step) {
+      const names = [t('轨道','Orbit'),t('速度','Speed'),t('高度','Altitude'),t('偏心率','Eccentricity')];
+      if (visible) names.push(t('每格时间','Time per sector'),t('每格面积','Area per sector'));
+      read = readings(...names);
+    }
+    step = visible ? Math.floor((flight.path.length-1)/12) : 0;
+    sectorValues = visible ? [(flight.dt*step).toFixed(1)+' s',
+      (sweptArea(flight.path.slice(0,step+1))/1e6).toFixed(2)+' × 10⁶ km²'] : [];
+  }
   function choose(speed) {
     s.speed = speed;
     s.time = 0;
@@ -71,6 +82,7 @@ export function cannon(s) {
     slider.set(speed);
     presets.select(speed);
     flight = cannonOrbit(speed);
+    syncAreas();
     viewport = null;
     sync();
   }
@@ -81,9 +93,9 @@ export function cannon(s) {
   ], s.speed, choose, 'presets four');
   const areas = button('areas', t('面积定律','Equal areas'), () => {
     s.areas = !s.areas;
-    areas.setAttribute('aria-pressed', s.areas);
+    syncAreas();
   }, 'wedges');
-  areas.setAttribute('aria-pressed', s.areas);
+  syncAreas();
   controls(slider);
   const { sync, toggle } = flightButtons(s, () => { s.finished = false; }, t('发射','Fire'), areas);
   controls(presets);
@@ -117,9 +129,8 @@ export function cannon(s) {
     const { dt, duration, kind } = flight;
     const state = samplePath(flight, s.time);
     const index = Math.min(points.length - 2, Math.floor(s.time / dt));
-    const step = Math.floor((points.length - 1)/12);
     const fall = kind === 'suborbital';
-    if (s.areas) {
+    if (step) {
       for (let i = 0; i < 12; i++) {
         const sector = points.slice(i*step,(i+1)*step+1);
         const color = i%2 ? gold : mint;
@@ -152,12 +163,11 @@ export function cannon(s) {
     if (s.finished && fall) sparkle(c,x,y,17,gold);
     const time = [s.time/3600,s.time/60%60,s.time%60].map(n => String(Math.floor(n)).padStart(2,'0')).join(':');
     const speed = Math.hypot(state[2],state[3]).toFixed(2)+' km/s';
-    const area = sweptArea(flight.path.slice(0,step+1));
     label(c,'T + ' + time,w-16,22,white,14,'right');
     if (s.time) label(c,speed,16,22,gold,14,'left');
     result(s.finished && fall ? t('着地','Impact') : t(...kinds[kind]));
     read(t(...kinds[kind]),speed,Math.max(0,Math.hypot(state[0],state[1])-EARTH_RADIUS).toFixed(1)+' km',
-      flight.eccentricity.toFixed(3),(dt*step).toFixed(1)+' s',Math.round(area).toLocaleString('en')+' km²');
+      flight.eccentricity.toFixed(3),...sectorValues);
   }
   return { draw, scrub: slider.scrub, tap: toggle, tick(dt) {
     if (!s.playing) return false;
@@ -195,7 +205,6 @@ export function mars(s) {
   closest.setAttribute('role','status');
   const { sync } = flightButtons(s, () => { s.finished = false; closest.textContent = ''; }, t('点火','Launch'));
   controls(burn,closest);
-  hint(t('拖动火星','Drag Mars'));
   function prepare(reset = true) {
     if (reset) {
       s.time = 0;
@@ -225,9 +234,11 @@ export function mars(s) {
     c.arc(cx,cy,r*.62,-e,-e-theta*DEG,true);
     c.lineTo(cx,cy);
     paint(c, '#89d9cd20', mint, 1.2);
-    const goal = position(MARS_AU,e + target.phase*DEG);
-    view = { cx,cy,start,goal,marsXY };
-    if (!s.time) {
+    // A new drag always returns to the departure frame, even after a flight.
+    const goal = position(MARS_AU,start + target.phase*DEG);
+    const ring = Math.max(22,r*.15+6);
+    view = { cx,cy,start,goal,marsXY,ring };
+    if (!s.playing && !s.time) {
       c.setLineDash([3,4]);
       line(c,cx,cy,...goal,gold);
       disc(c,...goal,21,null,gold,2);
@@ -246,7 +257,7 @@ export function mars(s) {
     sun(c,cx,cy,r*.26);
     earth(c,...earthXY,r*.178);
     planet(c,...marsXY,r*.15,'mars');
-    if (!s.time) disc(c,...marsXY,Math.max(22,r*.15+6),null,coral,1.5);
+    if (!s.playing) disc(c,...marsXY,ring,null,coral,1.5);
     if (s.time) {
       const [x,y,vx,vy] = samplePath(flight,s.time);
       const pos = position(Math.hypot(x,y)/AU,start+Math.atan2(y,x));
@@ -267,17 +278,20 @@ export function mars(s) {
     const status = s.finished ? (success ? t('交会成功','Encounter') : t('错过','Missed')) :
       s.time ? t('飞行中','In flight') : Math.abs(phase-target.phase)<.15 ? t('已对齐','Aligned') : t('未对齐','Off target');
     const distance = success ? flight.closest : flight.distances[index];
+    hint(s.playing ? t('横拖重选日期','Drag to change date') : t('拖动火星','Drag Mars'));
     result(status);
-    if (s.finished) closest.textContent = t('最近距离 ','Closest pass ')+Math.round(flight.closest).toLocaleString('en')+' km';
+    if (s.finished && !closest.textContent)
+      closest.textContent = t('最近距离 ','Closest pass ')+Math.round(flight.closest).toLocaleString('en')+' km';
     read(theta.toFixed(1)+'°',(s.time/DAY).toFixed(1)+t(' 天',' d'),(distance/AU).toFixed(3)+' AU',status);
   }
   return { draw, drag(x,y,start) {
     if (!view) return;
-    const near = ([u,v]) => Math.hypot(x-u,y-v) <= 24;
-    if (start) moveMars = !s.time && (near(view.marsXY) || near(view.goal));
+    const near = ([u,v],radius) => Math.hypot(x-u,y-v) <= radius;
+    const onGoal = !s.time && near(view.goal,24);
+    if (start) moveMars = !s.playing && (near(view.marsXY,view.ring+4) || onGoal);
     if (!moveMars) return date.scrub(x,view.cx*2,start);
     const angle = (Math.atan2(view.cy-y,x-view.cx)-view.start)/DEG;
-    s.day = near(view.goal) ? dayAtWindow : wrap(initialPhase-angle,360)/360*SYNODIC_DAYS;
+    s.day = onGoal ? dayAtWindow : wrap(initialPhase-angle,360)/360*SYNODIC_DAYS;
     date.set(s.day);
     prepare();
   }, tick(dt) {

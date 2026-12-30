@@ -88,7 +88,7 @@ function cutaway(c,x,y,r,model,s) {
   disc(c,0,0,r,radial(c,0,0,r,color,color,limb));
   // Project granules from the visible hemisphere, foreshortened at the limb.
   for (let i=0;i<1500;i++) {
-    const v = rand()*2-1, a = rand()*TAU+side*(s.time*.053-yaw), u = Math.sqrt(1-v*v);
+    const v = rand()*2-1, a = rand()*TAU+side*(s.time*.053+yaw), u = Math.sqrt(1-v*v);
     const depth = Math.cos(a)*u, dx = Math.sin(a)*u;
     const size = (.004+rand()**2*.032)*r;
     if (depth<0 || dx > -width*u) continue;

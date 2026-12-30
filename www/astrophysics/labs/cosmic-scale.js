@@ -13,7 +13,7 @@ const routeNames = [
   ['太阳 → 海王星','Sun → Neptune'],['太阳 → 比邻星','Sun → Proxima'],['横穿银河系','Across the Milky Way'],
 ];
 const exponents = scales.map(logScale);
-const max = exponents.at(-1);
+const scaleStep = .001;
 const power = n => String(n).split('').map(i=>'⁰¹²³⁴⁵⁶⁷⁸⁹'[i]).join('');
 function metres(value) {
   let n = Math.floor(logScale(value)), num = (value/10**n).toFixed(2);
@@ -173,20 +173,29 @@ export function scale(s) {
   s.longitude ??= 103;
   let width, height, nearest, gesture, startX, startY, initial;
   const read = readings(t('光速 km/s','Light km/s'),t('路程','Distance'),t('用时','Light time'),t('进度','Progress'));
-  const slider = range('scale',t('尺度','Scale'),0,max,.001,s.target,
-    v=>metres(scaleMetres(v)),v=>{s.exponent=s.target=v; syncScale();});
+  const slider = range('scale',t('尺度','Scale'),exponents[0],exponents.at(-1),scaleStep,s.target,
+    v=>metres(scaleMetres(v)),v=>{
+      // A slider tick and a landmark that rounds to it are the same stop.
+      s.exponent = s.target = exponents.find(n=>Math.abs(n-v)<=scaleStep/2) ?? v;
+      if (s.target!==v) slider.set(s.target);
+      syncScale();
+    });
   const spin = range('longitude',t('经度','Longitude'),-180,180,1,s.longitude,v=>v+'°',v=>{s.longitude=v;});
   function jump(i) {
+    if (i<0 || i>=exponents.length) return;
     s.target=exponents[i];
     slider.set(s.target);
     syncScale();
   }
+  let smaller, larger;
   const pills = choices(names.map((pair,i)=>[i,t(...pair)]),exponents.indexOf(s.target),jump,'milestones');
-  const previous = button('smaller',t('小一级','Next smaller'),()=>jump(exponents.findLastIndex(v=>v<s.target)), 'back','icon-only');
-  const next = button('larger',t('大一级','Next larger'),()=>jump(exponents.findIndex(v=>v>s.target)), 'next','icon-only');
+  const previous = button('smaller',t('小一级','Next smaller'),()=>jump(smaller), 'back','icon-only');
+  const next = button('larger',t('大一级','Next larger'),()=>jump(larger), 'next','icon-only');
   function syncScale() {
-    previous.disabled = s.target<=0;
-    next.disabled = s.target>=max;
+    smaller = exponents.findLastIndex(v=>v<s.target);
+    larger = exponents.findIndex(v=>v>s.target);
+    previous.disabled = smaller<0;
+    next.disabled = larger<0;
     pills.select(exponents.indexOf(s.target));
   }
   syncScale();
@@ -225,7 +234,12 @@ export function scale(s) {
       slider.scrub(x,width,true);
       return;
     }
-    gesture ??= nearest===1 && Math.abs(y-startY)>Math.abs(x-startX) ? 'turn' : 'zoom';
+    if (!gesture) {
+      const dx = Math.abs(x-startX), dy = Math.abs(y-startY);
+      // Give a diagonal start time to resolve before locking the gesture.
+      if (nearest===1 && Math.max(dx,dy)<12 && Math.abs(dx-dy)<5) return;
+      gesture = nearest===1 && dy>1.25*dx ? 'turn' : 'zoom';
+    }
     if (gesture==='turn') {
       s.longitude=wrap(Math.round(initial+(y-startY)*1.5)+180,360)-180;
       spin.set(s.longitude);
@@ -245,9 +259,12 @@ export function scale(s) {
   }, draw(c,w,h) {
     width=w;
     height=h;
-    nearest=zoom(c,w,h-93,s.exponent,s.longitude);
-    spin.hidden=nearest!==1;
-    hint(nearest===1 ? t('横拖缩放，竖拖转','Zoom ↔ · Turn ↕') : t('横拖缩放','Drag to zoom'));
+    const landmark = zoom(c,w,h-93,s.exponent,s.longitude);
+    if (nearest!==landmark) {
+      nearest=landmark;
+      spin.hidden=nearest!==1;
+      hint(nearest===1 ? t('横拖缩放，竖拖转','Zoom ↔ · Turn ↕') : t('横拖缩放','Drag to zoom'));
+    }
     const pulse=pulseAt(s.route,s.elapsed);
     lane(c,w,h,s,pulse);
     result(pulse.fraction===1 ? t('已抵达','Arrived') : duration(pulse.duration));

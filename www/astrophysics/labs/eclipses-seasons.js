@@ -111,7 +111,7 @@ function playback(s,update,pauseAtEclipse = false) {
 export function moon(s) {
   s.angle ??= 90;
   s.tilt ??= 5.1;
-  let view, model, fromSky, startX, startAngle;
+  let view, model, skyRate, startX, startAngle;
   const {play,stop,tick} = playback(s,update,true);
   const read = readings(t('月相','Phase'),t('亮面','Sunlit'),t('偏角','Offset'),t('食象','Eclipse'));
   const angle = range('moon-angle',t('月球位置','Moon angle'),0,360,.01,s.angle,v=>v.toFixed(2)+'°',v=>{stop();s.angle=v;update();});
@@ -174,14 +174,15 @@ export function moon(s) {
     const {x,y,r,ry,tiltOffset} = view;
     if (start) {
       stop();
-      fromSky = px > x*2;
+      // In Earth view, give the narrow eclipse phases room for a finger drag.
+      skyRate = px > x*2 ? (model.separation<3 ? 4 : 180)/(2*x) : 0;
       startX = px;
       startAngle = s.angle;
+      if (skyRate) return;
     }
     const cos = (x-px)/r, sin = (py-y+r*tiltOffset*cos)/ry;
-    const a = fromSky ? startAngle+180*(px-startX)/(2*x) : Math.atan2(sin,cos)/DEG;
-    const snap = Math.round(a/90)*90;
-    s.angle = Math.round(wrap(Math.abs(a-snap)<3 ? snap : a,360)*100)/100;
+    const a = skyRate ? startAngle+skyRate*(px-startX) : Math.atan2(sin,cos)/DEG;
+    s.angle = Math.round(wrap(a,360)*100)/100;
     update();
   }};
 }
@@ -197,39 +198,46 @@ function beam(c,x,y,width,height,sunlight) {
   const ground = y+height*.24, a = altitude*DEG;
   const size = Math.min(width*.13,34);
   const radius = width*.46;
-  c.save();
-  c.beginPath();
-  c.rect(x-radius,y-height*.32,radius*2,height*.63);
-  c.clip();
   if (altitude>0) {
-    const footprint = size*spread;
+    const half = Math.min(radius,size*spread/2);
     // Face the Sun: it crosses north of the zenith at extreme obliquity.
     const north = declination>40;
     const dx = (north ? 1 : -1)*Math.cos(a), dy = -Math.sin(a);
-    const left = x-footprint/2, right = x+footprint/2;
     // Keep the Sun handle above the beam and the beam's width constant
     // perpendicular to the rays, even when its footprint is very long.
     const dial = Math.min(radius*.56,height*.18), knob = Math.min(20,dial*.36);
     const distance = Math.min((radius-knob-6)/Math.abs(dx),height*.45);
     const sx = x+dx*distance, sy = ground+dy*distance;
+    c.save();
+    c.beginPath();
+    c.rect(x-radius,y-height*.32,radius*2,ground-(y-height*.32));
+    c.clip();
     for (let i=0;i<=9;i++) {
       const theta = i*Math.PI/18, u = (north ? 1 : -1)*Math.cos(theta), v = -Math.sin(theta);
       const outer = dial+(i%3===0?8:4);
       line(c,x+u*dial,ground+v*dial,x+u*outer,ground+v*outer,steel);
     }
-    path(c,[[left,ground],[right,ground],[sx-dy*size/2,sy+dx*size/2],
-      [sx+dy*size/2,sy-dx*size/2]],gold,1.3,'#ffcb7252');
+    // Clip a parallel strip at the horizon. At grazing angles the footprint
+    // reaches past the handle, so extend the strip to cover the visible part.
+    const reach = Math.max(distance,Math.abs(dx)*half);
+    c.save();
+    c.translate(x,ground);
+    c.rotate(Math.atan2(dy,dx));
+    c.beginPath();
+    c.rect(-radius,-size/2,radius+reach,size);
+    paint(c,'#ffcb7252',gold,1.3);
+    c.restore();
     arrow(c,sx,sy,x,ground,gold,1.6);
     disc(c,sx,sy,knob+4,'#111521',gold);
     sun(c,sx,sy,knob);
     c.beginPath();
     c.arc(x,ground,dial,north ? -a : Math.PI,north ? 0 : Math.PI+a);
     paint(c,null,mint,1.5);
-    line(c,left,ground,right,ground,gold,6);
+    c.restore();
+    line(c,x-half,ground,x+half,ground,gold,6);
   }
   line(c,x-radius,ground,x+radius,ground,white,1.5);
   for (let i=-8;i<=8;i++) line(c,x+i*radius/9,ground+4,x+i*radius/9-5,ground+10,rule);
-  c.restore();
   const title = altitude<=0 ? t('地平线下','Below horizon') : altitude.toFixed(1)+'°';
   label(c,title,x,height-30,gold,16);
 }
@@ -237,7 +245,7 @@ function beam(c,x,y,width,height,sunlight) {
 export function seasons(s) {
   s.angle ??= 90;
   s.tilt ??= 23.5;
-  let model, view, tiltDrag, startY, startTilt;
+  let model, view, beamStart;
   const {play,stop,tick} = playback(s,update);
   const read = readings(t('正午高度','Noon angle'),t('昼长','Daylight'),t('辐照度','Irradiance'),
     t('日地距离','Distance'),t('光斑面积','Lit area'),t('地轴倾角','Axial tilt'));
@@ -296,11 +304,30 @@ export function seasons(s) {
   return { draw, tick, drag(px,py,start) {
     if (!view) return;
     if (start) {
-      tiltDrag = px>view.x*2;
-      startY = py;
-      startTilt = s.tilt;
+      stop();
+      beamStart = px>view.x*2 ? {y:py,angle:s.angle,tilt:s.tilt,dec:model.declination} : null;
+      if (beamStart) return;
     }
-    if (tiltDrag) tilt(clamp(Math.round(2*startTilt + (startY-py)*150/view.y)/2,0,98));
-    else move(Math.round(wrap(Math.atan2(view.x-px,(view.y-py)/squash)/DEG,360)));
+    if (!beamStart) return move(Math.round(wrap(Math.atan2(view.x-px,(view.y-py)/squash)/DEG,360)));
+    const delta = (beamStart.y-py)*75/view.y;
+    // Up moves toward the zenith on either side of the observer. Invert
+    // sin(declination) = sin(tilt) sin(orbit) on the starting branch.
+    const {dec,angle} = beamStart;
+    const target = dec>40 ? clamp(dec-delta,40,90) : clamp(dec+delta,-90,40);
+    const sine = Math.sin(angle*DEG), sinDec = Math.sin(target*DEG);
+    // Move along the orbit near an equinox or for a retrograde axis, where
+    // changing tilt alone has little effect or would flip the axis.
+    if (Math.abs(sine)<.2 || beamStart.tilt>90) {
+      if (!beamStart.tilt) {
+        // At zero tilt and equinox both factors vanish. Grow them together.
+        s.tilt = Math.round(2*Math.asin(Math.sqrt(Math.abs(sinDec)))/DEG)/2;
+        if (!s.tilt) return move(angle);
+      }
+      const a = Math.asin(clamp(sinDec/Math.sin(s.tilt*DEG),-1,1))/DEG;
+      move(Math.round(wrap(Math.cos(angle*DEG)<0 ? 180-a : a,360)));
+    } else {
+      const v = Math.asin(clamp(sinDec/sine,0,1))/DEG;
+      tilt(Math.round(2*v)/2);
+    }
   }};
 }
