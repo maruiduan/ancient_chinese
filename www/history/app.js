@@ -146,6 +146,11 @@ function markRiverEntry() {
   riverEntry = navigation
   history.replaceState({ ...history.state, riverEntry }, '')
 }
+function currentRoute() {
+  const [page, hall, exhibit] = location.hash.slice(1).split('/')
+  const next = page === 'hall' ? 'halls' : Object.hasOwn(pages, page) ? page : 'river'
+  return { next, hall, exhibit }
+}
 async function route(restore = null) {
   const ticket = ++navigation
   clearTimeout(toastTimer)
@@ -153,8 +158,7 @@ async function route(restore = null) {
   if (location.hash === '#hall/hall_qin_han/great_wall_scan') {
     history.replaceState(history.state, '', '#hall/hall_ming_qing/great_wall_scan')
   }
-  const [page, hall, exhibit] = location.hash.slice(1).split('/')
-  const next = page === 'hall' ? 'halls' : Object.hasOwn(pages, page) ? page : 'river'
+  const { next, hall, exhibit } = currentRoute()
   if (!restore && active === next && next !== 'dynasty') {
     if (next === 'halls') view.open(hall, exhibit)
     if (next === 'river') {
@@ -302,6 +306,9 @@ toggle.onclick = async () => {
   }
 }
 async function start() {
+  // Fetch the requested view alongside the catalogue. route() checks the hash
+  // again and handles any import error for the view we actually mount.
+  pages[currentRoute().next]().catch(() => {})
   const [catalogue, translations] = await Promise.all([import('./data/catalogue.js'), ensureEnData().catch(async error => {
     console.error(error)
     await setLang('zh')

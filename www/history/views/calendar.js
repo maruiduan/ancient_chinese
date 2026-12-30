@@ -1,5 +1,5 @@
 import { t, localizeCalendarEvent, monthName } from '../i18n.js'
-import { yearsAgoToCalendar, COSMIC_CALENDAR_EVENTS as source } from '../data/index.js'
+import { yearsAgoToCalendar, COSMIC_CALENDAR_EVENTS as source } from '../data/calendar.js'
 
 const age = 13.8e9
 const minuteAge = age / (365 * 24 * 60)
@@ -49,7 +49,8 @@ export function mount(root, ui, hall, exhibit, restore) {
     duration = mainSpan + 15000
   let frame,
     elapsed = 0,
-    current
+    current,
+    currentStop
   function render(ms) {
     elapsed = Math.min(duration, ms)
     const ago =
@@ -59,7 +60,11 @@ export function mount(root, ui, hall, exhibit, restore) {
     const now = yearsAgoToCalendar(ago)
     const recent = events.findLast((e) => e.yearsAgo >= ago)
     $('.player strong').textContent = localizeCalendarEvent(now).label
-    $('.player span').textContent = t("最近一站 · ", "Latest stop · ") + recent.title
+    if (recent !== currentStop) {
+      currentStop = recent
+      $('.player span').textContent = t("最近一站 · ", "Latest stop · ") + recent.title
+      buttons.forEach((b) => b.classList.toggle('arrived', Number(b.dataset.when) === recent.yearsAgo))
+    }
     slider.value = Math.round((1 - ago / age) * 10000)
     const fraction = Math.max(0, 1 - ago / minuteAge)
     last.value = Math.round(fraction * 60000)
@@ -72,7 +77,6 @@ export function mount(root, ui, hall, exhibit, restore) {
       current.classList.add('now')
       cells.forEach((cell) => cell.classList.toggle('now', cell === month))
     }
-    buttons.forEach((b) => b.classList.toggle('arrived', Number(b.dataset.when) === recent.yearsAgo))
   }
   function pause() {
     cancelAnimationFrame(frame)

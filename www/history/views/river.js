@@ -389,16 +389,24 @@ export function mount(root, ui, routeId, exhibit, restore) {
   $('.steps').insertBefore(ui.badge, $('.zoom'))
   const stage = $('.stage')
   const cam = camera(stage, paint, restore?.camera)
+  let previous
   function paint(zoom, center, max) {
     const width = stage.clientWidth
     if (!width || !selected) return
+    // Height-only resizes and pulls beyond an edge leave the timeline unchanged.
+    // The camera applies the stretch separately to the existing layers.
+    if (previous?.width === width && previous.zoom === zoom) {
+      if (previous.center === center && previous.selected === selected) return
+    } else {
+      $('.zoom output').textContent = +zoom.toFixed(1) + '×'
+      $('.zoom input').max = max
+      $('.zoom input').value = zoom
+      $('[data-zoom="-1"]').disabled = zoom <= 1
+      $('[data-zoom="1"]').disabled = zoom >= max
+    }
+    previous = { width, zoom, center, selected }
     const x = u => width * (.5 + (u - center) * zoom)
     const view = { width, x, zoom, selected, measure, text }
-    $('.zoom output').textContent = +zoom.toFixed(1) + '×'
-    $('.zoom input').max = max
-    $('.zoom input').value = zoom
-    $('[data-zoom="-1"]').disabled = zoom <= 1
-    $('[data-zoom="1"]').disabled = zoom >= max
     $('.ruler').innerHTML = ruler(view)
     $('.events').innerHTML = milestones(view, stories)
     const ancient = x(ageToU(5526)) > width

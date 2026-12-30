@@ -313,13 +313,19 @@ export function showLabels(on) {
 let resolution = 1,
   frames = 0,
   slow = 0;
+let bufferWidth, bufferHeight, bufferRatio;
 function sizeBuffers(w, h) {
   const ratio = compact ? (w < 600 ? 0.98 : 0.8) : Math.min(2, devicePixelRatio) * resolution;
-  renderer.setPixelRatio(ratio);
-  renderer.setSize(w, h, false);
-  composer.setPixelRatio(renderer.getPixelRatio());
+  // Scene changes still refit the camera, but resizing the composer would
+  // discard the compact bloom targets even when the canvas size is unchanged.
+  if (w === bufferWidth && h === bufferHeight && ratio === bufferRatio) return;
+  renderer.setDrawingBufferSize(w, h, ratio);
+  if (ratio !== bufferRatio) composer.setPixelRatio(ratio);
   composer.setSize(w, h);
   if (compact) bloom.setSize(Math.floor(canvas.width * 0.43), Math.floor(canvas.height * 0.43));
+  bufferWidth = w;
+  bufferHeight = h;
+  bufferRatio = ratio;
 }
 // Wait for assets and shader warm-up. Ignore isolated stalls and background tabs.
 // Reduce only pixel cost, without moving the camera or rebuilding the scene.
