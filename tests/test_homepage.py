@@ -24,7 +24,9 @@ class HomepageTests(unittest.TestCase):
         astro = {p.relative_to(root).as_posix() for p in (root / 'astro').rglob('*') if p.is_file()}
         history = {p.relative_to(root).as_posix() for p in (root / 'history').rglob('*') if p.is_file()}
         subjects = {p.relative_to(root).as_posix() for p in (root / 'subjects').rglob('*') if p.is_file()}
-        self.assertEqual(set(home.validate(root)), set(home.FILES) | astro | history | subjects)
+        phonics = {p.relative_to(root).as_posix() for p in (root / 'phonics').rglob('*') if p.is_file()}
+        self.assertEqual(set(home.validate(root)), set(home.FILES) | astro | history | subjects | phonics)
+        self.assertIn('<loc>https://www.lucca.top/phonics/index.html</loc>', (root / 'sitemap.xml').read_text())
 
     def test_validate_every_file_before_upload(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -77,6 +79,8 @@ class HomepageTests(unittest.TestCase):
         self.assertEqual(order[-2:], ['history/index.html', 'index.html'])
         self.assertLess(order.index('astro/app.js'), order.index('astro/index.html'))
         self.assertLess(order.index('subjects/data/physics.js'), order.index('subjects/index.html'))
+        self.assertLess(order.index('phonics/app.js'), order.index('phonics/index.html'))
+        self.assertLess(order.index('phonics/index.html'), order.index('history/app.js'))
         self.assertLess(order.index('subjects/index.html'), order.index('history/app.js'))
         self.assertLess(order.index('astro/index.html'), order.index('history/app.js'))
         self.assertLess(order.index('history/app.js'), order.index('history/index.html'))
@@ -116,7 +120,8 @@ class HomepageTests(unittest.TestCase):
 
     @patch.object(home.publish_pinyin, 'publish_files')
     def test_unverified_dependencies_block_entry_pages(self, _pinyin):
-        for failed in (home.FLUENCY_PAGE, 'astro/app.js', 'astro/index.html', 'subjects/data/physics.js', 'subjects/index.html', 'history/app.js', 'history/index.html'):
+        for failed in (home.FLUENCY_PAGE, 'astro/app.js', 'astro/index.html', 'subjects/data/physics.js',
+                       'subjects/index.html', 'phonics/app.js', 'phonics/index.html', 'history/app.js', 'history/index.html'):
             with self.subTest(failed=failed):
                 uploaded = []
 
@@ -133,6 +138,8 @@ class HomepageTests(unittest.TestCase):
                 self.assertNotIn('oss://lucca-www/index.html', uploaded)
                 if failed != 'history/index.html':
                     self.assertNotIn('oss://lucca-www/history/index.html', uploaded)
+                if failed == 'phonics/app.js':
+                    self.assertNotIn('oss://lucca-www/phonics/index.html', uploaded)
                 if failed in (home.FLUENCY_PAGE, 'astro/app.js'):
                     self.assertNotIn('oss://lucca-www/astro/index.html', uploaded)
 
