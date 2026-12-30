@@ -104,8 +104,8 @@ function controls(send) {
     assert(!result.exceptionDetails, result.exceptionDetails?.exception?.description);
     return result.result.value;
   };
-  const wait = async condition => {
-    for (let i = 0; i < 150; i++) {
+  const wait = async (condition, attempts = 150) => {
+    for (let i = 0; i < attempts; i++) {
       assert.deepEqual(errors, []);
       if (await evaluate('Boolean(' + condition + ')')) return;
       await delay(60);

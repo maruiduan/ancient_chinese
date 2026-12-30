@@ -185,7 +185,8 @@ export function openStage(createScene,host,id,next,state,progress,onChange) {
         meters.push(meter)
         pill.append(meter)
       }
-      host.append(pill,hint)
+      host.append(pill)
+      host.parentElement.querySelector('.camera').prepend(hint)
     }
     observer=new ResizeObserver(resize)
     observer.observe(host)
@@ -202,6 +203,7 @@ export function openStage(createScene,host,id,next,state,progress,onChange) {
     },
     action(key){activeScene?.action?.(key)},
     dispose(){
+      hint.remove()
       disposed=true
       cancelAnimationFrame(frame)
       observer?.disconnect()

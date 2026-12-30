@@ -94,9 +94,10 @@ function exhibit() {
   const link = offset => '#' + hall.id + '/' + ids[(i + offset + ids.length) % ids.length]
   // Keep the live canvas, orbit and loading indicator across language changes.
   const viewport = main.querySelector('.viewport')
+  const hint = main.querySelector('.hint')
   const expanded = main.querySelector('details')?.open
   main.innerHTML = `<div class="pager"><a href="#${hall.id}">← ${t('返回'+pick(hall),'Back to Hall')}</a>
-    <a href="${link(-1)}">‹ ${t('上一个','Prev')}</a>${number(i)} / ${ids.length}<a href="${link(1)}">${t('下一个','Next')} ›</a></div>
+    <span class="pages"><a href="${link(-1)}">‹ ${t('上一个','Prev')}</a>${number(i)} / ${ids.length}<a href="${link(1)}">${t('下一个','Next')} ›</a></span></div>
     <h1>${pick(name)}</h1><div class="experiment">
     <section class="bench"><div class="frame"><div class="viewport stage"></div>
       <div class="camera"><button id="in" aria-label="${t('放大','Zoom in')}">+</button><button id="out" aria-label="${t('缩小','Zoom out')}">−</button>
@@ -109,10 +110,10 @@ function exhibit() {
     <aside>${id==='chem_lab'?'<section class="reaction" aria-live="polite"></section>':''}<section class="why"><h3>${t('为什么？','Why?')}</h3><h2>${pick(question)}</h2>
       <div class="answer" aria-live="polite"></div></section>
       <details ${expanded?'open':''}><summary>${t('讲给孩子听','Explain it to a child')}</summary>${pick(parentNote)}</details>
-      <section class="lab"><span class="${lab.adultNeeded?'adult':''}">${lab.adultNeeded?t('大人陪同','With an adult'):t('可独立尝试','Try solo')}</span>
-      <h3>${t('在家也能做','Home lab')}</h3><b>${pick(lab.title)}</b><br>${pick(lab.steps)}</section>
+      <section class="lab"><h3>${t('在家也能做','Home lab')}<span class="${lab.adultNeeded?'adult':''}">${lab.adultNeeded?t('大人陪同','With an adult'):t('可独立尝试','Try solo')}</span></h3><b>${pick(lab.title)}</b><br>${pick(lab.steps)}</section>
       ${historyLink ? `<a href="/history/index.html#river/${historyLink.id}">${t('去时间长河看看','Visit the River of Time')} →</a>` : ''}
     </aside></div>`
+  if (hint) main.querySelector('.camera').prepend(hint)
   if (viewport) main.querySelector('.viewport').replaceWith(viewport)
   if (id==='chem_lab') labPanel?.(main,state)
   answer()
