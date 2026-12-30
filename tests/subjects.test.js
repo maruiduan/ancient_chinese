@@ -144,6 +144,34 @@ test('same work lifts the crate in either mode', async () => {
   assert.ok(Math.abs(top-handle.position.y-2*lift)<1e-6)
   assert.ok(Math.abs(crate.position.y-start-lift)<1e-6)
   assert.ok(node('FP_Wheel').rotation.z<0 && node('MP_Wheel').rotation.z>0)
+  const { Vector3 }=await import('../www/shared/three/three.module.js')
+  for(const part of ['FP_Wheel','MP_Wheel','FP_Groove','MP_Groove']) {
+    const axle=new Vector3(0,1,0).applyQuaternion(node(part).quaternion)
+    assert.ok(axle.z>.999,part+' stays in the rope plane')
+  }
+  const [min,max]=sim.polarRange
+  assert.ok(min>=.35 && max<Math.PI/2 && min<max)
+})
+
+test('pulley badges follow the handle and crate in both languages and modes', async t=>{
+  const {setLang,getLang}=await import('../www/subjects/i18n.js')
+  const original=getLang()
+  t.after(()=>{delete globalThis.document; setLang(original)})
+  globalThis.document={documentElement:{},createElement:()=>({
+    getContext(){return {beginPath(){},roundRect(){},fill(){},fillText:text=>{this.text=text}}}
+  })}
+  setLang('zh')
+  const {node,advance,action}=await loadPhysics('pulley_hoist')
+  const badge=name=>node(name).children.find(o=>o.isSprite).material.map.image.text
+  const read=()=>[badge('PullHandle'),badge('CargoCrate')]
+  assert.deepEqual(read(),['拉力 10 N','箱重 10 N'])
+  action('double')
+  assert.deepEqual(read(),['拉力 5 N','箱重 10 N'])
+  setLang('en')
+  advance(1)
+  assert.deepEqual(read(),['Pull 5 N','Load 10 N'])
+  action('fixed')
+  assert.deepEqual(read(),['Pull 10 N','Load 10 N'])
 })
 
 test('buoyancy, floor contact, salt and reshaping clay change actual positions',async()=>{
@@ -270,25 +298,89 @@ test('all reactions are bilingual, symmetric, safe to identify and conserve depi
   assert.ok(quiet.title.zh && quiet.title.en && quiet.kidSummary.zh && quiet.kidSummary.en)
 })
 
-test('clearing molecules restores the bench and growing crystals have invertible transforms', async t => {
-  const { Matrix4 } = await import('../www/shared/three/three.module.js')
+test('CPK swatches separate every pair of elements shown together',async()=>{
+  const {cpk,reactions,substances}=await import('../www/subjects/data/reactions.js')
+  assert.deepEqual([cpk.Fe,cpk.Cu,cpk.Ag],[0x7d92ab,0xd96a36,0xdce5f0])
+  for(const r of reactions) {
+    const symbols=new Set(r.molecules.reactants.atoms.map(a=>a.element))
+    // Include spectator ions that appear only on the reagent labels.
+    for(const id of r.pair) {
+      const {formula}=substances.find(s=>s.id===id)
+      for(const symbol of formula.match(/[A-Z][a-z]?/g) || []) symbols.add(symbol)
+    }
+    for(const symbol of symbols) assert.ok(symbol in cpk,symbol)
+    for(const a of symbols) for(const b of symbols) if(a<b) {
+      // Catch near-identical hues even when the two hex codes are different.
+      const delta=[0,8,16].map(k=>Math.abs((cpk[a]>>k&255)-(cpk[b]>>k&255)))
+      assert.ok(Math.max(...delta)>=70,r.id+' '+a+' / '+b)
+    }
+  }
+})
+
+function loadLab(t) {
   const ctx={fillRect(){},clearRect(){},fillText(){},strokeText(){},createRadialGradient:()=>({addColorStop(){}})}
   globalThis.document={createElement:()=>({getContext:()=>ctx})}
   globalThis.localStorage={getItem:()=> '["cabbage+soap","cabbage+lemon"]',setItem(){}}
   t.after(()=>{delete globalThis.document; delete globalThis.localStorage})
-  const {state,action,advance,node}=await loadChemistry('chem_lab')
+  return loadChemistry('chem_lab')
+}
+
+test('foam rises above liquid, steam clears the lip and suspended flakes settle', async t=>{
+  const {action,advance,node}=await loadLab(t)
+  function peak(name) {
+    const mesh=node(name)
+    assert.ok(mesh.visible && mesh.count>0 && mesh.count<=mesh.instanceMatrix.count,name)
+    let max=-Infinity
+    for(let i=0;i<mesh.count;i++) max=Math.max(max,mesh.instanceMatrix.array[16*i+13])
+    return max
+  }
+  for(const acid of ['vinegar','lemon']) {
+    action(acid)
+    action('baking_soda')
+    advance(20,.1)
+    const start=peak('Foam')
+    advance(12,.1)
+    assert.ok(peak('Foam')>start+.2 && peak('Foam')>.92)
+    assert.ok(node('GasBubbles').count>=150 && peak('GasBubbles')<.6)
+    action('clear')
+  }
+  action('h2o2')
+  action('yeast')
+  advance(36,.1)
+  assert.ok(peak('Foam')>2 && peak('Haze')>peak('Foam'))
+  action('clear')
+  assert.ok(!node('Haze').visible && !node('Foam').visible)
+  for(const reagent of ['cuso4','baking_soda']) {
+    action('limewater')
+    action(reagent)
+    advance(30,.1)
+    assert.ok(peak('Precipitate')>.45 && node('Haze').visible)
+    advance(55,.1)
+    assert.ok(peak('Precipitate')<.15 && !node('Haze').visible)
+    action('clear')
+  }
+})
+
+test('clearing molecules restores the bench and growing crystals have invertible transforms', async t => {
+  const { Matrix4 } = await import('../www/shared/three/three.module.js')
+  const {state,action,advance,node}=await loadLab(t)
   assert.deepEqual(state.discovered,['cabbage_ph'])
-  const shaft=node('NailShaft'), original=shaft.material
+  const coat=node('CopperCoat'), liquid=node('BeakerLiquid').material
   action('iron_nail')
   action('cuso4')
-  advance(30,.1)
-  assert.notEqual(shaft.material,original)
+  advance(18,.1)
+  const start=coat.scale.y
+  assert.ok(liquid.color.b>liquid.color.g)
+  advance(15,.1)
+  assert.ok(coat.visible && coat.scale.y>start && coat.scale.y>.5)
+  assert.ok(coat.material.metalness>.6 && coat.material.color.r>coat.material.color.g)
+  assert.ok(liquid.color.g>liquid.color.b)
   for(const metal of ['copper_wire','iron_nail','magnesium']) {
     action('molecules')
     advance(1)
     action('clear')
     assert.equal(state.micro,false)
-    assert.equal(shaft.material,original)
+    assert.equal(coat.visible,false)
     action(metal)
     action('agno3')
     const matrix=new Matrix4()
@@ -297,6 +389,7 @@ test('clearing molecules restores the bench and growing crystals have invertible
       advance(1,.1)
       node('BeakerGroup').traverseVisible(mesh=>{
         if(!mesh.isInstancedMesh) return
+        assert.ok(mesh.count<=mesh.instanceMatrix.count)
         if(mesh.geometry.type==='CylinderGeometry') branches=mesh.count
         for(let i=0;i<mesh.count;i++) {
           mesh.getMatrixAt(i,matrix)
@@ -304,8 +397,9 @@ test('clearing molecules restores the bench and growing crystals have invertible
           assert.ok(Number.isFinite(det) && det>0,metal)
         }
       })
+      if(frame===24) assert.ok(branches>=112,metal+' branches by 2.5 seconds')
     }
-    assert.equal(branches,112)
+    assert.equal(branches,272)
   }
 })
 

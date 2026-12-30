@@ -53,9 +53,10 @@ export function camera(stage, paint, restore) {
         const z = limit(zoom * Math.exp(Math.abs(e.deltaX) * .002))
         draw(z, center + local(e.clientX) * (1 / zoom - 1 / z) + e.deltaX / (stage.clientWidth * z))
       } else {
-        const want = center + e.deltaX / (stage.clientWidth * zoom)
+        const width = stage.clientWidth
+        const want = center + e.deltaX / (width * zoom)
         draw(zoom, want)
-        const over = (want - center) * stage.clientWidth * zoom
+        const over = (want - center) * width * zoom
         if (Math.abs(over) > .5) { band(over); clearTimeout(spring); spring = setTimeout(release, 140) }
       }
     }
@@ -150,10 +151,11 @@ export function camera(stage, paint, restore) {
       draw(z, drag.anchor - local(x) / z)
       return
     }
-    const want = drag.center + dx / stage.clientWidth / drag.zoom
+    const width = stage.clientWidth
+    const want = drag.center + dx / width / drag.zoom
     draw(zoom, want)
     // Past the start of the universe or past 2026: stretch a little, like a rubber band.
-    band((want - center) * stage.clientWidth * zoom)
+    band((want - center) * width * zoom)
   }
   function band(over) {
     const pull = 44

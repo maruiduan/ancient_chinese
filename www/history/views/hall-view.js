@@ -1,5 +1,5 @@
 import { getLang, t, localizeHall } from '../i18n.js'
-import { HALLS as halls, exhibitTarget } from '../data/index.js'
+import { HALLS as halls, exhibitTarget } from '../data/catalogue.js'
 
 export function mount(root, ui, hallId, exhibitId) {
   const HALLS = halls.map(localizeHall)
