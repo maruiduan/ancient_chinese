@@ -286,6 +286,7 @@ async function exercise(send, guwen, www, mobile) {
   const settled = () => wait('document.querySelector(".stage:not([aria-busy])")');
   const level = () => evaluate('parseFloat(document.querySelector(".zoom output").value)');
   const checkLabels = async () => {
+    await send('Runtime.evaluate', { expression: 'document.fonts.ready', awaitPromise: true });
     assert.ok(await evaluate(`(() => {
       const years = [...document.querySelectorAll('.ruler span')]
         .map(el => el.getBoundingClientRect()).sort((a,b) => a.left - b.left);

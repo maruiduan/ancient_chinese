@@ -230,15 +230,20 @@ export function magnet(root,node,state,onChange) {
   })
   // Reserve a place beside the pole, then along its flank. Several clips
   // can follow one magnet without occupying the same point or hiding a dial.
-  const docked=[]
+  function overlapsBar(bar,x,z,radius) {
+    return Math.abs(x-bar.p.x)<half+radius && Math.abs(z-bar.p.z)<side+radius
+  }
+  function overlapsTool(tool,x,z) {
+    return tools.some(o=>o!==tool && state[o.key] && Math.hypot(x-o.p.x,z-o.p.z)<tool.radius+o.radius-.01)
+  }
   function dock(tool) {
     const {pole:{bar,end,point},radius,sign}=tool
     const other=bar===a?b:a
     const tip=bar.p.x+end*(half+radius)
     function fits(x,z) {
       if(Math.abs(x)+radius>2.87 || Math.abs(z)+radius>1.71) return false
-      if(Math.abs(x-other.p.x)<half+radius && Math.abs(z-other.p.z)<side+radius) return false
-      if(docked.some(o=>Math.hypot(x-o.p.x,z-o.p.z)<radius+o.radius-.01)) return false
+      if(overlapsBar(other,x,z,radius)) return false
+      if(overlapsTool(tool,x,z)) return false
       target.set(x,0,z)
       return true
     }
@@ -252,6 +257,7 @@ export function magnet(root,node,state,onChange) {
         if(fits(x,bar.p.z+dz) || fits(x,bar.p.z-dz)) return
         if(!offset && fits(tip+end*row,bar.p.z)) return
       }
+      if(fits(bar.p.x-end*(half+radius+row),bar.p.z)) return
     }
     target.copy(tool.p)
   }
@@ -260,10 +266,12 @@ export function magnet(root,node,state,onChange) {
     object.visible=state[tool.key]
     if(!object.visible) return
     if(held!==tool && !tool.pole) {
-      let best=.66
+      let best=Infinity
       for(const pole of poles) {
         const d=Math.hypot(pole.point.x-p.x,pole.point.z-p.z)
-        if(d<best) {
+        // A bar can slide over a tool between the poles, outside either
+        // pole's capture radius. Bring it out to the nearest free spot too.
+        if(d<best && (d<.66 || overlapsBar(pole.bar,p.x,p.z,tool.radius))) {
           best=d
           tool.pole=pole
           tool.jump=0
@@ -311,7 +319,12 @@ export function magnet(root,node,state,onChange) {
             collide()
           }
           locate()
-        } else part.p.set(clamp(point.x,-2.48,2.48),0,clamp(point.z,-1.32,1.32))
+        } else {
+          const x=clamp(point.x,-2.48,2.48), z=clamp(point.z,-1.32,1.32)
+          // Keep free tools separately grabbable. A drop on a bar will be
+          // resolved by dock() even if the pole is already occupied.
+          if(!overlapsTool(part,x,z) || bars.some(bar=>overlapsBar(bar,x,z,part.radius))) part.p.set(x,0,z)
+        }
       },
       onEnd(){ held=null }}
   }
@@ -351,11 +364,7 @@ export function magnet(root,node,state,onChange) {
       for(let left=dt;left>0;left-=1/120) step(Math.min(left,1/120))
       locate()
       drawField(state.field)
-      docked.length=0
-      for(const tool of tools) {
-        moveTool(tool,dt)
-        if(tool.object.visible) docked.push(tool)
-      }
+      for(const tool of tools) moveTool(tool,dt)
       const distance=({l,r})=>l.point.distanceToSquared(r.point)
       const near=pairs.reduce((best,pair)=>distance(pair)<distance(best)?pair:best)
       const same=near.l.q===near.r.q, pole=o=>o.q>0?'N':'S'

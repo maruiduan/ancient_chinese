@@ -65,13 +65,14 @@ small { color:var(--seal); letter-spacing:.12em; font-weight:600 }
 .bench { overflow:hidden }
 .frame { position:relative; background:var(--tint); container-type:inline-size }
 .viewport { height:clamp(420px,52vh,630px) }
-/* Keep the apparatus large on wide, short screens where vh alone makes
-   the bench too shallow to fit the full rail or a large wheel. */
-.viewport:is([data-model=magnet_field],[data-model=gear_train],[data-model=light_shadows]) { min-height:67cqw }
+/* The bench scales with the frame width. Reserve space above and below
+   for the two-line readout, camera buttons and their margins. */
+.viewport:is([data-model=magnet_field],[data-model=gear_train],[data-model=light_shadows]) { min-height:calc(54cqw + 150px) }
 canvas { display:block; width:100%; height:100%; touch-action:none }
 .status { position:absolute; background:var(--surface); font-size:.9rem; top:50%; left:50%; transform:translate(-50%,-50%); padding:12px; border-radius:4px; text-align:center }
 .bench p { padding:18px 20px 0; border-top:1px solid var(--rule) }
 fieldset { min-width:0; border:0; margin:0; padding:12px 20px 20px; gap:10px }
+.bench:has([data-model=gear_train]) fieldset :is(button,select) { padding-inline:9px }
 label { font-weight:600; max-width:100% }
 .slider { flex:1 1 270px; flex-wrap:wrap }
 input { margin:0; height:44px; cursor:pointer }

@@ -82,10 +82,10 @@ def magnet_field():
     for i,(x,z) in enumerate([(-1.12,-1.1),(.91,1.1),(1.97,.96)]):
         clip = obj('Clip'+str(i),(x,0,z))
         path = [(.12,.028,.133)]
-        for x,r,s in [(-.181,.133,-1),(.181,.099,1),(-.099,.066,-1)]:
+        for centre,r,s in [(-.181,.133,-1),(.181,.099,1),(-.099,.066,-1)]:
             for j in range(17):
                 a = pi*j/16
-                path.append((x+s*r*sin(a),.028,-s*r*cos(a)))
+                path.append((centre+s*r*sin(a),.028,-s*r*cos(a)))
         tube(steel,path+[(.065,.028,-.066)],.027,clip)
     save('magnet_field')
 
@@ -114,24 +114,24 @@ def tooth_profile(n, pitch):
             yield a+d,r
 
 
-def wheel(n, group, metal):
+def build_wheel(n, group, metal):
     r = n*.08
     wheel = obj(group.name+str(n),(0,0,0),group)
     rim = r-.31
     c = brass if metal else maple
     points = list(tooth_profile(n,r))
     rows = []
-    for h,inner in [(-.107,True),(-.107,False),(.107,False),(.107,True),(-.107,True)]:
+    for h,inner in [(-.107,True),(-.107,False),(.107,False),(.107,True)]:
         rows.append([((rim if inner else rad)*cos(a),h,-(rim if inner else rad)*sin(a)) for a,rad in points])
     k = len(points)
-    faces = [(j*k+i,j*k+(i+1)%k,(j+1)*k+(i+1)%k,(j+1)*k+i) for j in range(4) for i in range(k)]
+    faces = [(j*k+i,j*k+(i+1)%k,(j+1)%4*k+(i+1)%k,(j+1)%4*k+i) for j in range(4) for i in range(k)]
     mesh(c,sum(rows,[]),faces,wheel,group.name+'Teeth'+str(n),.009)
     ring(gilt,(0,.107,0),rim+.042,.015,wheel,n=n*5)
     ring(ink if metal else wood,(0,.107,0),rim+.079,.009,wheel,n=n*5)
     spokes = {8:4, 16:6, 24:8}[n]
     for j in range(spokes):
         a = j*tau/spokes
-        spoke = obj('Spoke',(0,0,0),wheel)
+        spoke = obj(f'{wheel.name}Spoke{j}',(0,0,0),wheel)
         spoke.rotation_euler.z = a
         width = .12 if n==8 else .18
         box(oak if metal else brass,((rim+.1)/2,0,0),(rim-.04,.166,width),.019,spoke)
@@ -162,7 +162,7 @@ def gear_train():
         axle = obj('Axle'+key,(x,0,0))
         gear = obj('Gear'+key,(0,.19,0),axle)
         for n in ([8] if key=='Middle' else [8,16,24]):
-            wheel(n,gear,key!='B')
+            build_wheel(n,gear,key!='B')
         disc(ink,(0,.195,0),.107,.39,axle)
         disc(brass,(0,.372,0),.206,.064,axle,b=.019)
         disc(col,(0,.405,0),.172,.026,axle)
@@ -179,10 +179,10 @@ def cutout(c, points, z, thickness, parent):
     n = len(points)
     verts = [(x,y,z+w*thickness/2) for w in (-1,1) for x,y in points]
     faces = [tuple(reversed(range(n))),tuple(range(n,2*n))]
-    mesh(c,verts,faces+[(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)],parent,bevel=.016)
+    mesh(c,verts,faces+[(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)],parent,bevel=min(.016,thickness*.35))
 
 
-def cat():
+def build_cat():
     cat = obj('Cat',(0,.4,0))
     ball(oak,(0,.46,0),(.32,.48,.27),cat,36)
     ball(ivory,(0,.41,.12),(.236,.35,.171),cat)
@@ -239,7 +239,7 @@ def pine():
 
 
 def light_shadows():
-    base = bench(6.04,3.72,oak,.35)
+    bench(6.04,3.9,oak,.44)
     frame = obj('ScreenFrame',(0,0,-1.16))
     screen = obj('Parchment',(0,1.655,0),frame)
     box('FFE7B5',(0,0,-.028),(5.59,3.19,.056),.012,screen)
@@ -253,26 +253,30 @@ def light_shadows():
         box(wood,(0,y,-.04),(5.86,.115,.139),.025,frame)
         box(brass,(0,y,.027),(5.72,.026,.015),.006,frame)
     pedestal = obj('Pedestal',(0,0,0))
-    for y,h,r,c in [(.052,.103,.56,ink),(.115,.03,.518,brass),(.222,.196,.431,wood),
+    for y,h,r,c in [(.052,.103,.52,ink),(.115,.03,.49,brass),(.222,.196,.431,wood),
                     (.32,.043,.463,brass),(.369,.062,.515,oak)]:
         disc(c,(0,y,0),r,h,pedestal,n=64,b=.017)
-    cat()
+    build_cat()
     robot()
     pine()
-    # The base travels on a pair of curved brass rails. The two sleeve pieces
-    # telescope in the viewer and the shade pivots about the light source.
+    # The lamp and rails share world coordinates, independent of the bench pivot.
+    # Leave room for the .31 base at the centre and at full travel (x = ±1.78).
+    def rail_z(x):
+        return .84+.27*x*x
+
+    rails = obj('LampRails',(0,0,0))
     for offset in [-.096,.096]:
-        tube(brass,[(x,.032,.84+.27*x*x+offset) for x in (i/25 for i in range(-50,51))],.027,base,12)
-    for x in [-2,2]:
-        disc(ink,(x,.052,1.92),.16,.106,base)
-        disc(brass,(x,.112,1.92),.113,.035,base)
-    stand = obj('LampStand',(-1.61,0,1.54))
+        tube(brass,[(x,.032,rail_z(x)+offset) for x in (i/25 for i in range(-53,54))],.027,rails,12)
+    for x in [-2.12,2.12]:
+        disc(ink,(x,.052,rail_z(x)),.16,.106,rails)
+        disc(brass,(x,.112,rail_z(x)),.113,.035,rails)
+    stand = obj('LampStand',(-1.55,0,rail_z(-1.55)))
     for y,h,r,c in [(.099,.096,.31,ink),(.162,.046,.296,brass),(.206,.061,.231,jade),
                     (.266,.058,.159,brass),(.426,.329,.089,ink),(.606,.068,.12,brass)]:
         disc(c,(0,y,0),r,h,stand,b=.013)
     stem = obj('LampStem',(0,.585,0),stand)
     disc(gilt,(0,.5,0),.051,1,stem)
-    head = obj('LampHead',(0,.94,0),stand)
+    head = obj('LampHead',(0,.88,0),stand)
     lathe(brass,(0,0,0),[(0,-.48),(.13,-.48),(.194,-.408),(.198,-.301),
           (.237,-.232),(.354,-.06),(.362,-.011),(.338,.002),(.226,-.145),(0,-.154)],head,64,axis='z')
     for z,r,c in [(-.432,.165,ink),(-.316,.201,ink),(-.26,.221,gilt),(-.023,.36,gilt)]:
@@ -288,7 +292,7 @@ def light_shadows():
 
 def compress(name):
     source = out/(name+'.glb')
-    model = Path('www/subjects/assets/models')/source.name
+    model = Path(__file__).resolve().parents[1]/'www/subjects/assets/models'/source.name
     subprocess.run(['gltf-transform','meshopt',source,model],check=True)
 
     def read_glb(path):

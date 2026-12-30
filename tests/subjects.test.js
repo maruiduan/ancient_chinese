@@ -14,18 +14,16 @@ test('Science Halls follows River of Time on the homepage', () => {
   assert.match(page, /href="\/history\/index.html"[^]*?<\/a>\s*<a class="card live" href="\/subjects\/index.html">/)
 })
 
-test('Eleven interactive exhibits have bilingual copy, safe lab labels and controls', async () => {
+test('Interactive exhibits have bilingual copy, safe lab labels and controls', async () => {
   const { HALLS } = await catalogue
   const all = await exhibits
   assert.deepEqual(HALLS.map(h => h.id), ['physics', 'chemistry'])
-  assert.equal(new Set(all.map(x => x.id)).size, 11)
+  assert.equal(new Set(all.map(x => x.id)).size, all.length)
   assert.deepEqual(all.map(e=>e.id), ['prism_rainbow','marble_coaster','lever_balance','circuit_board','pulley_hoist','buoyancy_tank','magnet_field','gear_train','light_shadows','chem_lab','flame_colors'])
   assert.deepEqual(HALLS[0].rooms.find(r=>r.id==='circuits'),{id:'circuits',zh:'电磁',en:'Electricity & Magnetism'})
   for (const hall of HALLS) {
     assert.equal(hall.available, true)
-    assert.equal(hall.exhibits.length, hall.id === 'physics' ? 9 : 2)
-    assert.deepEqual(hall.rooms.map(room => hall.exhibits.filter(x => x.room === room.id).length),
-      hall.id === 'physics' ? [2,5,2] : [2])
+    assert.deepEqual(new Set(hall.exhibits.map(e => e.room)), new Set(hall.rooms.map(room => room.id)))
   }
   for (const exhibit of all) {
     const { id, name, question, tryPrompt, answer, parentNote, homeLab, controls } = exhibit
@@ -636,14 +634,14 @@ test('Science Halls uses drawn branch icons and emoji-free controls and captions
   const dir=path.join(www,'subjects')
   for(const file of fs.readdirSync(dir,{recursive:true}).filter(file=>/\.(css|js|html|svg)$/.test(file))) {
     const source=fs.readFileSync(path.join(dir,file),'utf8')
-    assert.doesNotMatch(source,/[\p{Emoji_Presentation}\uFE0F]|(?=\p{Emoji})\p{Extended_Pictographic}/u,file)
+    assert.doesNotMatch(source,/[\p{Emoji_Presentation}\uFE0F]|(?![©®™])(?=\p{Emoji})\p{Extended_Pictographic}/u,file)
     if(file.endsWith('tree.svg')) assert.doesNotMatch(source,/spark|#f4b637/)
   }
 })
 
 async function tableDrag(item,x,z) {
   const {Ray,Vector3}=await import('../www/shared/three/three.module.js')
-  item.onStart({hit:{point:item.object.position.clone()}})
+  item.onStart({hit:{point:item.object.getWorldPosition(new Vector3())}})
   item.onDrag({ray:new Ray(new Vector3(x,3,z),new Vector3(0,-1,0))})
   item.onEnd()
 }
@@ -706,9 +704,10 @@ test('needles follow the field and accessories jump, stick, come off and reset',
   await tableDrag(a,-1.54,-.36)
   advance(20)
   assert.ok(clip.object.position.clone().sub(a.object.position).distanceTo(offset)<.001)
-  await tableDrag(clip,0,1.25)
+  // Leave the compass at (0, 1.05) and detach the clip onto empty wood.
+  await tableDrag(clip,-.8,1.25)
   advance(40)
-  assert.equal(clip.object.position.z,1.25)
+  assert.ok(Math.abs(clip.object.position.x+.8)<1e-6 && Math.abs(clip.object.position.z-1.25)<1e-6)
   await tableDrag(compass,-2.43,-.44)
   advance(30)
   assert.match(sim.hud.hint,/吸住/)
@@ -730,6 +729,37 @@ test('needles follow the field and accessories jump, stick, come off and reset',
     const p=item.object.position
     assert.ok(Math.abs(p.x)<2.57 && Math.abs(p.z)<1.41)
     for(const other of clips) if(item!==other) assert.ok(p.distanceTo(other.object.position)>.6)
+  }
+})
+
+test('tools stay clear of the bars even between poles or at a crowded edge',async()=>{
+  const {sim,advance,action}=await loadPhysics('magnet_field')
+  const [a,b,...tools]=sim.getGrabbables()
+  const [,compass,clip]=tools
+  const clear=(bar,tool)=>{
+    const p=tool.object.position.clone().sub(bar.object.position)
+    const radius=tool.object.name.startsWith('Compass') ? .365 : .31
+    assert.ok(Math.abs(p.x)>=1.06+radius-1e-6 || Math.abs(p.z)>=.34+radius-1e-6)
+  }
+  await tableDrag(clip,compass.object.position.x,compass.object.position.z)
+  advance(1)
+  assert.ok(clip.object.position.distanceTo(compass.object.position)>.65)
+  await tableDrag(clip,a.object.position.x,0)
+  await tableDrag(b,compass.object.position.x,compass.object.position.z)
+  advance(30)
+  clear(a,clip)
+  clear(b,compass)
+
+  action('reset')
+  await tableDrag(a,-1.5,-1)
+  await tableDrag(b,-1.5,1)
+  for(const tool of tools) {
+    await tableDrag(tool,-2.4,-1)
+    advance(20)
+  }
+  for(const tool of tools) {
+    clear(a,tool)
+    clear(b,tool)
   }
 })
 
@@ -777,14 +807,15 @@ test('a continuous circular touch unwraps a full turn, including across the seam
   for(let i=1;i<=16;i++) handle.onDrag(ray(i*Math.PI/8))
   advance(1)
   assert.ok(!state.auto)
-  assert.match(sim.hud.text,/A +1.00 圈.*逆时针\nB +2.00 圈.*顺时针/)
+  assert.match(sim.hud.text,/A\s+1\.00 圈.*逆时针\nB\s+2\.00 圈.*顺时针/)
   handle.onDrag(ray(-.2))
+  handle.onEnd?.()
   advance(1)
   assert.match(sim.hud.text,/A .*顺时针\nB .*逆时针/)
 })
 
 test('lamp projects the selected mesh onto the wall and table, including at both ends of its travel',async()=>{
-  const {Ray,Vector3,Box3}=await import('../www/shared/three/three.module.js')
+  const {Ray,Raycaster,Vector3,Box3}=await import('../www/shared/three/three.module.js')
   const {sim,state,action,node,advance}=await loadPhysics('light_shadows')
   const [lamp]=sim.getGrabbables()
   const box=()=>new Box3().setFromBufferAttribute(node('Shadow'+state.figure).geometry.attributes.position)
@@ -801,6 +832,22 @@ test('lamp projects the selected mesh onto the wall and table, including at both
   const head=node('LampHead').getWorldPosition(new Vector3())
   lamp.onStart({hit:{point:head}})
   const move=(x,y)=>lamp.onDrag({ray:new Ray(new Vector3(x,y,5),new Vector3(0,0,-1))})
+  // Check the actual GLB in world space, including the end stops. The
+  // tabletop is inset .14 from the outer wood edge on each side.
+  const bench=new Box3().setFromObject(node('Bench'),true)
+  const onTable=({min,max})=>min.x>=bench.min.x+.14 && max.x<=bench.max.x-.14 &&
+    min.z>=bench.min.z+.14 && max.z<=bench.max.z-.14
+  const rails=node('LampRails')
+  assert.ok(onTable(new Box3().setFromObject(rails,true)))
+  for(const x of [-1.78,-.9,0,.9,1.78]) {
+    move(x,1)
+    const stand=lamp.object.getWorldPosition(new Vector3())
+    assert.ok(Math.abs(stand.x-x)<1e-6)
+    for(const offset of [-.096,.096]) {
+      const ray=new Raycaster(new Vector3(stand.x,1,stand.z+offset),new Vector3(0,-1,0))
+      assert.ok(ray.intersectObject(rails).length,'rail under lamp at '+x)
+    }
+  }
   move(1.09,1.1)
   advance(1)
   const near=size().x
@@ -822,12 +869,16 @@ test('lamp projects the selected mesh onto the wall and table, including at both
       assert.equal(node('Footprint'+name).visible,name===key)
     }
     const positions=node('Shadow'+key).geometry.attributes.position
+    const footprint=node('Footprint'+key).geometry.attributes.position
     counts.add(positions.count)
     for(const [x,y] of [[-20,0],[0,4],[20,1.2]]) {
       move(x,y)
       const {min,max}=box()
       assert.ok(min.y>0 && max.y<=3.21 && min.x>=-2.76 && max.x<=2.76)
       assert.ok(positions.array.every(Number.isFinite))
+      assert.ok(footprint.array.every(Number.isFinite))
+      const floor=new Box3().setFromBufferAttribute(footprint)
+      assert.ok(onTable(floor) && Math.abs(floor.min.y-.003)<1e-6 && Math.abs(floor.max.y-.003)<1e-6)
     }
   }
   assert.equal(counts.size,3)

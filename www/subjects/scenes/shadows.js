@@ -3,6 +3,8 @@ import { t } from '../i18n.js'
 
 const presets={morning:[-1.55,.88],noon:[-1.72,2.32],evening:[1.55,.88]}
 const wall=-1.16
+// World-space centreline of LampRails in physics_workshops.py.
+const railZ=x=>.84+.27*x*x, travel=1.78
 const {clamp}=T.MathUtils
 
 // Flatten the *actual* triangles along rays from the bulb. The union of
@@ -73,7 +75,7 @@ export function shadows(root,node,state,onChange) {
   root.add(beam)
   const up=new T.Vector3(0,1,0), direction=new T.Vector3()
   function place(x,y) {
-    light.set(x,y,.84+.27*x*x)
+    light.set(x,y,railZ(x))
     stand.position.set(x,0,light.z)
     stem.scale.y=y-stem.position.y
     head.position.y=y
@@ -125,10 +127,10 @@ export function shadows(root,node,state,onChange) {
     onDrag({ray}) {
       if(!ray.intersectPlane(plane,point)) return
       point.add(offset)
-      place(clamp(point.x,-1.78,1.78),clamp(point.y,.78,2.62))
+      place(clamp(point.x,-travel,travel),clamp(point.y,.78,2.62))
     }}
   place(...presets.morning)
-  return {darkStage:true,fov:22,view:[7.16,5.1,1.495,.012,.113,0,.38],portrait:[6.86,5.82,1.33,0,.27,0,.36],
+  return {darkStage:true,fov:22,view:[7.65,5.2,1.34,.012,.1,0,.38],portrait:[7.03,5.82,1.29,0,.2,0,.36],
     polarRange:[.65,1.51],hud,action,getGrabbables:()=>[item],
     update(dt) {
       if(goal) {

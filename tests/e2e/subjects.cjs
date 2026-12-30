@@ -125,7 +125,8 @@ async function watchStage() {
     window.part=name=>scene.getObjectByName(name);
     window.projected=(...names)=>{
       const p=new T.Vector3(), box=new T.Box2();
-      for(const name of names) scene.getObjectByName(name).traverseVisible(mesh=>{
+      const parts=names.length ? names.map(name=>scene.getObjectByName(name)) : [scene];
+      for(const part of parts) part.traverseVisible(mesh=>{
         if(!mesh.isMesh || !mesh.material.visible || mesh.isInstancedMesh) return;
         const pos=mesh.geometry.attributes.position;
         for(let i=0;i<pos.count;i++) {
@@ -171,7 +172,9 @@ async function subjects(send, guwen, www, mobile) {
     console.error('CSP', e.effectiveDirective, e.blockedURI))`);
   await send('Emulation.setEmulatedMedia', {features:[{name:'prefers-reduced-motion',value:'reduce'}]});
   let stars = 0;
-  const totalExhibits = 11;
+  const { HALLS } = await import('../../www/subjects/data/halls.js');
+  const halls = HALLS.filter(h => h.available);
+  const totalExhibits = halls.reduce((total,h) => total + h.exhibits.length, 0);
   for(const route of ['physics/doppler_siren','physics/newton_cradle','physics/eye_lens_focus',
     'chemistry/density_rainbow','chemistry/lemon_battery']) {
     await evaluate('location.hash='+JSON.stringify(route));
@@ -180,7 +183,8 @@ async function subjects(send, guwen, www, mobile) {
   await evaluate("location.hash='tree'");
   await wait('document.querySelector("[data-hall]")');
   await audit('#tree');
-  for (const [hall, room, roomCount, hallCount] of [['physics','optics',2,9], ['chemistry','reactions',2,2]]) {
+  for (const {id:hall, rooms, exhibits} of halls) {
+    const hallCount = exhibits.length;
     await click('[data-hall="' + hall + '"]');
     await wait('document.querySelectorAll(".card").length === ' + hallCount);
     await wait('[...document.querySelectorAll(".card img")].every(img=>img.complete)');
@@ -193,15 +197,14 @@ async function subjects(send, guwen, www, mobile) {
       return img.naturalHeight===396 && new Set(pixels).size>150;
     })`), hall + ' thumbnails contain rendered scenes');
     await audit('#' + hall);
-    const rooms = await evaluate('Array.from(document.querySelectorAll("[data-room]"), b => b.dataset.room)');
-    for (const filter of rooms.filter(Boolean)) {
+    assert.deepEqual(await evaluate('Array.from(document.querySelectorAll("[data-room]"), b => b.dataset.room)'),
+      ['', ...rooms.map(room => room.id)]);
+    for (const {id:filter} of rooms) {
       await click('[data-room="' + filter + '"]');
-      assert.equal(await evaluate('document.querySelectorAll(".card").length'),
-        {optics:2,mechanics:5,circuits:2,reactions:2}[filter]);
+      assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".card"), a=>a.hash)'),
+        exhibits.filter(e => e.room === filter).map(e => '#' + hall + '/' + e.id));
       await audit('#' + hall + '/' + filter);
     }
-    await click('[data-room="' + room + '"]');
-    assert.equal(await evaluate('document.querySelectorAll(".card").length'), roomCount);
     if (hall==='physics') {
       await click('[data-room="circuits"]');
       assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".card"), a=>a.hash)'), ['#physics/circuit_board','#physics/magnet_field']);
@@ -267,19 +270,26 @@ async function subjects(send, guwen, www, mobile) {
           assert.ok(x-width/2>.03 && x+width/2<.97 && y-height/2>.13 && y+height/2<.85,
             hash+' framing '+[x,y,width,height]);
           if(workshop) {
-            const [top,bottom]=await evaluate(`(()=>{
+            // Include the bench, rail ends and field lines in the clearance
+            // check, but keep the size check specific to the working parts.
+            const gaps=await evaluate(`(()=>{
               const canvas=savedCanvas.getBoundingClientRect();
-              return [(document.querySelector('.pill').getBoundingClientRect().bottom-canvas.top)/canvas.height,
-                (document.querySelector('.camera').getBoundingClientRect().top-canvas.top)/canvas.height];
+              const {width,height,center:[x,y]}=projected();
+              return [(x-width/2)*canvas.width,(1-x-width/2)*canvas.width,
+                canvas.top+(y-height/2)*canvas.height-document.querySelector('.pill').getBoundingClientRect().bottom,
+                document.querySelector('.camera').getBoundingClientRect().top-canvas.top-(y+height/2)*canvas.height];
             })()`);
-            assert.ok(y-height/2>top && y+height/2<bottom,hash+' apparatus clears both HUD rows');
+            assert.ok(Math.min(...gaps)>=4,hash+' bench clearance in px (left, right, top, bottom) '+gaps);
           }
         };
         await checkFit();
-        if(workshop && !mobile) {
-          await resize(1366,768);
-          await wait('stageSized()');
-          await checkFit();
+        if(workshop) {
+          for(const size of [[390,844],[820,1180],[1180,820],[1366,768]]) {
+            if(size[0]===original[0]) continue;
+            await resize(...size);
+            await wait('stageSized()');
+            await checkFit();
+          }
           await resize(...original);
           await wait('stageSized()');
         }
@@ -563,7 +573,8 @@ async function subjects(send, guwen, www, mobile) {
   await wait('document.querySelector("[data-hall]")');
   await send('Page.reload');
   await wait('document.querySelector(".score")?.textContent === "★ ' + totalExhibits + ' / ' + totalExhibits + '"');
-  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll("[data-hall] strong"), e=>e.textContent)'), ['★ 9 / 9','★ 2 / 2']);
+  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll("[data-hall] strong"), e=>e.textContent)'),
+    halls.map(({exhibits}) => `★ ${exhibits.length} / ${exhibits.length}`));
   console.log('Science Halls passed', mobile ? 'phone' : 'tablet');
 }
 
