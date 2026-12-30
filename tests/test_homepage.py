@@ -24,7 +24,16 @@ class HomepageTests(unittest.TestCase):
         astro = {p.relative_to(root).as_posix() for p in (root / 'astro').rglob('*') if p.is_file()}
         history = {p.relative_to(root).as_posix() for p in (root / 'history').rglob('*') if p.is_file()}
         subjects = {p.relative_to(root).as_posix() for p in (root / 'subjects').rglob('*') if p.is_file()}
-        self.assertEqual(set(home.validate(root)), set(home.FILES) | astro | history | subjects)
+        math = {p.relative_to(root).as_posix() for p in (root / 'math').rglob('*') if p.is_file()}
+        bodies = home.validate(root)
+        self.assertEqual(set(bodies), set(home.FILES) | astro | history | subjects | math)
+        self.assertIn('/math/index.html', home.MODULE_URLS)
+        self.assertIn(b'<loc>https://www.lucca.top/math/index.html</loc>', bodies['sitemap.xml'])
+        self.assertTrue({'math/index.html', 'math/app.js', 'math/math-core.js', 'math/styles.css'} <= math)
+        order = list(bodies)
+        for asset in math - {'math/index.html'}:
+            self.assertLess(order.index(asset), order.index('math/index.html'))
+        self.assertLess(order.index('math/index.html'), order.index('index.html'))
 
     def test_validate_every_file_before_upload(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -116,7 +125,9 @@ class HomepageTests(unittest.TestCase):
 
     @patch.object(home.publish_pinyin, 'publish_files')
     def test_unverified_dependencies_block_entry_pages(self, _pinyin):
-        for failed in (home.FLUENCY_PAGE, 'astro/app.js', 'astro/index.html', 'subjects/data/physics.js', 'subjects/index.html', 'history/app.js', 'history/index.html'):
+        for failed in (home.FLUENCY_PAGE, 'astro/app.js', 'astro/index.html', 'subjects/data/physics.js',
+                       'subjects/index.html', 'math/app.js', 'math/labs/balance.js', 'math/index.html',
+                       'history/app.js', 'history/index.html'):
             with self.subTest(failed=failed):
                 uploaded = []
 
@@ -133,6 +144,8 @@ class HomepageTests(unittest.TestCase):
                 self.assertNotIn('oss://lucca-www/index.html', uploaded)
                 if failed != 'history/index.html':
                     self.assertNotIn('oss://lucca-www/history/index.html', uploaded)
+                if failed.startswith('math/') and failed != 'math/index.html':
+                    self.assertNotIn('oss://lucca-www/math/index.html', uploaded)
                 if failed in (home.FLUENCY_PAGE, 'astro/app.js'):
                     self.assertNotIn('oss://lucca-www/astro/index.html', uploaded)
 
