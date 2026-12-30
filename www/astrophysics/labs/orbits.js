@@ -1,7 +1,7 @@
 import { AU, DAY, DEG, TAU, EARTH_RADIUS, EARTH_RATE, MARS_RATE, MARS_AU, SYNODIC_DAYS,
-  cannonOrbit, samplePath, sweptArea, hohmann, phaseAfter, marsTransfer, clamp } from '../physics-core.js';
+  cannonOrbit, samplePath, sweptArea, hohmann, phaseAfter, marsTransfer, clamp, wrap } from '../physics-core.js';
 import { t } from '../i18n.js';
-import { controls, readings, button, choices, range, row, hint, element } from '../ui.js';
+import { controls, readings, button, choices, range, row, hint, result, element } from '../ui.js';
 import { path, disc, label, arrow, line, earth, sun, planet, craft, paint, sparkle,
   white, gold, mint, coral, steel, rule } from '../draw.js';
 
@@ -15,15 +15,15 @@ function flightButtons(s, launch, name, ...extra) {
   const pause = button('pause', '', () => {
     s.playing = !s.playing;
     sync();
-  });
+  }, null, 'icon-only');
   function sync() {
     pause.disabled = !s.playing && (!s.time || s.finished);
     if (s.playing || pause.disabled) pause.show(t('暂停', 'Pause'), 'pause');
     else pause.show(t('继续', 'Resume'), 'play');
   }
   sync();
-  controls(row('wide', fire, pause, ...extra));
-  return sync;
+  controls(row(extra.length ? 'wide' : 'launch', fire, pause, ...extra));
+  return { sync, toggle: () => (pause.disabled ? fire : pause).click() };
 }
 
 const kinds = {
@@ -62,7 +62,8 @@ export function cannon(s) {
   s.time ??= 0;
   s.areas ??= true;
   let flight = cannonOrbit(s.speed), points, centre, px, viewport;
-  const read = readings(t('轨道','Orbit'), t('速度','Speed'), t('高度','Altitude'), t('偏心率','Eccentricity'));
+  const read = readings(t('轨道','Orbit'), t('速度','Speed'), t('高度','Altitude'), t('偏心率','Eccentricity'),
+    t('每格时间','Time per sector'),t('每格面积','Area per sector'));
   function choose(speed) {
     s.speed = speed;
     s.time = 0;
@@ -73,19 +74,20 @@ export function cannon(s) {
     viewport = null;
     sync();
   }
-  const slider = range('speed', t('发射速度','Launch speed'), 3, 13.5, .1, s.speed, v => v.toFixed(1) + ' km/s', choose);
+  const slider = range('speed', t('初速','Speed'), 3, 13.5, .1, s.speed, v => v.toFixed(1) + ' km/s', choose);
   const presets = choices([
-    [5.5, t('坠落','Fall'), '5.5 km/s'], [7.9, t('圆轨道','Circular'), '7.9 km/s'],
-    [9.6, t('椭圆','Ellipse'), '9.6 km/s'], [11.2, t('逃逸','Escape'), '11.2 km/s'],
+    [5.5, t('坠落','Fall'), 'fall', '5.5 km/s'], [7.9, t('圆轨道','Circle'), 'circle', '7.9 km/s'],
+    [9.6, t('椭圆','Ellipse'), 'ellipse', '9.6 km/s'], [11.2, t('逃逸','Escape'), 'escape', '11.2 km/s'],
   ], s.speed, choose, 'presets four');
   const areas = button('areas', t('面积定律','Equal areas'), () => {
     s.areas = !s.areas;
     areas.setAttribute('aria-pressed', s.areas);
   }, 'wedges');
   areas.setAttribute('aria-pressed', s.areas);
-  controls(slider, presets);
-  const sync = flightButtons(s, () => { s.finished = false; }, t('发射','Fire'), areas);
-  hint(t('横拖调速度','Drag to change speed'));
+  controls(slider);
+  const { sync, toggle } = flightButtons(s, () => { s.finished = false; }, t('发射','Fire'), areas);
+  controls(presets);
+  hint(t('横拖调速','Drag for speed'));
 
   function project(w, h) {
     if (viewport?.width === w && viewport.height === h) return;
@@ -103,7 +105,7 @@ export function cannon(s) {
       const xs = points.map(p => p[0]), ys = points.map(p => p[1]);
       const l = Math.min(...xs, -EARTH_RADIUS), r = Math.max(...xs, EARTH_RADIUS);
       const u = Math.min(...ys, -EARTH_RADIUS), d = Math.max(...ys, EARTH_RADIUS);
-      px = Math.min((w-76)/(r-l), (h-96)/(d-u));
+      px = Math.min((w-62)/(r-l), (h-78)/(d-u));
       centre = [w/2 - px*(r+l)/2, h/2 - px*(d+u)/2];
     }
     points = points.map(([x, y]) => [centre[0] + px*x, centre[1] + px*y]);
@@ -145,23 +147,19 @@ export function cannon(s) {
       const length = clamp(Math.hypot(state[2],state[3])*5,20,55);
       arrow(c,x,y,x+length*Math.cos(heading),y+length*Math.sin(heading),gold,2);
     }
-    craft(c,x,y,heading,w<500 ? .85 : 1.1);
+    if (!s.time) disc(c,x,y,22,'#111521b0',gold,1.4);
+    craft(c,x,y,heading,w<500 ? 1.24 : 1.5);
     if (s.finished && fall) sparkle(c,x,y,17,gold);
     const time = [s.time/3600,s.time/60%60,s.time%60].map(n => String(Math.floor(n)).padStart(2,'0')).join(':');
-    label(c,t('地心参考系','Earth frame'),16,22,mint,13,'left');
-    label(c,'T + ' + time,w-16,22,white,13,'right');
-    if (s.areas && !fall) {
-      const area = sweptArea(flight.path.slice(0,step+1));
-      label(c,'Δt = ' + (dt*step).toFixed(1) + ' s',16,h-21,gold,13,'left');
-      label(c,'ΔA ≈ ' + (area/1e6).toFixed(2) + ' × 10⁶ km²',w-16,h-21,mint,13,'right');
-    } else {
-      label(c,fall ? t('局部放大','Horizon detail') : 'a = −μ r / |r|³',16,h-21,white,13,'left');
-      if (s.finished) label(c,fall ? t('着地','Impact') : t('演示结束','End of trace'),w-16,h-21,gold,13,'right');
-    }
-    read(t(...kinds[kind]), Math.hypot(state[2],state[3]).toFixed(2)+' km/s',
-      Math.max(0,Math.hypot(state[0],state[1])-EARTH_RADIUS).toFixed(1)+' km', flight.eccentricity.toFixed(3));
+    const speed = Math.hypot(state[2],state[3]).toFixed(2)+' km/s';
+    const area = sweptArea(flight.path.slice(0,step+1));
+    label(c,'T + ' + time,w-16,22,white,14,'right');
+    if (s.time) label(c,speed,16,22,gold,14,'left');
+    result(s.finished && fall ? t('着地','Impact') : t(...kinds[kind]));
+    read(t(...kinds[kind]),speed,Math.max(0,Math.hypot(state[0],state[1])-EARTH_RADIUS).toFixed(1)+' km',
+      flight.eccentricity.toFixed(3),(dt*step).toFixed(1)+' s',Math.round(area).toLocaleString('en')+' km²');
   }
-  return { draw, scrub: slider.scrub, tick(dt) {
+  return { draw, scrub: slider.scrub, tap: toggle, tick(dt) {
     if (!s.playing) return false;
     s.time = Math.min(flight.duration, s.time + dt*flight.duration/(flight.kind === 'suborbital' ? 3 : 12));
     if (s.time >= flight.duration) {
@@ -181,27 +179,23 @@ export function mars(s) {
   s.day ??= 0;
   s.burn ??= 2.94;
   s.time ??= 0;
-  let phase, flight, track, size;
+  let phase, flight, track, size, view, moveMars;
   const read = readings(t('夹角 θ','Phase θ'), t('飞行','Flight'), t('距火星','To Mars'), t('任务','Mission'));
   const date = range('wait-days',t('等待','Wait'),0,Math.ceil(SYNODIC_DAYS),.1,s.day,
     x => x.toFixed(1) + t(' 天',' d'), v => { s.day = v; prepare(); });
-  const align = button('align', t('对准窗口','Align'), () => {
+  const align = button('align', t('对齐','Align'), () => {
     s.day = dayAtWindow;
     date.set(s.day);
     prepare();
   }, 'target');
   const burn = range('burn',t('加速 Δv','Burn Δv'),1.5,4.5,.01,s.burn,
     x => x.toFixed(2)+' km/s', v => { s.burn = v; prepare(); });
-  const result = element('output');
-  result.setAttribute('role','status');
-  controls(row('with-action',date,align), burn);
-  const sync = flightButtons(s, () => { s.finished = false; result.textContent = ''; }, t('点火','Launch'));
-  controls(result);
-  hint(t('横拖调发射日','Drag to set launch date'));
-
-  function message() {
-    result.textContent = s.finished ? t('最近距离 ','Closest pass ') + Math.round(flight.closest).toLocaleString('en') + ' km' : '';
-  }
+  controls(row('with-action',date,align));
+  const closest = element('output');
+  closest.setAttribute('role','status');
+  const { sync } = flightButtons(s, () => { s.finished = false; closest.textContent = ''; }, t('点火','Launch'));
+  controls(burn,closest);
+  hint(t('拖动火星','Drag Mars'));
   function prepare(reset = true) {
     if (reset) {
       s.time = 0;
@@ -210,14 +204,16 @@ export function mars(s) {
     phase = phaseAfter(initialPhase, s.day * DAY);
     flight = marsTransfer(phase,s.burn);
     track = null;
+    if (!s.finished) closest.textContent = '';
     sync();
-    message();
   }
   prepare(false);
 
   function draw(c,w,h) {
-    const cx = w/2, cy = h/2, r = Math.min((w-74)/4.25,(h-82)/3.6);
-    const start = -.32 + (s.day*DAY*EARTH_RATE);
+    const cx = w/2, cy = h/2, r = Math.min((w-54)/3.84,(h-76)/3.84);
+    // Compare departure dates in the same orientation. Once launched, both
+    // planets and the probe move in the inertial heliocentric frame.
+    const start = -.32;
     const position = (d,a) => [cx + r*d*Math.cos(a), cy - r*d*Math.sin(a)];
     const e = start + s.time*EARTH_RATE, m = start + phase*DEG + s.time*MARS_RATE;
     const earthXY = position(1,e), marsXY = position(MARS_AU,m);
@@ -229,12 +225,14 @@ export function mars(s) {
     c.arc(cx,cy,r*.62,-e,-e-theta*DEG,true);
     c.lineTo(cx,cy);
     paint(c, '#89d9cd20', mint, 1.2);
+    const goal = position(MARS_AU,e + target.phase*DEG);
+    view = { cx,cy,start,goal,marsXY };
     if (!s.time) {
-      const goal = position(MARS_AU,e + target.phase*DEG);
       c.setLineDash([3,4]);
       line(c,cx,cy,...goal,gold);
-      disc(c,...goal,14,null,gold);
+      disc(c,...goal,21,null,gold,2);
       c.setLineDash([]);
+      disc(c,...goal,5,null,gold,2);
     }
     if (!track || size !== w+','+h) {
       size = w+','+h;
@@ -245,9 +243,10 @@ export function mars(s) {
     c.setLineDash([]);
     const index = Math.min(track.length-1,Math.floor(s.time/flight.dt));
     if (index) path(c,track.slice(0,index+1),gold,2.2);
-    sun(c,cx,cy,r*.19);
-    earth(c,...earthXY,r*.132);
-    planet(c,...marsXY,r*.105,'mars');
+    sun(c,cx,cy,r*.26);
+    earth(c,...earthXY,r*.178);
+    planet(c,...marsXY,r*.15,'mars');
+    if (!s.time) disc(c,...marsXY,Math.max(22,r*.15+6),null,coral,1.5);
     if (s.time) {
       const [x,y,vx,vy] = samplePath(flight,s.time);
       const pos = position(Math.hypot(x,y)/AU,start+Math.atan2(y,x));
@@ -260,16 +259,28 @@ export function mars(s) {
         sparkle(c,marsXY[0]+24*Math.cos(a),marsXY[1]+24*Math.sin(a),i%2?3:5,i%2?gold:mint);
       }
     }
-    label(c,t('地球','Earth')+'  1.00 AU',16,21,mint,13,'left');
-    label(c,t('火星','Mars')+'  1.524 AU',w-16,21,coral,13,'right');
-    label(c,success ? t('火星交会成功！','Mars encounter!') : t('发射窗口','Launch window')+'  44.3°',16,h-21,gold,13,'left');
-    label(c,'θ = '+theta.toFixed(1)+'°',w-16,h-21,white,13,'right');
+    if (s.time) label(c,(s.time/DAY).toFixed(1)+t(' 天',' d'),16,22,white,15,'left');
+    else {
+      label(c,theta.toFixed(1)+'°',16,22,mint,15,'left');
+      label(c,t('目标 ','Aim ')+target.phase.toFixed(1)+'°',w-16,22,gold,15,'right');
+    }
     const status = s.finished ? (success ? t('交会成功','Encounter') : t('错过','Missed')) :
-      s.time ? t('飞行中','In flight') : Math.abs(phase-target.phase)<.15 ? t('已对齐','Aligned') : t('等待','Waiting');
+      s.time ? t('飞行中','In flight') : Math.abs(phase-target.phase)<.15 ? t('已对齐','Aligned') : t('未对齐','Off target');
     const distance = success ? flight.closest : flight.distances[index];
+    result(status);
+    if (s.finished) closest.textContent = t('最近距离 ','Closest pass ')+Math.round(flight.closest).toLocaleString('en')+' km';
     read(theta.toFixed(1)+'°',(s.time/DAY).toFixed(1)+t(' 天',' d'),(distance/AU).toFixed(3)+' AU',status);
   }
-  return { draw, scrub: date.scrub, tick(dt) {
+  return { draw, drag(x,y,start) {
+    if (!view) return;
+    const near = ([u,v]) => Math.hypot(x-u,y-v) <= 24;
+    if (start) moveMars = !s.time && (near(view.marsXY) || near(view.goal));
+    if (!moveMars) return date.scrub(x,view.cx*2,start);
+    const angle = (Math.atan2(view.cy-y,x-view.cx)-view.start)/DEG;
+    s.day = near(view.goal) ? dayAtWindow : wrap(initialPhase-angle,360)/360*SYNODIC_DAYS;
+    date.set(s.day);
+    prepare();
+  }, tick(dt) {
     if (!s.playing) return false;
     const end = flight.intercept ? flight.closestTime : flight.duration;
     s.time = Math.min(end,s.time+dt*DAY*40);
@@ -277,7 +288,6 @@ export function mars(s) {
       s.finished = true;
       s.playing = false;
       sync();
-      message();
     }
     return s.playing;
   }};

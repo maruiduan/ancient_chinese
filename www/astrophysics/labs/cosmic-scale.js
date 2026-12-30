@@ -1,8 +1,8 @@
-import { TAU, scales, scaleMetres, logScale, routes, pulseAt, DAY, YEAR, clamp } from '../physics-core.js';
+import { TAU, scales, scaleMetres, logScale, routes, pulseAt, DAY, YEAR, clamp, wrap } from '../physics-core.js';
 import { t } from '../i18n.js';
-import { controls, readings, button, choices, range, hint, element } from '../ui.js';
-import { disc, label, planet, earth, sun, radial, path, paint, line, sparkle, random,
-  steel, mint, gold, white, coral, ink, rule } from '../draw.js';
+import { controls, tools, readings, button, choices, range, hint, result, row, element } from '../ui.js';
+import { disc, label, planet, earth, sun, radial, path, line, sparkle, random,
+  steel, mint, gold, white, coral, rule } from '../draw.js';
 
 const names = [
   ['Lucca','Lucca'],['地球','Earth'],['地月距离','Moon orbit'],['太阳','Sun'],['日地距离','1 AU'],
@@ -49,7 +49,7 @@ function galaxy(c,x,y,r) {
   c.restore();
 }
 
-function landmark(c,i,x,y,r) {
+function landmark(c,i,x,y,r,longitude) {
   if (i === 0) {
     c.save();
     c.translate(x,y);
@@ -66,7 +66,7 @@ function landmark(c,i,x,y,r) {
     line(c,30,-46,30,46,mint);
     for(let j=0;j<=10;j++) line(c,30,-46+9.2*j,j%5?33:37,-46+9.2*j,mint);
     c.restore();
-  } else if (i===1) earth(c,x,y,r*.83);
+  } else if (i===1) earth(c,x,y,r*.90,true,longitude);
   else if (i===2 || i===4 || i===7) {
     line(c,x-r*.7,y,x+r*.7,y,steel,1.5);
     if (i===2) earth(c,x-r*.68,y,r*.35);
@@ -103,11 +103,11 @@ function landmark(c,i,x,y,r) {
   }
 }
 
-function zoom(c,w,h,exponent) {
-  const x = w/2, y = h*.49, r = Math.min(w*.32,(h-80)*.47);
+function zoom(c,w,h,exponent,longitude) {
+  const x = w/2, y = h*.45, r = Math.min(w*.33,(h-48)*.47);
   c.save();
   c.beginPath();
-  c.rect(0,32,w,h-70);
+  c.rect(0,0,w,h-36);
   c.clip();
   const phase = exponent%1;
   for (let k=0;k<=5;k++) {
@@ -131,21 +131,20 @@ function zoom(c,w,h,exponent) {
   // Neighbouring landmarks move in log distance and cross-fade as they pass.
   if (transition<1) {
     c.globalAlpha = 1-transition;
-    landmark(c,low,x-r*transition,y,r*(1-.6*transition));
+    landmark(c,low,x-r*transition,y,r*(1-.6*transition),longitude);
   }
   if (transition>0) {
     c.globalAlpha = transition;
-    landmark(c,high,x+r*(1-transition),y,r*(.4+.6*transition));
+    landmark(c,high,x+r*(1-transition),y,r*(.4+.6*transition),longitude);
   }
   c.restore();
-  label(c,t('对数尺度','Log scale'),15,20,mint,13,'left');
-  label(c,metres(scaleMetres(exponent)),w-15,20,white,14,'right');
   const suffix = a === 9 ? t(' · 930 亿光年',' · 93 billion ly') : a===7 ? t(' · 4.24 光年',' · 4.24 ly') : '';
   label(c,t(...names[a])+suffix,x,h-19,gold,15,'center',w-16);
+  return a;
 }
 
 function lane(c,w,h,s,pulse) {
-  const y = h-44, l=42, r=w-42;
+  const y = h-38, l=36, r=w-36;
   line(c,14,h-93,w-14,h-93,rule);
   line(c,l,y,r,y,steel+'77',1.5);
   for (let i=1;i<10;i++) line(c,l+(r-l)*i/10,y-4,l+(r-l)*i/10,y+4,rule);
@@ -156,16 +155,14 @@ function lane(c,w,h,s,pulse) {
     sparkle(c,l,y,10,white);
     sparkle(c,r,y,10,white);
   } else {
-    if (s.route===0) earth(c,l,y,16);
-    else sun(c,l,y,16);
+    if (s.route===0) earth(c,l,y,20);
+    else sun(c,l,y,19);
     if (s.route===4) sun(c,r,y,10,[255,133,105]);
-    else planet(c,r,y,[9,12,10,14][s.route],['moon','earth','mars','neptune'][s.route]);
+    else planet(c,r,y,[12,15,12,16][s.route],['moon','earth','mars','neptune'][s.route]);
   }
   if (s.elapsed) sparkle(c,x,y,12,white);
-  label(c,t(...routeNames[s.route]),16,h-76,steel,12,'left');
-  label(c,pulse.fraction===1 ? t('已抵达','Arrived') :
-    (s.route ? t('延时 ','Time-lapse ') : t('实时 ','Real time '))+rate(pulse.speed),w-16,h-76,mint,12,'right',w*.49);
-  label(c,duration(pulse.elapsed),w/2,h-15,gold,13);
+  label(c,(s.route ? t('延时 ','Time-lapse ') : t('实时 ','Real time '))+rate(pulse.speed),w/2,h-72,mint,13);
+  if (s.elapsed) label(c,duration(pulse.elapsed),w/2,h-14,gold,13);
 }
 
 export function scale(s) {
@@ -173,21 +170,31 @@ export function scale(s) {
   s.target ??= s.exponent;
   s.route ??= 0;
   s.elapsed ??= 0;
+  s.longitude ??= 103;
+  let width, height, nearest, gesture, startX, startY, initial;
   const read = readings(t('光速 km/s','Light km/s'),t('路程','Distance'),t('用时','Light time'),t('进度','Progress'));
   const slider = range('scale',t('尺度','Scale'),0,max,.001,s.target,
-    v=>'10^'+v.toFixed(2)+' m',v=>{s.exponent=s.target=v; pills.select(-1);});
-  const pills = choices(names.map((pair,i)=>[i,t(...pair)]),exponents.indexOf(s.target),v=>{
-    s.target=exponents[v];
+    v=>metres(scaleMetres(v)),v=>{s.exponent=s.target=v; syncScale();});
+  const spin = range('longitude',t('经度','Longitude'),-180,180,1,s.longitude,v=>v+'°',v=>{s.longitude=v;});
+  function jump(i) {
+    s.target=exponents[i];
     slider.set(s.target);
-  },'milestones');
+    syncScale();
+  }
+  const pills = choices(names.map((pair,i)=>[i,t(...pair)]),exponents.indexOf(s.target),jump,'milestones');
+  const previous = button('smaller',t('小一级','Next smaller'),()=>jump(exponents.findLastIndex(v=>v<s.target)), 'back','icon-only');
+  const next = button('larger',t('大一级','Next larger'),()=>jump(exponents.findIndex(v=>v>s.target)), 'next','icon-only');
+  function syncScale() {
+    previous.disabled = s.target<=0;
+    next.disabled = s.target>=max;
+    pills.select(exponents.indexOf(s.target));
+  }
+  syncScale();
   const route = element('select');
   route.id='route';
   route.setAttribute('aria-label',t('光的旅程','Light route'));
   for (const [i,name] of routeNames.entries()) {
-    // Show the familiar rounded estimate in the menu. The running clock
-    // and final readout use the unrounded light time of one astronomical unit.
-    const estimate = i===1 ? t('约 8 分 20 秒','≈ 8m 20s') : duration(pulseAt(i,0).duration);
-    const option = element('option','',t(...name)+'  ·  '+estimate);
+    const option = element('option','',t(...name));
     option.value=i;
     route.append(option);
   }
@@ -207,9 +214,26 @@ export function scale(s) {
     launch.show(s.playing || s.elapsed > 0 ? t('再发射','Relaunch') : t('发射光束','Send light'), 'light');
   }
   syncLaunch();
-  controls(route,launch,slider,pills);
-  hint(t('横拖缩放','Drag to zoom'));
-  return { scrub: slider.scrub, tick(dt) {
+  controls(row('stepper',previous,slider,next),route,launch);
+  tools(pills,spin);
+  return { drag(x,y,start) {
+    if (start) {
+      startX=x;
+      startY=y;
+      initial=s.longitude;
+      gesture = y>height-93 ? 'lane' : null;
+      slider.scrub(x,width,true);
+      return;
+    }
+    gesture ??= nearest===1 && Math.abs(y-startY)>Math.abs(x-startX) ? 'turn' : 'zoom';
+    if (gesture==='turn') {
+      s.longitude=wrap(Math.round(initial+(y-startY)*1.5)+180,360)-180;
+      spin.set(s.longitude);
+    } else if (gesture==='zoom') slider.scrub(x,width,false);
+  }, tap(x,y) {
+    if (y>height-93) launch.click();
+    else (x<width/2 ? previous : next).click();
+  }, tick(dt) {
     if (s.playing) {
       s.elapsed+=dt;
       if (pulseAt(s.route,s.elapsed).fraction>=1) s.playing=false;
@@ -219,9 +243,14 @@ export function scale(s) {
     else s.exponent+=remaining*(1-Math.exp(-8*dt));
     return s.playing || s.exponent!==s.target;
   }, draw(c,w,h) {
-    zoom(c,w,h-93,s.exponent);
+    width=w;
+    height=h;
+    nearest=zoom(c,w,h-93,s.exponent,s.longitude);
+    spin.hidden=nearest!==1;
+    hint(nearest===1 ? t('横拖缩放，竖拖转','Zoom ↔ · Turn ↕') : t('横拖缩放','Drag to zoom'));
     const pulse=pulseAt(s.route,s.elapsed);
     lane(c,w,h,s,pulse);
+    result(pulse.fraction===1 ? t('已抵达','Arrived') : duration(pulse.duration));
     const km=routes[s.route];
     const distance = s.route<4 ? (km<1e6?km.toLocaleString('en')+' km':Math.round(km/1e6)+t(' 百万 km',' M km')) :
       s.route===4?'4.24 ly':t('10 万光年','100k ly');

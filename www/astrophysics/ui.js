@@ -21,6 +21,19 @@ const paths = {
   wedges: 'M12 3a9 9 0 1 0 9 9h-9zM15 2v7h7a9 9 0 0 0-7-7zM5 18l7-6',
   light: 'M3 12h18m-5-5 5 5-5 5M4 5l3 3M4 19l3-3',
   target: 'M12 4a8 8 0 1 0 0 16 8 8 0 1 0 0-16zm0-2v5m0 10v5M2 12h5m10 0h5m-11 0h2',
+  fall: 'M2 18q10-4 20 0M3 8q10-4 15 7m-5-1 5 1 1-5',
+  circle: 'M19 8a8 8 0 1 1-4-3m2-1a2 2 0 1 0 4 0 2 2 0 1 0-4 0M11 12h2',
+  ellipse: 'M18 6c-5-1-17 6-16 11s17 1 19-6M6 15h2m10-9a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
+  escape: 'M3 13a4 4 0 1 0 8 0 4 4 0 1 0-8 0m3 8Q16 22 21 3m-5 4 5-4 1 6',
+  capture: 'M2 6q11 0 12 8M10 15a5 5 0 1 0 10 0 5 5 0 1 0-10 0',
+  loop: 'M2 5h9c14 0 10 16 2 14S8 8 22 10M12 12h1',
+  bend: 'M2 5q14 0 20 12m-16 0a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
+  solar: 'M5 12a7 7 0 1 0 14 0 7 7 0 1 0-14 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1 1m14 14 1 1M4 20l1-1M19 5l1-1',
+  full: 'M4 12a8 8 0 1 0 16 0 8 8 0 1 0-16 0M8 10h1m5 5h1',
+  lunar: 'M4 12a8 8 0 1 0 16 0 8 8 0 1 0-16 0M7 18Q16 13 16 5M11 10l-5 5',
+  quarter: 'M4 12a8 8 0 1 0 16 0 8 8 0 1 0-16 0M12 4v16M9 7v10m-3-6v2',
+  back: 'm15 5-7 7 7 7',
+  next: 'm9 5 7 7-7 7',
 };
 
 export function button(id, label, fn, glyph, className = '') {
@@ -33,7 +46,10 @@ export function button(id, label, fn, glyph, className = '') {
       svg.append(svgElement('path', { d: paths[icon] }));
       b.append(svg);
     }
-    b.append(name);
+    if (b.classList.contains('icon-only')) {
+      b.setAttribute('aria-label', name);
+      b.title = name;
+    } else b.append(name);
   };
   b.show(label, glyph);
   b.addEventListener('click', fn);
@@ -51,13 +67,16 @@ export function choices(items, current, choose, className = '') {
   group.select = value => {
     for (const b of group.children) b.setAttribute('aria-pressed', b.dataset.value === String(value));
   };
-  for (const [value, name, description] of items) {
+  for (const [value, name, glyph, detail] of items) {
     const b = button('', name, () => {
       group.select(value);
       choose(value);
-    });
+    }, glyph);
     b.dataset.value = value;
-    if (description) b.append(element('small', '', description));
+    if (detail && detail !== name) {
+      b.title = name + ' · ' + detail;
+      b.setAttribute('aria-label', b.title);
+    }
     group.append(b);
   }
   group.select(current);
@@ -120,16 +139,22 @@ export function readings(...names) {
   });
 }
 
-export function player(state, restart) {
+export function player(state, restart, iconOnly = false) {
   const b = button('play', '', () => {
-    if (!state.playing) restart();
+    if (!state.playing) restart?.();
     state.playing = !state.playing;
     b.sync();
-  }, null, 'primary');
+  }, null, iconOnly ? 'primary icon-only' : 'primary');
   b.sync = () => state.playing ? b.show(t('暂停', 'Pause'), 'pause') : b.show(t('播放', 'Play'), 'play');
   b.sync();
   return b;
 }
 
-export const hint = message => { $('#hint').textContent = message; };
+function show(selector, message) {
+  const node = $(selector);
+  if (node.textContent !== message) node.textContent = message;
+}
+export const hint = message => show('#hint', message);
+export const result = message => show('#result', message);
 export const controls = (...nodes) => $('#controls').append(...nodes);
+export const tools = (...nodes) => $('#tools').append(...nodes);

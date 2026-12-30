@@ -10,14 +10,14 @@ import { scale } from './labs/cosmic-scale.js';
 const labs = {
   orbits: [[cannon, '牛顿大炮', 'Newton’s cannon'], [mars, '飞向火星', 'To Mars']],
   stars: [[stars]],
-  'black-hole': [[lens, '平行光', 'Parallel fan'], [lens, '激光', 'Laser']],
+  'black-hole': [[lens, '平行光', 'Parallel rays'], [lens, '激光', 'Laser']],
   'eclipses-seasons': [[moon, '月相与食', 'Moon & eclipses'], [seasons, '四季', 'Seasons']],
   'cosmic-scale': [[scale]],
 };
 const canvas = $('canvas'), c = canvas.getContext('2d');
 const tabs = [...document.querySelectorAll('[data-lab]')];
 const saved = new Map();
-let current, experiment, frame, previous, pointer;
+let current, experiment, frame, previous, pointer, ready;
 let w, h, scaleFactor;
 
 function draw(now) {
@@ -43,8 +43,9 @@ function draw(now) {
   background(c, w, h);
   experiment.draw(c, w, h);
   c.restore();
+  ready = true;
   if (running) return refresh();
-  // The first readings can change the layout between ResizeObserver calls.
+  // A change to the controls can resize the stage between observer callbacks.
   const after = canvas.getBoundingClientRect();
   if (after.width !== w || after.height !== h) refresh();
   else previous = 0;
@@ -56,6 +57,7 @@ function refresh() {
 
 function mount(id, reset = false) {
   previous = 0;
+  ready = false;
   pointer = null;
   current = Object.hasOwn(labs, id) ? id : 'orbits';
   const modes = labs[current];
@@ -67,7 +69,9 @@ function mount(id, reset = false) {
   $('#idea').textContent = idea;
   $('#use').textContent = use;
   $('#lab').dataset.active = current;
-  $('#lab').dataset.mode = factory === lens && lab.mode ? 'laser' : factory.name;
+  const mode = factory === lens && lab.mode ? 'laser' : factory.name;
+  if (reset || $('#lab').dataset.mode !== mode) $('.explain-toggle').open = false;
+  $('#lab').dataset.mode = mode;
   for (const b of tabs) b.setAttribute('aria-pressed', b.dataset.lab === current);
   $('#title').textContent = title;
   canvas.setAttribute('aria-label', title + (zh ? ' · ' + t(zh, en) : ''));
@@ -80,8 +84,9 @@ function mount(id, reset = false) {
       $('#modes [aria-pressed=true]').focus({ preventScroll: true });
     }));
   }
-  for (const selector of ['#reading','#controls','#hint']) $(selector).replaceChildren();
+  for (const selector of ['#reading','#controls','#tools','#hint','#result']) $(selector).replaceChildren();
   const key = factory.name;
+  $('#result').setAttribute('aria-live',factory === seasons || factory === lens ? 'off' : 'polite');
   if (reset) lab.states[key] = {};
   experiment = factory(lab.states[key] ??= {}, lab.mode);
   canvas.classList.toggle('interactive', !!experiment.drag);
@@ -90,22 +95,37 @@ function mount(id, reset = false) {
 }
 
 function drag(event) {
-  if (pointer !== event.pointerId) return;
+  if (pointer?.id !== event.pointerId) return;
   const rect = canvas.getBoundingClientRect();
   const start = event.type === 'pointerdown';
+  if (Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) > 6) pointer.moved = true;
+  if (!start && experiment.tap && !pointer.moved) return;
   if (experiment.scrub) experiment.scrub(event.clientX, rect.width, start);
   else experiment.drag(event.clientX - rect.left, event.clientY - rect.top, start);
   refresh();
 }
 canvas.onpointerdown = event => {
   if ((!experiment.drag && !experiment.scrub) || !event.isPrimary || event.button !== 0 || pointer !== null) return;
-  pointer = event.pointerId;
-  canvas.setPointerCapture(pointer);
+  // A tab switch and a touch can arrive in the same frame. Hit testing uses
+  // the new scene's projection, which is established on its first draw.
+  if (!ready) {
+    cancelAnimationFrame(frame);
+    draw(performance.now());
+    if (!ready) return;
+  }
+  pointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
+  canvas.setPointerCapture(pointer.id);
   drag(event);
 };
 canvas.onpointermove = drag;
 canvas.onlostpointercapture = canvas.onpointercancel = canvas.onpointerup = event => {
-  if (event.pointerId === pointer) pointer = null;
+  if (event.pointerId !== pointer?.id) return;
+  if (event.type === 'pointerup' && !pointer.moved && experiment.tap) {
+    const rect = canvas.getBoundingClientRect();
+    experiment.tap(pointer.x - rect.left, pointer.y - rect.top);
+    refresh();
+  }
+  pointer = null;
 };
 for (const b of tabs) b.onclick = () => {
   if (b.dataset.lab === current) return;
@@ -121,7 +141,7 @@ for (const b of document.querySelectorAll('[data-lang]')) b.onclick = () => {
   mount(current);
 };
 $('#reset').onclick = () => mount(current, true);
-for (const type of ['input','click','change']) $('#controls').addEventListener(type, refresh, true);
+for (const type of ['input','click','change']) $('main').addEventListener(type, refresh, true);
 new ResizeObserver(refresh).observe(canvas);
 window.addEventListener('resize', refresh);
 window.addEventListener('hashchange', () => mount(location.hash.slice(1)));

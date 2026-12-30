@@ -63,30 +63,87 @@ export function background(c, w, h) {
   }
 }
 
-const land = [
-  'M-89-14l4-24 11-7 9-18 18-6 14-13 17 4 4 7-12 7 2 9 10 7-5 9-11 2 1 10-7 3-3 10-8 3 5 15-8-2-7-13-17-12-6 3z',
-  'M-36 2l12-1 12 8 7-1 8 12-9 14-4 13-7 6-6 19-9 9 1-23-4-16 1-8-8-15z',
-  'M-7-82l21 1-4 15-11 10-5-12zM18-41l11-6 1-9 8-9 16-4 7 9 12-2 12 13 8 19-15 3-3 15-12-5-5-9-3 10-4 1-7-10-14 2-2-8-12 2z',
-  'M17-21l19-1 6 7 8 3 4 14 10 2-11 15-5 19-11 14-7-1-1-22-6-9-1-10-12 1-6-9 3-15zM68 23l5-7-4 16-5 4z',
-  'M-42 88l33-5 8 3 19-5 22 5-19 12-21 3z',
-].map(d => new Path2D(d));
+// A hand-drawn longitude/latitude map. Project it onto the near hemisphere
+// once, then turn it by shifting the source longitude of each visible pixel.
+// This keeps the same globe on the shared canvas, including without WebGL.
+function globe() {
+  const map = document.createElement('canvas');
+  map.width = 1024;
+  map.height = 512;
+  const c = map.getContext('2d');
+  c.translate(512,256);
+  c.scale(1024/360,-1024/360);
+  c.fillStyle = '#287dab';
+  c.fillRect(-180,-90,360,180);
+  const land = (d,color = '#8db579') => {
+    c.fillStyle = color;
+    c.fill(new Path2D(d));
+  };
+  land('M-168 66l10-5 12-2 13 1 8-11 3-11 12-14 7-7 14 1 10-9 5-2-9 9 3 6-9-2-5 4 3 5 10 2 5-6-1 8 13 11 13 5-7 4-6 6-9-2-9-6 2 9 14 6-13 5-14-3-14 3-25-2-7 3-10-2z');
+  land('M-81 6l12 6 16-8 7-6 11-4-4-12-8-5-6-10-5-3-7-10 1-10-7 4-2 11 2 15-6 10-5 5-3 11 4 4z');
+  land('M-17 15l5 12 12 9 10 1 6-6 11 1 7-8 10-13 7 1-10-12-1-13-7-7-4-11-10-4-6 10-2 14 2 7-5 7-12 1-9 3zM44-14l6 2-4-13-4 3z');
+  land('M-10 36L-9 44 -2 44 -4 49 3 51 9 55 17 54 25 59 19 58 10 57 6 60 17 69 28 71 42 66 51 69 65 68 80 73 100 72 112 75 122 70 141 72 151 67 162 69 179 65 170 60 164 60 157 51 155 57 158 61 145 59 139 55 141 48 132 43 129 36 126 35 125 40 119 39 122 37 120 34 122 31 119 25 111 21 107 21 109 12 104 9 101 14 99 9 104 2 101 2 95 16 91 22 87 21 81 16 78 8 74 14 72 21 68 24 62 25 57 26 50 30 55 24 60 22 56 17 44 13 39 22 35 31 36 36 28 36 27 41 21 39 17 44 15 41 16 38 11 42 8 44 2 42 -3 36z');
+  land('M-7 50l5 9 3-4v-4zM-11 52l5 3-1-4zM130 32l8 4 4 8-1-9-7-2zM121 19l3-5-1-5-3 5zM108 1l10 6 1-10-9-1zM95 5l11-10-3-1zM105-6l14-3-3-1zM120 1l6 1-2-7zM130-2l12-2 11-7-12 1zM121 25l1-2-2-2zM79 10l2-1-1-3z');
+  land('M113-22l8 4 9 6 8-5 4 6 6-10 6-5-6-11-9-2-5 6-7 1-11-3-3 7zM145-41l4-1-2-3zM166-46l9 9-2-6z','#dec28a');
+  land('M-15 18l7 12 14 4 8-4 14 1 9-13-25-3-10 3zM41 25l11-2 4-3-10-4zM54 40l13 7 22-4 13-6-19-4zM12-18l11 2 2-12-8-2z','#dbc28a');
+  land('M-74 1l14 5 12-6 6-9-15-3-10 4zM8 6l11 3 14-5-11-9-11 1zM102 25l15 3-6-6-5-3z','#579e77');
+  land('M-73 76l18 7 32-1 8-7-25-8-5-8-8 7-3 8zM-180-74l36 2 30-3 25 2 24 8 5-7 46-1 20 5 40-4 47 5 27-4 33 4 27-6v-17h-360z','#d0e6df');
+  const rand = random(137);
+  for (let i=0;i<80;i++) {
+    const x = rand()*360-180, y = rand()*126-63, length = 5+rand()*23;
+    c.beginPath();
+    c.moveTo(x,y);
+    c.quadraticCurveTo(x+length*.43,y+4,x+length,y+2);
+    c.quadraticCurveTo(x+length*.55,y+rand()*3,x,y);
+    paint(c,'#f4ffff90');
+  }
+  const texture = new Uint32Array(c.getImageData(0,0,1024,512).data.buffer);
+  const size = 512, samples = new Uint32Array(size*size);
+  for (let j=0;j<size;j++) {
+    const v = (2*j+1)/size-1;
+    const row = Math.floor(256+Math.asin(v)*1024/TAU)*1024;
+    for (let i=0;i<size;i++) {
+      const u = (2*i+1)/size-1;
+      const z = Math.sqrt(Math.max(0,1-u*u-v*v));
+      samples[j*size+i] = row + Math.floor(512+Math.atan2(u,z)*1024/TAU);
+    }
+  }
+  // Keep a fixed view for the little planets while the big globe spins.
+  function view() {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = size;
+    const ctx = canvas.getContext('2d'), frame = ctx.createImageData(size,size);
+    const pixels = new Uint32Array(frame.data.buffer);
+    let previous;
+    return angle => {
+      const shift = Math.round(angle*1024/360);
+      if (previous!==shift) {
+        // The low 10 bits are longitude. Wrap them within the same latitude row.
+        for (let i=0;i<samples.length;i++) {
+          const index = samples[i];
+          pixels[i] = texture[(index & ~1023) | ((index+shift) & 1023)];
+        }
+        ctx.putImageData(frame,0,0);
+        previous = shift;
+      }
+      return canvas;
+    };
+  }
+  const fixed = view(), moving = view();
+  return angle => angle===undefined ? fixed(75) : moving(angle);
+}
+let globeView;
 
-export function earth(c, x, y, r, shadow = true) {
+export function earth(c,x,y,r,shadow=true,longitude) {
+  globeView ??= globe();
   c.save();
-  c.translate(x, y);
-  c.scale(r / 100, r / 100);
-  disc(c, 0, 0, 105, radial(c, 0, 0, 105, '#85e6ff00', '#85e6ff09', '#84d5fa40'));
-  disc(c, 0, 0, 100, radial(c, -38, -47, 161, '#72c2dd', '#3382ac', '#10416c'));
+  disc(c,x,y,r,'#236493');
   c.clip();
-  c.fillStyle = '#86b59d';
-  for (const coast of land) c.fill(coast);
-  c.fillStyle = '#aac6a0';
-  c.fill(new Path2D('M-71-49l18-11 17 4-4 21-8 8-12-3zM10-12l15-8 17 6 6 15-13 2-21-5zM-29 13l24 9-6 10-17-5z'));
-  c.fillStyle = '#d4f4f2ba';
-  c.fill(new Path2D('M-94-16q23-15 38-7l21 4-12 3q-21-10-47 0M-5-46q44 12 80-9-22 22-73 15zM-75 39q39-14 77 3l-24-2-9 4q-14-8-44-5M4 60q42-20 76-12l-23 4-15 6 4-5zM64 12l21-6 12 4-19 3z'));
-  if (shadow) disc(c, 0, 0, 100, radial(c, -54, -62, 162, '#f6fbd328', '#00142c00', '#06132834', '#081127f3'));
+  c.drawImage(globeView(longitude),x-r,y-r,2*r,2*r);
+  if (shadow) disc(c,x,y,r,radial(c,x-r*.44,y-r*.5,r*1.6,'#d1fff34d','#00142c00','#06132855','#081127f5'));
+  disc(c,x,y,r,radial(c,x,y,r,'#b4ecff00','#b4ecff00','#b4ecff00','#b4ecff00','#b4ecff47'));
   c.restore();
-  disc(c, x, y, r, null, '#b4def3b0', clamp(r / 60, .6, 1.5));
+  disc(c,x,y,r,null,'#b4def3c0',clamp(r/60,.6,1.5));
 }
 
 export function planet(c, x, y, r, type) {
@@ -100,6 +157,18 @@ export function planet(c, x, y, r, type) {
   c.save();
   c.clip();
   if (type === 'moon' || type === 'mars') {
+    if (type==='moon' && r>25) {
+      c.save();
+      c.translate(x,y);
+      c.scale(r/100,r/100);
+      // Lunar maria and the radial ejecta of a bright southern crater.
+      c.fillStyle = '#34384649';
+      c.fill(new Path2D('M-81-39Q-56-41-52-29Q-33-55-18-34Q-8-14-26-7Q-48-13-40 10L-27 26Q-61 36-75 5Q-88-14-81-39M-13-55Q14-62 15-36Q37-49 46-25Q49-10 35-5Q25 14 4 1L8-21Q-21-24-13-55M41 1Q57-15 70 3Q64 23 49 15Z'));
+      disc(c,65,-31,10,'#55586755');
+      for (let i=0;i<12;i++) line(c,10,52,10+Math.sin(i)*36,52+Math.cos(i)*47,'#fffff04b',1.2);
+      disc(c,10,52,4,'#979696',white,1.8);
+      c.restore();
+    }
     const rand = random(78);
     for (let i = 0; i < 45; i++) {
       const u = x + (rand()*2-1)*r, v = y + (rand()*2-1)*r, size = (.018 + rand() ** 3 * .18) * r;
@@ -113,7 +182,6 @@ export function planet(c, x, y, r, type) {
 
 export function sun(c, x, y, r, color = [255,207,120], time = 0) {
   const rgb = a => 'rgba(' + color.join(',') + ',' + a + ')';
-  disc(c, x, y, r*1.55, radial(c, x, y, r*1.55, rgb(.65), rgb(.3), rgb(0)));
   disc(c, x, y, r, radial(c, x, y, r, white, rgb(1), rgb(1)));
   disc(c, x, y, r, radial(c, x, y, r, '#ffffff10', '#ffb95b00', '#bf4f1625'));
   if (r < 16) return;

@@ -1,7 +1,7 @@
-import { TAU, starAt, reactions, clamp } from '../physics-core.js';
+import { TAU, DEG, starAt, reactions, clamp } from '../physics-core.js';
 import { t } from '../i18n.js';
-import { $, controls, readings, choices, range, player, hint, element, row } from '../ui.js';
-import { gold, white, mint, steel, coral, disc, radial, label, line, random, sun, path, paint } from '../draw.js';
+import { $, controls, tools, result, readings, choices, range, player, hint, element, row } from '../ui.js';
+import { gold, white, mint, coral, disc, radial, label, line, random, sun, path, paint } from '../draw.js';
 
 const stages = {
   red: ['红矮星','Red dwarf'], main: ['主序星','Main sequence'], blue: ['蓝色主序星','Blue main sequence'],
@@ -9,7 +9,9 @@ const stages = {
   blueSupergiant: ['蓝超巨星','Blue supergiant'],
   supernova: ['超新星爆发','Supernova'], white: ['白矮星','White dwarf'], neutron: ['中子星','Neutron star'], hole: ['黑洞','Black hole'],
 };
-const layerColors = ['#f8cf89','#ee935c','#c44f3e','#993d64'];
+const layerColors = [
+  ['#f59149','#ad3328'], ['#ffc65a','#ed702b'], ['#fff3b7','#ffba38'], ['#fffef0','#ffdd80'],
+];
 const layerInfo = [
   ['氢核聚成氦，损失的少量质量变成能量。','Hydrogen nuclei fuse into helium. A little mass becomes energy.'],
   ['三个氦核能合成碳。碳再俘获一个氦核就成为氧。','Three helium nuclei can form carbon. Adding another makes oxygen.'],
@@ -38,8 +40,8 @@ function outburst(c,x,y,r,time,nebula) {
   }
 }
 
-function stellarDisc(c,x,y,r,model,s) {
-  const { stage, radius, color } = model;
+function remnant(c,x,y,r,model,s) {
+  const { stage, color } = model;
   if (stage === 'supernova' || stage === 'white') {
     outburst(c,x,y,r,s.time,stage === 'white');
     sun(c,x,y,stage === 'white' ? r*.085 : r*(.43-.1*(s.age-96)),color);
@@ -57,28 +59,84 @@ function stellarDisc(c,x,y,r,model,s) {
     c.restore();
     sun(c,x,y,r*.11,[181,216,255]);
   } else if (stage === 'hole') {
-    disc(c,x,y,r*.48,radial(c,x,y,r*.48,'#151529','#c36641','#ffab6500'));
+    disc(c,x,y,r*.32,null,coral,2);
     disc(c,x,y,r*.22,'#020309',gold,1.2);
     c.beginPath();
     c.ellipse(x,y,r*.85,r*.16,-.23,0,TAU);
     paint(c,null,'#ef995fbc',2);
-  } else {
-    // Compress the radius logarithmically to keep giants and dwarfs in frame.
-    const size = r*clamp(.49+.145*Math.log10(radius),.2,.94);
-    sun(c,x,y,size*(1+.009*Math.sin(s.time*1.7)),color,s.time);
   }
+}
+
+// Orthographic cut through a rotating sphere. In the tilted local frame the
+// cut plane has normal (sin(yaw), 0, cos(yaw)). Its projected width and the
+// inverse transform used for picking must change together as it turns.
+const roll = -.32;
+const shellRadius = (i,n) => 1-i/(n+.35);
+function cutaway(c,x,y,r,model,s) {
+  const yaw = s.yaw*DEG, side = Math.sign(yaw) || 1, width = Math.cos(yaw);
+  const rand = random(162), color = 'rgb('+model.color+')';
+  const limb = 'rgb('+model.color.map(v=>Math.round(v*.64))+')';
+  c.save();
+  c.translate(x,y);
+  c.rotate(roll);
+  c.scale(side,1);
+  c.save();
+  c.beginPath();
+  c.arc(0,0,r,Math.PI/2,Math.PI*1.5);
+  c.ellipse(0,0,r*width,r,0,-Math.PI/2,Math.PI/2);
+  c.clip();
+  disc(c,0,0,r,radial(c,0,0,r,color,color,limb));
+  // Project granules from the visible hemisphere, foreshortened at the limb.
+  for (let i=0;i<1500;i++) {
+    const v = rand()*2-1, a = rand()*TAU+side*(s.time*.053-yaw), u = Math.sqrt(1-v*v);
+    const depth = Math.cos(a)*u, dx = Math.sin(a)*u;
+    const size = (.004+rand()**2*.032)*r;
+    if (depth<0 || dx > -width*u) continue;
+    c.beginPath();
+    c.ellipse(dx*r,v*r,size*depth,size,Math.atan2(v,dx),0,TAU);
+    paint(c,i%3? '#fff3ac7a':'#86271955');
+  }
+  c.restore();
+  // Loops rise from the stellar limb.
+  for (let k=0;k<13;k++) {
+    const a = Math.PI*(.54+.92*rand()), d = r*(.04+.075*rand());
+    c.save();
+    c.rotate(a);
+    c.beginPath();
+    c.moveTo(r-1,-d*.6);
+    c.bezierCurveTo(r+d*1.25,-d*1.4,r+d*1.5,d,r-1,d*.6);
+    paint(c,null,color,1.5);
+    c.restore();
+  }
+
+  c.scale(width,1);
+  for (let i=0;i<model.layers;i++) {
+    const radius = r*shellRadius(i,model.layers);
+    const [light,dark] = layerColors[i];
+    disc(c,0,0,radius,radial(c,-radius*.1,-radius*.08,radius,light,light,dark),'#8a391d',1.4);
+    for (let j=0;j<160;j++) {
+      const a = rand()*TAU + s.time*.055, d = radius*(.56+rand()*.4);
+      c.beginPath();
+      c.arc(0,0,d,a,a+.008+rand()*.075);
+      paint(c,null,j%4?'#fffbbe59':'#992c1f30',.7+rand()*2);
+    }
+    if (s.layer===i) disc(c,0,0,radius-2,null,white,3);
+  }
+  if (model.inert) disc(c,0,0,r*.29,radial(c,0,0,r*.29,'#80647a','#413248'),white,1.4);
+  c.restore();
 }
 
 export function stars(s) {
   s.mass ??= 8;
   s.age ??= 91;
   s.time ??= 0;
-  let model = starAt(s.mass,s.age), core;
+  s.yaw ??= 52;
+  let model = starAt(s.mass,s.age), core, width, startX, startYaw, turning;
   const read = readings(t('阶段','Stage'),'Tₑff (K)','L (L☉)','R (R☉)',t('主序寿命','Lifetime'),t('核反应','Core fusion'));
-  const mass = range('mass',t('初始质量','Initial mass'),.2,30,.1,s.mass,x => x.toFixed(1)+' M☉',changeMass);
+  const mass = range('mass',t('初始质量','Mass'),.2,30,.1,s.mass,x => x.toFixed(1)+' M☉',changeMass);
   const presets = choices([
-    [.2,t('红矮星','Red dwarf'),'0.2 M☉'],[1,t('太阳','Sun'),'1.0 M☉'],
-    [8,t('巨星','Giant'),'8 M☉'],[25,t('蓝超巨星','Blue star'),'25 M☉'],
+    [.2,t('红矮星','Dwarf'),null,'0.2 M☉'],[1,t('太阳','Sun'),null,'1.0 M☉'],
+    [8,t('巨星','Giant'),null,'8 M☉'],[25,t('蓝超巨星','Blue star'),null,'25 M☉'],
   ],s.mass,v => {
     // Jump to the named example. The continuous mass slider keeps age fixed.
     s.age = v === 8 ? 91 : v === 25 ? 76 : 45;
@@ -87,7 +145,7 @@ export function stars(s) {
     play.sync();
     changeMass(v);
   },'presets four');
-  const age = range('age',t('演化','Evolution'),0,100,.1,s.age,x => x.toFixed(1)+'%',v => {
+  const age = range('age',t('演化','Age'),0,100,.1,s.age,x => x.toFixed(1)+'%',v => {
     s.age = v;
     s.playing = false;
     play.sync();
@@ -99,7 +157,9 @@ export function stars(s) {
   const shells = choices(reactions.map((rx,i) => [i,rx]),s.layer,select,'shells');
   shells.setAttribute('role','group');
   shells.setAttribute('aria-label',t('聚变层','Fusion shells'));
-  controls(mass,row('with-action',age,play),presets,shells);
+  const rotation = range('rotation',t('转动剖面','Rotate cutaway'),-76,76,1,s.yaw,v=>v+'°',v=>{s.yaw=v;});
+  controls(row('with-action',age,play), mass, presets);
+  tools(rotation,shells);
 
   function changeMass(v) {
     s.mass = v;
@@ -115,7 +175,9 @@ export function stars(s) {
   function update() {
     const last = model;
     model = starAt(s.mass,s.age);
-    hint(model.layers > 1 ? t('点选聚变层','Tap a fusion layer') : t('拖动演化进度','Slide through time'));
+    result(t(...stages[model.stage]));
+    rotation.hidden = !model.layers;
+    hint(model.layers ? t('横拖旋转，点选层','Drag · Tap layers') : t('横拖时间','Drag through time'));
     if (model.layers) {
       shells.hidden = false;
       for (const b of shells.children) b.disabled = +b.dataset.value >= model.layers;
@@ -134,50 +196,40 @@ export function stars(s) {
   update();
 
   function draw(c,w,h) {
-    const y = h*.48, x = w*.745, r = Math.min(w*.202,h*.31);
-    const small = w < 500;
-    label(c,t('恒星外观','Surface'),w*.25,24,mint,14);
-    label(c,t('核心剖面','Core cutaway'),x,24,mint,14);
-    line(c,w*.5,22,w*.5,h-22,'#73869850');
-    stellarDisc(c,w*.25,y,r,model,s);
-    const starName = model.stage === 'white' ? t('行星状星云 + 白矮星','Nebula + white dwarf') : t(...stages[model.stage]);
-    label(c,starName,w*.25,h-46,white,small?13:16,'center',w*.45);
-    label(c,t('半径按对数缩放','Log radius')+' · R☉',w*.25,h-22,steel,12,'center',w*.45);
-
-    const n = model.layers;
-    core = { x, y, r };
-    if (n) {
-      for (let i=0;i<n;i++) {
-        const radius = r * (1-i/(n+.35)), color = layerColors[i];
-        const gradient = radial(c,x-r*.14,y-r*.12,radius,color,'#fbe8c7',color);
-        disc(c,x,y,radius,gradient,'#48293f',1);
-        disc(c,x,y,radius,color+'ae');
-        if (s.layer === i) disc(c,x,y,radius-2,null,white,2.4);
-      }
-      if (model.inert) disc(c,x,y,r*.3,'#423b52',steel,1.3);
-      const rand = random(13);
-      for (let i=0;i<66;i++) {
-        const a = rand()*TAU + s.time*.06, distance = r * (.32+.65*rand());
-        disc(c,x+distance*Math.cos(a),y+distance*Math.sin(a),.9+rand(),white+'78');
-      }
-      label(c,model.inert ? (n===1 ? 'He' : 'C/O') : ['H','He','C/O','Si'][n-1],x,y,
-        model.inert || n>2 ? white : '#442e28',small?13:17);
-      label(c,reactions[s.layer],x,h-46,gold,small?15:18);
-      label(c,t('从外到内','Outside in')+'  '+(s.layer+1)+' / '+n,x,h-22,steel,12);
-    } else {
-      disc(c,x,y,r*.83,null,steel+'60');
-      disc(c,x,y,r*.66,null,steel+'60');
-      disc(c,x,y,r*.48,model.stage === 'hole'?'#020309':'#343646',gold,1.5);
+    width = w;
+    const x = w/2, y = h/2, r = Math.min(w*.445,(h-68)/2);
+    if (!model.layers) {
+      remnant(c,x,y,r,model,s);
       const coreType = { white:s.mass<.5?'He':'C/O', neutron:'n', hole:'rₛ', supernova:'Fe' }[model.stage];
-      label(c,coreType,x,y,white,22);
-      label(c,t('无持续核聚变','No sustained fusion'),x,h-34,steel,13,'center',w*.45);
+      label(c,coreType,x,h-22,gold,18);
+      return;
     }
+    // Compress radii logarithmically to keep both giants and dwarfs in frame.
+    const size = r*clamp(.59+.16*Math.log10(model.radius),.42,.95);
+    const offset = Math.sign(s.yaw)*(1-Math.cos(s.yaw*DEG))*size*.28;
+    core = { x:x+offset,y,r:size };
+    cutaway(c,core.x,y,size,model,s);
+    label(c,reactions[s.layer],x,h-22,gold,17);
   }
 
-  return { draw, drag(x,y) {
-    if (!core || !model.layers) return;
-    const d = Math.hypot(x-core.x,y-core.y)/core.r;
-    if (d <= 1.06) select(clamp(Math.floor((1-d)*(model.layers+.35)),0,model.layers-1));
+  return { draw, drag(x,y,start) {
+    if (start) {
+      turning = model.layers > 0;
+      startX = x;
+      startYaw = s.yaw;
+    }
+    if (!turning) return age.scrub(x,width,start);
+    if (!core) return;
+    s.yaw = clamp(Math.round(startYaw+(x-startX)*90/core.r),-76,76);
+    rotation.set(s.yaw);
+  }, tap(x,y) {
+    if (!model.layers || !core) return;
+    const dx = (x-core.x)/core.r, dy = (y-core.y)/core.r;
+    const u = (dx*Math.cos(roll)+dy*Math.sin(roll))/Math.cos(s.yaw*DEG);
+    const v = dy*Math.cos(roll)-dx*Math.sin(roll);
+    const d = Math.hypot(u,v);
+    if (d<=1) select(clamp(Math.floor((1-d)*(model.layers+.35)),0,model.layers-1));
+    else if (u*s.yaw<0 && Math.hypot(dx,dy)<=1) select(0);
   }, tick(dt) {
     const animate = !matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (animate || s.playing) s.time += dt;
