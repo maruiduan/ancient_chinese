@@ -5,7 +5,8 @@ The accompanying copyright and license texts are in licenses/.
   (c) 2017-2024 Adobe (http://www.adobe.com/), instantiated at 400.
   Lucca Title Extra uses the same source for characters missing from the
   shared subset in the titles of Astrophysics Lab, Computing Hall, Music
-  and Rhythm Math, and Geometry Hall. Only the homepage loads this file.
+  and Rhythm Math, Geometry Hall, and Life & Biology. Only the homepage
+  loads this file.
 * Lucca Pinyin uses [Andika Bold 6.101](https://github.com/silnrsi/font-andika/releases/download/v6.101/Andika-6.101.zip),
   Copyright (c) 2004-2022 SIL International. The subset retains the default
   single-storey a and g, tone marks and combining mark positioning.

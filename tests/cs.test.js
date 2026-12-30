@@ -13,6 +13,83 @@ test('classic browser script exports the same interface without a CommonJS loade
   assert.equal(browser.CSCore.binary(13), C.binary(13));
 });
 
+test('audio preserves the activating touch, drops suspended ticks and survives a failed stop', async t => {
+  const sound = await import('../www/cs/audio.js');
+  let context;
+  const sources = [], gains = [], ramps = [];
+  const param = { setValueAtTime() {}, exponentialRampToValueAtTime() {} };
+  const node = () => ({ connect() {}, disconnect() { this.disconnected = true; } });
+  class AudioContext {
+    constructor() {
+      context = this;
+      this.state = 'suspended';
+      this.currentTime = 0;
+      this.sampleRate = 8000;
+    }
+    createGain() {
+      const gain = { ...node(), gain: {
+        ...param,
+        cancelScheduledValues() { ramps.push('cancel'); },
+        setTargetAtTime(value) { ramps.push(value); },
+      } };
+      gains.push(gain);
+      return gain;
+    }
+    createBuffer() { return { getChannelData: () => new Float32Array(1) }; }
+    createBiquadFilter() { return { ...node(), frequency: param }; }
+    createOscillator() {
+      const source = { ...node(), frequency: param, start() {}, stop(at) {
+        if (at !== undefined) return;
+        this.stops = (this.stops || 0) + 1;
+        if (this === sources[0]) throw new DOMException('Already ended', 'InvalidStateError');
+      } };
+      sources.push(source);
+      return source;
+    }
+    createBufferSource() { return this.createOscillator(); }
+    async resume() { await Promise.resolve(); this.state = 'running'; }
+    async close() { this.state = 'closed'; }
+  }
+  globalThis.window = { AudioContext };
+  t.after(() => { delete globalThis.window; });
+  await sound.unlock();
+  await sound.unlock({ isTrusted: false });
+  assert.equal(context, undefined);
+  const touch = { isTrusted: true, eventPhase: 1 };
+  const opening = sound.unlock(touch);
+  sound.play('click');
+  touch.eventPhase = 0;
+  sound.play('feed');
+  assert.equal(sources.length, 0);
+  await opening;
+  assert.equal(sources.length, 2, 'only the touch click (tone and impact) plays');
+
+  for (const state of ['suspended', 'interrupted']) {
+    context.state = state;
+    sound.play('stamp', .16);
+    sound.play('feed');
+  }
+  await sound.unlock({ isTrusted: true });
+  assert.equal(sources.length, 2, 'no backlog on resume');
+  await sound.closeAudio();
+  assert.equal(context.state, 'closed');
+  assert.ok(sources.every(s => s.stops === 1 && s.disconnected));
+  assert.ok(gains.every(g => g.disconnected), 'bus and envelopes released');
+  sound.silence();
+  assert.ok(sources.every(s => s.stops === 1));
+
+  // Muting during resume must discard the pending touch, even after unmute.
+  const pending = sound.unlock({ isTrusted: true, eventPhase: 1 });
+  sound.play('toggle');
+  sound.toggleSound();
+  await pending;
+  assert.equal(sources.length, 2);
+  sound.toggleSound({ isTrusted: true });
+  assert.deepEqual(ramps, ['cancel', 0, 'cancel', .65]);
+  assert.equal(sources.length, 4, 'only the unmute click plays');
+  await sound.closeAudio();
+});
+
 test('six places, leading zeroes, and the boundary of the selected width', () => {
   assert.deepEqual(C.WEIGHTS, [32, 16, 8, 4, 2, 1]);
   assert.equal(C.binary(13), '001101');
@@ -93,7 +170,7 @@ test('truth tables expose all inputs and the half-adder emits sum before carry',
   const inputs = [[0, 0], [0, 1], [1, 0], [1, 1]];
   for (const [kind, outputs] of Object.entries({
     and: [[0], [0], [0], [1]], or: [[0], [1], [1], [1]],
-    not: [[1], [0]], half: [[0, 0], [1, 0], [1, 0], [0, 1]],
+    not: [[1], [0]], xor: [[0], [1], [1], [0]], half: [[0, 0], [1, 0], [1, 0], [0, 1]],
   })) {
     const table = C.truthTable(kind);
     assert.deepEqual(table.map(row => row.input), kind === 'not' ? [[0], [1]] : inputs);
@@ -103,9 +180,43 @@ test('truth tables expose all inputs and the half-adder emits sum before carry',
     const [sum, carry] = C.gate('half', a, b);
     assert.equal(2 * carry + sum, a + b);
   }
-  assert.throws(() => C.gate('xor', 0), RangeError);
+  assert.throws(() => C.gate('unknown', 0), RangeError);
   assert.throws(() => C.gate('or', -1), RangeError);
   assert.throws(() => C.gate('half', 1, 2), RangeError);
+});
+
+test('four abacus rods preserve place value, and beads move as a group up to the beam', () => {
+  const initial = Object.freeze([0, 0, 0, 0]);
+  let digits = initial;
+  for (let rod = 0; rod < 4; rod++) {
+    digits = C.slideBead(digits, rod, 4);
+    digits = C.slideBead(digits, rod, 0);
+    assert.equal(C.abacusValue(digits), 10000 - 10 ** (3 - rod));
+  }
+  assert.deepEqual(initial, [0, 0, 0, 0]);
+  assert.deepEqual(C.slideBead(digits, 1, 3), [9, 7, 9, 9]);
+  assert.deepEqual(C.slideBead(digits, 3, 0), [9, 9, 9, 4]);
+  assert.deepEqual(C.slideBead(digits, 0, 2, true), digits);
+  assert.deepEqual(C.slideBead(initial, 3, 2, false), initial);
+  assert.equal(C.abacusValue([0, 1, 2, 3]), 123);
+  for (const d of [null, [1, 2, 3], [1, -1, 3, 4], [1, 2, 3, 10], Array(4)])
+    assert.throws(() => C.abacusValue(d), RangeError);
+  assert.throws(() => C.slideBead(initial, 0, 5), RangeError);
+  assert.throws(() => C.slideBead(initial, 4, 0), RangeError);
+});
+
+test('each punch drives the corresponding sensing pin in feed order', () => {
+  const empty = Object.freeze([0, 0, 0, 0]);
+  for (let i = 0; i < 20; i++) {
+    const card = C.punch(empty, i);
+    assert.equal(C.decodeCard(card).flat().join(''), '0'.repeat(i) + '1' + '0'.repeat(19 - i));
+    assert.deepEqual(C.punch(card, i), empty);
+  }
+  assert.deepEqual(C.decodeCard([31, 16, 10, 1]), [
+    [1, 1, 1, 1, 1], [1, 0, 0, 0, 0], [0, 1, 0, 1, 0], [0, 0, 0, 0, 1],
+  ]);
+  for (const card of [[], [0, 0, 0, 32], Array(4)]) assert.throws(() => C.decodeCard(card), RangeError);
+  assert.throws(() => C.punch(empty, 20), RangeError);
 });
 
 test('editable tape has two blank margins and starts beside the correct bit', () => {
@@ -200,4 +311,23 @@ test('an arbitrary guess can take longer, and a contradictory clue is recoverabl
   assert.throws(() => C.compare(1, 0), RangeError);
   assert.throws(() => C.narrow(s, 62, 0), RangeError);
   assert.throws(() => C.narrow(s, 63, 2), RangeError);
+});
+
+test('16-door cabinet locks exactly the excluded range and reveals the last door in ≤4 midpoint guesses', () => {
+  for (let secret = 1; secret <= 16; secret++) {
+    let s = C.search(16);
+    for (let door = 1; door <= 16; door++) {
+      const after = C.narrow(s, door, C.compare(secret, door));
+      assert.deepEqual([after.low, after.high], door === secret ? [secret, secret]
+        : door < secret ? [door + 1, 16] : [1, door - 1]);
+    }
+    while (!s.found) {
+      assert.ok(s.turns < 4);
+      const guess = C.middle(s);
+      s = C.narrow(s, guess, C.compare(secret, guess));
+      assert.ok(s.high - s.low + 1 <= 16 >> s.turns);
+    }
+    assert.equal(s.low, secret);
+    assert.equal(s.high, secret);
+  }
 });
