@@ -65,18 +65,19 @@ export const PHYSICS = [
   },
   {
     id:'buoyancy_tank',room:'mechanics',
-    name:{zh:'浮沉实验室',en:'Sink or Float Lab'},
-    question:{zh:'同一块黏土，怎样才能浮起来？',en:'Can you make the same lump of clay float?'},
-    tryPrompt:{zh:'把小物拖进水里，或点它的名字。试试把黏土捏成船，再加盐。',en:'Drag an object into the tank or tap its name. Make a clay boat, then add salt.'},
-    answer:{zh:'黏土球沉下去。捏成小船，里面装着空气，就能推开更多的水。水往上托，船就浮起来啦！',en:'A clay ball sinks. A hollow boat holds air and can push more water aside. The water pushes up and the boat floats!'},
-    parentNote:{zh:'阿基米德原理：浮力 F_b = ρ_water · V_sub · g，等于排开水的重量。船和球的黏土一样重，船的平均密度更低。盐水密度更大，漂浮时只需排开更少的水。模型忽略进水，用近似体积计算。',en:'Archimedes’ principle gives buoyancy F_b = ρ_water · V_sub · g, the weight of displaced water. The boat has the same mass but lower average density. In denser salt water it displaces less volume. The model approximates volumes and keeps water out of the boat.'},
+    name:{zh:'浮力与阿基米德水槽',en:'Archimedes’ tank'},
+    question:{zh:'同一块橡皮泥，捏成船就能浮起来吗？',en:'Can the same clay float if you shape it into a boat?'},
+    tryPrompt:{zh:'点橡皮泥球，再点小船。',en:'Tap the clay ball, then the boat.'},
+    answer:{zh:'球沉底了！小船肚子空空的，能排开更多水。水往上托的力刚好抵住重力，小船就浮住了。',en:'The ball sinks! The hollow boat pushes more water aside. When the water pushes up as hard as gravity pulls down, the boat floats.'},
+    parentNote:{zh:'浮力等于排开的水的重量。两种形状的橡皮泥一样重，比较水位上升的毫升数。箭头只画重力和浮力，沉底时还有槽底的支持力。盐水密度更大，漂浮时排开的体积更小。',en:'Buoyancy equals the weight of the water pushed aside. Compare the rise in millilitres for the same mass of clay. The arrows show weight and buoyancy. The floor also supports a sunken object. A floating object displaces less volume in denser salt water.'},
     homeLab:{adultNeeded:true,title:{zh:'小船挑战',en:'Boat challenge'},steps:{zh:'和大人用一盆浅水试试防水橡皮泥球和小船。玩好倒掉水。',en:'With an adult, try a waterproof modelling clay ball and boat in shallow water. Empty the bowl afterwards.'}},
     controls:[
-      ['cork','软木塞','Cork'],['wood','木块','Wood'],['apple','苹果','Apple'],['ice','冰块','Ice'],
-      ['clay','黏土','Clay'],['nut','螺母','Nut'],['boat','把黏土捏成小船','Shape clay into boat',false],
-      ['salt','加盐变成死海','Add salt',false],['tray','放回托盘','Return to tray']
-    ].map(([key,zh,en,value])=>({key,type:'button',label:{zh,en},value,
-      activeLabel:({boat:{zh:'捏回黏土球',en:'Roll clay into a ball'},salt:{zh:'换回淡水',en:'Use fresh water'}})[key]}))
+      ...[['wood','木块','Wood'],['iron','铁块','Iron'],['ice','冰块','Ice'],['duck','橡皮鸭','Duck'],
+        ['clay_ball','橡皮泥球','Clay ball'],['clay_boat','橡皮泥小船','Clay boat']]
+        .map(([key,zh,en])=>({key,type:'button',value:false,label:{zh,en}})),
+      {key:'salt',type:'button',value:false,label:{zh:'加盐',en:'Add salt'},activeLabel:{zh:'换淡水',en:'Fresh water'}},
+      {key:'tray',type:'button',label:{zh:'放回架上',en:'Put back'}}
+    ]
   },
   {
     id:'magnet_field',room:'circuits',
@@ -157,6 +158,52 @@ export const PHYSICS = [
         label:{zh:'弦 '+(i+1)+' · '+note,en:'String '+(i+1)+' · '+note}})),
       {key:'fork',type:'button',value:false,label:{zh:'敲音叉',en:'Ring fork'},activeLabel:{zh:'停音叉',en:'Stop fork'}},
       {key:'sound',type:'button',value:true,label:{zh:'声音',en:'Sound'}}
+    ]
+  },
+  {
+    id:'inclined_plane',room:'mechanics',
+    name:{zh:'斜面滑梯与摩擦力',en:'Ramps & friction'},
+    question:{zh:'坡度一样，为什么木块在冰上滑，在砂纸上却不动？',en:'Why does the block slide on ice but stay put on sandpaper?'},
+    tryPrompt:{zh:'拖红把手，点木块。',en:'Drag the red grip. Tap the block.'},
+    answer:{zh:'砂纸的摩擦力能拉住木块。冰面滑，木块就溜下去啦！把坡放缓，往上拉也省力。',en:'Friction on sandpaper can hold the block still. Ice is slippery, so down it goes! A gentler slope makes pulling up easier too.'},
+    parentNote:{zh:'坡越陡，重力沿坡向下的分力越大。这里用同一个摩擦系数 μ 估算最大静摩擦力和滑动摩擦力。弹簧秤沿坡匀速拉动 1 千克木块时，读数等于重力沿坡的分力加上摩擦力。',en:'On a steeper ramp, more of gravity pulls downhill. Here the same friction coefficient μ models sliding and the limit of static friction. Pulling the 1 kg block uphill at steady speed takes enough force to balance both friction and the downhill pull.'},
+    homeLab:{adultNeeded:true,title:{zh:'给书搭个坡',en:'Book ramp'},steps:{zh:'和大人把硬纸板一端垫高，放上橡皮。盖一条毛巾再试，哪次先滑？',en:'With an adult, prop up one end of a piece of cardboard on a book. Try sliding an eraser, then cover the ramp with a towel and try again.'}},
+    controls:[
+      {key:'angle',type:'range',min:10,max:50,value:30,unit:'°',label:{zh:'坡度',en:'Slope'}},
+      {key:'ice',type:'button',value:false,label:{zh:'冰面',en:'Ice'}},
+      {key:'wood',type:'button',value:true,label:{zh:'木板',en:'Wood'}},
+      {key:'sandpaper',type:'button',value:false,label:{zh:'砂纸',en:'Sandpaper'}},
+      {key:'release',type:'button',label:{zh:'放手滑下',en:'Release to slide'}},
+      {key:'pull',type:'button',label:{zh:'弹簧秤拉上去',en:'Pull with scale'}}
+    ]
+  },
+  {
+    id:'optical_prism',room:'optics',
+    name:{zh:'棱镜与彩虹折射',en:'Prism & lens'},
+    question:{zh:'白光穿过棱镜后，还能聚成一个亮点吗？',en:'Can the colours of a rainbow meet in one bright spot?'},
+    tryPrompt:{zh:'转动棱镜，再加凸透镜。',en:'Turn the prism, then add the lens.'},
+    answer:{zh:'棱镜让白光里的颜色拐了不同的弯。看，凸透镜又把它们聚到白屏上的一个亮点啦！',en:'The prism bends each colour a little differently. Look how the curved lens brings them together in a bright spot on the screen!'},
+    parentNote:{zh:'玻璃对紫光的折射率比红光大。这里用七条光线代表连续光谱，为便于观察放大了色散角。理想薄透镜对准光束并自动调焦，忽略色差。',en:'Glass bends violet light more than red. Seven rays represent a continuous spectrum, with the colour spread enlarged for visibility. An ideal thin lens follows the beam and adjusts its focus, ignoring chromatic aberration.'},
+    homeLab:{adultNeeded:true,title:{zh:'找彩虹',en:'Find a rainbow'},steps:{zh:'和大人用手电照斜放在浅水里的小镜子，用白纸接住反射的光。',en:'With an adult, shine a torch on a mirror tilted in shallow water. Catch the reflected light on white paper.'}},
+    controls:[
+      {key:'angle',type:'range',min:34,max:56,value:36,unit:'°',label:{zh:'入射角',en:'Incidence'}},
+      {key:'lamp',type:'range',min:0,max:100,value:42,unit:'%',label:{zh:'手电位置',en:'Torch'}},
+      {key:'lens',type:'button',value:false,label:{zh:'加凸透镜',en:'Convex lens'},activeLabel:{zh:'移开透镜',en:'Remove lens'}}
+    ]
+  },
+  {
+    id:'circuit_lab_v2',room:'circuits',
+    name:{zh:'串并联电路升级台',en:'Series & parallel'},
+    question:{zh:'拧松 1 号灯泡，2 号还会亮吗？',en:'If you loosen bulb 1, will bulb 2 stay on?'},
+    tryPrompt:{zh:'点一号灯泡，换接法。',en:'Tap bulb one. Change the wiring.'},
+    answer:{zh:'串联只有一条路，拧松一个，两个都灭。并联有两条路，电流还能绕着 2 号灯泡那条路跑！',en:'In series there’s one path. Break it and both bulbs go dark. In parallel there are two paths, so current can still flow through bulb 2!'},
+    parentNote:{zh:'每个灯泡的电阻按 6 欧姆计算。串联时两个灯泡平分 3 伏电压。并联时每个支路都有 3 伏，灯泡更亮。小光点表示电流方向和相对大小。',en:'Each bulb represents a 6 ohm resistor. In series the bulbs share 3 volts. In parallel each gets all 3 volts and shines brighter. Moving dots show the direction and relative size of the current.'},
+    homeLab:{adultNeeded:false,title:{zh:'手指走迷宫',en:'Trace a path'},steps:{zh:'在纸上画出两种接法，遮住 1 号灯泡。手指还能从电池一头经过 2 号走到另一头吗？',en:'Draw both circuits on paper. Cover bulb 1. Can your finger still trace a path from one battery end through bulb 2 to the other end?'}},
+    controls:[
+      {key:'series',type:'button',value:true,label:{zh:'串联',en:'Series'}},
+      {key:'parallel',type:'button',value:false,label:{zh:'并联',en:'Parallel'}},
+      {key:'power',type:'button',value:true,label:{zh:'合上开关',en:'Close switch'},activeLabel:{zh:'断开开关',en:'Open switch'}},
+      {key:'unscrew',type:'button',value:false,label:{zh:'拧松 1 号灯泡',en:'Unscrew bulb 1'},activeLabel:{zh:'拧紧 1 号灯泡',en:'Tighten bulb 1'}}
     ]
   }
 ]
