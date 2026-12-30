@@ -10,7 +10,7 @@ export function renderLab(main,state) {
   if(!chips) {
     chips=document.createElement('div')
     chips.className='chips'
-    chips.innerHTML=substances.map(s=>`<button name="${s.id}">${pick(s.name)}${s.labOnly?' ⚠':''}</button>`).join('')
+    chips.innerHTML=substances.map(s=>`<button name="${s.id}">${pick(s.name)}${s.labOnly?'&nbsp;⚠':''}</button>`).join('')
     field.prepend(chips)
   }
   for(const button of chips.children) {

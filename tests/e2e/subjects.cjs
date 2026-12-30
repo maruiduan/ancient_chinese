@@ -3,6 +3,62 @@
 const assert = require('node:assert/strict');
 const { run, controls } = require('./browser.cjs');
 
+// Runs in Chrome. Measure individual lines so wrapped text and anonymous flex
+// items (e.g. the page number) participate without counting parent whitespace.
+function layoutIssues(width, height, lang) {
+  const issues = new Set();
+  const boxes = [];
+  const root = document.documentElement;
+  if (innerWidth !== width || innerHeight !== height || root.lang !== lang)
+    issues.add('unexpected viewport or language ' + [innerWidth, innerHeight, root.lang].join(' '));
+  if (root.scrollWidth > innerWidth) issues.add('page width ' + root.scrollWidth);
+  function record(el, rect, name, text = false) {
+    if (!rect.width || !rect.height) return;
+    if (rect.left < -1 || rect.right > innerWidth + 1) issues.add(name + ' outside viewport');
+    for (let parent = text ? el : el.parentElement; parent; parent = parent.parentElement) {
+      const style = getComputedStyle(parent);
+      if (style.display === 'inline') continue;
+      const bounds = parent.getBoundingClientRect();
+      const constrain = parent.matches('button,a,label,.frame,.pill,.hint,.pager,.bar,section,details');
+      if (((constrain || style.overflowX !== 'visible') &&
+           (rect.left < bounds.left - 1 || rect.right > bounds.right + 1)) ||
+          ((constrain || style.overflowY !== 'visible') &&
+           (rect.top < bounds.top - 1 || rect.bottom > bounds.bottom + 1))) {
+        issues.add(name + ' clips through ' + (parent.className || parent.localName));
+      }
+    }
+    for (const other of boxes) {
+      // A control contains its own text. Canvas overlays deliberately occupy
+      // the stage, so only measure their bounds against each other.
+      if ((!text && el.contains(other.el)) || (!other.text && other.el.contains(el))) continue;
+      const b = other.rect;
+      const dx = Math.min(rect.right,b.right) - Math.max(rect.left,b.left);
+      const dy = Math.min(rect.bottom,b.bottom) - Math.max(rect.top,b.top);
+      if (dx > 1 && dy > 1) issues.add(name + ' overlaps ' + other.name);
+    }
+    boxes.push({el, rect, name, text});
+  }
+  const selector = 'header,.bar,nav,a,button,.score,.pager,.filters,small,.star,img,svg,' +
+    '.frame,.camera,.pill,.hint,meter,label,input,select,output,aside section,details,summary,.lab span,.warning';
+  for (const el of document.querySelectorAll(selector)) {
+    if (!el.checkVisibility({opacityProperty:true,visibilityProperty:true})) continue;
+    const name = el.id || el.classList[0] || el.name || el.localName;
+    record(el, el.getBoundingClientRect(), name);
+    if (el.clientWidth && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1))
+      issues.add(name + ' content overflows');
+  }
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  while (walker.nextNode()) {
+    const node = walker.currentNode, el = node.parentElement;
+    if (el.closest('details:not([open])') && !el.closest('summary')) continue;
+    if (!node.data.trim() || el.closest('select') || getComputedStyle(el).visibility !== 'visible') continue;
+    range.selectNodeContents(node);
+    for (const rect of range.getClientRects()) record(el, rect, node.data.trim().slice(0,35), true);
+  }
+  return [...issues];
+}
+
 async function checkOrbit(send, evaluate, wait, hash) {
   // Let the model settle so its own animation cannot pass the drag check.
   const { x, y, step } = await evaluate(`(() => {
@@ -53,21 +109,39 @@ async function subjects(send, guwen, www, mobile) {
   const resize = (width, height) => send('Emulation.setDeviceMetricsOverride', {
     width, height, deviceScaleFactor: 1, mobile: true,
   });
-  await resize(...(mobile ? [390, 844] : [1180, 820]));
+  const original = mobile ? [390,844] : [1180,820];
+  const lang = mobile ? 'en' : 'zh-CN';
+  async function audit(view) {
+    for (const size of [[390,844],[430,932],[820,1180],[1180,820]]) {
+      await resize(...size);
+      const problems = await evaluate(`(${layoutIssues})(${size[0]},${size[1]},"${lang}")`);
+      assert.deepEqual(problems, [], [view, lang, size.join('x')].join(' '));
+    }
+    await resize(...original);
+  }
+  await resize(...original);
   await send('Storage.clearDataForOrigin', { origin: www, storageTypes: 'all' });
   await navigate(www + '/subjects/index.html?lang=' + (mobile ? 'en' : 'zh'));
   await wait('document.querySelector("[data-hall]")');
   await evaluate(`window.addEventListener('securitypolicyviolation', e =>
     console.error('CSP', e.effectiveDirective, e.blockedURI))`);
+  await send('Emulation.setEmulatedMedia', {features:[{name:'prefers-reduced-motion',value:'reduce'}]});
   let stars = 0;
   const totalExhibits = 7;
   await evaluate("location.hash='physics/doppler_siren'");
   await wait('location.hash==="#physics" && document.querySelector(".card")');
   await evaluate("location.hash='tree'");
   await wait('document.querySelector("[data-hall]")');
+  await audit('#tree');
   for (const [hall, room, roomCount, hallCount] of [['physics','optics',2,4], ['chemistry','reactions',2,3]]) {
     await click('[data-hall="' + hall + '"]');
     await wait('document.querySelectorAll(".card").length === ' + hallCount);
+    await audit('#' + hall);
+    const rooms = await evaluate('Array.from(document.querySelectorAll("[data-room]"), b => b.dataset.room)');
+    for (const filter of rooms.filter(Boolean)) {
+      await click('[data-room="' + filter + '"]');
+      await audit('#' + hall + '/' + filter);
+    }
     await click('[data-room="' + room + '"]');
     assert.equal(await evaluate('document.querySelectorAll(".card").length'), roomCount);
     await click('[data-room=""]');
@@ -90,6 +164,7 @@ async function subjects(send, guwen, www, mobile) {
         requestAnimationFrame(()=>window.beforeFrame = sample());
       })()`);
       await wait('beforeFrame && savedCanvas.getContext("webgl2")');
+      await audit(hash);
       if (/newton_cradle|chem_lab/.test(hash)) {
         await checkOrbit(send, evaluate, wait, hash);
         await click('#reset');
@@ -122,8 +197,10 @@ async function subjects(send, guwen, www, mobile) {
         }
         await click('[name=vinegar]');
         await click('[name=baking_soda]');
-        await wait('savedCanvas.dataset.reacting==="true"');
+        // Two pours need at least 14 rendered frames even on slow software WebGL.
+        await wait('savedCanvas.dataset.reacting==="true"', 1000);
         await wait('/CO₂|二氧化碳/.test(document.querySelector(".reaction").textContent)');
+        await audit(hash + ' macro reaction');
       }
       const language = await evaluate('document.documentElement.lang');
       const values = await evaluate(`(() => {
@@ -148,11 +225,14 @@ async function subjects(send, guwen, www, mobile) {
       if(hash.endsWith('chem_lab')){
         await click('[name=molecules]');
         await wait('document.querySelector("[name=molecules]").getAttribute("aria-pressed")==="true"');
+        await wait('document.querySelector(".readout").textContent === document.querySelector(".reaction p:last-child").textContent');
+        await audit(hash + ' molecular');
         await click('[name=molecules]');
         await click('[name=clear]');
         await click('[name=agno3]');
         assert.ok(await evaluate('document.querySelector(".warning")'));
       }
+      await audit(hash + ' interacted');
       await click('#lang');
       assert.notEqual(await evaluate('document.documentElement.lang'), language, hash);
       assert(await evaluate('savedCanvas === document.querySelector("canvas")'), hash);
@@ -160,7 +240,9 @@ async function subjects(send, guwen, www, mobile) {
         el => [el.value, el.checked])`), values, hash);
       await click('#reveal');
       assert.equal(await evaluate('document.querySelector(".score").textContent'), '★ ' + (++stars) + ' / ' + totalExhibits);
+      await click('#lang');
       await click('summary');
+      await audit(hash + ' expanded');
       await click('#reset');
       const fits = 'document.documentElement.scrollWidth <= innerWidth && document.querySelector(".viewport").offsetHeight >= ';
       assert(await evaluate(fits + 320), hash);
@@ -171,6 +253,7 @@ async function subjects(send, guwen, www, mobile) {
         await wait('window.portraitFrame');
         await resize(1180, 820);
       }
+      console.log('Layout passed', lang, hash, 'at all four sizes');
       await click('.pager a');
       await wait('document.querySelector(".card") && !document.querySelector("canvas")');
     }
