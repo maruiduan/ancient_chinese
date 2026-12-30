@@ -22,7 +22,8 @@ FLUENCY_PAGE = 'pinyin-fluency/index.html'
 FILES = ('robots.txt', 'sitemap.xml', 'favicon.ico', 'og.png', FLUENCY_PAGE, 'index.html')  # Homepage last.
 ORIGIN = 'https://lucca-www.oss-cn-hongkong.aliyuncs.com/'
 MODULE_URLS = {'https://guwen.lucca.top/', 'https://en.lucca.top/', 'https://ai.lucca.top/',
-               '/astro/index.html', '/history/index.html', '/subjects/index.html', '/math/index.html'}
+               '/astro/index.html', '/history/index.html', '/subjects/index.html',
+               '/phonics/index.html', '/math/index.html'}
 
 
 class Links(HTMLParser):
@@ -49,10 +50,13 @@ def validate(root: Path):
                             if p.is_file() and p != root / 'history/index.html')
     subject_assets = sorted(p.relative_to(root).as_posix() for p in (root / 'subjects').rglob('*')
                             if p.is_file() and p != root / 'subjects/index.html')
+    phonics_assets = sorted(p.relative_to(root).as_posix() for p in (root / 'phonics').rglob('*')
+                            if p.is_file() and p != root / 'phonics/index.html')
     math_assets = sorted(p.relative_to(root).as_posix() for p in (root / 'math').rglob('*')
                          if p.is_file() and p != root / 'math/index.html')
     order = (*FILES[:-1], *astro_assets, 'astro/index.html', *subject_assets, 'subjects/index.html',
-             *math_assets, 'math/index.html', *history_assets, 'history/index.html', 'index.html')
+             *phonics_assets, 'phonics/index.html', *math_assets, 'math/index.html',
+             *history_assets, 'history/index.html', 'index.html')
     bodies = {name: (root / name).read_bytes() for name in order}
     links = Links()
     links.feed(bodies['index.html'].decode('utf-8'))
@@ -69,6 +73,18 @@ def validate(root: Path):
     locations = [el.text for el in sitemap.iter('{http://www.sitemaps.org/schemas/sitemap/0.9}loc')]
     if 'https://www.lucca.top/' not in locations:
         raise ValueError('Homepage sitemap is missing the canonical URL')
+    if 'https://www.lucca.top/phonics/index.html' not in locations:
+        raise ValueError('Homepage sitemap is missing Phonics')
+    for name in ('app.js', 'style.css', 'audio.js', 'data.js', 'stage3d.js'):
+        if not bodies.get('phonics/' + name):
+            raise ValueError('Missing Phonics asset: ' + name)
+    if 'https://www.lucca.top/math/index.html' not in locations:
+        raise ValueError('Homepage sitemap is missing Math')
+    for name in ('app.js', 'styles.css', 'math-core.js', 'ui.js', 'draw.js', 'number-blocks.js', 'studio.js',
+                 'labs/balance.js', 'labs/number-theory.js', 'labs/number-line.js', 'labs/integral.js',
+                 'labs/derivative.js', 'labs/geometry.js', 'labs/galton.js'):
+        if not bodies.get('math/' + name):
+            raise ValueError('Missing Math asset: ' + name)
     page = bodies['index.html'].decode('utf-8')
     for banned in ('busuanzi', '详细统计', '古文访问量', '首页 · 访问量', 'tongji.baidu.com/web5', '电影跟读'):
         if banned in page:

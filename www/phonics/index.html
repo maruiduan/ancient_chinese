@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="zh-CN" class="print">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#fbf8f0">
+  <meta name="color-scheme" content="light">
+  <title>自然拼读 · Phonics · lucca.top</title>
+  <meta name="description" content="滑动字母积木，练习英语拼读、换字母、高频词与听音拼词。">
+  <link rel="icon" href="/favicon.ico">
+  <link rel="stylesheet" href="/shared/print.css?v=4dca22df64df">
+  <link rel="stylesheet" href="./style.css">
+  <link rel="modulepreload" href="/shared/three/three.module.js">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+<svg class="symbols" aria-hidden="true">
+  <symbol id="icon-back" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
+  <symbol id="icon-prev" viewBox="0 0 24 24"><path d="m14.5 6-6 6 6 6"/></symbol>
+  <symbol id="icon-next" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"/></symbol>
+  <symbol id="icon-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="icon-play" viewBox="0 0 24 24"><path fill="currentColor" d="M6 4.8q0-1.7 1.7-.8L20 11.2q1.3.8 0 1.6L7.7 20q-1.7.9-1.7-.8Z"/></symbol>
+  <symbol id="icon-pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14m8-14v14"/></symbol>
+  <symbol id="icon-speak" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zm13-.5q3 3.5 0 7m3-10q5 6.5 0 13"/></symbol>
+  <symbol id="icon-book" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 4v15q5-1 10 2 5-3 10-2V4q-5-1-10 2v15"/></symbol>
+  <symbol id="icon-hand" viewBox="0 0 28 26"><path d="M10 22c-4-4-6-6-4-7 1-1 3 1 5 2V8a2 2 0 0 1 4 0v5c0-2 3-2 3.5 0 1-1 3-.5 3.5 1 4-1 3 6 1 9M3 7V3h4M3 3l4 4m16 0V3h-4m4 0-4 4" transform="rotate(-1 12 12)"/></symbol>
+  <symbol id="icon-key" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h.2m3.8 0h.2m3.8 0h.2m3.8 0h.2M6 12h.2m3.8 0h.2m3.8 0h.2m3.8 0h.2M9 15.5h6"/></symbol>
+  <symbol id="icon-reset" viewBox="0 0 24 24"><path d="M4 5v6h6M4.5 11a8 8 0 1 1 2 6.5"/></symbol>
+  <symbol id="icon-tick" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L20 6"/></symbol>
+  <symbol id="icon-slow" viewBox="0 0 24 24"><path d="M2 15h14v-4q4-6 6 0c.4 3-2 5-5 5M3 14c0-9 12-9 12 0M6 15l-1 3m7-3 1 3"/></symbol>
+  <symbol id="icon-bulb" viewBox="0 0 24 24"><path d="M9 17c0-3-4-3-4-8a7 7 0 1 1 14 0c0 5-4 5-4 8ZM10 21h4"/></symbol>
+  <symbol id="icon-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="icon-magic" viewBox="0 0 24 24"><path d="M11 4c1.5 6 3 7 9 9-6 1-7.5 3-9 9-1.5-6-3-8-9-9 6-2 7.5-3 9-9Zm8-2v5m-2.5-2.5h5"/></symbol>
+  <symbol id="icon-save" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+  <symbol id="icon-open" viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M4 15v5h16v-5"/></symbol>
+</svg>
+
+<header>
+  <div class="brand">
+    <svg class="seal" viewBox="0 0 48 48" aria-hidden="true">
+      <rect x="1" y="1" width="46" height="46" rx="11" fill="currentColor" stroke="none"/>
+      <g stroke="var(--paper)" stroke-width="2.1">
+        <path d="M24 20Q17 15 10 16v17q7-1 14 4 7-5 14-4V16q-7-1-14 4v17M15 22l4 1.5m-4 4 4 1.5m10-5.5 4-1.5m-4 7 4-1.5"/>
+        <path d="m18 10 1.5 3M24 8v4m6-2-1.5 3"/>
+      </g>
+    </svg>
+    <h1 data-en="Phonics">自然拼读</h1><span class="subtitle">Phonics</span>
+  </div>
+  <div class="links">
+    <a href="/"><svg aria-hidden="true"><use href="#icon-back"/></svg>lucca.top</a>
+    <div class="language">
+      <button data-lang="zh">中文</button><button data-lang="en">EN</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <aside>
+    <h2 data-en="Practice">练习模式</h2>
+    <nav>
+      <button data-mode="blend" aria-pressed="true">
+        <svg viewBox="0 0 48 48" aria-hidden="true">
+          <rect x="3" y="11" width="12" height="16" rx="3"/><rect class="wash" x="18" y="8" width="12" height="16" rx="3"/><rect x="33" y="11" width="12" height="16" rx="3"/>
+          <path d="M11 17q-5-2-5 2t5 2m26-5h4m-3-2v6q0 3 3 2"/>
+          <path class="accent" d="M26 14v5m0-4q-5-3-5 1t5 1M7 32q16 10 33 0l-2 6m2-6-6-1"/>
+        </svg>
+        <span><b data-en="Blending">连续滑音</b><small>Blending</small></span>
+      </button>
+      <button data-mode="chain">
+        <svg viewBox="0 0 48 48" aria-hidden="true">
+          <path class="wash" d="M6 30h13v10H6zm13-10h12v20H19zm12-10h12v30H31z"/>
+          <path d="M3 40h42M10 35h4m9-10h4m8-10h4"/><path class="accent" d="M7 23Q9 11 23 9m-6-4 6 4-4 6"/>
+        </svg>
+        <span><b data-en="Word chains">换字母变身</b><small>Word chains</small></span>
+      </button>
+      <button data-mode="sight">
+        <svg viewBox="0 0 48 48" aria-hidden="true">
+          <rect class="wash" x="6" y="8" width="24" height="30" rx="3" transform="rotate(-13 18 23)"/>
+          <g transform="rotate(9 29 25)"><rect x="16" y="9" width="25" height="32" rx="3" fill="var(--surface)"/><path class="accent" d="m28 15 2 5 6 1-4 4 1 6-5-3-5 3 1-6-4-4 6-1z"/><path d="M23 35h11"/></g>
+        </svg>
+        <span><b data-en="Sight words">高频词闪卡</b><small>Sight words</small></span>
+      </button>
+      <button data-mode="build">
+        <svg viewBox="0 0 48 48" aria-hidden="true">
+          <path d="M7 29V21a17 17 0 0 1 34 0v8"/><rect class="wash" x="4" y="22" width="10" height="16" rx="4"/><rect class="wash" x="34" y="22" width="10" height="16" rx="4"/>
+          <path class="accent" d="M19 26v6m5-11v16m5-13v10"/>
+        </svg>
+        <span><b data-en="Spelling">听音拼词</b><small>Spelling</small></span>
+      </button>
+    </nav>
+
+    <!-- A small bookplate for Lucca's reading companion. -->
+    <svg class="bookplate" viewBox="0 0 248 216" aria-hidden="true">
+      <ellipse cx="125" cy="185" rx="107" ry="10" fill="#ede6d6" stroke="none"/>
+      <path d="M157 167q50 15 57-20c3-19-9-28-15-23-10 9 7 17-6 26-8 5-18-2-22-8" fill="#d9b384"/>
+      <path d="m198 137 7-3m-7 10 8 1m-11 4 6 7" stroke-width="4" stroke="#996339"/>
+      <path fill="#fdf9ee" d="M94 100q-29 26-29 61c0 27 32 19 63 19 48 2 76-9 60-44q-10-23-32-32Z"/>
+      <path class="scarf" d="M91 103q-18 4-26 21l16-3-3 14q16-5 24-23M84 103q26 40 78 8l-5-14z"/>
+      <path stroke="#fff2d4" d="m92 112 4-4m4 10 5-6m9 10 3-6m9 7 3-6m9 5 2-7"/>
+      <path fill="#fffaf0" d="M70 68q-2-26 4-42 2-5 7-1l24 20q19-4 38 0l24-20q7-5 7 4l3 40q15 44-54 44T70 68Z"/>
+      <path fill="#e4bb84" stroke="none" d="M71 68q-2-26 4-41 2-4 6 0l24 19q18-4 38 0l25-20q5-3 5 4l3 40q-2 15-24 14-23-2-26-23-6 22-30 24-23 2-25-17Z"/>
+      <path d="m78 53 2-19 13 14m64-1 11-13 1 20" fill="#c47856" stroke="#996339"/>
+      <path d="m111 46 3 8m10-9v10m12-10-3 8M72 68l9 2m-10 5 8 3m95-11-8 3m10 4-8 4" stroke="#94603a" stroke-width="3.5"/>
+      <g fill="#332b20"><ellipse cx="100" cy="78" rx="3.4" ry="5"/><ellipse cx="145" cy="78" rx="3.4" ry="5"/><path d="M119 86q4-2 8 0l-4 4Z"/></g>
+      <path d="M116 92q4 5 7-2 3 7 7 2m-41-4-23-4m22 9-23 3m91-8 24-4m-23 9 24 3"/>
+      <path d="M97 90h6m38 0h6" stroke="#ce795e" stroke-width="4"/>
+      <path fill="#f1e3c6" d="M33 139q43-3 85 19 51-24 86-17l-16 46q-34-6-69 10-34-17-72-10z"/>
+      <path fill="#fffdf5" d="M40 134q46-2 78 21 35-20 79-20l-15 45q-32-4-63 12-32-16-67-12z"/>
+      <path d="m118 155 1 37m-69-12q30-3 64 12m10 0q30-14 60-11" stroke-width="1"/>
+      <path d="M159 146q-10 13-14 48l8-6 4 3q1-29 10-47Z" class="scarf"/>
+      <path d="M65 139q9-15 22-4c7 10 1 16-8 12q-18 0-14-8Zm94-4q17-8 22 3c6 11-13 13-21 10q-8-4-1-13Z" fill="#fffaf0"/>
+      <path d="m72 146 2-6m5 7 2-5m84 7-1-6m9 5-2-6" stroke-width="1.4"/>
+      <path d="M34 84q1-11 5-14 0 11 6 14-7 3-8 11-1-9-6-11zm170-21q7-3 8-12 0 9 7 12-7 1-8 10-1-9-7-10Zm-22-37 7-8m-1 17 9-3" class="accent"/>
+      <path d="M17 166q-15 21 17 22c13 0 10-12 2-8-12 9 25 31 51 15" class="accent"/>
+      <circle cx="26" cy="166" r="14" fill="#bf5940" stroke="#8e3928"/>
+      <path d="M13 165q9-10 22-9m-22 13q10-10 25-10m-21 14q5-7 12-9m-8 13 5-5m7 5q-6-7-2-15m7 11q-6-7-3-12" stroke="#f7d3ac" stroke-width="1.2"/>
+    </svg>
+  </aside>
+
+  <div class="practice">
+    <div id="stages" class="choices"></div>
+    <div id="chains" class="choices" hidden></div>
+    <div id="decks" class="choices" hidden></div>
+    <section class="panel">
+      <div class="toolbar">
+        <h2 id="lesson"></h2>
+        <div id="paging">
+          <button id="previous" aria-label="上一个" data-en="Previous"><svg><use href="#icon-prev"/></svg></button>
+          <span id="page"></span>
+          <button id="forward" aria-label="下一个" data-en="Next"><svg><use href="#icon-next"/></svg></button>
+        </div>
+        <span id="streak" hidden></span>
+        <span id="score" hidden></span>
+      </div>
+      <div id="stage" aria-hidden="true">
+        <canvas hidden></canvas>
+        <div id="fallback"></div>
+      </div>
+      <div id="blend">
+        <div id="track" role="group" aria-label="滑动或点字母听音" data-en="Slide or tap the tiles to hear the sounds"></div>
+        <div id="blend-message" class="message" role="status"></div>
+        <div class="actions">
+          <button class="primary" id="play-blend"><svg><use href="#icon-play"/></svg><span data-en="Play Blend">播放滑音</span></button>
+          <button id="read"><svg><use href="#icon-speak"/></svg><span data-en="Read Word">读整词</span></button>
+          <button id="toggle-e" hidden aria-describedby="magic-tip"><svg><use href="#icon-magic"/></svg>Magic E</button>
+        </div>
+        <p id="magic-tip" hidden></p>
+      </div>
+      <div id="chain" hidden>
+        <div id="target" class="message" role="status"></div>
+        <div id="candidates" class="tiles"></div>
+        <ol id="ladder" aria-label="点已拼出的单词听读音" data-en="Tap a completed word to hear it"></ol>
+      </div>
+      <div id="sight" hidden>
+        <div class="timer">
+          <svg><use href="#icon-clock"/></svg><span id="time"></span><progress value="60" max="60"></progress>
+          <button id="start"></button>
+          <button id="reset"><svg><use href="#icon-reset"/></svg><span data-en="Reset">重置</span></button>
+        </div>
+        <div class="flash">
+          <strong id="card" lang="en"></strong>
+          <button id="speak-card"><svg><use href="#icon-speak"/></svg><span data-en="Speak">朗读</span></button>
+        </div>
+        <div class="actions">
+          <button id="again"><svg><use href="#icon-reset"/></svg><span data-en="Practice again">再练</span></button>
+          <button id="got"><svg><use href="#icon-tick"/></svg><span data-en="Got it">秒认</span></button>
+        </div>
+        <div class="message" id="round" role="status"></div>
+      </div>
+      <div id="build" hidden>
+        <div class="actions">
+          <button class="primary" id="listen"><svg><use href="#icon-speak"/></svg><span data-en="Listen">听读音</span></button>
+          <button id="slow"><svg><use href="#icon-slow"/></svg><span data-en="Slow">慢速</span></button>
+        </div>
+        <div id="builder-message" class="message" role="status"></div>
+        <div id="slots" class="tiles"></div>
+        <div id="bank" class="tiles"></div>
+        <div class="actions">
+          <button id="hint"><svg><use href="#icon-bulb"/></svg><span data-en="Hint">提示</span></button>
+          <button id="next-build"><span data-en="Next word">下一词</span><svg><use href="#icon-next"/></svg></button>
+        </div>
+      </div>
+    </section>
+    <details id="sounds">
+      <summary><svg><use href="#icon-key"/></svg><span data-en="26 letter sounds">26 个字母音</span><span class="preview">a b c <i>···</i> x y z</span><svg><use href="#icon-down"/></svg></summary>
+      <div id="letters"></div>
+      <div id="example" class="message" role="status"></div>
+    </details>
+    <div id="records" hidden>
+      <button id="export"><svg><use href="#icon-save"/></svg><span data-en="Export JSON">导出记录</span></button>
+      <button id="import"><svg><use href="#icon-open"/></svg><span data-en="Import JSON">导入记录</span></button>
+      <input type="file" accept=".json,application/json" id="file" hidden>
+      <span id="notice" role="status"></span>
+    </div>
+  </div>
+</main>
+</body>
+</html>
