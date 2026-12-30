@@ -107,6 +107,37 @@ async function dragObject(send,evaluate,from,to,touch=false) {
   }
 }
 
+// Observe the camera actually used for the frame, including its current
+// orbit and zoom. Project mesh vertices, excluding invisible touch helpers,
+// so a larger plinth or a label can't pass a framing assertion.
+async function watchStage() {
+  const T=await import('/shared/three/three.module.js');
+  const previous=T.Scene.prototype.onBeforeRender;
+  const size=new T.Vector2(), direction=new T.Vector3();
+  T.Scene.prototype.onBeforeRender=function(renderer,scene,camera,...rest) {
+    previous.call(this,renderer,scene,camera,...rest);
+    if(!camera.isPerspectiveCamera || !scene.background?.isCanvasTexture) return;
+    window.stageSized=()=>{
+      const {x,y}=renderer.getSize(size);
+      return x===renderer.domElement.clientWidth && y===renderer.domElement.clientHeight;
+    };
+    window.viewDirection=camera.getWorldDirection(direction);
+    window.projected=(...names)=>{
+      const p=new T.Vector3(), box=new T.Box2();
+      for(const name of names) scene.getObjectByName(name).traverseVisible(mesh=>{
+        if(!mesh.isMesh || !mesh.material.visible || mesh.isInstancedMesh) return;
+        const pos=mesh.geometry.attributes.position;
+        for(let i=0;i<pos.count;i++) {
+          p.fromBufferAttribute(pos,i).applyMatrix4(mesh.matrixWorld).project(camera);
+          box.expandByPoint(p);
+        }
+      });
+      return {width:(box.max.x-box.min.x)/2,height:(box.max.y-box.min.y)/2,
+        center:[.5+(box.min.x+box.max.x)/4,.5-(box.min.y+box.max.y)/4]};
+    };
+  };
+}
+
 async function subjects(send, guwen, www, mobile) {
   const { evaluate, wait, click, navigate } = controls(send);
   // The stage caps simulation time per frame. Give software WebGL enough
@@ -171,8 +202,13 @@ async function subjects(send, guwen, www, mobile) {
       .filter(r => /[.]glb|cannon-es|stage[.]js|three[.]module/.test(r.name)).map(r => r.name)`), []);
 
     const ids = await evaluate('Array.from(document.querySelectorAll(".card"), a => a.hash)');
+    if (hall==='physics') {
+      const {exceptionDetails}=await send('Runtime.evaluate',{expression:'('+watchStage+')()',awaitPromise:true});
+      assert(!exceptionDetails,exceptionDetails?.exception?.description);
+    }
     for (const hash of ids) {
       console.log('Checking',hash);
+      await evaluate('window.projected = window.stageSized = window.viewDirection = null');
       await click('a[href="' + hash + '"]');
       await wait('document.querySelector("fieldset:enabled") && document.querySelector("canvas")');
       await evaluate(`(() => {
@@ -188,9 +224,35 @@ async function subjects(send, guwen, www, mobile) {
       })()`);
       await wait('beforeFrame && savedCanvas.getContext("webgl2")');
       await audit(hash);
-      // ResizeObserver updates the camera after the layout sweep. Wait for
-      // the drawing buffer to match the restored viewport before picking.
-      await wait('Math.abs(savedCanvas.width/savedCanvas.height - savedCanvas.clientWidth/savedCanvas.clientHeight) < .01');
+      // The two phone sizes have nearly identical aspect ratios. Wait for
+      // ResizeObserver to restore both logical dimensions before picking.
+      await wait('window.projected && stageSized()');
+      const center=name=>evaluate('projected('+JSON.stringify(name)+').center');
+      const beakerHeight=hash.endsWith('chem_lab') && await evaluate('projected("BeakerGlass").height');
+      if(mobile) {
+        assert.ok(await evaluate('savedCanvas.width<=savedCanvas.clientWidth && savedCanvas.height<=savedCanvas.clientHeight'),
+          hash+' software drawing buffer exceeds the viewport');
+        const subjects={
+          prism_rainbow:['FlashlightGroup','PrismGroup','ScreenGroup'],
+          marble_coaster:['Handle_0','Marble','FinishGate','FinishFlag'],
+          lever_balance:['LeverBeam','FulcrumGroup'],
+          circuit_board:['BatteryPack','KnifeSwitch','BulbGlass_0','BulbGlass_1','Post_0_2','Post_1_2'],
+          pulley_hoist:['TopBeam','Post_-165','Post_165','CargoCrate','PullHandle'],
+          buoyancy_tank:['WaterTank','SpecimenTray'],
+          flame_colors:['SaltTray','WireLoop','BellJar','BunsenBurner'],
+          chem_lab:['BeakerGroup','ReagentShelf']
+        };
+        const names=subjects[hash.split('/')[1]];
+        // The plank starts level. Measure after the heavier end dips, even
+        // if SwiftShader has only delivered a few frames during the audit.
+        if(hash.endsWith('lever_balance')) {
+          await waitAnimation('projected("Weight_4kg").center[1]-projected("Weight_1kg").center[1]>.14');
+        }
+        const {width,height,center:[x,y]}=await evaluate('projected(...'+JSON.stringify(names)+')');
+        assert.ok(width>.65 && width<.85 && height>.25,hash+' size '+[width,height]);
+        assert.ok(x-width/2>.03 && x+width/2<.97 && y-height/2>.13 && y+height/2<.85,
+          hash+' framing '+[x,y,width,height]);
+      }
       if (/pulley_hoist|chem_lab/.test(hash)) {
         await checkOrbit(send, evaluate, wait, hash);
         await click('#reset');
@@ -208,16 +270,15 @@ async function subjects(send, guwen, www, mobile) {
         assert.equal(await evaluate(cannon),1);
         const start=await evaluate('Number(savedCanvas.dataset.marbleX)');
         assert.ok(Math.abs(start+2.2)<.01);
-        if(!mobile) {
-          await dragObject(send,evaluate,[.54,.51],[.54,.6]);
-          await wait('Number(savedCanvas.dataset.heights.split(",")[1])<1.2');
-        }
+        const handle=await center('HandleRing_1');
+        await dragObject(send,evaluate,handle,[handle[0],handle[1]+.09],mobile);
+        await wait('Number(savedCanvas.dataset.heights.split(",")[1])<1.2');
         await click('[name=release]');
         await wait('Number(savedCanvas.dataset.marbleX)>'+ (start+.25));
       }
       if (hash.endsWith('lever_balance')) {
         await wait('document.querySelector(".readout").textContent.includes("4kg×3 = 12")');
-        await dragObject(send,evaluate,[.5,mobile?.57:.6],[.59,.6]);
+        await dragObject(send,evaluate,await center('FulcrumHandle'),[.59,.6],mobile);
         await wait('document.querySelector(".readout").textContent.includes("4kg×4 = 16")');
         await click('[name=reset]');
         await wait('document.querySelector(".readout").textContent.includes("4kg×3 = 12")');
@@ -227,18 +288,18 @@ async function subjects(send, guwen, www, mobile) {
       if (hash.endsWith('circuit_board')) {
         const current = amps => wait('document.querySelector(".readout").textContent.endsWith("· '+amps+' A")');
         await current(0);
-        const blade=[mobile?.36:.37,mobile?.61:.65];
+        const blade=await center('SwitchBase');
         await dragObject(send,evaluate,blade,blade);
         await current(.25);
-        const bulb=[.5,mobile?.47:.45];
+        const bulb=await center('BulbGlass_0');
         await dragObject(send,evaluate,bulb,[.63,.46]);
         await current(0);
         await click('[name=parallel]');
         await current(.5);
-        const parked=[mobile?.37:.395,.48];
+        const parked=await center('BulbGlass_0');
         await dragObject(send,evaluate,parked,parked);
         await current(1);
-        await dragObject(send,evaluate,bulb,[.5,mobile?.39:.38]);
+        await dragObject(send,evaluate,bulb,await center('Post_1_1'),mobile);
         await current(.25);
         await click('[name=short]');
         await wait('document.querySelector(".readout.danger")?.textContent.includes("⚠")');
@@ -261,7 +322,7 @@ async function subjects(send, guwen, www, mobile) {
         await waitAnimation('/5 N.*1[.]00 m.*0[.]50 m/.test('+readout+')');
       }
       if (hash.endsWith('buoyancy_tank')) {
-        await dragObject(send,evaluate,mobile?[.688,.651]:[.692,.734],[.36,.4],mobile);
+        await dragObject(send,evaluate,await center('Obj_cork'),[.36,.4],mobile);
         await wait('/0[.]24/.test('+readout+')');
         await click('[name=clay]');
         await wait('/沉|Sinks/.test('+readout+')');
@@ -270,8 +331,8 @@ async function subjects(send, guwen, www, mobile) {
         await wait('/1[.]25.*(浮|Floats)/.test('+readout+')');
       }
       if (hash.endsWith('flame_colors')) {
-        const dish=mobile?[.339,.651]:[.349,.716];
-        await dragObject(send,evaluate,mobile?[.301,.515]:[.315,.521],dish,mobile);
+        const dish=await center('SaltMound_Cu');
+        await dragObject(send,evaluate,await center('WireTipLoop'),dish,mobile);
         await wait('/铜|Copper/.test('+readout+')');
         await dragObject(send,evaluate,dish,mobile?[.388,.447]:[.396,.426],mobile);
         await wait('/烟花|Fireworks/.test('+readout+')');
@@ -283,17 +344,16 @@ async function subjects(send, guwen, www, mobile) {
         await waitAnimation('/(烟花|Fireworks).*(钾|Potassium)/.test('+readout+')');
       }
       if (hash.endsWith('chem_lab')) {
-        if(!mobile) {
-          await dragObject(send,evaluate,[.27,.46],[.5,.59]);
-          await wait('document.querySelector("[name=vinegar]").getAttribute("aria-pressed")==="true"');
-          await click('[name=clear]');
-        }
+        await dragObject(send,evaluate,await center('vinegar'),await center('BeakerGlass'),mobile);
+        await wait('document.querySelector("[name=vinegar]").getAttribute("aria-pressed")==="true"');
+        await click('[name=clear]');
         // Keep the repeated pours within SwiftShader's frame budget. The drag
         // above and the layout assertions below use the full viewport.
         if (!mobile) await resize(440,844);
         await click('[name=vinegar]');
         await click('[name=baking_soda]');
         await waitAnimation('savedCanvas.dataset.reacting==="true"');
+        await waitAnimation('projected("BeakerGlass").height>.63');
         await wait('/CO₂|二氧化碳/.test(document.querySelector(".reaction").textContent)');
         await audit(hash + ' macro reaction');
       }
@@ -317,9 +377,15 @@ async function subjects(send, guwen, www, mobile) {
         })`);
       await wait('window.changed');
       if(hash.endsWith('chem_lab')){
+        // From a high orbit, opening the wider molecular shot must not
+        // carry the camera over the pole to the back of the stage.
+        await dragObject(send,evaluate,[.2,.18],[.2,.8]);
+        await waitAnimation('viewDirection.y<-.96 && viewDirection.z<0');
         await click('[name=molecules]');
         await wait('document.querySelector("[name=molecules]").getAttribute("aria-pressed")==="true"');
         await wait('/Reactants|反应物/.test(document.querySelector(".readout").textContent)');
+        assert.ok(await evaluate('viewDirection.z<0'),'Molecular view stays on the front of the stage');
+        await click('#reset');
         assert.equal(await evaluate('document.querySelectorAll(".cpk circle").length'),3);
         assert(await evaluate('document.querySelector(".cpk").textContent.includes("CO₂")'));
         await audit(hash + ' molecular');
@@ -333,6 +399,7 @@ async function subjects(send, guwen, www, mobile) {
         await click('[name=molecules]');
         assert.equal(await evaluate('document.querySelector(".cpk")'), null);
         await click('[name=clear]');
+        await waitAnimation('Math.abs(projected("BeakerGlass").height-'+beakerHeight+')<.01');
         if (!mobile) {
           await resize(440,844);
           // Clearing directly from molecular view used to leave the silver tree black.

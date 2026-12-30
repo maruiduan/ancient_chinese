@@ -1,18 +1,28 @@
 import * as T from '../../shared/three/three.module.js'
 import { t } from '../i18n.js'
 import { label } from './labels.js'
+import { narrowBoard } from './nodes.js'
 
 const masses=[4,2,1], pitch=.5
 export function lever(root,node) {
   const beam=node('LeverBeam'), pivot=node('FulcrumGroup'), hud={}
+  narrowBoard(node,.91)
+  // A taller fulcrum gives the plank room to swing. Keep the base seated
+  // on the rail and measure the stops from the actual tip of the wedge.
+  node('FulcrumWedge').scale.y=1.48
+  node('FulcrumWedge').position.y+=.22*.48
+  node('FulcrumHandle').scale.setScalar(1.24)
   const height=new T.Box3().setFromObject(pivot,true).max.y
   const weights=masses.map((mass,i)=>{
     const weight=node('Weight_'+mass+'kg')
     beam.attach(weight)
-    label(weight,[0,[.43,.37,.32][i],0],.46,.215,['#922729','#194b99','#07634d'][i])(mass+' kg')
+    const radius=[1.08,1.23,1.39][i]
+    weight.scale.set(radius,1.36,radius)
+    weight.position.y=.1+[.19,.14,.1][i]*weight.scale.y
+    label(weight,[0,[.46,.39,.34][i],0],.45,.24,['#922729','#194b99','#07634d'][i])(mass+' kg')
     return weight
   })
-  const ticks=Array.from({length:9},(_,i)=>label(beam,[(i-4)*pitch,.045,.21],.225,.17))
+  const ticks=Array.from({length:9},(_,i)=>label(beam,[(i-4)*pitch,.025,.235],.245,.205,undefined,true))
   const trim=node('BeamTrimF'), gold=trim.material.clone()
   trim.material=gold
   gold.emissive.set(0xffab26)
@@ -52,7 +62,8 @@ export function lever(root,node) {
       },
     }
   })
-  return {boutique:true,view:[6.55,3.65,.69,0,.31],hud,action,getGrabbables:()=>items,
+  return {boutique:true,view:[6.55,3.65,.86,0,.31],
+    portrait:[5.64,4.55,.92,0,.49],hud,action,getGrabbables:()=>items,
     update(dt,time){
       const x=pivot.position.x, sides=[[],[]], sums=[0,0]
       let torque=0,inertia=.65
@@ -73,7 +84,7 @@ export function lever(root,node) {
       let a=beam.rotation.z
       for(let left=dt;left>0;left-=1/120) {
         const h=Math.min(left,1/120)
-        velocity-=h*(torque*Math.cos(a)/inertia+(balanced?36:1.5)*a+(balanced?9:3)*velocity)
+        velocity-=h*(torque*Math.cos(a)/inertia+(balanced?36:0)*a+(balanced?9:3)*velocity)
         a+=h*velocity
         if(a<min || a>max) {
           a=T.MathUtils.clamp(a,min,max)
