@@ -283,3 +283,193 @@ export function pulseAt(index, wallSeconds) {
   const elapsed = Math.min(wallSeconds * speed, duration);
   return { duration, speed, elapsed, fraction: elapsed / duration };
 }
+
+// Stages include the paired strap-ons in the first tank. Mass in kg, thrust
+// in kN, exhaust speed in km/s. The payload stays attached at every staging.
+const engines = [
+  { dry: 27000, propellant: 300000, thrust: 6400, exhaust: 3.12 },
+  { dry: 5800, propellant: 80000, thrust: 1350, exhaust: 4.2 },
+  { dry: 1500, propellant: 20000, thrust: 415, exhaust: 4.42 },
+];
+
+export function rocketOrbit(state) {
+  const [x,y,vx,vy] = state, energy = orbitalEnergy(state);
+  const p = (x*vy-y*vx)**2/EARTH_MU;
+  const eccentricity = Math.sqrt(Math.max(0, 1+2*energy*p/EARTH_MU));
+  const perigee = p/(1+eccentricity);
+  const kind = energy >= 0 && (x*vx+y*vy >= 0 || perigee > EARTH_RADIUS) ? 'escape' :
+    perigee > EARTH_RADIUS ? 'orbit' : 'fall';
+  return { energy, perigee, eccentricity, kind };
+}
+
+// Pitch is the kick from vertical after clearing the tower. Follow the velocity
+// through the gravity turn, then steer towards horizontal insertion.
+function thrustAngle([x,y,vx,vy], time, pitch, stage, remaining, acceleration) {
+  const vertical = Math.atan2(x,y);
+  if (time < 20) return vertical + pitch*DEG*clamp((time-4)/12,0,1);
+  const prograde = Math.atan2(vx,vy);
+  if (!stage || !pitch) return prograde;
+  const r = Math.hypot(x,y);
+  const radial = (x*vx+y*vy)/r, tangent = (y*vx-x*vy)/r;
+  const correction = (EARTH_MU/r-tangent**2)/r - radial/Math.max(8,remaining*.65);
+  return vertical + Math.acos(clamp(correction/acceleration,-.75,.75));
+}
+
+function impactTime(advance,dt) {
+  let lo = 0, hi = dt;
+  for (let i=0;i<36;i++) {
+    const mid = (lo+hi)/2;
+    const [x,y] = advance(mid);
+    if (Math.hypot(x,y) > EARTH_RADIUS) lo = mid;
+    else hi = mid;
+  }
+  return hi;
+}
+
+export function rocketFlight({stages, fuel, pitch}) {
+  const stack = engines.slice(0,stages);
+  let mass = stack.reduce((m,e) => m+e.dry+e.propellant*fuel/100,6000);
+  let state = [0,EARTH_RADIUS,0,0], time = 0;
+  const path = [], separations = [];
+  for (const [stage,engine] of stack.entries()) {
+    const rate = engine.thrust/engine.exhaust;
+    const end = time+engine.propellant*fuel/100/rate;
+    const heading = (vector,t,m) => thrustAngle(vector,t,pitch,stage,end-t,engine.thrust/m);
+    const sample = () => ({ state, mass, time, stage, angle: heading(state,time,mass) });
+    const derivative = ([x,y,vx,vy,m,t]) => {
+      const angle = heading([x,y,vx,vy],t,m), acceleration = engine.thrust/m;
+      const g = EARTH_MU/Math.hypot(x,y)**3;
+      return [vx,vy,acceleration*Math.sin(angle)-g*x,acceleration*Math.cos(angle)-g*y,-rate,1];
+    };
+    while (time < end) {
+      path.push(sample());
+      let dt = Math.min(1,end-time);
+      const advance = h => rk4([...state,mass,time],h,derivative);
+      let next = advance(dt);
+      const impact = Math.hypot(next[0],next[1]) <= EARTH_RADIUS;
+      if (impact) {
+        dt = impactTime(advance,dt);
+        next = advance(dt);
+      }
+      mass = next[4];
+      state = next.slice(0,4);
+      time += dt;
+      if (impact) {
+        // The vehicle hits the ground still pointing along the current
+        // thrust axis, with this stage and everything above it attached.
+        const burnout = path.length;
+        path.push(sample());
+        return { path, burnout, separations, ...rocketOrbit(state), kind: 'fall' };
+      }
+    }
+    separations.push({ time, state, mass, dry: engine.dry });
+    mass -= engine.dry;
+  }
+  const burnout = path.length;
+  const orbit = rocketOrbit(state);
+  const coast = () => path.push({ state, mass, time, stage: stages, angle: Math.atan2(state[2],state[3]) });
+  coast();
+  const end = orbit.energy < 0 ? time + TAU*EARTH_MU/(-2*orbit.energy)**1.5 : Infinity;
+  while (time < end && Math.hypot(state[0],state[1]) > EARTH_RADIUS) {
+    const r = Math.hypot(state[0],state[1]);
+    if (orbit.kind === 'escape' && r >= 5*EARTH_RADIUS) break;
+    let dt = Math.min(end-time, .008*r/circularSpeed(r));
+    let next = gravityStep(state,dt);
+    if (Math.hypot(next[0],next[1]) <= EARTH_RADIUS) {
+      dt = impactTime(t => gravityStep(state,t),dt);
+      next = gravityStep(state,dt);
+    }
+    state = next;
+    time += dt;
+    coast();
+  }
+  return { path, burnout, separations, ...orbit };
+}
+
+export const rocketPresets = {
+  fall: { stages: 1, fuel: 78, pitch: 15 },
+  orbit: { stages: 2, fuel: 72, pitch: 6 },
+  escape: { stages: 3, fuel: 79, pitch: 9 },
+};
+
+export const giants = {
+  jupiter: { mu: 126686534, radius: 71492, orbit: 5.204*AU },
+  saturn: { mu: 37931187, radius: 60268, orbit: 9.583*AU },
+};
+
+export function giantAt(name, time, phase = 0) {
+  const r = giants[name].orbit, speed = circularSpeed(r,SUN_MU);
+  const a = phase + time*speed/r;
+  return [r*Math.cos(a), r*Math.sin(a), -speed*Math.sin(a), speed*Math.cos(a)];
+}
+
+// Restricted N-body model in the Sun's inertial frame. Carry time through
+// every RK stage so that the force follows the planet even within one step.
+export function assistFlight({ target, speed, angle }) {
+  // This departure window lets the 10° boost reach Saturn about a year later.
+  const phase = .17982;
+  const primary = target === 'saturn' ? 'saturn' : 'jupiter';
+  const scale = primary === 'saturn' ? .55 : 1;
+  const names = target === 'both' ? ['jupiter','saturn'] : [primary];
+  const position = (name,t) => giantAt(name,t,target === 'both' && name === 'saturn' ? phase : 0);
+  const start = [giants[primary].orbit-4e6*scale,1e6*scale,speed*Math.cos(angle*DEG),speed*Math.sin(angle*DEG),0];
+  const derivative = ([x,y,vx,vy,t]) => {
+    const solar = SUN_MU/Math.hypot(x,y)**3;
+    let ax = -solar*x, ay = -solar*y;
+    for (const name of names) {
+      const [u,v] = position(name,t);
+      const g = giants[name].mu/Math.hypot(u-x,v-y)**3;
+      ax += g*(u-x);
+      ay += g*(v-y);
+    }
+    return [vx,vy,ax,ay,1];
+  };
+  const path = [];
+  let state = start, closest = Infinity, encounter, impact = false;
+  while (true) {
+    const [x,y,vx,vy,time] = state;
+    const planet = position(primary,time);
+    const distance = Math.hypot(x-planet[0],y-planet[1]);
+    const saturn = position('saturn',time);
+    const outer = Math.hypot(x-saturn[0],y-saturn[1]);
+    const sample = { x, y, vx, vy, time, planet, distance, saturn, outer, speed: Math.hypot(vx,vy) };
+    // The first encounter sets the trail colour change, even when Saturn
+    // is the closer pass on the two-planet route.
+    if (!encounter || distance < encounter.distance) encounter = sample;
+    closest = Math.min(closest,distance,target === 'both' ? outer : Infinity);
+    path.push(sample);
+    impact = distance <= giants[primary].radius || target === 'both' && outer <= giants.saturn.radius;
+    if (impact || Math.hypot(x,y) < 695700) break;
+    if (target === 'both') {
+      if (time > 2.5*YEAR || Math.hypot(x,y) > giants.saturn.orbit+5e6) break;
+    } else if (time >= 10*DAY*scale || distance > 5e6*scale) break;
+    const step = Math.min(DAY, .02*Math.hypot(x,y)/sample.speed, distance/Math.hypot(vx-planet[2],vy-planet[3])*.025,
+      target === 'both' ? outer/Math.hypot(vx-saturn[2],vy-saturn[3])*.025 : 1200*scale);
+    state = rk4(state,step,derivative);
+  }
+  return { path, primary, scale, closest, encounter, impact, deltaV: path.at(-1).speed-speed };
+}
+
+// A small main-sequence star makes the silhouette of an Earth detectable.
+// Distances in stellar radii, planet radii in Earth radii. Tilt is measured
+// from edge-on and phase in radians from inferior conjunction.
+export const HOST_RADIUS = .4*695700;
+export const transitPeriod = distance => TAU*Math.sqrt((distance*HOST_RADIUS)**3/(.4*SUN_MU));
+
+export function transitAt(phase, radius, distance, tilt) {
+  const k = radius*EARTH_RADIUS/HOST_RADIUS;
+  const x = distance*Math.sin(phase), y = distance*Math.cos(phase)*Math.sin(tilt*DEG);
+  const z = distance*Math.cos(phase)*Math.cos(tilt*DEG);
+  const d = Math.hypot(x,y);
+  let depth = 0;
+  if (z > 0 && d < 1+k) {
+    if (d <= 1-k) depth = k*k;
+    else {
+      // Two circular segments, normalised by the uniformly bright stellar disc.
+      const a = Math.acos(clamp((d*d+1-k*k)/(2*d),-1,1));
+      const b = Math.acos(clamp((d*d+k*k-1)/(2*d*k),-1,1));
+      depth = clamp((a+k*k*b-d*Math.sin(a))/Math.PI,0,k*k);
+    }
+  }
+  return { x,y,z,k,depth,flux:1-depth };
+}

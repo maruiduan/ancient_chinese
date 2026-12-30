@@ -1,5 +1,6 @@
 import { t, initialLanguage, translate, titles, explanations } from './i18n.js';
 import { $, choices } from './ui.js';
+import { audioControls, silence, unlock } from './audio.js';
 import { background } from './draw.js';
 import { cannon, mars } from './labs/orbits.js';
 import { stars } from './labs/stars.js';
@@ -14,10 +15,17 @@ const labs = {
   'eclipses-seasons': [[moon, '月相与食', 'Moon & eclipses'], [seasons, '四季', 'Seasons']],
   'cosmic-scale': [[scale]],
 };
-const canvas = $('canvas'), c = canvas.getContext('2d');
+// Load the vendored renderer only on entry to a 3D exhibit.
+const exhibits = {
+  rocket: () => import('./labs/rocket.js'),
+  slingshot: () => import('./labs/slingshot.js'),
+  exoplanet: () => import('./labs/exoplanet.js'),
+};
+const stage = $('#stage'), flat = $('canvas'), c = flat.getContext('2d');
+let canvas = flat, view, revision = 0;
 const tabs = [...document.querySelectorAll('[data-lab]')];
 const saved = new Map();
-let current, experiment, frame, previous, pointer, ready;
+let current, requested, experiment, frame, previous, pointer, ready;
 let w, h, scaleFactor;
 
 function draw(now) {
@@ -33,16 +41,22 @@ function draw(now) {
     w = rect.width;
     h = rect.height;
     scaleFactor = devicePixelRatio;
-    canvas.width = Math.round(w * scaleFactor);
-    canvas.height = Math.round(h * scaleFactor);
-    c.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
+    if (view) view.resize(w,h,scaleFactor);
+    else {
+      canvas.width = Math.round(w * scaleFactor);
+      canvas.height = Math.round(h * scaleFactor);
+      c.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
+    }
   }
   const running = experiment.tick?.(dt);
-  c.save();
-  c.lineCap = c.lineJoin = 'round';
-  background(c, w, h);
-  experiment.draw(c, w, h);
-  c.restore();
+  if (view) view.render(w,h);
+  else {
+    c.save();
+    c.lineCap = c.lineJoin = 'round';
+    background(c, w, h);
+    experiment.draw(c, w, h);
+    c.restore();
+  }
   ready = true;
   if (running) return refresh();
   // A change to the controls can resize the stage between observer callbacks.
@@ -52,14 +66,35 @@ function draw(now) {
 }
 
 function refresh() {
-  if (!frame && !document.hidden) frame = requestAnimationFrame(draw);
+  if (experiment && !frame && !document.hidden) frame = requestAnimationFrame(draw);
 }
 
-function mount(id, reset = false) {
+async function mount(id, reset = false) {
+  const exhibit = Object.hasOwn(exhibits,id);
+  if (!exhibit && !Object.hasOwn(labs,id)) id = 'orbits';
+  requested = id;
+  const ticket = ++revision;
+  let space;
+  if (exhibit) {
+    const [module, studio] = await Promise.all([exhibits[id](),import('./space.js')]);
+    if (ticket !== revision) return;
+    labs[id] = [[module[id]]];
+    space = studio;
+  }
+  silence();
+  view?.dispose();
+  view = null;
+  w = h = 0;
+  canvas = space?.display() || flat;
+  stage.replaceChildren(canvas);
+  stage.dataset.renderer = canvas === flat ? '2d' : 'webgl';
+  $('#audio').replaceChildren();
+  if (exhibit) audioControls(id);
+  $('#note').textContent = exhibit ? t('科学小秘密','Science Note') : t('数据与原理','Data & physics');
   previous = 0;
   ready = false;
   pointer = null;
-  current = Object.hasOwn(labs, id) ? id : 'orbits';
+  current = id;
   const modes = labs[current];
   const lab = saved.get(current) ?? { mode: 0, states: {} };
   saved.set(current, lab);
@@ -89,6 +124,7 @@ function mount(id, reset = false) {
   $('#result').setAttribute('aria-live',factory === seasons || factory === lens ? 'off' : 'polite');
   if (reset) lab.states[key] = {};
   experiment = factory(lab.states[key] ??= {}, lab.mode);
+  if (canvas !== flat) view = space.createView(experiment.scene);
   canvas.classList.toggle('interactive', !!(experiment.drag || experiment.scrub || experiment.tap));
   canvas.classList.toggle('scrub', !!experiment.scrub);
   refresh();
@@ -104,7 +140,7 @@ function drag(event) {
   else experiment.drag?.(event.clientX - rect.left, event.clientY - rect.top, start);
   refresh();
 }
-canvas.onpointerdown = event => {
+stage.onpointerdown = event => {
   if (!canvas.classList.contains('interactive') || !event.isPrimary || event.button !== 0 || pointer !== null) return;
   // A tab switch and a touch can arrive in the same frame. Hit testing uses
   // the new scene's projection, which is established on its first draw.
@@ -117,8 +153,8 @@ canvas.onpointerdown = event => {
   canvas.setPointerCapture(pointer.id);
   drag(event);
 };
-canvas.onpointermove = drag;
-canvas.onlostpointercapture = canvas.onpointercancel = canvas.onpointerup = event => {
+stage.onpointermove = drag;
+stage.onlostpointercapture = stage.onpointercancel = stage.onpointerup = event => {
   if (event.pointerId !== pointer?.id) return;
   if (event.type === 'pointerup' && !pointer.moved && experiment.tap) {
     const rect = canvas.getBoundingClientRect();
@@ -128,7 +164,8 @@ canvas.onlostpointercapture = canvas.onpointercancel = canvas.onpointerup = even
   pointer = null;
 };
 for (const b of tabs) b.onclick = () => {
-  if (b.dataset.lab === current) return;
+  if (b.dataset.lab === requested) return;
+  if (Object.hasOwn(exhibits,b.dataset.lab)) unlock();
   history.replaceState(null, '', '#' + b.dataset.lab);
   mount(b.dataset.lab);
 };
@@ -138,17 +175,18 @@ for (const b of document.querySelectorAll('[data-lang]')) b.onclick = () => {
   url.searchParams.set('lang', b.dataset.lang);
   history.replaceState(null, '', url);
   translate(b.dataset.lang);
-  mount(current);
+  mount(requested);
 };
-$('#reset').onclick = () => mount(current, true);
+$('#reset').onclick = () => mount(requested, true);
 for (const type of ['input','click','change']) $('main').addEventListener(type, refresh, true);
-new ResizeObserver(refresh).observe(canvas);
+new ResizeObserver(refresh).observe(stage);
 window.addEventListener('resize', refresh);
 window.addEventListener('hashchange', () => mount(location.hash.slice(1)));
 document.addEventListener('visibilitychange', () => {
   previous = 0;
   if (document.hidden) {
     cancelAnimationFrame(frame);
+    silence();
     frame = 0;
   } else refresh();
 });

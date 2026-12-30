@@ -26,9 +26,39 @@ export const titles = {
   'black-hole': ['光与时间', 'Light & time'],
   'eclipses-seasons': ['日月食与四季', 'Eclipses & seasons'],
   'cosmic-scale': ['光速旅行', 'Light travel'],
+  rocket: ['多级火箭', 'Rocket launch'],
+  slingshot: ['引力弹弓', 'Gravity assist'],
+  exoplanet: ['凌日搜寻', 'Transit hunter'],
+};
+
+export const narration = {
+  rocket: ['火箭把热气往后喷，自己嗖地往前飞！甩掉空油箱，轻轻的火箭就能飞得更快啦。',
+    'Whoosh! A rocket pushes hot gas backwards to fly forwards, then drops its empty tanks to go even faster.'],
+  slingshot: ['行星也在跑！从它身后绕过去，飞船就能借一点点它的力气，加速冲出去。',
+    'The planet is racing around the Sun too! Swing behind it and your spaceship borrows a little of its speed.'],
+  exoplanet: ['星星眨眼啦！一颗行星从星星前面经过，挡住一点光，望远镜就能找到它。',
+    'Did that star just wink? When a planet slips in front, our telescope spots a tiny dip in starlight.'],
 };
 
 export const explanations = {
+  rocket: [
+    ['火箭靠喷气加速，燃料越烧越少，丢掉空箭体后更轻。起飞后偏离竖直方向，重力让航迹弯曲，上面级再调平。地表附近，第一宇宙速度约为 7.9 km/s，第二宇宙速度约为 11.2 km/s。越高，所需速度越低。',
+      'Thrust accelerates the shrinking mass. After a small pitch from vertical, gravity bends the path and the upper stages steer towards level flight. Near Earth’s surface, circular speed is 7.9 km/s and escape speed is 11.2 km/s. Both fall with altitude.'],
+    ['卫星入轨要横着飞，让轨道最低点高于地面。逃逸需要总机械能不小于零。这里忽略空气和自转，放大了火箭与近地高度，滑行时加快时间。',
+      'A satellite needs enough sideways speed to keep its lowest point above ground. Escape needs nonnegative orbital energy. We ignore air and Earth’s spin, enlarge the rocket and low altitudes, and speed up coasting.'],
+  ],
+  slingshot: [
+    ['行星也绕着太阳跑。从后方掠过，探测器获得一点行星的轨道能量，从前方掠过则交还一些。速度和 Δv 都相对太阳测量，Δv 显示从出发到现在的速率变化。',
+      'A trailing pass takes a little orbital energy from a moving planet. A leading pass gives some back. Speed is measured relative to the Sun. Δv shows the change in speed since launch.'],
+    ['旅行者号借行星引力飞向远方。这里用圆轨道，近景跟随目标，太阳和远处行星是缩距示意。双星模式下试试 21 km/s、10°，先飞过木星，再去土星！',
+      'Voyager used flybys to travel farther. The close view follows the target on its circular orbit. Distant worlds and the Sun are shown as references. Select Both and try 21 km/s at 10° to visit Jupiter and then Saturn.'],
+  ],
+  exoplanet: [
+    ['行星从恒星前经过，亮度就会下降。完全进入星盘时，遮光比例约为两者半径比的平方。这里用半径和质量都是太阳 40% 的恒星，假设星盘均匀发光。倾角为零时正好侧看轨道。',
+      'A planet crossing a star hides some light. Fully inside the disc, it blocks the square of the planet-to-star radius ratio. This model uses a uniformly bright star with 40% of the Sun’s mass and radius. Zero tilt is edge-on.'],
+    ['望远镜用重复的变暗测出公转周期。试试把轨道倾斜，让影子错过恒星。镜头会拉近凌日，曲线纵轴随遮光量放大，望远镜移到一旁展示。',
+      'Telescopes measure the orbital period from repeating dips. Tilt the orbit to miss the star. The camera zooms in at conjunction, the graph scales to the dip, and the telescope is shown off to one side.'],
+  ],
   cannon: [
     ['横着飞得够快，地面恰好随炮弹一起弯下去。引力指向地心。每格飞行时间相同，扫过的面积也相等，这就是开普勒第二定律。这里从高 15.8 km 的山顶发射，忽略空气和地球自转，地球略缩小。',
       'At circular speed, Earth curves away as fast as the projectile falls. Gravity points to the centre. Each sector takes the same time and covers the same area. That’s Kepler’s second law. We launch at 15.8 km, ignore air and Earth’s spin, and draw Earth slightly smaller.'],

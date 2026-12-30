@@ -83,7 +83,7 @@ svg { display: block; flex: none }
 .brand { justify-self: start; gap: 11px }
 .brand svg { width: 50px; filter: drop-shadow(0 2px 0 #784a2b24) }
 h1 { font-size: clamp(21px, 1.8vw, 31px); letter-spacing: .05em; font-weight: 900 }
-h1:lang(en) { font-size: clamp(18px, 1.5vw, 26px); letter-spacing: -.04em; line-height: 1.1 }
+h1:lang(en) { font-size: clamp(18px, 1.5vw, 26px); letter-spacing: -.04em; line-height: 1.36 }
 .utilities { justify-self: end; gap: 13px }
 #home, #sound {
   width: 44px;
@@ -118,7 +118,7 @@ h1:lang(en) { font-size: clamp(18px, 1.5vw, 26px); letter-spacing: -.04em; line-
 }
 #labs {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(7, auto);
   border-radius: 20px;
   padding: 5px;
 }
@@ -126,9 +126,8 @@ h1:lang(en) { font-size: clamp(18px, 1.5vw, 26px); letter-spacing: -.04em; line-
   border-radius: 15px;
   font-size: clamp(16px, 1.2vw, 20px);
   min-height: 48px;
-  padding-inline: clamp(14px, 1.5vw, 25px);
-  gap: 9px;
-  letter-spacing: .03em;
+  padding-inline: clamp(8px, .85vw, 18px);
+  gap: 6px;
 }
 #labs [aria-pressed=true], button.primary, #binary [aria-pressed=true], [data-input][aria-pressed=true] {
   color: #fffcef;
@@ -196,6 +195,13 @@ output { gap: 8px; color: var(--deep); font: bold 22px/1.2 var(--mono); white-sp
   -webkit-touch-callout: none;
 }
 #dock { min-height: 58px; gap: 13px }
+#meter { min-width: 9em; font: 800 18px/1.3 var(--sans); font-variant-numeric: tabular-nums }
+:where([data-machine=transistor]) + #dock #meter { min-width: 4em }
+:where([data-machine=signal], [data-machine=race]) + #dock #meter {
+  font: bold 20px/1.25 var(--mono);
+  white-space: pre;
+}
+:where([data-machine=race]) + #dock #meter { min-width: 15em }
 #binary { gap: 7px }
 #binary button, [data-input] {
   width: 49px;
@@ -219,6 +225,7 @@ footer::before, footer::after { content: ''; height: 1px; width: min(13vw, 115px
 #guide { color: #7e6a54; font-size: 15px; padding: 0 3px; gap: 9px; font-weight: 600 }
 #guide .icon:last-child { width: 15px }
 #access { position: absolute; inset: 0; pointer-events: none }
+#stage[data-view="3d"] #access { overflow: clip }
 #stage:not([data-view=fallback]) #access button {
   position: absolute;
   transform: translate(-50%, -50%);
@@ -255,9 +262,11 @@ footer::before, footer::after { content: ''; height: 1px; width: min(13vw, 115px
   box-shadow: 0 5px #7d452a, 0 14px 26px #68401a3b;
 }
 [data-view=fallback] #access button { padding: 0; min-height: 50px; min-width: 0; border-radius: 12px }
+[data-view=fallback][data-machine=chip] #access button { white-space: normal }
 [data-view=fallback] [aria-pressed=true] { background: #ffe076 }
 [data-view=fallback] [aria-current=true] { border: 3px solid teal }
-[data-view=fallback] #access [data-hit=feed], [data-view=fallback] #access [data-hit=step] { grid-column: 1 / -1 }
+[data-view=fallback] #access :is([data-hit=feed], [data-hit=step], [data-hit=send], [data-hit="block:array"]) { grid-column: 1 / -1 }
+[data-view=fallback] #fallback .icon { width: 82px; height: 82px }
 [data-view=fallback] #fallback { display: block; font: 700 22px var(--mono); color: var(--deep) }
 [data-view=fallback][data-machine=turing] #fallback { letter-spacing: .25em; text-align: center }
 #fallback mark { background: #ffdf65; color: var(--coffee); outline: 2px solid #ab6513 }
@@ -308,13 +317,27 @@ article .icon { display: inline-block; vertical-align: middle; height: 1em }
   #labs [aria-pressed=true]:hover, #dock :is(.primary,[data-bit],[data-input])[aria-pressed=true]:hover, #dock .primary:hover { color: white }
 }
 :is(#dock,#tools,.mast,footer,#library) button:active:enabled { transform: translateY(2px); box-shadow: inset 0 2px 4px #6b3d1b22 }
-@media (max-width: 1100px) {
+@media (max-width: 1240px) {
   .mast { grid-template-columns: 1fr auto; gap: 12px; padding: 12px 18px; border: 0; background: none }
-  #labs { grid-column: 1 / -1; grid-row: 2; width: min(100%, 710px); justify-self: center }
+  #labs { grid-column: 1 / -1; grid-row: 2; width: min(100%, 840px); justify-self: center }
   #tools { margin-top: 3px }
   .brand svg { width: 43px }
   h1:lang(en) { font-size: 21px }
   footer { padding: 7px 0 6px }
+}
+@media (max-width: 820px) {
+  #labs { grid-template-columns: repeat(7, minmax(0, 1fr)) }
+  #labs button { font-size: 14px; flex-direction: column; gap: 2px; padding: 4px 0; border-radius: 14px; min-height: 58px }
+  :is([data-machine=chip], [data-machine=race], [data-machine=signal], [data-machine=boot]) + #dock {
+    flex-wrap: wrap;
+    row-gap: 3px;
+    min-height: 78px;
+  }
+  #dock #meter { min-width: 0; font-size: 17px }
+  :is([data-machine=chip], [data-machine=race], [data-machine=signal], [data-machine=boot]) + #dock #meter {
+    order: -1;
+    width: 100%;
+  }
 }
 @media (max-width: 640px) {
   .mast { padding: 10px 12px 6px; gap: 10px 3px }
@@ -326,13 +349,16 @@ article .icon { display: inline-block; vertical-align: middle; height: 1em }
   .languages button { min-width: 32px; min-height: 32px; font-size: 13px }
   #home, #sound { min-width: 40px; width: 40px; min-height: 40px }
   #labs { gap: 1px; border-radius: 18px; padding: 4px }
-  #labs button { font-size: 14px; flex-direction: column; gap: 2px; padding: 4px 0; border-radius: 14px; min-height: 58px }
+  #labs button { min-width: 0; font-size: clamp(12px, 3.2vw, 14px) }
+  #labs button:lang(en) { font-size: clamp(10px, 2.95vw, 14px); letter-spacing: -.025em }
+  #labs .wide { display: none }
   .mini { width: 26px; height: 26px }
   #tools, #dock { padding: 0 6px; gap: 9px }
   #tools { min-height: 50px; margin-top: 7px }
   #dock { min-height: 54px }
   .choices { gap: 1px; padding: 3px }
   .choices button { padding: 0 13px; font-size: 14px; min-height: 38px; gap: 5px }
+  #tools [data-zoom], #tools [data-computer] { padding-inline: 9px }
   [data-gate] { padding-inline: 10px !important }
   .target { font-size: 19px; gap: 6px; padding-inline: 11px; min-height: 41px }
   .target .mini { width: 23px; height: 23px }
@@ -346,6 +372,7 @@ article .icon { display: inline-block; vertical-align: middle; height: 1em }
   #byte, #pins { font-size: 16px; letter-spacing: .06em }
   [data-machine=turing] + #dock { gap: 6px }
   #dock .choices button { font-size: 13px; padding-inline: 9px }
+  #dock .choices [data-task] { padding-inline: 8px }
   #dock button.primary { padding: 0 12px; gap: 4px; font-size: 15px }
   #dock button:is([data-act=rewind], [data-act=step]) { width: 44px; height: 44px }
   #guide { font-size: 14px }
@@ -356,7 +383,8 @@ article .icon { display: inline-block; vertical-align: middle; height: 1em }
   h1:lang(en) { font-size: 15px }
   .brand svg { width: 31px }
   .utilities, #dock, #tools { gap: 5px }
-  #labs button { font-size: 13px }
+  #tools [data-zoom], #tools [data-computer], #dock .choices [data-task] { padding-inline: 5px; font-size: 12px }
+  #dock #meter { font-size: 15px }
   .choices button, #dock .choices button { padding-inline: 6px }
   [data-gate] { padding-inline: 6px !important }
   #binary { gap: 3px }

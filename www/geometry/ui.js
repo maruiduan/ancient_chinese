@@ -1,4 +1,4 @@
-import { clamp, mix } from './geometry-core.js';
+import { clamp, distance, mix } from './geometry-core.js';
 
 export const t = (zh, en) => document.documentElement.lang === 'en' ? en : zh;
 export const el = (tag, cls, ...children) => {
@@ -9,6 +9,15 @@ export const el = (tag, cls, ...children) => {
 };
 export const row = (...children) => el('div', 'row', ...children);
 export const stat = (label, value) => el('span', 'stat', label, el('b', '', value));
+export const spoken = text => el('span', 'spoken', text);
+export function boardPosition([x,y]) {
+  const dx = +Math.abs(x).toFixed(2), dy = +Math.abs(y).toFixed(2);
+  const parts = [];
+  if (dx) parts.push(t((x<0?'向左':'向右')+dx+' 格',dx+(x<0?' left':' right')));
+  if (dy) parts.push(t((y<0?'向上':'向下')+dy+' 格',dy+(y<0?' up':' down')));
+  if (!parts.length) return t('位于中心。','At the centre.');
+  return t('从中心'+parts.join('，')+'。','From centre, '+parts.join(', ')+'.');
+}
 export const formula = text => el('strong', 'formula', text);
 export const svgNS = 'http://www.w3.org/2000/svg';
 const icons = {
@@ -22,6 +31,7 @@ const icons = {
   cube: 'M3 7l9-5 9 5v10l-9 5-9-5Z M3 7l9 5 9-5M12 12v10',
   cuboid: 'M1 9l7-5 15 4v8l-7 5-15-4Z M1 9l15 4 7-5M16 13v8',
   pyramid: 'M12 2 2 17l10 5 10-5Z M12 2v20',
+  prism: 'M2 17 8 5l6 12Zm6-12 9-2 5 11-8 3m-12 0 9-3 6-11',
   tetrahedron: 'M11 2 2 17l20 4Z M11 2l3 13-12 2M14 15l8 6',
   cylinder: 'M4 6a8 4 0 1 0 16 0 8 4 0 1 0-16 0v12a8 4 0 0 0 16 0V6',
   cone: 'M12 2 3.3 17a9 4 0 1 0 17.4 0Z M3.3 17a9 4 0 0 1 17.4 0',
@@ -63,8 +73,8 @@ export function range(id, label, min, max, initial, change, suffix = '') {
   value.htmlFor = id;
   const node = el('label', 'range', el('span', 'range-head', label, value), input);
   node.set = n => {
-    input.value = n;
-    value.value = input.value + suffix;
+    if (input.value!==String(n)) input.value = n;
+    if (value.value!==input.value+suffix) value.value = input.value+suffix;
   };
   node.set(initial);
   input.addEventListener('input', () => {
@@ -103,25 +113,33 @@ export function player(stage, id, label, action, initial, update, duration = 180
 }
 
 export function createStage(host, name) {
-  let animation, frame;
+  let animation, frame, cancelDrag;
   const controller = new AbortController();
   const { signal } = controller;
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const stage = {
-    signal, gl: false,
-    replaceCanvas() {
-      const canvas = el('canvas', stage.canvas?.className);
-      canvas.setAttribute('role', 'img');
-      canvas.setAttribute('aria-label', name);
-      canvas.setAttribute('aria-describedby', 'hint');
+    signal, gl: false, ready: false,
+    get reducedMotion() { return motion.matches; },
+    replaceCanvas(canvas = el('canvas')) {
+      const previous = stage.canvas;
+      if (canvas === previous) return canvas;
+      cancelDrag?.();
+      stage.ready = false;
+      const focused = previous === document.activeElement;
+      for (const key of ['class','role','tabindex','aria-label','aria-describedby']) {
+        if (previous.hasAttribute(key)) canvas.setAttribute(key,previous.getAttribute(key));
+        else canvas.removeAttribute(key);
+      }
       host.replaceChildren(canvas);
       stage.canvas = canvas;
+      if (focused) canvas.focus({ preventScroll:true });
       return canvas;
     },
     stop() { cancelAnimationFrame(animation); },
     animate(duration, tick, done) {
       stage.stop();
       const start = performance.now();
-      if (matchMedia('(prefers-reduced-motion: reduce)').matches) duration = 0;
+      if (stage.reducedMotion) duration = 0;
       function run(now) {
         const t = duration ? clamp((now - start) / duration, 0, 1) : 1;
         tick(t * t * (3 - 2 * t));
@@ -139,9 +157,13 @@ export function createStage(host, name) {
       frame = null;
       const { canvas } = stage;
       const w = canvas.clientWidth, h = canvas.clientHeight;
-      if (!w || !h || signal.aborted) return;
-      const dpr = Math.min(devicePixelRatio, 3);
-      if (stage.gl) return stage.paint(null, w, h, dpr);
+      if (!stage.paint || !w || !h || signal.aborted) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      if (stage.gl) {
+        stage.paint(null, w, h, dpr);
+        stage.ready = true;
+        return;
+      }
       if (canvas.width !== Math.round(w * dpr)) canvas.width = Math.round(w * dpr);
       if (canvas.height !== Math.round(h * dpr)) canvas.height = Math.round(h * dpr);
       const c = canvas.getContext('2d');
@@ -151,17 +173,49 @@ export function createStage(host, name) {
       c.lineCap = c.lineJoin = 'round';
       stage.paint(c, w, h);
       c.restore();
+      stage.ready = true;
+    },
+    keyboard(help, action, shortcuts = []) {
+      const arrows = { ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1] };
+      stage.canvas.tabIndex = 0;
+      stage.canvas.setAttribute('role','group');
+      document.getElementById('keys').textContent = help;
+      stage.canvas.setAttribute('aria-describedby','hint keys');
+      host.addEventListener('keydown',e => {
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        if (e.key===' ' || e.key==='Enter' || Object.hasOwn(arrows,e.key) || shortcuts.includes(e.key.toLowerCase())) {
+          e.preventDefault();
+          action(e.key,arrows[e.key]);
+        }
+      },{ signal });
+    },
+    tap(action) {
+      let start;
+      const withinTap = p => start && distance(start,p)<8;
+      stage.drag(p => { start = p; }, p => {
+        if (!withinTap(p)) start = null;
+      }, (p,cancelled) => {
+        if (!cancelled && withinTap(p)) action();
+      });
+      stage.canvas.classList.add('tap');
     },
     drag(start, move, end) {
-      // Capture on the stable host so a renderer switch never loses the drag.
+      // Bind once on the host. Changing projections cancels the old gesture.
       stage.canvas.classList.add('interactive');
       let active = null;
+      cancelDrag = () => {
+        if (active === null) return;
+        const id = active;
+        active = null;
+        if (host.hasPointerCapture(id)) host.releasePointerCapture(id);
+        end?.(null,true);
+      };
       const position = e => {
-        const box = host.getBoundingClientRect();
+        const box = stage.canvas.getBoundingClientRect();
         return [e.clientX - box.x, e.clientY - box.y];
       };
       host.addEventListener('pointerdown', e => {
-        if (active !== null || e.button !== 0 || start(position(e)) === false) return;
+        if (!stage.ready || active !== null || e.button !== 0 || start(position(e)) === false) return;
         active = e.pointerId;
         try { host.setPointerCapture(active); } catch { /* Window listeners still track the drag. */ }
       }, { signal });
@@ -177,6 +231,7 @@ export function createStage(host, name) {
       }
     },
     dispose() {
+      cancelDrag?.();
       controller.abort();
       stage.stop();
       cancelAnimationFrame(frame);
@@ -184,7 +239,15 @@ export function createStage(host, name) {
       stage.cleanup?.();
     },
   };
-  stage.replaceCanvas();
+  stage.canvas = host.querySelector('canvas') || el('canvas');
+  if (!stage.canvas.parentNode) host.append(stage.canvas);
+  stage.canvas.className = '';
+  stage.canvas.setAttribute('aria-label', name);
+  stage.canvas.setAttribute('aria-describedby','hint');
+  document.getElementById('keys').textContent = '';
+  stage.canvas.removeAttribute('tabindex');
+  stage.canvas.setAttribute('role', 'img');
+  window.addEventListener('resize', stage.draw, { signal });
   const observer = new ResizeObserver(stage.draw);
   observer.observe(host);
   return stage;
