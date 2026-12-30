@@ -1,7 +1,7 @@
 import { SEGMENTS, ERA_PRESETS, ageToU, yearToU, packLanes } from './river-scale.js'
 import { camera } from './river-camera.js'
 import { localizeEntry, localizeHall, localizeTrack, riverText, milestoneName, milestoneDate, rulerDate, t } from '../i18n.js'
-import { CHINA_DYNASTIES, WORLD_ERAS, ALL_CARDS, CARD_MAP, ERA_MAP, HALL_MAP, TURNING_POINTS, TRACKS, getContemporaries } from '../data/index.js'
+import { CHINA_DYNASTIES, WORLD_ERAS, ALL_CARDS, CARD_MAP, ERA_MAP, HALL_MAP, TURNING_POINTS, TRACKS, getContemporaries } from '../data/catalogue.js'
 import { bands, bandFor } from '../data/highlights.js'
 
 const ageOf = row => row.yearsAgo ?? Math.round((row.yearsAgoStart + row.yearsAgoEnd) / 2)
@@ -206,52 +206,128 @@ function milestones(view, rows, lower = false) {
   return html
 }
 
+// Pack in chronological order. Average left and right sweeps so a dense
+// cluster spreads around its dates instead of pushing all later labels away.
+function packCallouts(rows, width) {
+  for (const row of rows) {
+    if (!row) continue
+    let end = 2
+    for (const item of row) {
+      item.left = Math.max(item.center - item.w / 2, end)
+      end = item.left + item.w + 4
+    }
+    end = width - 2
+    for (const item of row.slice().reverse()) {
+      const right = Math.min(end - item.w, item.center - item.w / 2)
+      item.left = Math.min(end - item.w, (item.left + right) / 2)
+      end = item.left - 4
+    }
+    end = 2
+    for (const item of row) {
+      item.left = Math.max(end, item.left)
+      end = item.left + item.w + 4
+    }
+  }
+}
+
+// Allocate the whole timeline before cropping it. Each side advances only
+// outwards, so a later label cannot backfill a gap under an earlier leader.
+function assignCallouts(items, width, minimum = 44) {
+  const lanes = [[], []]
+  const current = [0, 1]
+  const used = [0, 0]
+  let preferred = 0
+  for (const item of items) {
+    item.w = Math.min(width - 4, Math.max(minimum, item.natural))
+    const cost = item.w + 4
+    // Prefer the innermost available row, alternating sides on ties.
+    const tier = side => Math.floor(current[side] / 2) + Number(used[side] + cost > width)
+    let side = item.side
+    if (item.full) side = tier(preferred) <= tier(1 - preferred) ? preferred : 1 - preferred
+    preferred = 1 - side
+    if (used[side] + cost > width) {
+      current[side] += 2
+      lanes[current[side]] = []
+      used[side] = 0
+    }
+    item.lane = current[side]
+    item.edge = side ? item.blockH : 0
+    lanes[item.lane].push(item)
+    used[side] += cost
+  }
+  if (lanes.length > 2 && minimum > 32) return assignCallouts(items, width, minimum - 4)
+  return lanes
+}
+
+function callout({ center, left, w, lane, edge, compact, origin }) {
+  const below = lane % 2
+  const dy = (below ? 1 : -1) * (9 + Math.floor(lane / 2) * 48)
+  const dx = left + w / 2 - center
+  return `<i class="leader" aria-hidden="true" style="left:${center-origin}px;top:${edge}px;width:${Math.hypot(dx,dy)}px;transform:rotate(${Math.atan2(dy,dx)}rad)"></i>
+    <span class="callout" style="left:${left-origin}px;width:${w}px;top:${edge+dy+(below ? 22 : -22)}px">${compact}</span>`
+}
+
 function periods(view, rows, hero) {
   const { x, width, selected, measure, text, zoom } = view
   const macro = hero && zoom < 1.45
   const visible = rows.filter(r => x(r.u1) > 0 && x(r.u0) < width)
   const lanes = [...new Set(visible.map(r => r.lane))].sort()
-  const height = hero ? 55 : 45
+  // Even lanes sit above the timeline, odd lanes below. Keep split reigns
+  // on their own side so their leaders never run through another block.
+  const items = []
+  const blocks = []
+  const height = hero ? (width < 600 ? 44 : 55) : 45
   let html = ''
-  for (const row of visible) {
+  for (const row of hero && !macro ? rows : visible) {
     const { id, color } = row
     const { name, years } = localizeEntry(row)
-    const left = x(row.u0), span = x(row.u1) - left
+    const left = x(row.u0), span = width * zoom * (row.u1 - row.u0)
     const available = Math.min(width, left + span) - Math.max(left, 0)
     const full = hero && !rows.some(r => r !== row && r.u0 < row.u1 && row.u0 < r.u1)
-    const blockH = full ? 110 : height
-    const top = lanes.indexOf(row.lane) * height
+    const blockH = full ? 2 * height : height
+    const top = (hero ? row.lane : lanes.indexOf(row.lane)) * height
     const style = `left:${left}px;width:${span}px;top:${top}px;height:${blockH}px;--color:${color}`
     const active = selected.id === id
     const compact = text.compact[id] ?? name
-    const tiny = text.tiny?.[id] ?? compact
+    const tiny = hero ? compact : text.tiny?.[id] ?? compact
     const prefix = id === 'xia' ? '≈' : ''
-    const size = hero && available >= 70 ? 17 : available >= 28 ? 14 : 12
+    const fit = hero ? span : available
+    const size = hero && fit >= 70 ? 17 : fit >= 28 ? 14 : 12
     // Prefer full → compact → tiny; only keep ≈ when the candidate still fits.
-    const label = [prefix + name, prefix + compact, name, compact, tiny]
-      .find(s => measure(s, size) + 4 <= available)
-    const dates = hero && label && !macro && measure(years, 11) + 8 <= available && available >= 64
-    const offset = `left:${Math.max(0, -left)}px;width:${Math.max(available, 12)}px`
-    let caption = ''
-    if (!macro && available >= 12) {
-      if (label) {
-        caption = `<span style="font-size:${size}px;${offset}">${label}${dates ? `<small>${years}</small>` : ''}</span>`
-      } else if (hero && blockH >= 50) {
-        // Narrow china block: upright vertical glyph so every dynasty stays named.
-        caption = `<span class="vertical" style="font-size:${Math.min(15, Math.max(11, blockH / 5))}px;${offset}">${tiny}</span>`
-      } else if (hero) {
-        caption = `<span class="tiny" style="font-size:11px;${offset}">${tiny}</span>`
-      }
+    const names = [prefix + name, prefix + compact, name, compact, tiny]
+    const fits = (s, space) => measure(s, size) + 4 <= space
+    // When the slice gets too narrow, keep the block's orientation and
+    // let its shortest fitting name scroll out without expanding again.
+    const label = names.find(s => fits(s, available)) ?? (hero ? names.findLast(s => fits(s, span)) : undefined)
+    const dates = hero && label && !macro && measure(years, 12) + 8 <= available && available >= 64
+    // Keep text inside its own block even as its last few pixels scroll away.
+    const labelWidth = Math.max(available, label ? measure(label, size) : 15)
+    const offset = `left:${clamp(-left, 0, span - labelWidth)}px;width:${labelWidth}px`
+    let outside, caption = ''
+    if (!macro && label) {
+      caption = `<span style="font-size:${size}px;${offset}">${label}${dates ? `<small>${years}</small>` : ''}</span>`
+    } else if (!macro && hero && span >= 15 && measure(compact, 12) <= blockH - 10) {
+      caption = `<span class="vertical" style="${offset}">${compact}</span>`
+    } else if (!macro && hero) {
+      outside = { center: left + span / 2, natural: measure(compact, 14) + 4,
+        full, side: row.lane, blockH, compact, origin: left, visible: available > 0 }
+      items.push(outside)
     }
+    if (available <= 0) continue
     if (hero) {
-      html += `<a class="period" data-span="${id}" data-id="${id}" href="#dynasty/${id}"
-        aria-current="${active}" aria-label="${name} · ${years}" title="${name} · ${years}" style="${style}">${caption}</a>`
+      blocks.push({ open: `<a class="period" data-span="${id}" data-id="${id}" href="#dynasty/${id}"
+        aria-current="${active}" aria-label="${name} · ${years}" title="${name} · ${years}" style="${style}">`, caption, outside })
     } else if (span < 44) {
       html += `<div class="period" data-span="${id}" title="${name} · ${years}" style="${style}"></div>`
     } else {
       html += `<button class="period" data-id="${id}" aria-pressed="${active}" aria-label="${name} · ${years}"
         title="${name} · ${years}" style="${style}">${caption}</button>`
     }
+  }
+  const callouts = assignCallouts(items, width)
+  packCallouts(callouts.map(row => row.filter(item => item.visible)), width)
+  for (const { open, caption, outside } of blocks) {
+    html += open + (outside ? callout(outside) : caption) + '</a>'
   }
   if (macro) {
     const small = width * zoom < 1450
@@ -261,12 +337,17 @@ function periods(view, rows, hero) {
     groups.forEach((name, i) => {
       const span = edges[i+1] - edges[i]
       const size = [14, 13, 12].find(px => measure(name, px) + 4 <= span)
-      if (size) {
+      if (size && edges[i] >= -.01 && edges[i+1] <= width + .01) {
         html += `<strong style="left:${edges[i]+span/2}px;font-size:${size}px">${name}</strong>`
       }
     })
   }
-  return { html, height: hero ? 110 : lanes.length * height }
+  const margin = side => {
+    const last = callouts.findLastIndex((row, i) => row?.length && i % 2 === side)
+    return last < 0 ? 0 : 57 + Math.floor(last / 2) * 48
+  }
+  return { html, height: hero ? 2 * height : lanes.length * height,
+    above: margin(0), below: margin(1) }
 }
 
 export function mount(root, ui, routeId, exhibit, restore) {
@@ -308,16 +389,24 @@ export function mount(root, ui, routeId, exhibit, restore) {
   $('.steps').insertBefore(ui.badge, $('.zoom'))
   const stage = $('.stage')
   const cam = camera(stage, paint, restore?.camera)
+  let previous
   function paint(zoom, center, max) {
     const width = stage.clientWidth
     if (!width || !selected) return
+    // Height-only resizes and pulls beyond an edge leave the timeline unchanged.
+    // The camera applies the stretch separately to the existing layers.
+    if (previous?.width === width && previous.zoom === zoom) {
+      if (previous.center === center && previous.selected === selected) return
+    } else {
+      $('.zoom output').textContent = +zoom.toFixed(1) + '×'
+      $('.zoom input').max = max
+      $('.zoom input').value = zoom
+      $('[data-zoom="-1"]').disabled = zoom <= 1
+      $('[data-zoom="1"]').disabled = zoom >= max
+    }
+    previous = { width, zoom, center, selected }
     const x = u => width * (.5 + (u - center) * zoom)
     const view = { width, x, zoom, selected, measure, text }
-    $('.zoom output').textContent = +zoom.toFixed(1) + '×'
-    $('.zoom input').max = max
-    $('.zoom input').value = zoom
-    $('[data-zoom="-1"]').disabled = zoom <= 1
-    $('[data-zoom="1"]').disabled = zoom >= max
     $('.ruler').innerHTML = ruler(view)
     $('.events').innerHTML = milestones(view, stories)
     const ancient = x(ageToU(5526)) > width
@@ -330,7 +419,10 @@ export function mount(root, ui, routeId, exhibit, restore) {
       <svg viewBox="-34 -34 68 68" aria-hidden="true">${emblem}</svg>
       ${space > 270 ? `<div>${milestoneName(selected)}<small>${milestoneDate(ageOf(selected))}</small></div>` : ''}
     </div>` : ''
-    $('.china-band').innerHTML = intro + periods(view, china, true).html
+    const upper = periods(view, china, true)
+    $('.china-band').innerHTML = intro + upper.html
+    $('.china-band').style.height = upper.height + 'px'
+    $('.china-band').style.marginBlock = upper.above + 'px ' + upper.below + 'px'
     const lower = periods(view, world, false)
     $('.world-band').innerHTML = lower.html
     $('.world-band').style.height = lower.height + 'px'
@@ -382,13 +474,13 @@ export function mount(root, ui, routeId, exhibit, restore) {
   // resolved to the control under the finger by geometry, then handled as before.
   function controlAt(x, y) {
     let hit = null
-    for (const el of stage.querySelectorAll('button,[data-span]')) {
+    for (const el of stage.querySelectorAll('button,[data-span],.callout')) {
       const r = el.getBoundingClientRect()
       if (!(x >= r.left && x <= r.right && y >= r.top && y <= r.bottom)) continue
       // Later siblings and descendants paint above earlier ones.
       if (!hit || hit.contains(el) || (hit.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)) hit = el
     }
-    return hit
+    return hit?.closest('button,[data-span]')
   }
   root.onclick = event => {
     let button = event.target.closest('button,div[data-span]')

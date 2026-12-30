@@ -1,5 +1,6 @@
 import { t, localizeDiscipline } from '../i18n.js'
-import { ALL_CARDS, DISCIPLINES } from '../data/index.js'
+import { ALL_CARDS } from '../data/catalogue.js'
+import { DISCIPLINES } from '../data/disciplines.js'
 
 export function mount(root, ui) {
   root.innerHTML = `<section class="intro"><h2>${t("学科之门", "Subject Gates")}</h2>

@@ -969,49 +969,49 @@ function showGalaxy(page) {
   stamp(tr('银河系 · 棒旋星系'));
   modules.gallery.ladderChart();
 }
-// Orthographic projection of a lit sphere as seen looking up from Earth.
-let moonPixels;
+// The view from Earth is fixed. Keep the sampled brightness at each inset
+// pixel once the map arrives, then only recompute the lighting and shadow.
+let moonPixels, moonFrame;
 function inset(angle, lunar = false) {
   const c = $('#inset canvas').getContext('2d', { willReadFrequently: true }),
-    img = c.createImageData(180, 180);
+    img = (moonFrame ??= c.createImageData(180, 180));
   const image = surface(10).image;
+  let source;
   if (!moonPixels && image) {
     const map = document.createElement('canvas');
     map.width = 1024;
     map.height = 512;
     const ctx = map.getContext('2d');
     ctx.drawImage(image, 0, 0, 1024, 512);
-    moonPixels = ctx.getImageData(0, 0, 1024, 512).data;
+    source = ctx.getImageData(0, 0, 1024, 512).data;
+    moonPixels = new Uint8Array(180 * 180);
   }
-  for (let y = 0; y < 180; y++)
+  const sin = Math.sin(angle),
+    cos = Math.cos(angle);
+  for (let y = 0; y < 180; y++) {
+    const v = (y - 90) / 88;
     for (let x = 0; x < 180; x++) {
       const u = (x - 90) / 88,
-        v = (y - 90) / 88,
         z = Math.sqrt(1 - u * u - v * v);
       if (!Number.isFinite(z)) continue;
-      const light = lunar ? z : u * Math.sin(angle) - z * Math.cos(angle);
-      const i = 4 * (y * 180 + x);
-      const lon = Math.atan2(u, z),
-        lat = Math.asin(v);
-      const val =
-        moonPixels?.[
-          4 *
-            (Math.floor(256 + (lat * 512) / Math.PI) * 1024 +
-              Math.floor(512 + (lon * 512) / Math.PI))
-        ] ?? 174;
+      const light = lunar ? z : u * sin - z * cos;
+      const pixel = y * 180 + x;
+      if (source) {
+        const row = Math.floor(256 + (Math.asin(v) * 512) / Math.PI);
+        const col = Math.floor(512 + (Math.atan2(u, z) * 512) / Math.PI);
+        moonPixels[pixel] = source[4 * (row * 1024 + col)] ?? 174;
+      }
+      const val = moonPixels?.[pixel] ?? 174;
       const f = light > 0 ? 0.65 + 0.8 * Math.sqrt(light) : 0.12;
-      const d = lunar ? Math.hypot(0.48 * u + 3.45 * Math.sin(angle), 0.48 * v) : 2;
+      const d = lunar ? Math.hypot(0.48 * u + 3.45 * sin, 0.48 * v) : 2;
       const dark = Math.max(0, Math.min(1, (1.52 - d) / 0.7));
-      img.data.set(
-        [
-          val * f * (1 - dark * 0.18),
-          val * f * (1 - dark * 0.78) + 3,
-          val * f * (1 - dark * 0.94) + 10,
-          255,
-        ],
-        i,
-      );
+      const i = 4 * pixel;
+      img.data[i] = val * f * (1 - dark * 0.18);
+      img.data[i + 1] = val * f * (1 - dark * 0.78) + 3;
+      img.data[i + 2] = val * f * (1 - dark * 0.94) + 10;
+      img.data[i + 3] = 255;
     }
+  }
   c.putImageData(img, 0, 0);
 }
 function earthPage(page = 'phase', annular = false) {

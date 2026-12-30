@@ -33,12 +33,14 @@
         color: #30291f;
         background: radial-gradient(ellipse at 50% 41%, #fffdf6, #f7f3eb 66%, #f3ede2);
         font: 16px/1.6 'PingFang SC', 'Microsoft YaHei', sans-serif;
-        transition: opacity .6s ease;
+        transition: opacity .45s ease .15s;
       }
       /* Keep the illustration visible while the small language script loads. */
       @media (scripting: enabled) {
         html:not(.localized) #loader [data-en] { visibility: hidden }
       }
+      /* Clear the ink while the paper still fully covers the scene. */
+      #loader.done > * { opacity: 0; transition: opacity .14s ease-out }
       #loader.done { opacity: 0; pointer-events: none }
       #loader[hidden] { display: none }
       #loader a {
