@@ -120,6 +120,9 @@ async function subjects(send, guwen, www, mobile) {
           await wait('document.querySelector("[name=vinegar]").getAttribute("aria-pressed")==="true"');
           await click('[name=clear]');
         }
+        // Keep the repeated pours within SwiftShader's frame budget. The drag
+        // above and the layout assertions below use the full viewport.
+        if (!mobile) await resize(440,844);
         await click('[name=vinegar]');
         await click('[name=baking_soda]');
         await wait('savedCanvas.dataset.reacting==="true"');
@@ -148,9 +151,43 @@ async function subjects(send, guwen, www, mobile) {
       if(hash.endsWith('chem_lab')){
         await click('[name=molecules]');
         await wait('document.querySelector("[name=molecules]").getAttribute("aria-pressed")==="true"');
+        await wait('/Reactants|反应物/.test(document.querySelector(".readout").textContent)');
+        assert.equal(await evaluate('document.querySelectorAll(".cpk circle").length'),3);
+        assert(await evaluate('document.querySelector(".cpk").textContent.includes("CO₂")'));
+        if (!mobile) await resize(1180,820);
+        assert(await evaluate('document.documentElement.scrollWidth <= innerWidth'));
+        if (!mobile) {
+          await resize(820,1180);
+          assert(await evaluate('document.documentElement.scrollWidth <= innerWidth'));
+          await resize(1180,820);
+        }
         await click('[name=molecules]');
+        assert.equal(await evaluate('document.querySelector(".cpk")'), null);
         await click('[name=clear]');
+        if (!mobile) {
+          await resize(440,844);
+          // Clearing directly from molecular view used to leave the silver tree black.
+          await click('[name=iron_nail]');
+          await click('[name=cuso4]');
+          await wait('savedCanvas.dataset.reacting==="true"');
+          await click('[name=molecules]');
+          await wait('document.querySelector(".cpk") && /Reactants|反应物/.test(document.querySelector(".readout").textContent)');
+          await click('[name=clear]');
+          await wait('savedCanvas.dataset.reacting==="false"');
+          await click('[name=copper_wire]');
+        }
         await click('[name=agno3]');
+        if (!mobile) {
+          await wait('savedCanvas.dataset.reacting==="true"');
+          await evaluate(`window.silverFrames=[];
+            requestAnimationFrame(function check(){
+              silverFrames.push(sample());
+              if(silverFrames.length<12) requestAnimationFrame(check);
+            })`);
+          await wait('silverFrames.length===12');
+          assert(await evaluate('silverFrames.every(Boolean) && new Set(silverFrames).size>1'));
+          await resize(1180,820);
+        }
         assert.ok(await evaluate('document.querySelector(".warning")'));
       }
       await click('#lang');

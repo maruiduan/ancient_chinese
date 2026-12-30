@@ -148,3 +148,12 @@ meter+meter::-webkit-meter-optimum-value { background:#55cbd4 }
   .hint { max-width:38%; font-size:.73rem; padding:4px 8px; left:6px; bottom:10px }
   .chips { grid-template-columns:repeat(3,1fr) }
 }
+
+.chips[hidden],.bench:has(.cpk) > p { display:none }
+.bench:has(.chips) .pill { max-width:calc(100% - 24px); line-height:1.35 }
+.bench:has(.cpk) .readout::first-line { color:#ffdb89; font-weight:750 }
+.cpk { width:100%; padding:10px 13px; background:var(--paper); border-radius:14px; font-size:.92rem }
+.cpk div { display:flex; flex-wrap:wrap; gap:4px 16px; margin:5px 0 }
+.cpk span { display:inline-flex; align-items:center; gap:5px }
+.cpk > b { color:#22534d }
+.bench:has(.chips) fieldset > button { order:-1 }
