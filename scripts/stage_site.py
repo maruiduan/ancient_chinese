@@ -9,6 +9,7 @@ import tempfile
 from pathlib import Path
 
 import bundle_reader
+import english_lessons
 import split_reader_data
 import stamp_assets
 
@@ -39,6 +40,8 @@ def validate(root: Path) -> None:
             if stamp_assets.HASHED_NAME.match(path.name)["digest"] != stamp_assets.digest(path.read_bytes()):
                 raise ValueError(f"Incorrect content hash: {path}")
     for ref in re.findall(r'(?:src|href)="([^"#]+)"', index):
+        if ref == "/":  # Link back to the main directory, outside the reader.
+            continue
         if not re.match(r"(?:https?:|//)", ref) and not (root / ref).is_file():
             raise ValueError(f"Missing entry asset: {ref}")
     for catalog_name in ("catalog", "renjian", "zztj", "shiji", "daode", "lunyu"):
@@ -61,7 +64,8 @@ def active_hashes(previous: Path) -> tuple[str | None, dict[str, bytes]]:
     mapping = (previous / "js/asset-urls.js").read_text(encoding="utf-8")
     urls = json.loads(mapping.split("window.ASSET_URLS = ", 1)[1].split(";\n", 1)[0])
     index = (previous / "index.html").read_text(encoding="utf-8")
-    refs = set(urls.values()) | set(re.findall(r'(?:src|href)="([^"#]+)"', index))
+    entry_refs = set(re.findall(r'(?:src|href)="([^"#]+)"', index))
+    refs = set(urls.values()) | (entry_refs - {"/"})
     assets = {}
     canonical_by_ref = {value: key for key, value in urls.items()}
     while refs:
@@ -136,9 +140,35 @@ def stage(output: Path, previous_site: Path | None = None) -> None:
     print(f"Validated site: {output}")
 
 
+def stage_unified(output: Path, previous_site: Path | None = None) -> None:
+    """Stage the same one-origin tree for local previews, Chrome and OSS."""
+    import publish_homepage
+    import publish_pinyin
+
+    output = output.resolve()
+    if output.exists() or output.is_relative_to(ROOT / "www"):
+        raise ValueError(f"Choose a new directory outside www: {output}")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".lucca-stage-", dir=output.parent) as temp:
+        site = Path(temp) / "site"
+        shutil.copytree(ROOT / "www", site, ignore=shutil.ignore_patterns(".*"))
+        for slug in english_lessons.SPEECH_LESSONS:
+            lesson = site / "en" / slug / "data.js"
+            lesson.write_bytes(english_lessons.asset_bytes(lesson))
+        publish_homepage.validate(site)
+        publish_pinyin.validate(site / "pinyin")
+        if previous_site and (previous_site / "guwen").is_dir():
+            previous_site = previous_site / "guwen"
+        # Python annotation sources are already compiled into data/articles.
+        stage(site / "guwen", previous_site)
+        site.rename(output)
+    print(f"Validated unified site: {output}")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--unified", action="store_true", help="stage lucca.top with the reader under guwen/")
     parser.add_argument("--previous-site", type=Path, help="previous successful public OSS artifact; retain its active hashes")
     args = parser.parse_args()
-    stage(args.output, args.previous_site)
+    (stage_unified if args.unified else stage)(args.output, args.previous_site)

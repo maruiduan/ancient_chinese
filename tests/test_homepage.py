@@ -21,6 +21,10 @@ from put_oss_object import request_headers
 
 @patch.dict(os.environ, GITHUB_SHA='a' * 40)
 class HomepageTests(unittest.TestCase):
+    def setUp(self):
+        # These tests exercise the directory uploader against www/ offline.
+        self.reader = self.enterContext(patch.object(home, 'publish_reader'))
+
     def test_subjects_group_every_public_destination(self):
         root = ROOT / 'www'
         page = (root / 'index.html').read_text()
@@ -34,8 +38,14 @@ class HomepageTests(unittest.TestCase):
         # The three separate pinyin activities are children of 汉字与拼音.
         hanzi = (root / 'hanzi/index.html').read_text()
         local = {url.split('#')[0] for url in re.findall(r'href="(/[^"]*index.html[^"]*)"', page + hanzi)}
-        self.assertEqual(local, {'/' + path.relative_to(root).as_posix()
-                                 for path in root.glob('*/**/index.html')})
+        self.assertEqual(local, home.MODULE_URLS | {
+            '/pinyin/index.html', '/pinyin/reflex/index.html', '/pinyin-fluency/index.html',
+        })
+        expected = {'https://lucca.top/' + path.relative_to(root).as_posix()
+                    for path in root.glob('*/**/index.html')}
+        expected.update({'https://lucca.top/', 'https://lucca.top/guwen/index.html'})
+        urls = re.findall(r'<loc>([^<]+)</loc>', (root / 'sitemap.xml').read_text())
+        self.assertCountEqual(urls, expected)
 
     def test_all_modules_are_real_links_without_javascript(self):
         root = ROOT / 'www'
@@ -95,17 +105,28 @@ class HomepageTests(unittest.TestCase):
         for module, files in modules.items():
             entry = module + '/index.html'
             self.assertIn('/' + entry, home.MODULE_URLS)
-            self.assertEqual(bodies['sitemap.xml'].count(f'<loc>https://www.lucca.top/{entry}</loc>'.encode()), 1)
+            self.assertEqual(bodies['sitemap.xml'].count(f'<loc>https://lucca.top/{entry}</loc>'.encode()), 1)
             for asset in files - {entry}:
                 self.assertLess(order.index(asset), order.index(entry))
             self.assertLess(order.index(entry), order.index('index.html'))
+
+    def test_imported_activities_do_not_ask_for_text_entry(self):
+        for module in ('en', 'ai'):
+            for path in (ROOT / 'www' / module).rglob('*'):
+                if path.suffix not in ('.html', '.js'):
+                    continue
+                source = path.read_text(encoding='utf-8')
+                self.assertNotRegex(source, r'(?i)<textarea\b|\bcontenteditable\b|\bprompt\s*\(', path)
+                self.assertNotRegex(source, r'''(?i)createElement\(\s*["'](?:input|textarea)["']''', path)
+                for tag in re.findall(r'(?i)<input\b[^>]*>', source):
+                    self.assertRegex(tag, r'''(?i)\btype=["'](?:range|radio|checkbox|button)["']''', path)
 
     def test_missing_or_duplicate_halls_in_sitemap_block_publication(self):
         root = ROOT / 'www'
         read = Path.read_bytes
         sitemap = root / 'sitemap.xml'
-        for module, copies in product(home.MODULE_ASSETS, (0, 2)):
-            entry = f'<url><loc>https://www.lucca.top/{module}/index.html</loc></url>'.encode()
+        for module, copies in product((*home.MODULE_ASSETS, 'guwen', 'en/decodable', 'ai/llm'), (0, 2)):
+            entry = f'<url><loc>https://lucca.top/{module}/index.html</loc></url>'.encode()
             invalid = read(sitemap).replace(entry, entry * copies)
             with self.subTest(module=module, copies=copies), patch.object(
                     Path, 'read_bytes', lambda path: invalid if path == sitemap else read(path)):
@@ -125,7 +146,9 @@ class HomepageTests(unittest.TestCase):
         read = Path.read_bytes
         page = (root / 'index.html').read_text(encoding='utf-8')
         title, = (p for p in (root / 'shared/fonts').glob('title-extra.*.woff2') if p.name in page)
-        for asset in ('astrophysics/physics-core.js', 'astrophysics/labs/black-hole.js', 'astrophysics/index.html',
+        for asset in ('en/vocab/index.html', 'en/assets/lesson.js', 'en/media/jobs-2005.mp3',
+                      'en/decodable/books.js', 'ai/assets/common.js', 'ai/llm/llm.js',
+                      'astrophysics/physics-core.js', 'astrophysics/labs/black-hole.js', 'astrophysics/index.html',
                       'cs/cs-core.js', 'phonics/audio.js', 'math/labs/derivative.js', 'math/studio.js',
                       'music/audio.js', 'music/music-core.js', 'music/index.html',
                       'geometry/labs/polyhedra.js', 'geometry/geometry-core.js', 'geometry/index.html',
@@ -160,7 +183,7 @@ class HomepageTests(unittest.TestCase):
         first = shared_names(ROOT / 'www')[0]
         self.assertEqual(calls, ['oss://lucca-www/' + first])
 
-    def test_both_sites_verified_then_stamp_checkout_without_remote_lookup(self):
+    def test_unified_release_verified_then_stamped_with_audited_checkout(self):
         calls = []
         uploaded = {}
 
@@ -182,7 +205,8 @@ class HomepageTests(unittest.TestCase):
         start = datetime.now(timezone.utc).replace(microsecond=0)
         with patch.object(home.subprocess, 'check_output', return_value='b' * 40 + '\n') as git:
             home.publish(ROOT / 'www', uploader=upload, opener=read)
-        git.assert_called_once_with(['git', 'rev-parse', 'HEAD'], cwd=ROOT / 'www', text=True)
+        git.assert_called_once_with(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True)
+        self.reader.assert_called_once_with(ROOT / 'www/guwen', 'b' * 40)
         shared = shared_names(ROOT / 'www')
         shared_calls = [item for name in shared for item in ('PUT ' + name, 'GET ' + name)]
         pinyin = [p.relative_to(ROOT / 'www').as_posix() for p in home.publish_pinyin.files(ROOT / 'www/pinyin')]
@@ -191,6 +215,11 @@ class HomepageTests(unittest.TestCase):
         self.assertEqual([c for c in pinyin_calls if c.startswith('PUT ')][-1], 'PUT pinyin/index.html')
         order = list(home.validate(ROOT / 'www'))
         self.assertEqual(order[-2:], ['history/index.html', 'index.html'])
+        for module in ('ai', 'en'):
+            entries = [name for name in order if name.startswith(module + '/') and name.endswith('.html')]
+            assets = [name for name in order if name.startswith(module + '/') and name not in entries]
+            self.assertLess(max(map(order.index, assets)), min(map(order.index, entries)))
+            self.assertEqual(entries[-1], module + '/index.html')
         self.assertLess(order.index('astro/app.js'), order.index('astro/index.html'))
         self.assertLess(order.index('subjects/data/physics.js'), order.index('subjects/index.html'))
         self.assertLess(order.index('phonics/app.js'), order.index('phonics/index.html'))
@@ -310,21 +339,17 @@ class HomepageTests(unittest.TestCase):
         with patch.object(home, 'publish', side_effect=RuntimeError('AccessDenied')):
             self.assertEqual(home.main(), 1)
 
-    def test_all_workflows_use_fail_visible_publisher(self):
-        publish = (ROOT / '.github/workflows/publish-www.yml').read_text()
-        for module in ('astro', 'astrophysics', 'history', 'subjects', 'cs', 'phonics', 'math', 'music',
-                       'geometry', 'biology', 'civics', 'hanzi', 'engineering', 'body', 'chemistry', 'earth', 'optics', 'flight', 'shared', 'pinyin-fluency'):
-            self.assertEqual(publish.count(f'- www/{module}/**'), 1, module)
+    def test_reader_failure_prevents_directory_or_stamp_upload(self):
+        self.reader.side_effect = ValueError('reader failed verification')
+        with self.assertRaisesRegex(ValueError, 'reader failed verification'):
+            home.publish(ROOT / 'www', uploader=lambda *_: self.fail('unexpected PUT'))
+
+    def test_browser_gate_is_limited_to_reader_and_directory(self):
         audit = (ROOT / '.github/workflows/audit-content.yml').read_text()
-        self.assertCountEqual(re.findall(r'node tests/e2e/.*', audit), [
+        self.assertEqual(re.findall(r'node tests/e2e/.*', audit), [
             'node tests/e2e/browser.cjs site',
             'node tests/e2e/directory.cjs',
         ])
-        for name in ['publish-www.yml', 'publish-pinyin.yml', 'deploy-oss.yml']:
-            workflow = (ROOT / '.github/workflows' / name).read_text()
-            self.assertIn('run: python3 scripts/publish_homepage.py www', workflow)
-            self.assertNotIn('exit 0', workflow)
-            self.assertNotIn("grep -q '即将上线'", workflow)
 
 
 if __name__ == '__main__':

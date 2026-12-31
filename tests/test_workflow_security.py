@@ -24,4 +24,4 @@ class WorkflowSecurityTests(unittest.TestCase):
         self.assertNotIn('deploy-pages.yml', audit)
         self.assertNotIn('pages: write', audit)
         self.assertNotIn('maruiduan.github.io', audit)
-        self.assertIn('https://guwen.lucca.top/', audit)
+        self.assertIn('https://lucca-www.oss-cn-hongkong.aliyuncs.com/guwen/', audit)

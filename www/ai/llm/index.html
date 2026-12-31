@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbf8f0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#20201d" media="(prefers-color-scheme: dark)">
+<title>什么是 LLM · AI 是怎么回事 · lucca</title>
+<!--seo--><meta name="description" content="什么是大语言模型（LLM）？用互动小实验讲清楚它为什么本质上是一台很会「猜下一个字」的机器。"><link rel="canonical" href="https://lucca.top/ai/llm/index.html"><meta property="og:type" content="article"><meta property="og:site_name" content="AI 是怎么回事 · lucca"><meta property="og:title" content="什么是 LLM · AI 是怎么回事 · lucca"><meta property="og:description" content="什么是大语言模型（LLM）？用互动小实验讲清楚它为什么本质上是一台很会「猜下一个字」的机器。"><meta property="og:url" content="https://lucca.top/ai/llm/index.html"><meta property="og:locale" content="zh_CN"><meta property="og:image" content="https://lucca.top/ai/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="AI 是怎么回事 · lucca"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://lucca.top/ai/og.png"><meta name="twitter:image:alt" content="AI 是怎么回事 · lucca"><!--/seo-->
+<link rel="icon" href="/ai/favicon.ico" sizes="any"><link rel="icon" href="/ai/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/shared/print.css?v=0753312bce9f">
+<link rel="stylesheet" href="../assets/ai.css">
+<style>@font-face{font-family:"Lucca Title";src:url(../assets/fonts/llm.woff2) format("woff2");font-weight:400;font-display:swap;ascent-override:108%;descent-override:21.5%}</style>
+</head>
+<body>
+<div class="progress" id="progress"></div>
+<div class="sbar ui" id="sbar" aria-hidden="true" inert><button id="sb-toc" aria-label="打开目录">目录</button><span id="sb-cur"></span><button id="fs-m" aria-label="缩小字号">A−</button><button id="fs-p" aria-label="放大字号">A+</button></div>
+<div class="sheet ui" id="sheet" hidden><div class="sheet-bg" id="sheet-bg"></div><div class="sheet-body" role="dialog" aria-label="目录"><div class="sheet-h"><b>目录</b><button id="sheet-x">关闭</button></div><ol id="sheet-list"></ol></div></div>
+<div class="wrap">
+<nav class="crumb"><a class="home" href="/" aria-label="回 lucca 首页"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10"/></svg><span>lucca</span></a><span>›</span><a href="../index.html">AI 是怎么回事</a><span>›</span><span>第 1 篇</span></nav>
+
+<article id="art">
+<h1>什么是 LLM：一台很会「猜下一个字」的机器</h1>
+<p class="meta-line"><span>第一部分 · 大模型本身</span><span>第 1 篇</span><span>约 15 分钟</span><span>4 个小实验</span></p>
+
+<div class="lead"><small>一句话结论</small>大语言模型（LLM）只做一件事：<strong>看着前面的文字，算出下一个字（token）各有多大可能，挑一个写上，再接着猜。</strong>你看到的长篇回答，就是这样一个字一个字「猜」出来的。</div>
+
+<details class="toc" id="toc"><summary><b>目录</b><span class="toc-n">11 节 · 点开/收起</span></summary>
+<ol>
+<li><a href="#s1">先打个比方：手机输入法</a></li>
+<li><a href="#s2">LLM 这三个字母是什么意思</a></li>
+<li><a href="#s3">一路走来：从数数到 ChatGPT</a></li>
+<li><a href="#s4">全景图：一句话在模型里走一遍</a></li>
+<li><a href="#s5">第一步：把文字切成 token</a></li>
+<li><a href="#s6">第二步：把 token 变成一串数字（向量）</a></li>
+<li><a href="#s7">第三步：注意力，让词互相「看一眼」</a></li>
+<li><a href="#s8">第四步：算出每个候选的概率</a></li>
+<li><a href="#s9">第五步：抽一个字，温度决定胆子大小</a></li>
+<li><a href="#s10">背后要用到哪些技术和算力</a></li>
+<li><a href="#s11">记住这些就够了</a></li>
+</ol></details>
+
+<h2 id="s1"><span class="k">01</span>先打个比方：手机输入法</h2>
+<p>你在手机上打「今天天气」，输入法上方马上冒出「很好」「不错」「怎么样」。它没在思考天气，只是见过太多人这么打字，知道这几个词最常跟在后面。</p>
+<p>大语言模型做的是同一件事，只是规模大得多：它读过的文字以万亿个 token 计，看得见的「前文」可以是好几页甚至一整本书，猜得也准得多。Jay Alammar 在讲解 GPT-2 时就打过这个比方：GPT-2 基本上就是输入法的「下一个词联想」，只不过大得多、复杂得多。</p>
+<p>如果你一直点输入法给的第一个词，往往会写出一段车轱辘话；大模型也有同样的毛病，后面讲「温度」时你会亲手看到。</p>
+
+<h2 id="s2"><span class="k">02</span>LLM 这三个字母是什么意思</h2>
+<ul>
+<li><strong>Large（大）</strong>：模型里可调的数字（叫<em>参数</em>）非常多。2020 年的 GPT-3 有 1750 亿个参数。</li>
+<li><strong>Language（语言）</strong>：它处理的是文字，学的是文字的规律。</li>
+<li><strong>Model（模型）</strong>：一个数学公式（一个巨大的神经网络），输入一段文字，输出「下一个 token 的概率表」。</li>
+</ul>
+<p>ChatGPT 里的 GPT 也可以拆开看：<b>G</b>enerative（会生成）、<b>P</b>re-trained（事先在海量文字上训练过）、<b>T</b>ransformer（用的是 2017 年提出的一种网络结构）。这三个词后面都会讲到。</p>
+<div class="note">参数可以想成调音台上的旋钮。训练就是根据大量文字，自动把上千亿个旋钮一点点拧到「最会猜下一个字」的位置。训练怎么拧旋钮，留到下一篇「预训练」细讲。</div>
+
+<h2 id="s3"><span class="k">03</span>一路走来：从数数到 ChatGPT</h2>
+<p>「猜下一个字」这个想法一点都不新，新的是猜的方法。往下滑，看这七十多年是怎么一步步走过来的：</p>
+<div class="tl" id="timeline">
+ <div class="ev"><div class="y">1948</div><div class="h">香农：用统计猜下一个字母</div><div class="x">信息论之父香农在论文里演示：只统计「哪个字母后面常跟哪个字母」，就能拼出越来越像英语的句子。这就是最早的 <b>n-gram</b> 思路：只看前面 n−1 个字。</div></div>
+ <div class="ev"><div class="y">1990s–2000s</div><div class="h">n-gram 语言模型进入实用</div><div class="x">语音识别、机器翻译、输入法大量使用这种「数次数」的模型。缺点也明显：只能看前面两三个词，没见过的组合就完全不会。</div></div>
+ <div class="ev"><div class="y">2003</div><div class="h">神经网络语言模型</div><div class="x">Bengio 等人用神经网络来猜下一个词，并且顺手给每个词学出一串数字（词向量），意思相近的词数字也相近，所以没见过的组合也能举一反三。</div></div>
+ <div class="ev"><div class="y">2013</div><div class="h">word2vec：词向量出圈</div><div class="x">Mikolov 等人提出快速学习词向量的方法，出现了著名的例子：「国王 − 男人 + 女人 ≈ 女王」。</div></div>
+ <div class="ev"><div class="y">2014</div><div class="h">RNN、LSTM 和 seq2seq</div><div class="x">循环神经网络（其中常用的 LSTM 早在 1997 年就提出了）像人读书一样，一个词一个词往后读，边读边更新「记忆」。2014 年它被用来做机器翻译，同年还出现了最早的「注意力」机制。问题是：句子一长就容易忘前面，而且只能一个词接一个词算，没法并行加速。</div></div>
+ <div class="ev big"><div class="y">2017</div><div class="h">Transformer：《Attention Is All You Need》</div><div class="x">Google 的研究者提出完全靠「注意力」的结构，丢掉了一个词一个词往后读的做法：所有词同时互相「看」，可以在显卡上大规模并行训练。今天几乎所有大模型都基于它。</div></div>
+ <div class="ev"><div class="y">2018</div><div class="h">GPT 和 BERT</div><div class="x">OpenAI 的 GPT（约 1.17 亿参数）先在大量文字上「预训练」学接话，再针对任务微调；同年 Google 的 BERT 也走了预训练路线。</div></div>
+ <div class="ev"><div class="y">2019</div><div class="h">GPT-2：15 亿参数</div><div class="x">模型放大约十倍，已经能写出连贯的长段文章。</div></div>
+ <div class="ev big"><div class="y">2020</div><div class="h">GPT-3：1750 亿参数</div><div class="x">再放大一百多倍。人们发现：只要在提示里给几个例子，它就能照着做新任务，不用专门再训练。</div></div>
+ <div class="ev big"><div class="y">2022</div><div class="h">InstructGPT 与 ChatGPT</div><div class="x">用人类示范和人类打分（RLHF）做「后训练」，让模型从「会接话」变成「会好好回答问题」。2022 年 11 月 30 日 ChatGPT 发布，大模型走进大众视野。</div></div>
+ <div class="ev"><div class="y">2023 至今</div><div class="h">百花齐放</div><div class="x">更大更强的闭源模型、可以自己下载运行的开放权重模型（比如 Meta 的 Llama 系列）相继出现；模型开始能看图、听声音，能读的上下文越来越长，还出现了先「想一想」再作答的推理模型，以及会自己调用工具的智能体（第二部分会讲）。</div></div>
+</div>
+<p class="note">一条主线：<b>看得越来越远</b>（从前两个词到整本书）、<b>对词的理解越来越「懂意思」</b>（从死记次数到向量）、<b>规模越来越大</b>（参数从几百万到上千亿）。</p>
+
+<h2 id="s4"><span class="k">04</span>全景图：一句话在模型里走一遍</h2>
+<p>不管模型多大，猜一次下一个字都要走这五步。点「播放」看动画，也可以一步一步点：</p>
+<div class="demo pipe">
+ <div class="demo-h"><b>动画：猜一次下一个 token</b><span class="badge">示意图</span></div>
+ <svg id="pipe" viewBox="0 0 640 330" role="img" aria-label="token 流经模型的示意动画"></svg>
+ <div class="dots" id="pipe-dots"></div>
+ <p id="pipe-cap" class="pipe-cap"></p>
+ <div class="row"><button class="pri" id="pipe-play">播放</button><button id="pipe-step">下一步</button></div>
+ <p class="lbl">点图或左右滑动也能切换步骤。图中的数字和概率是为了演示而编的。</p>
+</div>
+<p>下面我们按顺序把每一步拆开，每一步都配一个能动手的小实验。</p>
+
+<h2 id="s5"><span class="k">05</span>第一步：把文字切成 token</h2>
+<p>模型不直接认识「字」，它先把文字切成一小块一小块，叫 <strong>token</strong>（可以译成「词元」）。一个 token 可能是一个字、一个词、半个英文单词，或者一个标点。每个 token 在模型的「词表」里有一个编号，模型真正看到的是这串编号。</p>
+<p>为什么不按字或按词切？按字母切太碎，句子会变得特别长；按整词切，词表又会无穷大，碰到新词就傻眼。所以真实模型用一种叫 <b>BPE</b> 的方法，从大量文字里统计出最常一起出现的片段作为 token：常见的词整块保留，罕见的词拆成几块。比如 3Blue1Brown 的例子里，英文 cleverest 被切成了 cle / ve / rest 三块。</p>
+<div class="demo" id="tok-demo">
+ <div class="demo-h"><b>小实验 ①：看看一句话被切成几块</b><span class="badge">玩具切分器</span></div>
+ <p class="lbl">点选一句话，看看哪些字会分到同一块。再试试英文和数字。</p>
+ <div class="row" id="tok-presets" role="group" aria-label="要切分的句子"></div>
+ <div class="chips" id="tok-out"></div>
+ <div class="stat" id="tok-stat" aria-live="polite"></div>
+ <p class="lbl" style="margin-top:8px">这是一个只有几百个词的玩具切分器，用「从左往右找最长的已知词」来切；没见过的字会单独成块（标「单字」）。真实模型的词表有几万到几十万个 token，切法也不一样，可以去 OpenAI 的 Tokenizer 页面试真的。</p>
+</div>
+<p>有两点值得记住：</p>
+<ul>
+<li>按 OpenAI 的经验，英文里 <b>1 个 token 大约是 4 个字母、四分之三个单词</b>；中文和其他语言的比例不一样，也因模型而异。</li>
+<li>模型「能读多长」、使用时「按多少计费」，用的都是 token 数，不是字数。</li>
+</ul>
+
+<h2 id="s6"><span class="k">06</span>第二步：把 token 变成一串数字（向量）</h2>
+<p>编号本身没有意义：「猫」是 1234 号，「狗」是 5678 号，编号离得远不代表意思离得远。所以模型给每个 token 配一长串数字，叫<strong>向量</strong>（embedding，嵌入）。这串数字可以看成一个点在空间里的坐标。</p>
+<p>神奇的是，训练完以后，<b>意思相近的词，坐标也靠得近</b>；甚至某些<b>方向</b>也有了意思，比如从「男人」指向「女人」的方向，和从「国王」指向「女王」的方向差不多。GPT-3 的每个向量有 12,288 个数字，也就是 12,288 维，我们画不出来，下面用一张二维的小地图来示意：</p>
+<div class="demo emb">
+ <div class="demo-h"><b>小实验 ②：词语地图</b><span class="badge">手工摆放的示意图</span></div>
+ <svg id="emb" viewBox="0 0 400 300" role="img" aria-label="词向量二维示意图"></svg>
+ <div class="wordrow" id="emb-words" aria-label="选择一个词"></div>
+ <p id="emb-cap" class="lbl" style="min-height:2.6em">点图上的词（或下面一排按钮），看离它最近的三个词。</p>
+ <div class="row"><button id="emb-ana">试试：国王 − 男人 + 女人 = ？</button><button id="emb-reset">清除</button></div>
+ <p class="lbl">坐标是我们手工摆的，只为说明「近义词挨在一起」的现象。真实模型的向量是训练出来的、有成千上万维；3Blue1Brown 也提到，「国王 − 男人 + 女人」在真实模型里只是落在「女王」附近，并不完全相等。</p>
+</div>
+<p>一开始，每个 token 的向量只代表这个词本身，不管上下文。可「苹果」在「吃了个苹果」和「苹果发布会」里明显不是一回事，这就要靠下一步。</p>
+
+<h2 id="s7"><span class="k">07</span>第三步：注意力，让词互相「看一眼」</h2>
+<p>Transformer 的核心叫<strong>注意力</strong>（attention）。在这一步，每个词都会问一句：「前面哪些词跟我有关？」然后把那些词的信息按相关程度掺进自己的向量里。掺完以后，「苹果」的向量就带上了「吃」或「发布会」的味道。</p>
+<p>Jay Alammar 用过一个很好懂的比方：像在档案柜里查资料。每个词拿着一张写着「我想找什么」的便签（查询），去对照其他词身上的标签（键），越对得上，就从那个词的抽屉里（值）多拿一点内容。</p>
+<p>像 GPT 这样「往后写」的模型还有一条规矩：<b>每个词只能看它自己和前面的词，看不到后面</b>，因为写到这里时，后面的字还没写出来呢。</p>
+<div class="demo" id="att-demo">
+ <div class="demo-h"><b>小实验 ③：点一个词，看它在「注意」谁</b><span class="badge">权重为手工设定</span></div>
+ <div class="row" id="att-pick"></div>
+ <div class="att-sent" id="att-sent"></div>
+ <p id="att-cap" style="min-height:3.4em;margin-top:12px"></p>
+ <p class="lbl">颜色越深、百分比越大，表示越受关注；灰掉的是「还看不到」的后文。真实模型的注意力权重是算出来的，而且一个模型有几十层、每层有很多组注意力（叫「多头」），各自关注不同的东西，比这里复杂得多。</p>
+</div>
+<p>注意力之后，每个向量还会单独经过一个小神经网络（叫前馈层），可以想成对每个词「再琢磨一下」。<b>一次注意力加一次琢磨，算一层</b>；大模型会把这样的层叠几十上百层，越往上，向量里装的上下文信息越丰富。最后，<b>最末尾那个位置的向量</b>里，装着猜下一个字所需的全部信息。</p>
+
+<h2 id="s8"><span class="k">08</span>第四步：算出每个候选的概率</h2>
+<p>模型拿最后那个向量，和词表里每一个 token 比一比「有多配」，给每个 token 打一个分，这些分叫 <b>logits</b>。分数可正可负，加起来也不等于 1，还不是概率。</p>
+<p>于是要用一个叫 <strong>softmax</strong> 的公式把分数换成概率：先对每个分数取 e 的次方（让它们都变成正数，而且拉开高分和低分的差距），再除以它们的总和，这样所有候选的概率加起来正好是 100%。分数最高的那个概率最大，但别的候选也分到一点。</p>
+<div class="box" id="sm-box">
+ <div class="lbl" style="margin-bottom:6px">下面这张小表跟着小实验 ④ 实时变化：分数怎么一步步变成概率</div>
+ <div id="sm-table" class="ui hscroll"></div><div class="lbl hs-hint">表格较宽，可以在框里左右滑动</div>
+</div>
+
+<h2 id="s9"><span class="k">09</span>第五步：抽一个字，温度决定胆子大小</h2>
+<p>有了概率表，最省事的做法是每次都挑第一名，但这样容易写出呆板、重复的话。所以模型通常<strong>按概率抽签</strong>：概率 60% 的候选，十次里大约被抽中六次。</p>
+<p>抽签前还可以调一个旋钮叫<strong>温度</strong>（temperature）：把所有分数先除以温度再做 softmax。</p>
+<ul>
+<li><b>温度低</b>（比如 0.2）：高分被放大，第一名几乎包揽，回答稳定但死板；温度接近 0 时就等于每次都选第一名。</li>
+<li><b>温度高</b>（比如 1.5）：分数差距被压平，冷门的词也有机会，回答更有创意，也更容易跑偏。</li>
+</ul>
+<p>抽中一个 token 后，把它接到句子末尾，<b>整段文字再送回模型，再猜下一个</b>。这样一圈一圈地转，直到写出「结束」符号。这就是为什么聊天机器人的回答是一个字一个字冒出来的。</p>
+
+<div class="demo" id="nt-demo">
+ <div class="demo-h"><b>小实验 ④：亲手当一回大模型</b><span class="badge">玩具模型</span></div>
+ <p class="lbl" style="margin-bottom:8px">选一个开头，猜猜下一个词。<b>点选候选词</b>，看看接下来的概率怎么变。</p>
+ <div class="row" id="nt-presets" role="group" aria-label="句子开头"></div>
+ <div class="ctx" id="nt-ctx" aria-live="polite"></div>
+ <div class="lbl" id="nt-info" style="margin-top:6px"></div>
+ <div class="cands" id="nt-cands"></div>
+ <div class="row"><button class="pri" id="nt-sample">按概率抽一个</button><button id="nt-auto">自动写到句号</button><button id="nt-undo">退一步</button></div>
+ <div class="temp-wrap">
+  <div class="temp-row"><span>温度 <span class="temp-val" id="nt-tv">1.0</span></span><span id="nt-tdesc">正常</span></div>
+  <input type="range" id="nt-t" min="0.1" max="2" step="0.1" value="1" aria-label="温度">
+  <div class="temp-row"><span>0.1 稳重</span><span>2.0 放飞</span></div>
+  <div class="row" id="nt-tq"><span class="lbl">快速设：</span><button data-t="0.2">0.2</button><button data-t="1">1.0</button><button data-t="1.8">1.8</button></div>
+ </div>
+ <p class="lbl limit"><b>示意模型：</b>只在约 70 句我们手写的短句上「数次数」（三元语法 n-gram），最多只看前 2 个词（黄色高亮的部分），分数就是出现次数的对数。真实的大模型用的是前面讲的 Transformer，词表有几万个 token，能看前面成千上万个 token，但「出概率、按温度抽一个、接上再猜」这个流程是一样的。</p>
+</div>
+<p>多玩几次，你大概会发现：</p>
+<ul>
+<li>开头是「床前明月」时，几乎只有一个答案，因为它「背」过这句诗；</li>
+<li>温度调到 0.1，每次都写出同一句；调到 2.0，会出现「今天天气很冷，记得带伞」之类拼接出来的新句子；</li>
+<li>选「海底有座城」，模型没见过这样的开头，只好从句首重新猜。真实的大模型看得远、见得多，所以猜得准得多，但它<b>仍然是在猜</b>，这也是它有时会一本正经地编造事实的根源。</li>
+</ul>
+
+<h2 id="s10"><span class="k">10</span>背后要用到哪些技术和算力</h2>
+<p>前面说的每一步，落到电脑上几乎都是同一种计算：<strong>一大堆数字的乘法和加法</strong>（矩阵乘法）。3Blue1Brown 统计过，GPT-3 的 1750 亿个参数被组织成近 28,000 个矩阵。这种计算可以拆成成千上万份同时做，最适合<strong>显卡（GPU）</strong>，这也是显卡成了 AI 时代最紧俏硬件的原因。</p>
+<div class="box">
+<p style="margin-top:0"><b>一个真实的例子：Llama 2 70B</b>（Meta 2023 年发布的开放权重模型；数字来自 Karpathy 的公开讲座和 Meta 的模型卡）</p>
+<ul>
+<li>参数：700 亿个，每个用 2 个字节存，整个模型文件约 <b>140 GB</b>。</li>
+<li>训练数据：约 <b>2 万亿个 token</b>，Karpathy 估算相当于约 10 TB 文本。</li>
+<li>训练：Karpathy 估算约 <b>6000 块 GPU 跑 12 天左右</b>，GPU 费用约 200 万美元。</li>
+<li>使用：训练好以后，运行它只需要这个参数文件加几百行代码，在一台好一点的电脑上就能跑（只是慢）。</li>
+</ul>
+</div>
+<p>可以看出：<b>训练很贵，使用相对便宜</b>。今天最强的模型规模和训练花费多半没有公开，但普遍比这个例子大得多。</p>
+<div class="demo">
+ <div class="demo-h"><b>小算盘：一个模型文件有多大？</b><span class="badge">纯算术</span></div>
+ <div class="calc">
+  <label class="lbl">参数量<select id="c-p"><option value="1e9">10 亿（1B）</option><option value="7e9" selected>70 亿（7B）</option><option value="7e10">700 亿（70B）</option><option value="1.75e11">1750 亿（175B，GPT-3）</option></select></label>
+  <label class="lbl">每个参数存成<select id="c-b"><option value="4">32 位小数（4 字节）</option><option value="2" selected>16 位小数（2 字节）</option><option value="1">8 位整数（1 字节）</option><option value="0.5">4 位整数（半个字节）</option></select></label>
+ </div>
+ <p style="margin-top:12px">文件大约 <span class="big-num" id="c-out"></span></p>
+ <p class="lbl" id="c-note"></p>
+</div>
+<p>除了显卡，还要用到：海量的训练文字和清洗数据的流水线；把几千块显卡连成一台「超级计算机」的高速网络；以及让上千亿参数稳定训练的各种工程技巧。这些我们会在「预训练」那篇里展开。</p>
+
+<h2 id="s11"><span class="k">11</span>记住这些就够了</h2>
+<ol class="keep" role="list">
+<li>LLM 本质上是在<b>猜下一个 token</b>：算出所有候选的概率，抽一个，接上，再猜。长回答就是这样一个一个接出来的。</li>
+<li>它猜之前要做三件事：把文字<b>切成 token</b>，把 token <b>变成向量</b>，再用<b>注意力</b>让每个词结合上下文。Transformer 就是把这几步叠了几十上百层。</li>
+<li><b>温度</b>决定它保守还是大胆。它说得再流畅也只是「最可能的接法」，不保证是事实，重要的信息要自己核对。</li>
+</ol>
+
+<div class="pn">
+ <a href="../index.html"><small>← 返回</small>AI 是怎么回事 · 目录</a>
+ <a class="nx" href="../pretrain/index.html"><small>下一篇 →</small>预训练</a>
+</div>
+
+<h2 id="refs"><span class="k">参考</span>想看原版的话</h2>
+<ol class="refs">
+<li>3Blue1Brown，<a href="https://www.3blue1brown.com/lessons/gpt" rel="noopener">Transformers, the tech behind LLMs</a>（深度学习第 5 章）与 <a href="https://www.3blue1brown.com/lessons/attention" rel="noopener">Attention in transformers</a>（第 6 章）。GPT-3 的参数量、维度、词表大小、softmax 与温度。</li>
+<li>Jay Alammar，<a href="https://jalammar.github.io/illustrated-transformer/" rel="noopener">The Illustrated Transformer</a>、<a href="https://jalammar.github.io/illustrated-gpt2/" rel="noopener">The Illustrated GPT-2</a>。输入法比方、查询/键/值的档案柜比方、只能看前文的注意力。</li>
+<li>Andrej Karpathy，<a href="https://www.youtube.com/watch?v=zjkBMFhNj_g" rel="noopener">Intro to Large Language Models</a>（2023，<a href="https://karpathy.ai/intro-to-llms" rel="noopener">介绍页</a>）。Llama 2 70B 的文件大小与训练规模估算。</li>
+<li>Meta，<a href="https://github.com/meta-llama/llama-models/blob/main/models/llama2/MODEL_CARD.md" rel="noopener">Llama 2 Model Card</a>。2.0 万亿训练 token。</li>
+<li>Vaswani 等，<a href="https://arxiv.org/abs/1706.03762" rel="noopener">Attention Is All You Need</a>（2017）。</li>
+<li>OpenAI，<a href="https://platform.openai.com/tokenizer" rel="noopener">Tokenizer</a> 与 <a href="https://help.openai.com/en/articles/4936856-what-are-tokens-and-how-to-count-them" rel="noopener">What are tokens</a>。token 与字数的经验换算。</li>
+<li>历史节点：Shannon, <a href="https://people.math.harvard.edu/~ctm/home/text/others/shannon/entropy/entropy.pdf" rel="noopener">A Mathematical Theory of Communication</a>（1948）；Bengio 等, <a href="https://www.jmlr.org/papers/v3/bengio03a.html" rel="noopener">A Neural Probabilistic Language Model</a>（2003）；Mikolov 等, <a href="https://arxiv.org/abs/1301.3781" rel="noopener">word2vec</a>（2013）；Sutskever 等, <a href="https://arxiv.org/abs/1409.3215" rel="noopener">seq2seq</a>（2014）；Bahdanau 等, <a href="https://arxiv.org/abs/1409.0473" rel="noopener">注意力用于翻译</a>（2014）；Radford 等, <a href="https://cdn.openai.com/research-covers/language-unsupervised/language_understanding_paper.pdf" rel="noopener">GPT</a>（2018）；Devlin 等, <a href="https://arxiv.org/abs/1810.04805" rel="noopener">BERT</a>（2018）；Brown 等, <a href="https://arxiv.org/abs/2005.14165" rel="noopener">GPT-3</a>（2020）；Ouyang 等, <a href="https://arxiv.org/abs/2203.02155" rel="noopener">InstructGPT</a>（2022）；OpenAI, <a href="https://openai.com/index/chatgpt/" rel="noopener">Introducing ChatGPT</a>（2022）。</li>
+</ol>
+<p class="note">本页所有图示和动画都是自己绘制的；小实验里的模型和权重都是为了演示而手工搭的玩具，已在各处标明。</p>
+</article>
+<footer>© <span id="y"></span> lucca.top</footer>
+</div>
+<script src="../assets/common.js"></script>
+<script src="llm.js"></script>
+</body>
+</html>

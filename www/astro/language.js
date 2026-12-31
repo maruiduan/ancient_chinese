@@ -40,7 +40,7 @@
       // Preserve deep links, but leave section anchors and external sites alone.
       for (const link of document.querySelectorAll('a[href="/"], a[href*="/index.html"]')) {
         const next = new URL(link.href);
-        if (next.origin !== url.origin || !/^\/(?:[\w-]+\/index\.html)?$/.test(next.pathname)) continue;
+        if (next.origin !== url.origin || !/^\/(?:(?:[\w-]+\/)+index\.html)?$/.test(next.pathname)) continue;
         next.searchParams.set('lang', 'en');
         link.setAttribute('href', next.pathname + next.search + next.hash);
       }

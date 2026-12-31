@@ -1,6 +1,6 @@
-# 拼音闯关（www.lucca.top/pinyin/index.html）
+# 拼音闯关（lucca.top/pinyin/index.html）
 
-源文件在 `src/`，生成的静态页在 `www/pinyin/`，由 `.github/workflows/publish-pinyin.yml` 上传到 `lucca-www/pinyin/`。
+源文件在 `src/`，生成的静态页在 `www/pinyin/`，随主站一起发布到 `lucca-www/pinyin/`。只修改界面时，在仓库根目录运行 `python3 tools/pinyin/scripts/build_site.py --ui-only`，复用已有的题库、字库和字体。
 
 ## 题库
 - 音节表：Unihan `kTGHZ2013`（《通用规范汉字字典》，覆盖 8105 字），共 1296 个带调音节（409 个音节）。

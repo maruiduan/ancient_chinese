@@ -26,7 +26,7 @@ class PinyinPublishTests(unittest.TestCase):
             root = Path(tmp)
             (root / 'a.js').write_text('a')
             (root / 'b.js').write_text('b')
-            (root / 'index.html').write_text('<script src="a.js"></script><script src="b.js"></script><a href="https://www.lucca.top/">x</a>')
+            (root / 'index.html').write_text('<script src="a.js"></script><script src="b.js"></script><a href="/">x</a>')
             live = {'pinyin/a.js': hashlib.md5(b'a').hexdigest()}
             puts = []
             def upload(path, dest):
@@ -39,14 +39,14 @@ class PinyinPublishTests(unittest.TestCase):
     def test_missing_reference_blocks_every_upload(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            (root / 'index.html').write_text('<script src="gone.js"></script><a href="https://www.lucca.top/">x</a>')
+            (root / 'index.html').write_text('<script src="gone.js"></script><a href="/">x</a>')
             with self.assertRaisesRegex(ValueError, 'missing file'):
                 pinyin.publish(root, uploader=lambda *_: self.fail('unexpected PUT'), etag=lambda key: None)
 
     def test_mismatch_after_publish_fails(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            (root / 'index.html').write_text('<a href="https://www.lucca.top/">x</a>')
+            (root / 'index.html').write_text('<a href="/">x</a>')
             with self.assertRaisesRegex(RuntimeError, 'Public bytes differ'):
                 pinyin.publish(root, uploader=lambda *_: None, etag=lambda key: 'stale')
 

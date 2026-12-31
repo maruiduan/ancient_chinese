@@ -15,10 +15,11 @@ test('首页按学科排列全部学习入口，名称和地址一一对应', ()
     ]),
     [
       ['汉字与拼音', '/hanzi/index.html'],
-      ['古文', 'https://guwen.lucca.top/'],
+      ['古文', '/guwen/index.html'],
       ['历史长河', '/history/index.html'],
       ['自然拼读', '/phonics/index.html'],
-      ['英语跟读', 'https://en.lucca.top/'],
+      ['拼读绘本', '/en/decodable/index.html'],
+      ['英语跟读', '/en/index.html'],
       ['数学实验', '/math/index.html'],
       ['几何图形', '/geometry/index.html'],
       ['音乐与节拍', '/music/index.html'],
@@ -34,7 +35,7 @@ test('首页按学科排列全部学习入口，名称和地址一一对应', ()
       ['地质与气象', '/earth/index.html'],
       ['计算机原理', '/cs/index.html'],
       ['社会与规则', '/civics/index.html'],
-      ['AI 专题', 'https://ai.lucca.top/'],
+      ['AI 专题', '/ai/index.html'],
     ],
   );
   assert.ok(html.includes('lucca · 学科目录</title>'));
@@ -85,7 +86,7 @@ test('星空天文的模型模块、样式与许可都在本地', () => {
   }
   assert.match(read('www/astro/index.html'), /\/shared\/three\/three.module.js/);
   assert.match(read('scripts/publish_homepage.py'), /'astro': \(/);
-  assert.match(read('.github/workflows/publish-www.yml'), /www\/astro\/\*\*/);
+  assert.doesNotMatch(read('.github/workflows/audit-content.yml'), /^\s*paths(?:-ignore)?:/m);
 });
 
 test('Three.js 组件的相对导入路径完整', () => {

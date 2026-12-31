@@ -89,8 +89,9 @@ test('URL overrides stored language, and denied storage still allows switching',
 });
 
 test('English subject links keep station hashes and parameters without rewriting external links', () => {
-  const location = { href: 'https://www.lucca.top/?lang=en' };
-  const links = ['/', '/biology/index.html#tree', './flight/index.html?mode=boat', 'https://en.lucca.top/books/index.html']
+  const location = { href: 'https://lucca.top/?lang=en' };
+  const links = ['/', '/biology/index.html#tree', './flight/index.html?mode=boat',
+    '/en/decodable/index.html', 'https://example.org/books/index.html']
     .map(href => ({
       href: new URL(href, location.href).href,
       setAttribute(name, value) { this[name] = value; },
@@ -103,6 +104,6 @@ test('English subject links keep station hashes and parameters without rewriting
   require('node:vm').runInNewContext(fs.readFileSync(path.join(root, 'language.js'), 'utf8'), { URL, location, document });
   assert.deepEqual(links.map(link => link.href), [
     '/?lang=en', '/biology/index.html?lang=en#tree', '/flight/index.html?mode=boat&lang=en',
-    'https://en.lucca.top/books/index.html',
+    '/en/decodable/index.html?lang=en', 'https://example.org/books/index.html',
   ]);
 });

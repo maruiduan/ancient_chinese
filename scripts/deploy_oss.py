@@ -51,6 +51,8 @@ if __name__ == "__main__":
     parser.add_argument("site", type=Path)
     parser.add_argument("destination")
     args = parser.parse_args()
-    if not re.fullmatch(r"oss://[a-z0-9][a-z0-9-]+", args.destination):
-        parser.error("destination must be an OSS bucket URL")
+    if not re.fullmatch(r"oss://[a-z0-9][a-z0-9-]+(?:/guwen)?/?", args.destination):
+        parser.error("destination must be an OSS bucket URL or its guwen/ prefix")
+    if args.destination.rstrip("/") == f"oss://{oss_headers.WWW_BUCKET}":
+        parser.error("use the guwen/ prefix for the reader on lucca-www")
     publish(args.site.resolve(), args.destination)

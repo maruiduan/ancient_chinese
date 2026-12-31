@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbf8f0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#20201d" media="(prefers-color-scheme: dark)">
+<title>AI 是怎么回事 · lucca</title>
+<!--seo--><meta name="description" content="用大白话和互动小实验讲清楚 AI：大模型怎么训练、为什么会幻觉、RAG 和推理模型是什么，以及智能体、MCP、Skill 怎么工作。"><link rel="canonical" href="https://lucca.top/ai/index.html"><meta property="og:type" content="website"><meta property="og:site_name" content="AI 是怎么回事 · lucca"><meta property="og:title" content="AI 是怎么回事 · lucca"><meta property="og:description" content="用大白话和互动小实验讲清楚 AI：大模型怎么训练、为什么会幻觉、RAG 和推理模型是什么，以及智能体、MCP、Skill 怎么工作。"><meta property="og:url" content="https://lucca.top/ai/index.html"><meta property="og:locale" content="zh_CN"><meta property="og:image" content="https://lucca.top/ai/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="AI 是怎么回事 · lucca"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://lucca.top/ai/og.png"><meta name="twitter:image:alt" content="AI 是怎么回事 · lucca"><!--/seo-->
+<link rel="icon" href="/ai/favicon.ico" sizes="any"><link rel="icon" href="/ai/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/shared/print.css?v=0753312bce9f">
+<link rel="stylesheet" href="assets/ai.css">
+<style>@font-face{font-family:"Lucca Title";src:url(assets/fonts/index.woff2) format("woff2");font-weight:400;font-display:swap;ascent-override:108%;descent-override:21.5%}</style>
+</head>
+<body>
+<div class="wrap contents">
+  <nav class="crumb" aria-label="站点导航">
+    <a class="home" href="/" aria-label="回 lucca 首页"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10"/></svg>lucca</a><span>›</span><span>AI</span>
+    <a href="#models">大模型</a><a href="#agents">智能体</a>
+  </nav>
+  <main>
+    <header class="masthead">
+      <div class="brand"><span class="seal" aria-hidden="true">L</span><h1>AI 是怎么回事</h1></div>
+      <a class="preview" href="llm/index.html#nt-demo">
+        <span>给「我想吃」接一个词，看看概率怎么变<span class="go" aria-hidden="true">→</span></span>
+        <span class="preview-figure">
+          <svg viewBox="0 0 360 104" role="img" aria-label="示意模型给「我想吃」接词的概率，火锅 50%，面条和苹果各 25%">
+            <g fill="none" stroke="currentColor" stroke-width="1.5">
+              <path d="M66 52H81C102 52 91 18 114 18H126M81 52H126M81 52C102 52 91 86 114 86H126"/>
+              <path d="M122 14L126 18L122 22M122 48L126 52L122 56M122 82L126 86L122 90"/>
+            </g>
+            <g fill="currentColor">
+              <text x="0" y="58" font-size="19">我想吃</text>
+              <text x="136" y="24">火锅</text><text x="136" y="58">面条</text><text x="136" y="92">苹果</text>
+            </g>
+            <g class="probability">
+              <path d="M184 18H304M184 52H244M184 86H244" stroke="currentColor" stroke-width="6"/>
+              <text x="358" y="24">50%</text><text x="358" y="58">25%</text><text x="358" y="92">25%</text>
+            </g>
+          </svg>
+          <span class="caption"><b>图 01</b>示意模型 · 温度 1.0</span>
+        </span>
+      </a>
+    </header>
+    <div class="parts">
+      <section id="models">
+        <div class="part-head"><h2><span>第一部分</span>大模型本身</h2><span>8 篇</span></div>
+        <ol class="list" role="list" id="p1" start="1">
+          <li><a class="item" href="llm/index.html"><h3>什么是 LLM</h3><p>模型怎么猜出下一个词？</p></a></li>
+          <li><a class="item" href="pretrain/index.html"><h3>预训练</h3><p>模型从文字里学到了什么？</p></a></li>
+          <li><a class="item" href="posttrain/index.html"><h3>后训练</h3><p>谁来教模型好好回答问题？</p></a></li>
+          <li><a class="item" href="context/index.html"><h3>上下文与提示词</h3><p>模型能看到多少聊天记录？</p></a></li>
+          <li><a class="item" href="hallucination/index.html"><h3>幻觉与局限</h3><p>模型为什么会编造事实？</p></a></li>
+          <li><a class="item" href="rag/index.html"><h3>RAG：先查资料再回答</h3><p>怎样知道答案出自哪段资料？</p></a></li>
+          <li><a class="item" href="reasoning/index.html"><h3>推理模型</h3><p>多打几遍草稿，答案会更准吗？</p></a></li>
+          <li><a class="item" href="small/index.html"><h3>蒸馏与量化</h3><p>你的电脑能跑多大的模型？</p></a></li>
+        </ol>
+      </section>
+      <section id="agents">
+        <div class="part-head"><h2><span>第二部分</span>智能体</h2><span>11 篇</span></div>
+        <ol class="list" role="list" id="p2" start="9">
+          <li><a class="item" href="tools/index.html"><h3>工具调用</h3><p>只会写字的模型怎么查天气？</p></a></li>
+          <li><a class="item" href="loop/index.html"><h3>智能体循环</h3><p>做完一步，怎么决定下一步？</p></a></li>
+          <li><a class="item" href="context-eng/index.html"><h3>上下文工程</h3><p>对话快装不下了，该留下什么？</p></a></li>
+          <li><a class="item" href="mcp/index.html"><h3>MCP</h3><p>不同的应用怎么共用一套工具？</p></a></li>
+          <li><a class="item" href="skill/index.html"><h3>Skill</h3><p>模型什么时候才翻说明书？</p></a></li>
+          <li><a class="item" href="plugins/index.html"><h3>扩展与插件</h3><p>一个插件里装了哪些东西？</p></a></li>
+          <li><a class="item" href="memory/index.html"><h3>记忆与子任务</h3><p>拆开任务后，谁来记住进度？</p></a></li>
+          <li><a class="item" href="computer-use/index.html"><h3>会用电脑的智能体</h3><p>它怎么知道鼠标该点哪里？</p></a></li>
+          <li><a class="item" href="coding/index.html"><h3>编程智能体</h3><p>代码改完，怎么知道改对了？</p></a></li>
+          <li><a class="item" href="frameworks/index.html"><h3>LangChain 等框架</h3><p>框架替你写了哪些代码？</p></a></li>
+          <li><a class="item" href="eval-safety/index.html"><h3>评测与安全</h3><p>怎么发现智能体被带偏了？</p></a></li>
+        </ol>
+      </section>
+    </div>
+  </main>
+  <footer>© <span id="y"></span> lucca.top</footer>
+</div>
+<script src="assets/common.js"></script>
+</body>
+</html>

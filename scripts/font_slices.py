@@ -1,7 +1,7 @@
 """Audit the web fonts against the reader and www inventories, offline.
 
-Run after editing content or CSS. Pass --site DIR to also check every staged
-article font against its own simplified/traditional text and title.
+Run after editing content or CSS. Pass --site DIR (the unified build or its
+guwen subdirectory) to also check staged article fonts in both scripts.
 """
 from __future__ import annotations
 
@@ -98,11 +98,11 @@ def css_coverage(css, base):
     return coverage
 
 
-def check_www():
+def check_www(www=build_www_fonts.WWW):
     """Check the actual outlines in the sparse Unicode buckets, including dynamic labels."""
-    shared = build_www_fonts.SHARED
+    shared = www / "shared"
     css = (shared / "print.css").read_text(encoding="utf-8")
-    page = (build_www_fonts.WWW / "index.html").read_text(encoding="utf-8")
+    page = (www / "index.html").read_text(encoding="utf-8")
     coverage = defaultdict(set)
     ranges = set()
     for fields in font_faces(css + page):
@@ -127,6 +127,11 @@ def check_www():
         require(set(map(ord, build_www_fonts.characters(role))), coverage[family], family)
     needed = set(map(ord, build_www_fonts.www_han()))
     require(needed, coverage["Lucca Han"], "www")
+    version = stamp_assets.digest(css.encode("utf-8"))
+    for module in ("en", "ai"):
+        for path in (www / module).rglob("index.html"):
+            if f'/shared/print.css?v={version}"' not in path.read_text(encoding="utf-8"):
+                raise ValueError(f"{path}: missing or outdated shared CJK fallback")
     return len(needed)
 
 
@@ -142,7 +147,11 @@ def readings():
 
 
 def check(site=None):
-    www_count = check_www()
+    if site and (site / "guwen").is_dir():
+        www_count = check_www(site)
+        site = site / "guwen"
+    else:
+        www_count = check_www()
     root = site or ROOT
     css = (root / "css/app.css").read_text()
     faces = css_coverage(css, root / "css")

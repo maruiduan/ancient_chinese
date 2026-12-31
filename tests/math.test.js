@@ -330,7 +330,7 @@ test('Seven local, bilingual paper labs use inline SVG, with no emoji, CDNs or e
   }
   for (const name of fs.readdirSync(root,{recursive:true}).filter(n => /\.(js|html|css)$/.test(n))) {
     const file = fs.readFileSync(path.join(root,name),'utf8')
-      .replace('https://www.lucca.top/math/index.html','').replaceAll('http://www.w3.org/2000/svg','');
+      .replace('https://lucca.top/math/index.html','').replaceAll('http://www.w3.org/2000/svg','');
     assert.doesNotMatch(file, /https?:\/\/|["'(]\/\/|\bon\w+\s*=|\beval\s*\(|backdrop-filter|\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/iu, name);
   }
 });

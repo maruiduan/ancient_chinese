@@ -7,7 +7,7 @@ const { createMemoryStore } = require("../src/memory-store");
 const { createTableStore } = require("../src/store");
 const { handleEvent } = require("../index");
 
-const ORIGIN = "https://guwen.lucca.top";
+const ORIGIN = "https://lucca.top";
 const SECRET = "test-secret-at-least-16";
 
 function world() {
@@ -19,7 +19,6 @@ function world() {
     mailer: async function (message) { sent.push(message); },
     now: function () { return clock; },
     authSecret: SECRET,
-    origins: [ORIGIN, "https://www.lucca.top", "https://lucca.top", "https://maruiduan.github.io"],
   });
   return {
     app: app,

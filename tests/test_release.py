@@ -8,7 +8,9 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import deploy_oss
+import english_lessons
 import oss_headers
+import publish_homepage
 import split_reader_data
 import stage_site
 import stamp_assets
@@ -100,10 +102,35 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(before, {p.relative_to(source): p.read_bytes() for p in source.rglob("*") if p.is_file()})
         stage_site.validate(output)
 
+    def test_unified_stage_keeps_directory_and_reader_separate(self):
+        source = fixture(Path(self.temp.name) / "source")
+        index = source / "index.html"
+        index.write_text(index.read_text().replace('</html>', '<a href="/">Home</a></html>'))
+        www = source / "www"
+        (www / "pinyin").mkdir(parents=True)
+        (www / "index.html").write_text("directory")
+        (www / "pinyin/index.html").write_text('<a href="/">Home</a>')
+        lesson = b'window.LESSON={"sentences":[{"w":[1,2],"s":1}],"vocab":[{"w":"sun"}]};'
+        for slug in english_lessons.SPEECH_LESSONS:
+            path = www / "en" / slug / "data.js"
+            path.parent.mkdir(parents=True)
+            path.write_bytes(lesson)
+        output = Path(self.temp.name) / "release"
+        with patch.object(stage_site, "ROOT", source), patch.object(publish_homepage, "validate"):
+            stage_site.stage_unified(output)
+        self.assertEqual((output / "index.html").read_text(), "directory")
+        self.assertFalse((output / "audio").exists())
+        self.assertEqual((output / "guwen/audio/pu4.ogg").read_text(), "fixture recording")
+        self.assertIn('href="/"', (output / "guwen/index.html").read_text())
+        stage_site.validate(output / "guwen")
+        self.assertEqual(english_lessons.parse((output / "en/jobs/data.js").read_bytes()),
+                         {"sentences": [{"s": 1}], "vocab": [{"w": "sun"}]})
+        self.assertEqual((www / "en/jobs/data.js").read_bytes(), lesson)
+
     def test_cache_headers(self):
         hashed = deploy_oss.upload_command(self.site, "js/app.0123456789ab.js", "oss://example")
-        entry = deploy_oss.upload_command(self.site, "index.html", "oss://guwen-lucca")
-        robots = deploy_oss.upload_command(self.site, "robots.txt", "oss://guwen-lucca")
+        entry = deploy_oss.upload_command(self.site, "index.html", "oss://lucca-www/guwen")
+        robots = deploy_oss.upload_command(self.site, "robots.txt", "oss://lucca-www/guwen")
         sitemap = deploy_oss.upload_command(self.site, "sitemap.xml", "oss://lucca-www")
         self.assertEqual(hashed[0], "ossutil")
         self.assertIn("public, max-age=31536000, immutable", hashed)
@@ -111,7 +138,7 @@ class ReleaseTests(unittest.TestCase):
         for command in (entry, robots, sitemap):
             self.assertTrue(command[1].endswith("put_oss_object.py"), command)
             self.assertNotIn("--delete", command)
-        self.assertTrue(entry[3].endswith("/index.html"))
+        self.assertEqual(entry[3], "oss://lucca-www/guwen/index.html")
         html_type, html_cache = oss_headers.object_metadata("index.html")
         text_type, text_cache = oss_headers.object_metadata("robots.txt")
         xml_type, xml_cache = oss_headers.object_metadata("sitemap.xml")
@@ -170,7 +197,7 @@ class ReleaseTests(unittest.TestCase):
 
     def test_stage_copies_robots_and_sitemap_as_real_files(self):
         source = fixture(Path(self.temp.name) / "seo-source")
-        robots = "User-agent: *\nAllow: /\n\nSitemap: https://guwen.lucca.top/sitemap.xml\n"
+        robots = "User-agent: *\nAllow: /\n\nSitemap: https://lucca.top/sitemap.xml\n"
         sitemap = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset></urlset>\n"
         (source / "robots.txt").write_text(robots)
         (source / "sitemap.xml").write_text(sitemap)
@@ -187,18 +214,31 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(workflow.count("    needs: audit"), 1)
         self.assertEqual(workflow.count("artifact-id: ${{ needs.audit.outputs.artifact-id }}"), 1)
         self.assertIn("for attempt in 1 2 3 4 5 6 7 8 9 10 11 12", workflow)
-        self.assertEqual(workflow.count("node scripts/previous_release.cjs https://guwen.lucca.top/ .previous-site"), 1)
+        self.assertEqual(workflow.count("node scripts/previous_release.cjs https://lucca-www.oss-cn-hongkong.aliyuncs.com/guwen/ .previous-site"), 1)
         self.assertNotIn("maruiduan.github.io", workflow)
         self.assertFalse((root / ".github/workflows/deploy-pages.yml").exists())
-        text = (root / ".github/workflows/deploy-oss.yml").read_text()
+        self.assertIn("python3 scripts/stage_site.py site --unified", workflow)
+        self.assertIn("uses: ./.github/workflows/publish-www.yml", workflow)
+        for old in ("deploy-oss.yml", "publish-pinyin.yml"):
+            self.assertFalse((root / ".github/workflows" / old).exists())
+        text = (root / ".github/workflows/publish-www.yml").read_text()
         self.assertIn("  workflow_call:", text)
         self.assertNotIn("  push:", text)
         self.assertNotIn("git push", text)
         self.assertNotIn("stamp_assets.py", text)
         self.assertIn("artifact-ids: ${{ inputs.artifact-id }}", text)
-        www = (root / ".github/workflows/publish-www.yml").read_text()
-        for workflow in (www, text):
-            self.assertIn("scripts/publish_homepage.py www", workflow)
-            self.assertNotIn("ossutil cp ", workflow)
-            self.assertNotIn("exit 0", workflow)
-        self.assertNotIn("ossutil", www)
+        self.assertIn("scripts/publish_homepage.py site", text)
+        self.assertNotIn("exit 0", text)
+
+    def test_audited_reader_is_uploaded_and_verified_under_the_same_prefix(self):
+        with patch.dict(os.environ, GITHUB_SHA="e" * 40):
+            self.assertEqual(stamp_assets.main([str(self.site)]), 0)
+        with (patch.object(deploy_oss, "publish") as put,
+              patch.object(publish_homepage.verify_live, "verify") as verify):
+            with self.assertRaisesRegex(ValueError, "audited checkout"):
+                publish_homepage.publish_reader(self.site, "d" * 40)
+            put.assert_not_called()
+            verify.assert_not_called()
+            publish_homepage.publish_reader(self.site, "e" * 40)
+            put.assert_called_once_with(self.site, "oss://lucca-www/guwen")
+            verify.assert_called_once_with(self.site, publish_homepage.ORIGIN + "guwen/")

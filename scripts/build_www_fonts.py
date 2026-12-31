@@ -11,11 +11,12 @@ ROOT = Path(__file__).resolve().parents[1]
 WWW = ROOT / "www"
 SHARED = WWW / "shared"
 # The pinyin entry is generated from tools/pinyin/src/index.html.
-PAGES = [WWW / "index.html", *sorted(WWW.glob("*/index.html")),
-         WWW / "pinyin/reflex/index.html", ROOT / "tools/pinyin/src/index.html"]
+PAGES = [WWW / "index.html", *sorted(WWW.glob("*/**/index.html")),
+         ROOT / "tools/pinyin/src/index.html"]
 PAGES.remove(WWW / "pinyin/index.html")
 # Cached homepages from before the merge still reference these immutable URLs.
 PREVIOUS_TITLE_EXTRAS = {
+    "title-extra.9d2d820d9ac2.woff2",
     "title-extra.82de81d83caa.woff2",
     "title-extra.55fbdc23aaad.woff2",
     "title-extra.74a61a815136.woff2",

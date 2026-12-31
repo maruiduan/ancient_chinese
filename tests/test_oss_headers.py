@@ -108,6 +108,33 @@ class PersistentHeaderTests(unittest.TestCase):
         self.assertNotIn("'wasm-unsafe-eval'", oss_headers.WWW_CSP)
         self.assertNotIn("blob:", oss_headers.WWW_CSP)
 
+    def test_reader_ai_and_english_keep_distinct_policies_on_one_origin(self):
+        def headers(key):
+            encoded = oss_headers.persistent_header_value(oss_headers.WWW_BUCKET, key)
+            return oss_headers.decode_persistent_headers(encoded)
+
+        policy = "content-security-policy"
+        for page in ("guwen/index.html", "guwen/stats.html"):
+            self.assertEqual(headers(page)[policy], oss_headers.GUWEN_CSP)
+        for page in ("ai/index.html", "ai/llm/index.html", "en/index.html",
+                     "en/decodable/index.html", "en/jobs/index.html"):
+            csp = headers(page)[policy]
+            self.assertNotIn("unsafe-eval", csp)
+            self.assertNotIn("api.lucca.top", csp)
+            script = next(d.strip() for d in csp.split(";") if d.strip().startswith("script-src"))
+            self.assertNotIn("unsafe-inline", script)
+            if page.startswith("en/"):
+                self.assertIn("media-src 'self' blob:", csp)
+                self.assertIn("style-src 'self';", csp)
+            else:
+                self.assertIn("https://hm.baidu.com", script)
+        for path in (ROOT / "www").rglob("index.html"):
+            key = path.relative_to(ROOT / "www").as_posix()
+            recording = key in {f"en/{name}/index.html" for name in ("jobs", "feifei", "urban", "robinson", "cuddy")}
+            self.assertEqual("microphone=(self)" in headers(key)["permissions-policy"], recording, key)
+        for other in ("enough/index.html", "guwen2/index.html", "aix/index.html", "other/ai/index.html"):
+            self.assertEqual(headers(other)[policy], oss_headers.WWW_CSP)
+
     def test_fluency_dependencies_are_allowed_only_on_exact_route(self):
         key = "pinyin-fluency/index.html"
         def headers(bucket, name):
@@ -161,7 +188,8 @@ class PersistentHeaderTests(unittest.TestCase):
         self.assertNotIn("x-oss-persistent-headers", plain)
 
     def test_published_sitemaps_list_real_canonical_urls_only(self):
-        for folder, origin in ((ROOT, "https://guwen.lucca.top"), (ROOT / "www", "https://www.lucca.top")):
+        origin = "https://lucca.top"
+        for folder in (ROOT, ROOT / "www"):
             robots = (folder / "robots.txt").read_text(encoding="utf-8")
             sitemap = (folder / "sitemap.xml").read_text(encoding="utf-8")
             self.assertIn(f"Sitemap: {origin}/sitemap.xml\n", robots)
@@ -173,7 +201,9 @@ class PersistentHeaderTests(unittest.TestCase):
                 self.assertTrue(loc.startswith(origin + "/"), loc)
                 self.assertNotIn("#", loc)
                 self.assertNotIn("oss-", loc)
-            self.assertIn(origin + "/", locs)
+            self.assertIn(origin + "/guwen/index.html", locs)
+            if folder.name == "www":
+                self.assertIn(origin + "/", locs)
 
 
 if __name__ == "__main__":

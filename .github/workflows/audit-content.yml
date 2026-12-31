@@ -28,7 +28,6 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-          fetch-depth: 0
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12.16'
@@ -56,7 +55,7 @@ jobs:
           # and the entry stay on one build, then publish the audited artifact.
           for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do
             rm -rf .previous-site
-            if node scripts/previous_release.cjs https://guwen.lucca.top/ .previous-site; then
+            if node scripts/previous_release.cjs https://lucca-www.oss-cn-hongkong.aliyuncs.com/guwen/ .previous-site; then
               exit 0
             fi
             echo "Public OSS changed during download (attempt ${attempt}); waiting for a stable release"
@@ -67,44 +66,28 @@ jobs:
       - name: Stage and validate this commit
         run: |
           if [ -d .previous-site ]; then
-            python3 scripts/stage_site.py site --previous-site .previous-site
+            python3 scripts/stage_site.py site --unified --previous-site .previous-site
           else
-            python3 scripts/stage_site.py site
+            python3 scripts/stage_site.py site --unified
           fi
-      - name: Test staged reader and pinyin in Chrome
+      - name: Check the staged reader on mobile and desktop
         run: node tests/e2e/browser.cjs site
-      - name: Check the subject directory, learning pages and local models on mobile and desktop
+      - name: Open the directory and learning pages on mobile and desktop
         run: node tests/e2e/directory.cjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         id: site
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
         with:
           name: site-${{ github.sha }}
           path: site/
           include-hidden-files: true
           if-no-files-found: error
-          retention-days: 90
-
-      - name: Export and verify complete repair patches
-        run: |
-          mkdir -p "$RUNNER_TEMP/repair-patches"
-          for base in b789040e52e9d81a1c0cd7647e5eedb239942c07 657ea00ba76d5da3b581bc40f4cc3ffec45566ba; do
-            patch="$RUNNER_TEMP/repair-patches/fixes-from-$base.patch"
-            git diff --binary "$base" HEAD > "$patch"
-            GIT_INDEX_FILE="$RUNNER_TEMP/patch-check.index" git read-tree "$base"
-            GIT_INDEX_FILE="$RUNNER_TEMP/patch-check.index" git apply --cached --check "$patch"
-          done
-          cd "$RUNNER_TEMP/repair-patches"
-          sha256sum *.patch | tee SHA256SUMS
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: repair-patches-${{ github.sha }}
-          path: ${{ runner.temp }}/repair-patches/
-          retention-days: 90
+          retention-days: 7
 
   oss:
     needs: audit
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
-    uses: ./.github/workflows/deploy-oss.yml
+    uses: ./.github/workflows/publish-www.yml
     with:
       artifact-id: ${{ needs.audit.outputs.artifact-id }}
     secrets:

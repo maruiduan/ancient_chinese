@@ -11,6 +11,7 @@ The accompanying copyright and license texts are in licenses/.
   is split every 2,048 codepoints. Rare characters share one smaller file.
   The browser requests a range only if a glyph is needed.
   Previous directory subsets
+  `title-extra.9d2d820d9ac2.woff2`,
   `title-extra.82de81d83caa.woff2`,
   `title-extra.55fbdc23aaad.woff2`, `title-extra.74a61a815136.woff2`,
   `title-extra.643445f0a4b7.woff2`, `title-extra.5d7e4f9c408f.woff2`,

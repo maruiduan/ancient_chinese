@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbf8f0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#20201d" media="(prefers-color-scheme: dark)">
+<title>Skill · AI 是怎么回事 · lucca</title>
+<!--seo--><meta name="description" content="Agent Skill 是什么：一个带说明文件的文件夹，内容分三层、用到才读，让智能体省上下文地掌握新本事。"><link rel="canonical" href="https://lucca.top/ai/skill/index.html"><meta property="og:type" content="article"><meta property="og:site_name" content="AI 是怎么回事 · lucca"><meta property="og:title" content="Skill · AI 是怎么回事 · lucca"><meta property="og:description" content="Agent Skill 是什么：一个带说明文件的文件夹，内容分三层、用到才读，让智能体省上下文地掌握新本事。"><meta property="og:url" content="https://lucca.top/ai/skill/index.html"><meta property="og:locale" content="zh_CN"><meta property="og:image" content="https://lucca.top/ai/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="AI 是怎么回事 · lucca"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://lucca.top/ai/og.png"><meta name="twitter:image:alt" content="AI 是怎么回事 · lucca"><!--/seo-->
+<link rel="icon" href="/ai/favicon.ico" sizes="any"><link rel="icon" href="/ai/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/shared/print.css?v=0753312bce9f">
+<link rel="stylesheet" href="../assets/ai.css">
+<style>@font-face{font-family:"Lucca Title";src:url(../assets/fonts/skill.woff2) format("woff2");font-weight:400;font-display:swap;ascent-override:108%;descent-override:21.5%}</style>
+<style>
+.stack{height:30px;margin:6px 0 2px}
+.blbl{font-size:.875rem;color:var(--sub);margin-top:8px}
+.k1{--c:var(--edge)}.k2{--c:var(--blue)}.k3{--c:var(--gold)}.k4{--c:var(--accent)}
+.sk{display:grid;gap:6px;margin:10px 0}
+.ski{min-width:0;border:1px solid var(--line);border-radius:4px;padding:7px 10px;background:var(--bg);font-size:var(--caption);line-height:1.55;transition:all .3s}
+.ski code{font-weight:600;overflow-wrap:anywhere}.ski small{display:block;font-size:.875rem;color:var(--sub)}
+.ski.hit{border-color:var(--green);background:var(--blue-soft)}
+.ski.wrong{border-color:var(--accent);background:var(--soft)}
+#ed-name button{font:1rem/1.5 var(--mono)}
+#ed-desc button{font-weight:400;line-height:1.6;text-align:left}
+.rules{list-style:none;padding:0;margin:8px 0;font-size:var(--caption);line-height:1.7}
+.rules li.bad{color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="progress" id="progress"></div>
+<div class="sbar ui" id="sbar" aria-hidden="true" inert><button id="sb-toc" aria-label="打开目录">目录</button><span id="sb-cur"></span><button id="fs-m" aria-label="缩小字号">A−</button><button id="fs-p" aria-label="放大字号">A+</button></div>
+<div class="sheet ui" id="sheet" hidden><div class="sheet-bg" id="sheet-bg"></div><div class="sheet-body" role="dialog" aria-label="目录"><div class="sheet-h"><b>目录</b><button id="sheet-x">关闭</button></div><ol id="sheet-list"></ol></div></div>
+<div class="wrap">
+<nav class="crumb"><a class="home" href="/" aria-label="回 lucca 首页"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10"/></svg><span>lucca</span></a><span>›</span><a href="../index.html">AI 是怎么回事</a><span>›</span><span>第 13 篇</span></nav>
+<article id="art">
+<h1>Skill：把经验写成一本「用时才翻」的说明书</h1>
+<p class="meta-line"><span>第二部分 · 智能体</span><span>第 5 篇</span><span>约 14 分钟</span><span>4 个小实验</span></p>
+<div class="lead"><small>一句话结论</small>工具让智能体「能做」，但不告诉它「怎么做才对」：你们公司的报告格式、填某种表格的步骤、某个库的坑。<strong>Skill（技能）</strong>就是一个文件夹，里面放一份 <code>SKILL.md</code> 说明书，可以再带上脚本和参考资料。妙处在于<strong>平时只占一两行，用到时才整本翻开</strong>。</div>
+<details class="toc" id="toc"><summary><b>目录</b><span class="toc-n">7 节 · 点开/收起</span></summary>
+<ol>
+<li><a href="#s1">为什么需要 Skill</a></li>
+<li><a href="#s2">一个 Skill 长什么样</a></li>
+<li><a href="#s3">三层渐进披露：省下上下文的关键</a></li>
+<li><a href="#s4">智能体怎么知道该翻哪本</a></li>
+<li><a href="#s5">选出合格的封面</a></li>
+<li><a href="#s6">Skill、MCP、提示词、子智能体怎么选</a></li>
+<li><a href="#s7">记住这些就够了</a></li>
+</ol></details>
+
+<h2 id="s1"><span class="k">01</span>为什么需要 Skill</h2>
+<p>假设你让智能体「按我们部门的格式写周报」。它有读写文件的工具，也很会写字，但它<b>不知道</b>你们的格式：标题怎么写、数据放哪一节、哪些词不能用。传统做法有两种，都不理想：</p>
+<ul>
+<li><b>每次在对话里重新交代</b>：累，而且容易漏。</li>
+<li><b>全写进系统提示</b>：一次还好。但你还有报销规则、代码规范、PPT 模板、合同审核要点……几十份全塞进去，每一轮都要重读，<a href="../context-eng/index.html">上下文工程</a>那篇说过的又贵又糊涂就来了。</li>
+</ul>
+<p>Anthropic 在 2025 年 10 月 16 日的文章《Equipping agents for the real world with Agent Skills》里提出的办法是：把每份经验做成一个独立的文件夹，智能体<b>平时只知道有哪些</b>，需要时再自己去读。好比新员工入职，不用背下整本手册，只要知道「报销的事看第 3 章」。</p>
+<p>2025 年 12 月 18 日，这个格式作为开放标准发布在 agentskills.io，已被越来越多的智能体产品采用。</p>
+
+<h2 id="s2"><span class="k">02</span>一个 Skill 长什么样</h2>
+<p>就是一个文件夹。必须有的只有 <code>SKILL.md</code>：</p>
+<div class="rawbox"><span class="dim">weekly-report/</span>
+├── <b>SKILL.md</b>          <span class="dim"># 必需：简介 + 说明</span>
+├── scripts/          <span class="dim"># 可选：可以运行的脚本</span>
+│   └── fetch_metrics.py
+├── references/       <span class="dim"># 可选：更详细的参考资料</span>
+│   └── style-guide.md
+└── assets/           <span class="dim"># 可选：模板等</span>
+    └── template.docx</div>
+<p><code>SKILL.md</code> 开头是一小段 YAML「封面」，下面是正文：</p>
+<div class="rawbox"><span class="sys">---
+name: weekly-report
+description: 按市场部格式撰写周报。用户提到"周报"、
+  "本周总结"或需要汇报每周数据时使用。
+---</span>
+# 写周报
+
+1. 先运行 scripts/fetch_metrics.py 拉取本周数据
+2. 按 assets/template.docx 的四节结构写：
+   本周结果 / 关键数据 / 风险 / 下周计划
+3. 措辞要求见 references/style-guide.md
+   <span class="dim">（只有需要核对措辞时再读）</span></div>
+<p>封面只有两个必填项：<b>name</b>（最多 64 个字符，只能用小写字母、数字和连字符）和 <b>description</b>（最多 1024 个字符，写清楚<b>做什么、什么时候用</b>）。正文就是写给智能体看的普通说明，可以引用文件夹里的其他文件。</p>
+<p>注意 <code>scripts/</code>：有些事用代码做比让模型「想」更可靠，比如从 PDF 里抽表格、算一组数据。Skill 可以附带脚本，智能体直接运行它，只把结果读进上下文，脚本本身的代码不用占地方。</p>
+
+<h2 id="s3"><span class="k">03</span>三层渐进披露：省下上下文的关键</h2>
+<p>规范把这叫做「渐进披露」（progressive disclosure），分三层：</p>
+<ol class="steps" role="list">
+<li><b>第一层：封面</b>。启动时，所有已安装 Skill 的 name 和 description 进入上下文，每个约 <b>100 token</b>。</li>
+<li><b>第二层：正文</b>。智能体判断某个 Skill 用得上时，才读整份 <code>SKILL.md</code>。规范建议正文<b>不超过 5000 token</b>、500 行以内。</li>
+<li><b>第三层：附件</b>。正文里提到的参考资料、脚本、模板，<b>真要用时</b>才读或运行。</li>
+</ol>
+<div class="demo" id="pd-demo">
+ <div class="demo-h"><b>小实验 ①：装了很多 Skill，上下文会被撑爆吗</b><span class="badge">示意数字</span></div>
+ <div class="temp-wrap" style="border:0;padding-top:0;margin-top:0">
+  <div class="temp-row"><span>已安装 <span class="temp-val" id="pd-nv">20</span> 个 Skill</span></div>
+  <input type="range" id="pd-n" min="1" max="200" value="20" aria-label="Skill 数量">
+ </div>
+ <div class="seg" id="pd-task"><button class="on">闲聊，不用任何 Skill</button><button>写周报（用 1 个）</button><button>写周报 + 核对措辞</button></div>
+ <div class="blbl">全部塞进系统提示</div><div class="stack" id="pd-a"></div>
+ <div class="blbl">渐进披露</div><div class="stack" id="pd-b"></div>
+ <div class="lg"><span class="k1">其他上下文</span><span class="k2">Skill 封面</span><span class="k3">Skill 正文</span><span class="k4">附件</span></div>
+ <div class="kpis"><div class="kpi">全部塞进去<b id="pd-x">—</b></div><div class="kpi">渐进披露<b class="ac" id="pd-y">—</b></div></div>
+ <p class="pipe-cap" id="pd-cap" style="min-height:3em"></p>
+ <p class="lbl limit"><b>说明：</b>数字仅作示意。每个封面按规范说的约 100 token，正文按 3000 token、参考资料按 4000 token 估，其他上下文按 20K、窗口按 200K。</p>
+</div>
+<p>这意味着 Skill 可以装很多而几乎不占地方，单个 Skill 也可以带很多资料，因为没用到的部分不花钱。Anthropic 原文举的例子是 PDF 技能：<code>SKILL.md</code> 讲常用操作，填表这种少见的需求单独放在 <code>forms.md</code>，只有用户要填表时才读。</p>
+
+<h2 id="s4"><span class="k">04</span>智能体怎么知道该翻哪本</h2>
+<p>没有什么魔法：模型看着上下文里那一排封面，<b>根据 description 自己判断</b>该读哪个，然后用读文件的工具去打开它。所以 description 写得好不好，直接决定 Skill 会不会在该用的时候被用上。</p>
+<div class="demo" id="tr-demo">
+ <div class="demo-h"><b>小实验 ②：同样的请求，描述写法不同</b><span class="badge">模拟</span></div>
+ <div class="seg" id="tr-q"><button class="on">「帮我把这份合同里的付款条款找出来」</button><button>「本周总结写一下」</button><button>「这个 PDF 表格帮我填好」</button></div>
+ <div class="row" style="margin-top:8px"><button class="tgl" id="tr-vague">description 写得含糊：关</button></div>
+ <div class="sk" id="tr-list"></div>
+ <div class="verdict" id="tr-r"></div>
+ <p class="lbl limit"><b>说明：</b>这里用「请求和描述有没有共同的关键词」来模拟模型的判断，真实模型理解得更灵活，但「描述含糊就容易选错或不选」这一点是一样的。</p>
+</div>
+<p>规范给的建议正是如此：description 要同时写「做什么」和「什么时候用」，并带上用户可能说的关键词。</p>
+
+<h2 id="s5"><span class="k">05</span>选出合格的封面</h2>
+<p>给写周报的 Skill 选一个名字，再选一条能让智能体知道何时使用它的说明。看看下面的检查结果，试着让每一项都打勾。</p>
+<div class="demo" id="ed-demo">
+ <div class="demo-h"><b>小实验 ③：检查 SKILL.md 的封面</b><span class="badge">按规范校验</span></div>
+ <b id="name-label">名字 name</b>
+ <div class="row" id="ed-name" role="group" aria-labelledby="name-label"></div>
+ <b id="desc-label">说明 description</b>
+ <div class="row" id="ed-desc" role="group" aria-labelledby="desc-label"></div>
+ <ul class="rules" role="list" id="ed-rules"></ul>
+ <div class="verdict" id="ed-r" role="status"></div>
+</div>
+<p>规范还要求 name 和文件夹名一致。写正文时的经验：只写模型<b>不知道</b>的东西（你们的规矩、具体步骤、容易出错的地方），别教它「什么是周报」；长的参考资料拆到单独文件里，正文里写清楚「什么情况下去读哪个文件」。</p>
+<p class="lbl limit"><b>注意：</b>Skill 里可以放脚本，装一个来路不明的 Skill 等于让智能体运行别人的代码、听别人的指令。和 MCP 服务器一样，只装可信来源的。</p>
+
+<h2 id="s6"><span class="k">06</span>Skill、MCP、提示词、子智能体怎么选</h2>
+<p>它们经常一起出现，但解决的问题不同：</p>
+<div class="hscroll"><table class="t">
+<tr><th>东西</th><th>解决什么</th><th>一句话</th></tr>
+<tr><td><b>MCP</b></td><td>能连上什么</td><td>给智能体新的「手」：接外部服务</td></tr>
+<tr><td><b>Skill</b></td><td>怎么做才对</td><td>给智能体按需翻阅的「手册」</td></tr>
+<tr><td><b>系统提示</b></td><td>每次都要遵守的</td><td>永远在场的几句话，越短越好</td></tr>
+<tr><td><b>子智能体</b></td><td>别弄脏主上下文</td><td>派出去干活、只交回结论（第 7 篇）</td></tr>
+</table></div>
+<div class="demo" id="ch-demo">
+ <div class="demo-h"><b>小实验 ④：这个需求该用哪个</b><span class="badge">小测验</span></div>
+ <div class="sk" id="ch"></div>
+ <div class="kpis"><div class="kpi">答对<b class="ac" id="ch-s">0 / 5</b></div></div>
+</div>
+<p>下一篇讲怎么把这些东西<b>打包</b>：一个插件里可以同时装着 Skill、MCP 服务器、命令和钩子，一键装进软件。</p>
+
+<h2 id="s7"><span class="k">07</span>记住这些就够了</h2>
+<ol class="keep" role="list">
+<li>Skill = 一个带 <code>SKILL.md</code> 的文件夹，可附带脚本、参考资料、模板。2025 年 10 月由 Anthropic 提出，12 月成为开放标准。</li>
+<li>核心是<b>渐进披露</b>：封面（约 100 token）常驻，正文用时才读，附件要用时才读。装很多也不撑爆上下文。</li>
+<li>智能体靠 <b>description</b> 决定翻哪本，所以要写清「做什么 + 什么时候用」。</li>
+<li>MCP 给「手」，Skill 给「手册」。来路不明的 Skill 和服务器一样别乱装。</li>
+</ol>
+<div class="pn">
+ <a href="../mcp/index.html"><small>← 上一篇</small>MCP</a>
+ <a class="nx" href="../plugins/index.html"><small>下一篇 →</small>扩展与插件</a>
+</div>
+<h2 id="refs"><span class="k">参考</span>想看原版的话</h2>
+<ol class="refs">
+<li>Anthropic，<a href="https://www.anthropic.com/engineering/equipping-agents-for-the-real-world-with-agent-skills" rel="noopener">Equipping agents for the real world with Agent Skills</a>（2025 年 10 月 16 日）。文件夹结构、三层渐进披露、PDF 技能与 forms.md 的例子。</li>
+<li>Agent Skills，<a href="https://agentskills.io/specification" rel="noopener">Specification</a>。name/description 的限制、约 100 token 封面、正文建议不超过 5000 token 和 500 行、scripts/references/assets 目录。</li>
+<li>Anthropic，<a href="https://claude.com/blog/organization-skills-and-directory" rel="noopener">Skills for organizations, partners, the ecosystem</a>（2025 年 12 月 18 日）：「We're also publishing Agent Skills as an open standard」；<a href="https://claude.com/resources/articles/skills" rel="noopener">Introducing Agent Skills</a> 页首的更新说明也注明了 2025 年 12 月 18 日。</li>
+<li><a href="https://agentskills.io/" rel="noopener">agentskills.io</a>：作为开放标准发布（2025 年 12 月 18 日），「最初由 Anthropic 开发，已被越来越多的智能体产品采用」。</li>
+</ol>
+<p class="note">本页的周报 Skill、上下文数字和触发模拟都是虚构示例；实验 ③ 的规则来自官方规范。</p>
+</article>
+<footer>© <span id="y"></span> lucca.top</footer>
+</div>
+<script src="../assets/common.js"></script>
+<script src="skill.js"></script>
+</body>
+</html>
