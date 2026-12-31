@@ -34,17 +34,28 @@ def fetch_with_retry(request, attempts=RETRY_ATTEMPTS, sleep=time.sleep, opener=
         sleep(2 ** attempt)
 
 
-def verify(site: Path, base: str, read=None) -> dict:
-    version = json.loads((site / "version.json").read_text())
-    base = base.rstrip("/") + "/"
+def public_bytes(base: str, relative: str, *, opener=None) -> bytes:
     if urllib.parse.urlparse(base).scheme != "https":
         raise ValueError("Public verification requires HTTPS")
-    if read is None:
-        def read(relative):
-            url = urllib.parse.urljoin(base, relative)
-            request = urllib.request.Request(url + "?release-check=" + version["build"],
-                                             headers={"Cache-Control": "no-cache"})
-            return fetch_with_retry(request)
+    url = base.rstrip("/") + "/" + urllib.parse.quote(relative)
+    request = urllib.request.Request(f"{url}?release-check={time.time_ns()}",
+                                     headers={"Cache-Control": "no-cache"})
+    return fetch_with_retry(request, opener=opener)
+
+
+def verify_file(base: str, relative: str, expected_sha256: str, *, opener=None, read=None) -> None:
+    try:
+        body = read(relative) if read else public_bytes(base, relative, opener=opener)
+    except OSError as exc:
+        raise ValueError("Cannot read live asset " + relative + ": " + str(exc)) from exc
+    if hashlib.sha256(body).hexdigest() != expected_sha256:
+        raise ValueError("Live bytes disagree with audited artifact: " + relative)
+
+
+def verify(site: Path, base: str, read=None) -> dict:
+    """Full reader audit for manual use. Deployments call verify_file on selected keys."""
+    version = json.loads((site / "version.json").read_text())
+    base = base.rstrip("/") + "/"
     paths = {"index.html", "version.json", "js/asset-urls.js"}
     for path in site.rglob("*"):
         if path.is_file() and HASHED.search(path.name):
@@ -54,13 +65,8 @@ def verify(site: Path, base: str, read=None) -> dict:
             paths.add(relative)
 
     def check(relative):
-        expected = hashlib.sha256((site / relative).read_bytes()).digest()
-        try:
-            actual = hashlib.sha256(read(relative)).digest()
-        except Exception as exc:
-            raise ValueError("Cannot read live asset " + relative + ": " + str(exc)) from exc
-        if actual != expected:
-            raise ValueError("Live bytes disagree with audited artifact: " + relative)
+        expected = hashlib.sha256((site / relative).read_bytes()).hexdigest()
+        verify_file(base, relative, expected, read=read)
     with ThreadPoolExecutor(max_workers=8) as pool:
         list(pool.map(check, sorted(paths)))
     result = {"build": version["build"], "verified_public_files": len(paths), "base": base}

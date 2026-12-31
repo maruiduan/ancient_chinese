@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import sys
@@ -5,11 +6,14 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+from urllib.error import HTTPError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import deploy_oss
 import english_lessons
 import oss_headers
+from oss_fixture import FakeOSS
+from put_oss_object import request_headers
 import publish_homepage
 import split_reader_data
 import stage_site
@@ -53,37 +57,89 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(json.loads(path.read_text()), {"build": build, "sha": "d" * 40})
         stage_site.validate(self.site)
 
-    def test_assets_precede_entry_points_and_old_hashes_survive(self):
-        remote = {"data/old.0123456789ab.json": b"old tab still needs this"}
-        calls = []
-        def upload(command):
-            self.assertNotIn("--delete", command)
-            relative = command[3].removeprefix("oss://example/")
-            if relative in deploy_oss.ENTRY_POINTS:
-                assets = [p.relative_to(self.site).as_posix() for p in self.site.rglob("*") if p.is_file() and p.name not in deploy_oss.ENTRY_POINTS]
-                self.assertTrue(all(a in remote for a in assets))
-            remote[relative] = Path(command[2]).read_bytes()
-            calls.append(relative)
-        deploy_oss.publish(self.site, "oss://example", runner=upload, workers=1)
-        self.assertEqual(calls[-2:], ["index.html", "version.json"])
-        self.assertIn("data/old.0123456789ab.json", remote)
+    def publish(self, remote):
+        return deploy_oss.publish(self.site, "oss://" + remote.bucket,
+                                  uploader=remote.upload, opener=remote.open)
 
-    def test_failed_asset_upload_keeps_entry_points_untouched(self):
-        calls = []
-        def upload(command):
-            calls.append(command[3])
-            if command[3].endswith("app.js"):
-                raise RuntimeError("simulated upload failure")
-        with self.assertRaises(RuntimeError):
-            deploy_oss.publish(self.site, "oss://example", runner=upload, workers=1)
-        self.assertFalse(any(c.endswith("/index.html") or c.endswith("/version.json") for c in calls))
+    def test_assets_precede_entry_points_and_old_hashes_survive(self):
+        remote = FakeOSS("guwen-lucca")
+        old = "data/old.0123456789ab.json"
+        remote.objects[old] = b"old tab still needs this"
+        changed = self.publish(remote)
+        self.assertEqual(remote.calls[0], ("GET", deploy_oss.MANIFEST))
+        self.assertEqual(remote.puts[-3:], [*deploy_oss.ENTRY_POINTS, deploy_oss.MANIFEST])
+        files = deploy_oss.tree_files(self.site)
+        self.assertEqual(changed, set(files))
+        self.assertCountEqual(remote.puts[:-1], files)
+        self.assertIn(old, remote.objects)
+        manifest = json.loads(remote.objects[deploy_oss.MANIFEST])
+        self.assertEqual(set(manifest["files"]), set(files))
+        for key, path in files.items():
+            self.assertEqual(manifest["files"][key]["sha256"], hashlib.sha256(path.read_bytes()).hexdigest())
+        self.assertCountEqual(remote.gets, [deploy_oss.MANIFEST, *deploy_oss.ENTRY_POINTS])
+        self.assertFalse((self.site / ".deploy").exists())
+
+    def test_unchanged_release_and_small_update(self):
+        remote = FakeOSS("guwen-lucca")
+        self.publish(remote)
+        remote.calls.clear()
+        self.assertEqual(self.publish(remote), set())
+        self.assertEqual(remote.puts, [])
+        self.assertCountEqual(remote.gets, [deploy_oss.MANIFEST, deploy_oss.PENDING, *deploy_oss.ENTRY_POINTS])
+
+        remote.calls.clear()
+        (self.site / "audio/pu4.ogg").write_bytes(b"new recording")
+        (self.site / "stats.html").write_text("added page")
+        (self.site / ".nojekyll").unlink()
+        self.assertEqual(self.publish(remote), {"audio/pu4.ogg", "stats.html"})
+        self.assertEqual(remote.puts, [deploy_oss.PENDING, "audio/pu4.ogg", "stats.html", deploy_oss.MANIFEST])
+        self.assertCountEqual(remote.gets, [deploy_oss.MANIFEST, deploy_oss.PENDING, "stats.html", *deploy_oss.ENTRY_POINTS])
+        self.assertIn(".nojekyll", remote.objects)
+        self.assertNotIn(".nojekyll", json.loads(remote.objects[deploy_oss.MANIFEST])["files"])
+
+    def test_failed_asset_upload_keeps_entry_points_and_manifest_untouched(self):
+        remote = FakeOSS("guwen-lucca")
+        remote.fail_put = "js/app.js"
+        with self.assertRaisesRegex(RuntimeError, "js/app.js"):
+            self.publish(remote)
+        self.assertTrue(set(remote.puts).isdisjoint((*deploy_oss.ENTRY_POINTS, deploy_oss.MANIFEST)))
+
+    def test_failed_verification_then_revert_repairs_partial_upload(self):
+        remote = FakeOSS("guwen-lucca")
+        self.publish(remote)
+        manifest = remote.objects[deploy_oss.MANIFEST]
+        audio = self.site / "audio/pu4.ogg"
+        original = audio.read_bytes()
+        audio.write_bytes(b"intermediate")
+        remote.stale = "index.html"
+        with self.assertRaisesRegex(ValueError, "index.html"):
+            self.publish(remote)
+        self.assertEqual(remote.objects["audio/pu4.ogg"], b"intermediate")
+        self.assertEqual(remote.objects[deploy_oss.MANIFEST], manifest)
+
+        remote.stale = None
+        audio.write_bytes(original)
+        self.assertEqual(self.publish(remote), {"audio/pu4.ogg"})
+        self.assertEqual(remote.objects["audio/pu4.ogg"], original)
+        self.assertEqual(self.publish(remote), set())
+
+    def test_only_missing_manifest_falls_back_to_full_upload(self):
+        remote = FakeOSS("guwen-lucca")
+        with patch.object(remote, "open", side_effect=HTTPError("url", 403, "denied", {}, None)):
+            with self.assertRaises(HTTPError):
+                self.publish(remote)
+        for body in (b"broken", b"{}"):
+            remote.objects[deploy_oss.MANIFEST] = body
+            with self.assertRaises(ValueError):
+                self.publish(remote)
+        self.assertEqual(remote.puts, [])
 
     def test_hash_validation_precedes_upload(self):
         next((self.site / "js").glob("app.*.js")).write_text("corrupted")
-        calls = []
+        remote = FakeOSS("guwen-lucca")
         with self.assertRaises(ValueError):
-            deploy_oss.publish(self.site, "oss://example", runner=calls.append)
-        self.assertEqual(calls, [])
+            self.publish(remote)
+        self.assertEqual(remote.calls, [])
 
     def test_stamp_alone_cannot_hide_stale_reader_data(self):
         (self.site / "data/reader/tang/index.json").write_text('{"pieces":[]}')
@@ -128,17 +184,11 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual((www / "en/jobs/data.js").read_bytes(), lesson)
 
     def test_cache_headers(self):
-        hashed = deploy_oss.upload_command(self.site, "js/app.0123456789ab.js", "oss://example")
-        entry = deploy_oss.upload_command(self.site, "index.html", "oss://lucca-www/guwen")
-        robots = deploy_oss.upload_command(self.site, "robots.txt", "oss://lucca-www/guwen")
-        sitemap = deploy_oss.upload_command(self.site, "sitemap.xml", "oss://lucca-www")
-        self.assertEqual(hashed[0], "ossutil")
-        self.assertIn("public, max-age=31536000, immutable", hashed)
-        self.assertNotIn("put_oss_object.py", " ".join(hashed))
-        for command in (entry, robots, sitemap):
-            self.assertTrue(command[1].endswith("put_oss_object.py"), command)
-            self.assertNotIn("--delete", command)
-        self.assertEqual(entry[3], "oss://lucca-www/guwen/index.html")
+        hashed = request_headers("guwen-lucca", "js/app.0123456789ab.js", b"js")
+        self.assertEqual(hashed["Cache-Control"], "public, max-age=31536000, immutable")
+        self.assertNotIn("x-oss-persistent-headers", hashed)
+        for key in ("guwen/index.html", "guwen/robots.txt", "sitemap.xml"):
+            self.assertIn("x-oss-persistent-headers", request_headers("lucca-www", key, b"body"))
         html_type, html_cache = oss_headers.object_metadata("index.html")
         text_type, text_cache = oss_headers.object_metadata("robots.txt")
         xml_type, xml_cache = oss_headers.object_metadata("sitemap.xml")
@@ -233,12 +283,16 @@ class ReleaseTests(unittest.TestCase):
     def test_audited_reader_is_uploaded_and_verified_under_the_same_prefix(self):
         with patch.dict(os.environ, GITHUB_SHA="e" * 40):
             self.assertEqual(stamp_assets.main([str(self.site)]), 0)
-        with (patch.object(deploy_oss, "publish") as put,
-              patch.object(publish_homepage.verify_live, "verify") as verify):
-            with self.assertRaisesRegex(ValueError, "audited checkout"):
-                publish_homepage.publish_reader(self.site, "d" * 40)
-            put.assert_not_called()
-            verify.assert_not_called()
-            publish_homepage.publish_reader(self.site, "e" * 40)
-            put.assert_called_once_with(self.site, "oss://lucca-www/guwen")
-            verify.assert_called_once_with(self.site, publish_homepage.ORIGIN + "guwen/")
+        with self.assertRaisesRegex(ValueError, "audited checkout"):
+            publish_homepage.validate_reader(self.site, "d" * 40)
+        publish_homepage.validate_reader(self.site, "e" * 40)
+        remote = FakeOSS()
+        deploy_oss.publish(self.site, "oss://lucca-www/guwen/", uploader=remote.upload, opener=remote.open)
+        self.assertEqual(remote.puts[-3:], ["guwen/index.html", "guwen/version.json", deploy_oss.MANIFEST])
+        self.assertCountEqual(remote.gets, [deploy_oss.MANIFEST, "guwen/index.html", "guwen/version.json"])
+
+    def test_header_policy_changes_trigger_republish_without_content_changes(self):
+        remote = FakeOSS("guwen-lucca")
+        self.publish(remote)
+        with patch.object(oss_headers, "GUWEN_CSP", "default-src 'self'"):
+            self.assertEqual(self.publish(remote), {"index.html"})

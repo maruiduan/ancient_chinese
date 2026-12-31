@@ -1,49 +1,163 @@
-"""Upload a validated site, then publish its entry points. Never delete old hashes.
-
-HTML, robots.txt and sitemap.xml go through put_oss_object.py so the PUT
-re-attaches x-oss-persistent-headers. ossutil 2.4 cp cannot set that header
-and would clear the live security headers.
-"""
+"""Incrementally publish a validated site to OSS, retaining old immutable assets."""
 from __future__ import annotations
 
 import argparse
-import re
-import subprocess
-import sys
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+import hashlib
+import json
 from pathlib import Path
+import re
+import tempfile
+import urllib.error
+import uuid
 
 import oss_headers
+from put_oss_object import bucket_origin, put_object
 from stage_site import validate
+import verify_live
 
 ENTRY_POINTS = ("index.html", "version.json")
-PUT_SCRIPT = Path(__file__).with_name("put_oss_object.py")
+MANIFEST = ".deploy/manifest.json"
+PENDING = ".deploy/pending.json"
+WORKERS = 32
 
 
-def upload_command(site: Path, relative: str, destination: str) -> list[str]:
-    path = site / relative
-    target = destination.rstrip("/") + "/" + relative
-    if oss_headers.requires_persistent(relative):
-        return [sys.executable, str(PUT_SCRIPT), str(path), target]
-    content_type, cache = oss_headers.object_metadata(relative)
-    return ["ossutil", "cp", str(path), target,
-            "--content-type", content_type, "--cache-control", cache, "--force", "--no-progress"]
+def tree_files(site: Path, prefix: str = "") -> dict[str, Path]:
+    return {prefix + path.relative_to(site).as_posix(): path
+            for path in site.rglob("*") if path.is_file()}
 
 
-def publish(site: Path, destination: str, runner=None, workers: int = 8) -> None:
-    validate(site)
-    if runner is None:
-        def runner(command):
-            subprocess.run(command, check=True, stdout=subprocess.DEVNULL)
-    assets = sorted(path.relative_to(site).as_posix() for path in site.rglob("*")
-                    if path.is_file() and path.relative_to(site).as_posix() not in ENTRY_POINTS)
-    # Any failed upload aborts before either entry point is changed. Old immutable
-    # objects remain available to tabs that still hold the preceding asset map.
+def fingerprint(bucket: str, key: str, path: Path) -> dict[str, str]:
+    # A change to cache policy or CSP also requires a PUT, even for identical bytes.
+    metadata = (*oss_headers.object_metadata(key), oss_headers.persistent_header_value(bucket, key))
+    with path.open("rb") as stream:
+        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+    return {"sha256": digest, "headers": hashlib.sha256(json.dumps(metadata).encode()).hexdigest()}
+
+
+def read_state(origin: str, key: str, opener) -> dict | None:
+    try:
+        data = verify_live.public_bytes(origin, key, opener=opener)
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            return None
+        raise
+    state = json.loads(data)
+    if not isinstance(state, dict):
+        raise ValueError(f"Invalid OSS deployment state: {key}")
+    return state
+
+
+def previous_release(origin: str, opener) -> tuple[str | None, dict, set[str]]:
+    manifest = read_state(origin, MANIFEST, opener)
+    if manifest is None:
+        print("No OSS manifest found, uploading the full audited tree.")
+        return None, {}, set()
+    if not manifest.get("id") or not isinstance(manifest["id"], str) or not isinstance(manifest.get("files"), dict):
+        raise ValueError("Invalid OSS deployment manifest")
+
+    # An interrupted upload can leave new bytes under a mutable key. Even a
+    # revert to the last successful digest must overwrite those bytes again.
+    pending = read_state(origin, PENDING, opener)
+    dirty = set()
+    if pending is not None:
+        keys = pending.get("keys")
+        if (not isinstance(pending.get("base"), str) or not isinstance(keys, list)
+                or not all(isinstance(key, str) for key in keys)):
+            raise ValueError("Invalid OSS pending upload record")
+        if pending["base"] == manifest["id"]:
+            dirty = set(keys)
+            print(f"Recovering {len(dirty)} keys from an interrupted upload.")
+    return manifest["id"], manifest["files"], dirty
+
+
+def publish_files(files: dict[str, Path], bucket: str, *, partial: bool = False,
+                  release_sha: str | None = None, workers: int = WORKERS,
+                  uploader=put_object, opener=None) -> set[str]:
+    """Publish bucket-relative keys. Standalone subtrees share the bucket manifest."""
+    if any(key.startswith(".deploy/") for key in files):
+        raise ValueError("The .deploy/ prefix is reserved for deployment state")
+    if release_sha and "version.json" in files:
+        raise ValueError("The unified version.json is generated after public verification")
+    origin = bucket_origin(bucket)
+    current = {key: fingerprint(bucket, key, path) for key, path in files.items()}
+    base, previous, dirty = previous_release(origin, opener)
+    changed = {key for key, value in current.items() if key in dirty or previous.get(key) != value}
+    if partial:
+        # A standalone reader or pinyin publish must not forget other modules.
+        current.update({k: v for k, v in previous.items() if k not in files and k not in dirty})
+    print(f"OSS {bucket}: {len(changed)} changed, {len(files) - len(changed)} unchanged.", flush=True)
+
+    def put_json(key, value):
+        body = (json.dumps(value, sort_keys=True, separators=(",", ":")) + "\n").encode()
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / Path(key).name
+            path.write_bytes(body)
+            uploader(path, f"oss://{bucket}/{key}")
+        return hashlib.sha256(body).hexdigest()
+
+    if base and changed:
+        # Keep the last successful manifest intact. Its new ID will retire this
+        # marker without a DELETE. Carry forward dirty keys across repeated failures.
+        put_json(PENDING, {"base": base, "keys": sorted(dirty | (changed & previous.keys()))})
+
+    def upload(key):
+        uploader(files[key], f"oss://{bucket}/{key}")
+
+    def check(key):
+        verify_live.verify_file(origin, key, current[key]["sha256"], opener=opener)
+
+    def publish_page(key):
+        if key in changed:
+            upload(key)
+        check(key)
+
+    entries = [tuple(prefix + name for name in ENTRY_POINTS if prefix + name in files)
+               for prefix in ("guwen/", "")]
+    last = {key for group in entries for key in group}
+    pages = {key for key in changed if key.lower().endswith(".html")} - last
+    if "pinyin/index.html" in files:
+        pages.add("pinyin/index.html")
+
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        list(pool.map(lambda rel: runner(upload_command(site, rel, destination)), assets))
-    for relative in ENTRY_POINTS:
-        runner(upload_command(site, relative, destination))
-    print(f"Published {len(assets)} assets, then index.html and version.json; old objects retained.")
+        # Every asset PUT includes Content-MD5. Wait for all of them before any
+        # HTML, then verify nested lessons before exposing their parent pages.
+        assets = sorted(changed - pages - last)
+        for count, _ in enumerate(pool.map(upload, assets), 1):
+            if count % 1000 == 0:
+                print(f"Uploaded {count}/{len(assets)} assets.", flush=True)
+        for depth in sorted({key.count("/") for key in pages}, reverse=True):
+            list(pool.map(publish_page, sorted(key for key in pages if key.count("/") == depth)))
+        # Keep the reader index/version pair together, then the directory last.
+        for group in entries:
+            for key in group:
+                if key in changed:
+                    upload(key)
+            list(pool.map(check, group))
+
+    print(f"Verified {len(pages) + len(last)} public pages and entry points.")
+    if base and not dirty and current == previous:
+        # A standalone reader upload can update guwen/version.json without
+        # advancing the unified stamp. Only skip a genuinely complete rerun.
+        if not release_sha or (read_state(origin, "version.json", opener) or {}).get("sha") == release_sha:
+            return changed
+    if release_sha:
+        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        digest = put_json("version.json", {"sha": release_sha, "published_at": now})
+        verify_live.verify_file(origin, "version.json", digest, opener=opener)
+    put_json(MANIFEST, {"id": uuid.uuid4().hex, "files": current})
+    return changed
+
+
+def publish(site: Path, destination: str, *, uploader=put_object, opener=None,
+            workers: int = WORKERS) -> set[str]:
+    """Publish the standalone reader or its guwen/ prefix."""
+    validate(site)
+    bucket, _, folder = destination.rstrip("/").removeprefix("oss://").partition("/")
+    files = tree_files(site, folder + "/" if folder else "")
+    return publish_files(files, bucket, partial=bool(folder), workers=workers,
+                         uploader=uploader, opener=opener)
 
 
 if __name__ == "__main__":

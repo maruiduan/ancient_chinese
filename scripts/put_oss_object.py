@@ -14,6 +14,7 @@ import base64
 import email.utils
 import hashlib
 import hmac
+import logging
 import os
 import sys
 import time
@@ -75,6 +76,12 @@ def parse_destination(destination: str) -> tuple[str, str]:
     return bucket, key
 
 
+def bucket_origin(bucket: str) -> str:
+    endpoint = os.environ.get("OSS_ENDPOINT", "https://oss-cn-hongkong.aliyuncs.com")
+    host = urllib.parse.urlparse(endpoint).netloc or endpoint
+    return f"https://{bucket}.{host}/"
+
+
 def put_object(local: Path, destination: str, attempts: int = 3, sleep=time.sleep, opener=None) -> None:
     bucket, key = parse_destination(destination)
     body = local.read_bytes()
@@ -82,9 +89,7 @@ def put_object(local: Path, destination: str, attempts: int = 3, sleep=time.slee
     secret = os.environ.get("OSS_ACCESS_KEY_SECRET") or ""
     if not access_key or not secret:
         raise RuntimeError("OSS_ACCESS_KEY_ID / OSS_ACCESS_KEY_SECRET required")
-    endpoint = os.environ.get("OSS_ENDPOINT", "https://oss-cn-hongkong.aliyuncs.com")
-    host = urllib.parse.urlparse(endpoint).netloc or endpoint
-    url = f"https://{bucket}.{host}/{urllib.parse.quote(key, safe='/')}"
+    url = bucket_origin(bucket) + urllib.parse.quote(key, safe='/')
     opener = opener or urllib.request.urlopen
     headers = request_headers(bucket, key, body)
     signed = string_to_sign("PUT", headers, bucket, key)
@@ -95,7 +100,8 @@ def put_object(local: Path, destination: str, attempts: int = 3, sleep=time.slee
             with opener(request, timeout=60) as response:
                 response.read()
             names = ",".join(sorted(oss_headers.decode_persistent_headers(headers["x-oss-persistent-headers"]))) if "x-oss-persistent-headers" in headers else "-"
-            print(f"put {bucket}/{key} {headers['Content-Type']} {headers['Cache-Control']} persistent:{names}")
+            logging.getLogger(__name__).info("put %s/%s %s %s persistent:%s", bucket, key,
+                                             headers["Content-Type"], headers["Cache-Control"], names)
             return
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode("utf-8", "replace")[:400]
@@ -125,4 +131,5 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stdout)
     sys.exit(main())

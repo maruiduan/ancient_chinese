@@ -1,4 +1,4 @@
-import hashlib
+import json
 from pathlib import Path
 import sys
 import tempfile
@@ -7,7 +7,9 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 import publish_pinyin as pinyin
+import deploy_oss
 import oss_headers
+from oss_fixture import FakeOSS
 
 
 class PinyinPublishTests(unittest.TestCase):
@@ -27,28 +29,35 @@ class PinyinPublishTests(unittest.TestCase):
             (root / 'a.js').write_text('a')
             (root / 'b.js').write_text('b')
             (root / 'index.html').write_text('<script src="a.js"></script><script src="b.js"></script><a href="/">x</a>')
-            live = {'pinyin/a.js': hashlib.md5(b'a').hexdigest()}
-            puts = []
-            def upload(path, dest):
-                puts.append(dest)
-                live[dest.split('lucca-www/')[1]] = hashlib.md5(path.read_bytes()).hexdigest()
-            changed = pinyin.publish(root, uploader=upload, etag=lambda key: live.get(key))
-            self.assertEqual(changed, 2)
-            self.assertEqual(puts, ['oss://lucca-www/pinyin/b.js', 'oss://lucca-www/pinyin/index.html'])
+            remote = FakeOSS()
+            self.assertEqual(pinyin.publish(root, uploader=remote.upload, opener=remote.open), 3)
+            self.assertEqual(remote.puts[-2:], ['pinyin/index.html', deploy_oss.MANIFEST])
+            self.assertCountEqual(remote.gets, [deploy_oss.MANIFEST, 'pinyin/index.html'])
+
+            remote.calls.clear()
+            (root / 'b.js').write_text('new')
+            changed = pinyin.publish(root, uploader=remote.upload, opener=remote.open)
+            self.assertEqual(changed, 1)
+            self.assertEqual(remote.puts, [deploy_oss.PENDING, 'pinyin/b.js', deploy_oss.MANIFEST])
+            self.assertCountEqual(remote.gets, [deploy_oss.MANIFEST, deploy_oss.PENDING, 'pinyin/index.html'])
+            self.assertIn('pinyin/a.js', json.loads(remote.objects[deploy_oss.MANIFEST])['files'])
 
     def test_missing_reference_blocks_every_upload(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / 'index.html').write_text('<script src="gone.js"></script><a href="/">x</a>')
             with self.assertRaisesRegex(ValueError, 'missing file'):
-                pinyin.publish(root, uploader=lambda *_: self.fail('unexpected PUT'), etag=lambda key: None)
+                pinyin.publish(root, uploader=lambda *_: self.fail('unexpected PUT'))
 
     def test_mismatch_after_publish_fails(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / 'index.html').write_text('<a href="/">x</a>')
-            with self.assertRaisesRegex(RuntimeError, 'Public bytes differ'):
-                pinyin.publish(root, uploader=lambda *_: None, etag=lambda key: 'stale')
+            remote = FakeOSS()
+            remote.stale = 'pinyin/index.html'
+            with self.assertRaisesRegex(ValueError, 'pinyin/index.html'):
+                pinyin.publish(root, uploader=remote.upload, opener=remote.open)
+            self.assertNotIn(deploy_oss.MANIFEST, remote.puts)
 
 
 if __name__ == '__main__':
