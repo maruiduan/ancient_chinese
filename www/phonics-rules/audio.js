@@ -90,7 +90,7 @@ function speak(token, text, language) {
 }
 
 // Keep only two short decoded banks. A browser without an English voice
-// downloads the words it needs, with the same context as the live dictation.
+// downloads the words it needs, with the same context as the spoken cue.
 function bank(file, ctx) {
   if (!banks.has(file)) {
     if (banks.size >= 2) banks.delete(banks.keys().next().value);

@@ -9,13 +9,14 @@ const PAIRS = [
   ['py-flat', 'py-curl'], ['py-front', 'py-back'], ['py-iu', 'py-ui'], ['py-two-simple', 'py-two-dots']
 ];
 
-export function limitFor(item) {
-  return item.kind === 'spell' ? Math.min(12_000, 4000 + 900 * item.answer.length) : 5000;
+export function limitFor() {
+  return 5000;
 }
 
 const normalized = value => String(value ?? '').trim().normalize('NFC').toLowerCase();
 const cpm = (correct, ms) => ms > 0 ? Math.round(60_000 * correct / ms) : 0;
-const spell = item => item.kind === 'spell';
+// Match a sound or character to print. Other tasks start from print.
+const reverse = item => item.kind === 'match';
 const asList = value => Array.isArray(value) ? value : [value];
 
 function advance(box, now) {
@@ -30,7 +31,7 @@ function metrics(window) {
     accuracy: n ? correct / n : 0,
     cpm: cpm(correct, window.reduce((sum, trial) => sum + trial.ms, 0)),
     fluent: n >= QUICK_SIZE && correct / n >= .95 && window.filter(trial => trial.fast).length / n >= .95
-      && window.some(trial => trial.fast && trial.spell) && window.some(trial => trial.fast && !trial.spell)
+      && window.some(trial => trial.fast && trial.reverse) && window.some(trial => trial.fast && !trial.reverse)
   };
 }
 
@@ -46,6 +47,23 @@ export function createEngine(rules, items, state = {}, now = Date.now, random = 
   const placements = state.placements ??= {};
   const history = state.history ??= [];
   state.turn ??= 0;
+
+  // Carry over each replaced card's mistakes, due date and prior direction.
+  // Leave previously earned stages and recorded results intact.
+  for (const id of Object.keys(cards)) {
+    const replacement = id.replace(/-spell(?=-|$)/, '-match');
+    if (replacement === id) continue;
+    cards[replacement] ??= cards[id];
+    delete cards[id];
+  }
+  for (const skill of Object.values(skills)) {
+    for (const trial of skill.window ?? []) {
+      if ('spell' in trial) {
+        trial.reverse = trial.spell;
+        delete trial.spell;
+      }
+    }
+  }
 
   function status(id) {
     const skill = skills[id] || {};
@@ -174,7 +192,7 @@ export function createEngine(rules, items, state = {}, now = Date.now, random = 
     const groupIds = [...new Set(scope.map(r => r.group))];
     const deck = [], used = new Set(), shown = new Set();
     function add(pool, prefer = () => true) {
-      // Avoid priming a dictation by showing the exact same word on a choice card.
+      // Avoid showing the target just before asking the child to recognize it.
       const preferred = pool.filter(prefer);
       const item = draw(preferred.filter(item => !shown.has(item.word)), used)
         || draw(preferred, used) || draw(pool, used);
@@ -193,14 +211,14 @@ export function createEngine(rules, items, state = {}, now = Date.now, random = 
         const n = Math.min(4, Math.max(2, ids.length));
         for (let i = 0; i < n; i++) {
           const sampled = new Set(deck.map(item => item.ruleId));
-          const direction = pool.filter(item => spell(item) === !!(i % 2));
+          const direction = pool.filter(item => reverse(item) === !!(i % 2));
           add(direction, item => !sampled.has(item.ruleId));
         }
       }
     } else if (mode === 'quick') {
       const pool = bank.get(ruleId);
       const practice = pool.filter(item => !item.transfer);
-      for (const kind of ['pick', 'spell', 'sort', 'spell', 'odd']) {
+      for (const kind of ['pick', 'match', 'sort', 'match', 'odd']) {
         add(practice, item => item.kind === kind);
       }
       const probes = pool.filter(item => item.transfer);
@@ -225,7 +243,7 @@ export function createEngine(rules, items, state = {}, now = Date.now, random = 
       const ids = plan(groupIds).filter(id => !dueOnly || status(id).due);
       for (const id of ids.filter(id => status(id).due).slice(0, 10)) {
         const last = skills[id]?.window?.at(-1);
-        add(bank.get(id), item => spell(item) !== last?.spell);
+        add(bank.get(id), item => reverse(item) !== last?.reverse);
       }
       // Work on one unlearned rule at a time. Interleave only rules with a
       // foundation. A parent focus flag adds a second retrieval opportunity.
@@ -244,7 +262,7 @@ export function createEngine(rules, items, state = {}, now = Date.now, random = 
       const ordered = scope.flatMap(rule => skills[rule.id]?.override === 'focus' ? [rule, rule] : [rule]);
       for (let i = 0; ordered.length && i < Math.max(8, ordered.length); i++) {
         const pool = bank.get(ordered[i % ordered.length].id);
-        add(pool, item => i % 4 === 3 ? !!item.transfer : spell(item) === (i % 2 === 1));
+        add(pool, item => i % 4 === 3 ? !!item.transfer : reverse(item) === (i % 2 === 1));
       }
       const pool = scope.flatMap(rule => bank.get(rule.id));
       while (deck.length < Math.min(8, pool.length)) add(pool);
@@ -295,11 +313,11 @@ export function createEngine(rules, items, state = {}, now = Date.now, random = 
       if (!active) return null;
       const { item, independent } = active;
       const at = now();
-      const limit = limitFor(item);
+      const limit = limitFor();
       const elapsed = Number.isFinite(latency) && latency >= 0 ? Math.max(1, latency) : limit + 1;
       const ok = normalized(response) === normalized(item.answer);
       const quick = ok && elapsed <= limit && !assisted;
-      const trial = { correct: ok, fast: quick, ms: elapsed, spell: spell(item), transfer: !!item.transfer, assisted };
+      const trial = { correct: ok, fast: quick, ms: elapsed, reverse: reverse(item), transfer: !!item.transfer, assisted };
       record(item, trial, independent, diagnostic, at);
       done++;
       if (!assisted) {

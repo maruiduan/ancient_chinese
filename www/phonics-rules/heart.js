@@ -26,7 +26,7 @@ export const heartRules = [
   {
     id: 'heart-oo', group: 'heart', title: '三个长音', label: 'do · you · two',
     tip: '读 do、you、two，尾音都像 moon 里的 oo。',
-    parent: '分别找出开头的 /d/、/j/、/t/，再看 /uː/ 写在哪儿。two 的 w 已经不发音，和 twin、twice 放在一起记。听写时用词义分开 two、too 和 to。',
+    parent: '分别找出开头的 /d/、/j/、/t/，再看 /uː/ 写在哪儿。two 的 w 已经不发音，和 twin、twice 放在一起记。听音点选时用词义分开 two、too 和 to。',
     examples: [
       character('do', 'o', '/uː/', '运动员', '做个动作！记住 do 里的 o 像 zoo 里的 oo。'),
       character('you', 'ou', '/uː/', '小镜子', '镜子里是你。记住 ou 拉长，和 blue 押韵。'),
@@ -46,7 +46,7 @@ export const heartRules = [
   {
     id: 'heart-odd', group: 'heart', title: '藏起来的音', label: 'said · one',
     tip: '这两个词要特别记。先找你认得的音。',
-    parent: 'said 保留 /s/ 和 /d/，中间的 ai 读 /ɛ/。one 和 won 在常见美式英语里同音，起头有 /w/，结尾能看见 n。边读边指，再遮住拼一遍。',
+    parent: 'said 保留 /s/ 和 /d/，中间的 ai 读 /ɛ/。one 和 won 在常见美式英语里同音，起头有 /w/，结尾能看见 n。边读边指，再听音选出正确的词。',
     examples: [
       character('said', 'ai', '/ɛ/', '小喇叭', '记住 ai 发 red 里的短音。said 和 bed 押韵！'),
       character('one', 'o', '/wʌ/', '独角兽', '记住数字一。听得到 win 的开头，却看不见 w。'),
@@ -58,9 +58,9 @@ export function matchesHeart(ruleId, word) {
   return heartRules.some(rule => rule.id === ruleId && rule.examples.some(ex => ex.word === word));
 }
 
-// A short phrase disambiguates homophones in dictation. In a decoding
+// A short phrase disambiguates homophones in audio cues. In a decoding
 // question the reference words can be heard without playing the target.
-const dictation = {
+const contrasts = {
   have: ['hav hive'],
   give: ['giv gave'],
   come: ['com came'],
@@ -143,7 +143,7 @@ const questions = {
 export const heartItems = heartRules.flatMap(({ id: ruleId, group, examples }) =>
   examples.flatMap(({ word, hint }) => {
     const base = { group, ruleId, word, audioText: word, hint };
-    const [alternatives, meaning, audioText = word] = dictation[word];
+    const [alternatives, meaning, audioText = word] = contrasts[word];
     const [sound, detail, [prompt, ...decoys]] = questions[word];
     const pick = (id, [prompt, answer, ...decoys]) => {
       const choices = [answer, ...decoys];
@@ -154,8 +154,9 @@ export const heartItems = heartRules.flatMap(({ id: ruleId, group, examples }) =
       return item;
     };
     return [
-      { ...base, id: `heart-${word}-spell`, kind: 'spell', audioText,
-        prompt: meaning ? `听音拼词「${meaning}」` : '听音拼词', answer: word, decoys: alternatives.split(' ') },
+      { ...base, id: `heart-${word}-match`, kind: 'match', cue: 'audio', audioText,
+        prompt: meaning ? `听音，选出「${meaning}」的拼法` : '听音，选出正确的拼法',
+        answer: word, decoys: alternatives.split(' ') },
       pick(`heart-${word}-sound`, sound),
       pick(`heart-${word}-detail`, detail),
       { ...base, id: `heart-${word}-odd`, kind: 'odd', prompt, word: '', answer: word, decoys },

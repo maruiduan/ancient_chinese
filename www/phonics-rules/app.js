@@ -49,7 +49,6 @@ function soundSetting() {
   $('sound').title = muted ? '开启操作音效' : '关闭操作音效（保留朗读）';
 }
 document.addEventListener('pointerdown', unlock, { passive: true });
-document.addEventListener('keydown', unlock, { once: true });
 $('sound').onclick = () => {
   muted = !muted;
   soundSetting();
@@ -112,7 +111,7 @@ function landing() {
   if (missing.length) {
     const completed = track.length - missing.length;
     title = completed ? '继续小测' : 'Lucca，准备出发！';
-    body = completed ? `已测 ${completed} 座岛。接着听一听、拼一拼。` : '先听一听、拼一拼，已经会的就跳过。';
+    body = completed ? `已测 ${completed} 座岛。接着听一听、选一选。` : '听一听，点选答案，已经会的就跳过。';
     button = `<button class="action primary" id="start-placement" data-test="placement">${completed ? '继续' : '开始'}小测 ${icon('arrow')}</button>`;
   } else if (review) {
     title = '还记得怎么读吗？';
@@ -158,7 +157,7 @@ function district() {
     <button class="action boss" data-test="boss" ${locked || notReady ? 'disabled' : ''}>
       ${icon(locked || notReady ? 'lock' : 'trophy')}全岛挑战
     </button>
-    <small>${locked ? '按航线依次开岛' : notReady ? '各站初步达标后开启挑战' : '听、读、拼，混合闯关'}</small>`;
+    <small>${locked ? '按航线依次开岛' : notReady ? '各站初步达标后开启挑战' : '听、读、选，混合闯关'}</small>`;
 }
 
 function paintMap() {
@@ -218,7 +217,7 @@ const actions = {
   heart: ['找特别的地方', '藏起来'],
 };
 const instructions = {
-  magic: '把 e 拖到词尾，听听元音怎么变。',
+  magic: '点一下 e，听听元音怎么变。',
   digraph: '点一对字母，看看它们怎么合起来。',
   blend: '滑着读，听听每个字母的声音。',
   soft: '换一换后面的字母，听开头。',
@@ -282,7 +281,7 @@ function updateDemo() {
   }
   const hint = example.base && !active ? instructions.magic : example.hint;
   $('sound-note').textContent = [example.character, hint].filter(Boolean).join(' · ') ||
-    instructions[lesson.group] || (course === 'py' ? '点音节，跟着读一遍。' : '点字母听声音，再试着拼起来。');
+    instructions[lesson.group] || (course === 'py' ? '点音节，跟着读一遍。' : '点字母听声音，再连起来读。');
   for (const btn of $('examples').children) {
     btn.setAttribute('aria-pressed', lesson.examples[btn.dataset.example] === example);
   }
@@ -304,7 +303,7 @@ function renderLesson() {
       <button data-example="${i}">${ex.blocked ? icon('lock') : ''}${ex.base || ex.word}</button>`).join('')}
     </div>
     <p id="sound-note" aria-live="polite"></p>
-    <button id="quick" class="action primary" data-test="quick">${icon('pen')}站点快练${icon('arrow')}</button>`;
+    <button id="quick" class="action primary" data-test="quick">${icon('spark')}站点快练${icon('arrow')}</button>`;
   $('explain').querySelector('p').textContent = lesson.parent;
 }
 
@@ -450,7 +449,7 @@ for (const dialog of [$('sheet'), $('result')]) {
   dialog.addEventListener('close', pause);
 }
 
-// Exam inputs have their own short-lived event handlers, including keyboard focus.
+// The active exam handles its own buttons.
 document.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button || button.closest('#exam') || button.disabled) return;
@@ -466,11 +465,6 @@ document.addEventListener('click', event => {
   else if (data.sheet) openSheet(data.sheet);
   else if (data.diagnose) begin('placement', [data.diagnose]);
   else if (data.test) begin(data.test, button.id === 'start-placement' ? nextTest() : ids);
-});
-document.addEventListener('keydown', event => {
-  if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return;
-  if (lesson) showMap(selected);
-  else if (selected >= 0) showMap();
 });
 window.addEventListener('pageshow', pause);
 document.addEventListener('visibilitychange', () => {

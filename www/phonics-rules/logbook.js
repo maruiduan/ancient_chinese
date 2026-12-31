@@ -47,7 +47,7 @@ export function parentPage(track, engine, title) {
     <div class="sheet-content">
       <h3>流利度 <small>每分钟答对题数 · 最近 10 轮</small></h3>
       ${chart(engine.trend(ids))}
-      <p>统计每轮独立回答，重做不计入趋势。输入、听辨和选择的速度不同，请结合题型看变化。</p>
+      <p>统计每轮独立点选的速度，重做不计入趋势。听辨和看字认读的用时会有差别，请结合题型看变化。</p>
       <div class="pair">
         <button class="action" data-test="placement">${icon('compass')}重新小测</button>
         <button class="action" data-test="transfer">${icon('spark')}迁移检查</button>
@@ -55,8 +55,9 @@ export function parentPage(track, engine, title) {
       <details class="method">
         <summary>怎样算掌握？</summary>
         <p>小测每组抽查 2 到 4 题，遇到困难就换组。又快又准可以先跳过，之后抽查，每 30 天再测。家长选「已会」可直接跳过，选「重点」会增加练习。</p>
-        <p>最近最多 20 次独立回答中，至少 6 次作答，读和拼两种都要练，有迁移题的还要试新词。答对率和又快又准的比例都要达到 95%。选择限 5 秒，打字为 4 秒加每个字母 0.9 秒，最多 12 秒。</p>
-        <p>初步达标后，依次间隔 1、3、7 天复查。全通过才算掌握。错题当场纠正，下一轮独立快速答对后移出错题本。请让孩子先读出声再选，系统只记录选择和输入。</p>
+        <p>每站至少独立作答 6 次，统计最近 20 次。看词或拼音辨认、反过来选拼法，两个方向都要有又快又准的记录。有迁移题的站点还要快速答对新题。</p>
+        <p>答对率和 5 秒内答对的比例都要达到 95%。听题从首次播放结束计时，重听不重新计时。请让孩子先读出声再点选，逐步练到一看或一听就能认出。</p>
+        <p>初步达标后，依次间隔 1、3、7 天复查。全通过才算掌握。错题当场纠正，下一轮独立快速答对后移出错题本。</p>
         <p>这里的速度是练习目标。可随时退出，已答的题会保存在本机浏览器里。</p>
       </details>
       <h3>分组练习与设置</h3>
@@ -76,7 +77,7 @@ export function mistakesPage(items, title) {
       <p>再独立答对一次，速度达标，就能把它从本子里划掉。</p>
       ${items.map(item => `<div class="mistake">
         <div><small>${item.prompt}</small>
-          <strong>${item.kind !== 'spell' || item.showWord ? item.word : ''} ${item.word && (item.kind !== 'spell' || item.showWord) ? '→' : ''} ${item.answer}</strong>
+          <strong>${item.word && item.word !== item.answer ? item.word + ' → ' : ''}${item.answer}</strong>
           ${item.probeKey ? `<small>${item.hint}</small>` : ''}
         </div>
         <button class="text-link" data-lesson="${item.ruleId}">看规律 ${icon('go')}</button>

@@ -17,9 +17,9 @@ const sort = (prompt, groups) => ({ kind: 'sort', prompt, groups });
 const rhyme = groups => pick('读一读，和谁押韵？', groups);
 const vowel = groups => pick('中间的元音像谁？', groups);
 
-// Each spelling row starts with the dictated word. Each choice group maps a
+// Each row starts with the word to match by ear. Each choice group maps a
 // single correct label to its words. An empty list is a distractor-only label.
-function station(rule, pattern, { spell, checks, odd = [], real, pseudo = '' }) {
+function station(rule, pattern, { contrasts, checks, odd = [], real, pseudo = '' }) {
   const { id, group } = rule;
   patterns.set(id, pattern);
   endingRules.push(rule);
@@ -31,14 +31,15 @@ function station(rule, pattern, { spell, checks, odd = [], real, pseudo = '' }) 
       answer, decoys, audioText: word,
       hint: hint || rule.examples.find(ex => ex.word === word)?.hint || rule.tip,
     };
+    if (kind === 'match') item.cue = 'audio';
     if (heldOut.includes(word)) item.transfer = 'real';
     if (invented.includes(word)) item.transfer = 'pseudo';
     if (choiceAudio) item.choiceAudio = choiceAudio;
     endingItems.push(item);
   }
-  for (const row of spell) {
+  for (const row of contrasts) {
     const [word, ...decoys] = row.split(' ');
-    add('spell', '听音拼词', word, word, decoys);
+    add('match', '听音，选出正确的拼法', word, word, decoys);
   }
   for (const { kind, prompt, groups } of checks) {
     const labels = Object.keys(groups);
@@ -67,7 +68,7 @@ station({
     example('bunny', 'y', '/i/', 'bun · ny，小兔跳两拍。'),
   ],
 }, /[^aeiou]y$/, {
-  spell: ['fly fli flie', 'happy hapy happie', 'sky skie ski', 'bunny buny bunnie', 'dry drie dri', 'puppy pupy puppie'],
+  contrasts: ['fly fli flie', 'happy hapy happie', 'sky skie ski', 'bunny buny bunnie', 'dry drie dri', 'puppy pupy puppie'],
   checks: [
     sort('拍手读，拍几下？', { '一拍': 'spy cry fly', '两拍': 'candy sunny happy' }),
     pick('最后的 y 像哪个词的元音？', { pie: 'dry fry sly', bee: 'puppy funny foggy plimmy' }),
@@ -87,7 +88,7 @@ station({
     example('snack', 'ck', '/k/', '短 a 后紧跟 ck。'),
   ],
 }, /(?:[aeiou]ck|[lnrs]k|ook|^yak)$/, {
-  spell: ['duck duk duc', 'milk milck mik', 'book boock bok', 'snack snak snac', 'neck nek nekk', 'desk desck dek'],
+  contrasts: ['duck duk duc', 'milk milck mik', 'book boock bok', 'snack snak snac', 'neck nek nekk', 'desk desck dek'],
   checks: [
     sort('最后的 /k/ 紧挨着谁？', { '短元音': 'sock lock', '辅音': 'pink desk', '元音组合': 'look cook' }),
     rhyme({ duck: 'luck pluck', neck: 'peck pleck', milk: 'silk' }),
@@ -109,7 +110,7 @@ station({
     example('bus', 's', '/s/', '例外！公交车的 s 独自坐一排。'),
   ],
 }, /(?:[aeiou](?:ff|ll|ss|zz)|^(?:bus|if|yes))$/, {
-  spell: ['puff puf pufe', 'hill hil hile', 'kiss kis kizz', 'buzz buz buss', 'mess mes mezz', 'bell bel bele'],
+  contrasts: ['puff puf pufe', 'hill hil hile', 'kiss kis kizz', 'buzz buz bus', 'mess mes mezz', 'bell bill bele'],
   checks: [
     sort('最后的音和谁相同？', { leaf: 'sniff stiff', tail: 'well fill' }),
     pick('最后的音像哪个词的开头？', { fan: 'cliff', leg: 'grill', sun: 'pass pliss' }),
@@ -133,7 +134,7 @@ station({
     example('rich', 'ch', '/tʃ/', '例外！短 i 后只有 ch。'),
   ],
 }, /(?:[aeiou]tch|[nl]ch|each|^(?:rich|much|such|which))$/, {
-  spell: ['match mach matsh', 'lunch luntch lunsh', 'pitch pich pitsh', 'catch cach catsh', 'bench bentch bensh', 'patch pach patsh'],
+  contrasts: ['match mach matsh', 'lunch luntch lunsh', 'pitch pich pitsh', 'catch cach catsh', 'bench bentch bensh', 'patch pach patsh'],
   checks: [
     sort('最后的 ch 音紧挨着谁？', { '短元音': 'hatch itch', '辅音': 'inch lunch', '元音组合': 'teach beach' }),
     rhyme({ itch: 'stitch pitch', lunch: 'munch punch', catch: 'match fatch' }),
@@ -153,7 +154,7 @@ station({
     example('large', 'ge', '/dʒ/', '有 r 隔开，最后写 ge。'),
   ],
 }, /(?:[aeiou]dge|[nr]ge|age)$/, {
-  spell: ['badge bage baj', 'page padge paj', 'bridge brige brij', 'cage cadge kaj', 'edge ege ej', 'fudge fuge fuj'],
+  contrasts: ['badge bage baj', 'page padge paj', 'bridge brige brij', 'cage cadge kaj', 'edge ege ej', 'fudge fuge fuj'],
   checks: [
     sort('最后的 j 音紧挨着谁？', { '短元音': 'wedge dodge', '长元音': 'stage cage', '辅音': 'large change' }),
     rhyme({ edge: 'hedge ledge', fudge: 'judge vudge', page: 'stage' }),
@@ -173,7 +174,7 @@ station({
     example('joy', 'oy', '/ɔɪ/', '笑着读，跟 toy 押韵。'),
   ],
 }, /(?:oi[a-z]*|oy)$/, {
-  spell: ['coin coyn con', 'toy toi toye', 'point poynt pont', 'join joyn jon', 'boy boi boye', 'oil oyl ol'],
+  contrasts: ['coin coyn con', 'toy toi toye', 'point poynt pont', 'join joyn jon', 'boy boi boye', 'oil oyl ol'],
   checks: [
     sort('滑音后面还有辅音吗？', { '有': 'soil oil coin', '没有': 'toy joy boy' }),
     rhyme({ boil: 'foil soil', toy: 'boy soy', moist: 'hoist' }),
@@ -194,7 +195,7 @@ station({
     example('soup', 'ou', '/uː/', '汤里的 ou 要记住，像 moon 里的 oo。'),
   ],
 }, /(?:ou|ow)/, {
-  spell: ['cloud clowd clod', 'cow cou caw', 'brown broun bron', 'mouth mowth moth', 'shout showt shaut', 'down doun dan'],
+  contrasts: ['cloud clowd clod', 'cow cou caw', 'brown broun bron', 'mouth mowth moth', 'shout showt shaut', 'down doun dan'],
   checks: [
     sort('哪一个词的元音和它相同？', { cow: 'town loud out', go: 'snow slow grow', moon: 'soup group' }),
     rhyme({ shout: 'sprout out', owl: 'growl howl', snow: 'grow flow' }),
@@ -215,7 +216,7 @@ station({
     example('hawk', 'aw', '/ɔ/', '老鹰的 aw 后面有 k。'),
   ],
 }, /(?:au|aw)/, {
-  spell: ['sauce sawce sause', 'lawn laun lon', 'claw clau clow', 'draw drau drow', 'hawk hauk hok', 'straw strau strow'],
+  contrasts: ['sauce sawce sause', 'lawn laun lon', 'claw clau clow', 'draw drau drow', 'hawk hauk hok', 'straw strau strow'],
   checks: [
     sort('哪一对字母发 saw 里的元音？', { 'au 组合': 'launch fault sauce', 'aw 组合': 'jaw dawn hawk' }),
     vowel({ saw: 'haunt vault dawp', cow: '', go: '' }),
@@ -235,7 +236,7 @@ station({
     example('pale', 'l', '/l/', '只有一拍！l 前面是 a。'),
   ],
 }, /le$/, {
-  spell: ['apple aple appel', 'table tabel tabul', 'candle candel candul', 'bubble buble bubbel', 'little litle littel', 'bottle botle bottel'],
+  contrasts: ['apple aple appel', 'table tabel tabul', 'candle candel candul', 'bubble buble bubbel', 'little litle littel', 'bottle botle bottel'],
   checks: [
     sort('le 前面站着什么字母？', { '辅音': 'apple table puzzle', '元音': 'pale sale scale' }),
     pick('拍手读，拍几下？', { '一拍': 'pale scale', '两拍': 'little dimple fumble skimple', '三拍': 'pineapple' }),
@@ -254,7 +255,7 @@ station({
     example('landed', 'ed', '/ɪd/', 'land 末尾是 d，land 加 ed 读两拍。'),
   ],
 }, /^(?:jump|play|want|land|help|clean|need|paint|fold|wash|hugg|fill|look|cook|whisk|vimp|call|smil|humm|zimm|rest|rent|start)ed$/, {
-  spell: ['jumped jumpt jumpd', 'played playd plaid', 'wanted wantid wantd', 'landed landid landd', 'helped helpt helpd', 'cleaned cleand cleant'],
+  contrasts: ['jumped jumpt jumpd', 'played playd plaid', 'wanted wantid wantd', 'landed landid landd', 'helped helpt helpd', 'cleaned cleand cleant'],
   checks: [
     sort('加上 ed，多一拍吗？', { '多一拍': 'needed painted folded', '拍数不变': 'washed hugged filled' }),
     pick('哪一个 ed 和它读法相同？', {
@@ -278,7 +279,7 @@ station({
     example('dishes', 'es', '/ɪz/', 'dish 末尾是 sh，再来一拍。'),
   ],
 }, /^(?:(?:cat|dog|cup|pig|book|egg|toy|duck|boat|grape|glep|pen|bug|hen|vob)s|(?:bus|dish|box|watch|brush|fox|match|bush|fesh|bench)es)$/, {
-  spell: ['cats catz cates', 'dogs dogz doges', 'boxes boxis boxs', 'dishes dishs dishis', 'cups cupz cupes', 'pigs pigz piges'],
+  contrasts: ['cats catz cates', 'dogs dogz doges', 'boxes boxis boxs', 'dishes dishs dishis', 'cups cupz cupes', 'pigs pigz piges'],
   checks: [
     sort('变成好多只，多一拍吗？', { '多一拍': 'boxes watches brushes', '拍数不变': 'books eggs toys' }),
     pick('哪个复数词尾读得一样？', {
