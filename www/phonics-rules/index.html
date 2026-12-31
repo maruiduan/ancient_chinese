@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN" class="print">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#fbf8ef">
+  <meta name="color-scheme" content="light">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'">
+  <title>自然拼读规律世界 · Lucca</title>
+  <meta name="description" content="探索拼读群岛，点选答案，练习听音选词、看词辨音、看字选拼音和拼音直呼。">
+  <link rel="icon" href="../favicon.ico">
+  <link rel="stylesheet" href="../shared/print.css?v=4dca22df64df">
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./exam.css">
+  <link rel="stylesheet" href="./stars.css">
+  <link rel="modulepreload" href="../shared/three/three.module.js">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+<svg class="symbols" aria-hidden="true">
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M21 12H4m7-7-7 7 7 7"/></symbol>
+  <symbol id="i-go" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 2 3.2 6.3 7 1-5 5 1.1 7L12 18l-6.3 3.3 1.1-7-5-5 7-1Z"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M20 17H6a3 3 0 0 0 0 5h14M4 18V5a3 3 0 0 1 3-3h13v15m-2 0v5"/><path d="M10 2v9l3-2 3 2V2"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 21v-1a7 7 0 0 1 14 0v1m0-17a4 4 0 0 1 0 7m3 3q3 2 3 6"/></symbol>
+  <symbol id="i-volume" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zm13 0q2.7 3 0 6m3-10q6 7 0 14"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zm13 0 6 6m-6 0 6-6"/></symbol>
+  <symbol id="i-route" viewBox="0 0 24 24"><path d="m2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3zm7-3v17m6-14v17"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 22V4q4-3 8-1t8 0v10q-4 2-8 0t-8 1"/></symbol>
+  <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m17 7-3 7-7 3 3-7z"/></symbol>
+  <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M6 3h12v6a6 6 0 1 1-12 0zm0 2H2q0 7 5 7m11-7h4q0 7-5 7m-5 3v6m-5 0h10"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="m7 4 12 8-12 8Z" fill="currentColor"/></symbol>
+  <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M20 9a8.5 8.5 0 1 0 0 6M20 3v6h-6"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M10 4q1 9 9 9-8 0-9 9-1-9-9-9 8 0 9-9Zm9-3v7m-3.5-3.5h7"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 1 1 10 0v3m-5 5v2"/></symbol>
+</svg>
+<header id="masthead">
+  <div class="wrap">
+    <div class="brand">
+      <a class="round" aria-label="返回首页" href="../"><svg class="icon"><use href="#i-back"/></svg></a>
+      <svg class="boat" viewBox="0 0 54 52" aria-hidden="true">
+        <path fill="#173950" d="M26 2h2v33h-2z"/>
+        <path fill="#f05a3c" d="M28 2v8l12-5zM23 8 4 31h19z"/>
+        <path fill="#ffbf35" d="M31 12q11 4 17 19H31z"/>
+        <path fill="#18344a" d="M2 34h50L41 45H13z"/>
+        <path fill="none" stroke="#0b938e" stroke-linecap="round" stroke-width="4" d="M4 47q6-5 12 0t12 0 12 0 10 0"/>
+      </svg>
+      <h1>自然拼读规律世界</h1>
+    </div>
+    <nav class="switch" aria-label="课程">
+      <button data-course="en" aria-pressed="true">英语拼读</button>
+      <button data-course="py" aria-pressed="false">汉语拼音</button>
+    </nav>
+    <button id="star-hub" data-sheet="stars" aria-haspopup="dialog"></button>
+    <nav class="tools" aria-label="学习工具">
+      <button id="mistakes"><svg class="icon"><use href="#i-book"/></svg><span>错题本</span><b hidden></b></button>
+      <button id="parents"><svg class="icon"><use href="#i-users"/></svg><span>家长</span></button>
+      <button class="round" id="sound" aria-label="操作音效" title="操作音效"><svg class="icon"><use href="#i-volume"/></svg></button>
+    </nav>
+  </div>
+</header>
+<main class="wrap">
+  <section id="map-view" aria-label="群岛地图">
+    <div class="sea">
+      <canvas id="world" aria-hidden="true"></canvas>
+      <nav id="labels" aria-label="选择小岛"></nav>
+    </div>
+    <aside class="side">
+      <div class="paper" id="island"></div>
+      <section class="paper" id="progress" aria-label="学习进度"></section>
+    </aside>
+  </section>
+
+  <section id="station" aria-label="规则站" hidden>
+    <div class="breadcrumbs">
+      <button id="back-map"><svg class="icon"><use href="#i-back"/></svg>地图</button>
+      <span id="place"></span>
+      <div id="siblings"></div>
+    </div>
+    <div class="lesson">
+      <div class="experiment">
+        <div class="theatre">
+          <canvas id="demo" role="img"></canvas>
+        </div>
+        <div class="console">
+          <button class="speak-word" id="speak"></button>
+          <button class="action" id="toggle"></button>
+        </div>
+      </div>
+      <aside class="paper" id="guide"></aside>
+    </div>
+    <details id="explain">
+      <summary>家长讲解</summary>
+      <p></p>
+    </details>
+  </section>
+  <p id="warning" role="status" hidden></p>
+</main>
+<dialog id="exam" aria-label="练习"></dialog>
+<dialog id="sheet" aria-labelledby="sheet-heading"></dialog>
+<dialog id="result" aria-labelledby="result-title"></dialog>
+</body>
+</html>
