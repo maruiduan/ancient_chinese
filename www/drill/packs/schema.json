@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "熟练度闯关题包",
+  "type": "object",
+  "required": ["id", "name", "lang", "targetMs", "modes", "groups", "items"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "$ref": "#/$defs/id" },
+    "name": { "$ref": "#/$defs/text" },
+    "lang": { "type": "string", "maxLength": 48, "pattern": "^[a-zA-Z]{2,8}(?:-[a-zA-Z0-9]{1,8})*$" },
+    "targetMs": { "type": "integer", "minimum": 500, "maximum": 30000 },
+    "modes": {
+      "type": "array", "minItems": 1, "uniqueItems": true,
+      "items": { "$ref": "#/$defs/mode" }
+    },
+    "labels": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/mode" },
+      "additionalProperties": { "$ref": "#/$defs/text" }
+    },
+    "keyMap": {
+      "type": "object",
+      "propertyNames": { "type": "string", "$ref": "#/$defs/text", "maxLength": 1 },
+      "additionalProperties": { "type": "string", "pattern": "^[a-z0-9]$" }
+    },
+    "groups": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/group" } },
+    "items": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/item" } }
+  },
+  "$defs": {
+    "id": {
+      "type": "string", "pattern": "^[a-z0-9_-]{1,64}$",
+      "not": { "enum": ["__proto__", "prototype", "constructor"] }
+    },
+    "string": { "type": "string", "pattern": "^(?!.*[\\x00-\\x1f])\\S(?:.*\\S)?$" },
+    "text": { "type": "string", "$ref": "#/$defs/string", "maxLength": 48 },
+    "keys": { "type": "string", "pattern": "^[a-z0-9]{1,48}$" },
+    "mode": { "enum": ["read", "type", "listen", "choice", "tiles", "contrast", "oral"] },
+    "strings": { "type": "array", "minItems": 1, "maxItems": 24, "uniqueItems": true, "items": { "$ref": "#/$defs/text" } },
+    "wrongOptions": { "type": "array", "$ref": "#/$defs/strings", "minItems": 3, "maxItems": 3 },
+    "group": {
+      "type": "object", "required": ["id", "name", "level", "focus"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "$ref": "#/$defs/text" },
+        "level": { "type": "integer", "minimum": 0, "maximum": 4 },
+        "focus": { "$ref": "#/$defs/strings" }
+      }
+    },
+    "prompt": {
+      "type": "object", "required": ["text"],
+      "additionalProperties": false,
+      "properties": {
+        "text": { "$ref": "#/$defs/text" },
+        "context": { "type": "string", "$ref": "#/$defs/string", "maxLength": 120 },
+        "speech": { "type": "string", "$ref": "#/$defs/string", "maxLength": 120 },
+        "audio": {
+          "type": "string", "maxLength": 256,
+          "pattern": "^(?:\\.{0,2}/)?(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+(?:\\.[a-zA-Z0-9_-]+)*\\.(?:mp3|ogg|wav|m4a|webm)$"
+        }
+      }
+    },
+    "item": {
+      "type": "object",
+      "required": ["id", "group", "difficulty", "tags", "prompt", "answer", "keys", "tiles", "decoys", "choices"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "group": { "$ref": "#/$defs/id" },
+        "difficulty": { "type": "integer", "minimum": 1, "maximum": 5 },
+        "tags": { "$ref": "#/$defs/strings" },
+        "prompt": { "$ref": "#/$defs/prompt" },
+        "answer": { "$ref": "#/$defs/text" },
+        "keys": { "$ref": "#/$defs/keys" },
+        "numbered": { "$ref": "#/$defs/keys" },
+        "tiles": {
+          "type": "array", "minItems": 1, "maxItems": 48,
+          "items": { "type": "array", "$ref": "#/$defs/strings", "minItems": 2, "maxItems": 5 }
+        },
+        "decoys": { "$ref": "#/$defs/wrongOptions" },
+        "choices": { "$ref": "#/$defs/wrongOptions" },
+        "transfer": { "enum": ["unseen", "pseudo"] }
+      }
+    }
+  }
+}

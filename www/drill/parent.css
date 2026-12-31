@@ -1,0 +1,98 @@
+.drill-parent {
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.drill-parent :is(h3, p, form) { margin: 0; }
+.drill-parent h3 { margin-top: 20px; font-size: 17px; }
+.drill-parent h3:first-child { margin-top: 0; }
+.drill-parent p, .drill-parent small { color: var(--muted); font-size: 14px; }
+.drill-parent small { display: block; }
+.drill-parent :is(button, input, select, textarea) {
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 8px 10px;
+  font: inherit;
+  color: inherit;
+  background: var(--paper);
+}
+.drill-parent button {
+  cursor: pointer;
+  font-weight: 650;
+}
+.drill-parent button:active { background: var(--cream); }
+.drill-parent :is(button[aria-pressed="true"], .pf-action) {
+  background: var(--green);
+  color: #fff;
+  border-color: var(--green);
+}
+.drill-parent .pf-link {
+  padding: 5px 0;
+  color: var(--green);
+  text-align: left;
+  border: none;
+  background: transparent;
+  text-decoration: underline;
+  text-underline-offset: .23em;
+}
+.drill-parent .pf-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 4px;
+  background: var(--cream);
+  border-radius: 12px;
+  margin-bottom: 18px;
+}
+.drill-parent .pf-tabs button { padding: 6px 1px; }
+.drill-parent .pf-tabs button[aria-pressed="false"] { border: none; background: transparent; }
+.drill-parent .pf-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.drill-parent .pf-kpis { margin-top: 8px; }
+.drill-parent .pf-kpis div {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.drill-parent strong { display: block; color: var(--ink); font-size: 21px; }
+.drill-parent .pf-row {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  margin: 12px 0;
+}
+.drill-parent .pf-row > :is(label, span, div) { flex: 1; min-width: 0; }
+.drill-parent .pf-trend { font-size: 14px; }
+.drill-parent .pf-trend span:last-child { text-align: right; }
+.drill-parent progress { flex: 2; min-width: 0; accent-color: var(--green); }
+.drill-parent :is(table, input, label select, textarea) { width: 100%; }
+.drill-parent table { border-collapse: collapse; font-size: 14px; }
+.drill-parent :is(th, td) { padding: 6px 2px; text-align: right; border-bottom: 1px solid var(--line); }
+.drill-parent tr > :first-child { text-align: left; }
+.drill-parent .pf-item { margin: 0; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.drill-parent :is(input, textarea, select) { font-size: 16px; }
+.drill-parent label { display: block; font-size: 14px; }
+.drill-parent label :is(input, select, textarea) { display: block; margin-top: 3px; }
+.drill-parent input[type="checkbox"] {
+  width: 23px;
+  height: 23px;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--green);
+}
+.drill-parent :is(summary, label[for]) { cursor: pointer; padding: 11px 0; }
+.drill-parent summary { font-weight: 650; color: var(--green); }
+.drill-parent details { margin-top: 9px; }
+.drill-parent details > label { margin: 10px 0; }
+.drill-parent .pf-note:not(:empty) { margin: 12px 0; padding: 10px; background: var(--cream); border-radius: 9px; color: var(--ink); }
+@media (min-width: 680px) {
+  .drill-parent .pf-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

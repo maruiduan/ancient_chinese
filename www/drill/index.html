@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN" class="print">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f5f3e9">
+  <title>拼音矿场 · 熟练度闯关</title>
+  <link rel="icon" href="pick.svg">
+  <link rel="stylesheet" href="../shared/print.css">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="parent.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <svg width="0" height="0" class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M5 18V5a2 2 0 0 1 2-2h12v14H7a2 2 0 1 0 0 4h12M18 17v4M9 8h6M9 12h3"/></symbol>
+    <symbol id="i-parent" viewBox="0 0 24 24"><circle cx="10" cy="7" r="4"/><path d="M2 21v-1a7 7 0 0 1 7-7h2a7 7 0 0 1 7 7v1M17 4a4 4 0 0 1 0 7M18 14a7 7 0 0 1 4 6v1"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 9l6 6m0-6-6 6"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-backspace" viewBox="0 0 24 24"><path d="M9 5h12v14H9l-7-7zm2 4 6 6m0-6-6 6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="8"/><path d="M10 2h4m-2 0v3m6 2 1.5-1.5M12 13.5V9"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+    <symbol id="i-retry" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 1 5M4 5v6h6"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r=".7"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 14 13" shape-rendering="crispEdges">
+      <path fill="#692b29" d="M0 2h2V0h4v1h2V0h4v2h2v5h-2v2h-2v2H8v2H6v-2H4V9H2V7H0z"/>
+      <path fill="currentColor" d="M1 3h1V1h4v1h2V1h4v2h1v3h-2v2H9v2H8v1H6v-1H5V8H3V6H1z"/>
+      <path fill="#fff" d="M3 2h2v1H4v1H3z"/>
+    </symbol>
+    <symbol id="i-bolt" viewBox="0 0 12 16" shape-rendering="crispEdges">
+      <path fill="#ffd05a" d="M5 0h6v2H9v3H7v1h5v2h-2v2H8v2H6v2H4v2H2v-4h1V9H0V7h2V4h2V2h1z"/>
+    </symbol>
+    <symbol id="i-block" viewBox="0 0 22 22" stroke="none">
+      <path fill="#c98c54" d="M1 6 11 1l10 5v10l-10 5-10-5z"/>
+      <path fill="#945d3f" d="M11 11 21 6v10l-10 5z"/>
+      <path fill="#47924d" d="M1 6 11 1l10 5v5l-3 1.5V11l-4 2v2l-3 1.5L7 14v-2l-3-1v2l-3-2z"/>
+      <path fill="#74bb4c" d="m1 6 10 5v5.5L7 14v-2l-3-1v2l-3-2z"/>
+      <path fill="#a0d65b" d="m1 6 10-5 10 5-10 5z"/>
+    </symbol>
+  </svg>
+  <div id="app">
+    <header class="topbar">
+      <h1><img src="pick.svg" alt="" width="44" height="44"><span id="title">拼音矿场</span></h1>
+      <button id="modes" aria-haspopup="dialog">换模式<svg class="icon"><use href="#i-down"/></svg></button>
+      <nav>
+        <button id="mistakes"><svg class="icon"><use href="#i-book"/></svg>错题本<span id="badge" hidden></span></button>
+        <button id="parent"><svg class="icon"><use href="#i-parent"/></svg>家长</button>
+        <button id="sound" aria-label="关闭音效"><svg class="icon"><use href="#i-sound"/></svg></button>
+      </nav>
+    </header>
+    <main>
+      <section id="mine" aria-label="矿场">
+        <div class="scene">
+          <canvas id="world" aria-label="随练习进度向下探索的方块矿井"></canvas>
+          <button id="map" aria-label="查看矿层地图">
+            <svg class="pixel"><use href="#i-block"/></svg>
+            <span id="layer">草地层</span>
+            <svg class="icon"><use href="#i-down"/></svg>
+          </button>
+          <div id="hearts"></div>
+        </div>
+        <div class="hud">
+          <span class="tool"><img src="pick.svg" alt=""><b id="rank">Lv.1</b></span>
+          <div class="experience"><div id="gauge"></div><span id="xp">0 XP</span></div>
+          <span class="combo"><svg class="pixel"><use href="#i-bolt"/></svg>连击 <b id="combo">0</b></span>
+        </div>
+      </section>
+      <section id="board" aria-label="答题">
+        <div class="round-bar">
+          <span class="challenge"><svg class="icon"><use href="#i-target"/></svg><b id="quest">摸底挑战</b></span>
+          <div class="bar"><div id="progress"></div></div>
+          <span id="step"></span>
+          <span class="time"><svg class="icon"><use href="#i-clock"/></svg><span id="time">0.0</span>秒</span>
+        </div>
+        <div id="question">正在准备题目…</div>
+        <div id="summary" hidden></div>
+      </section>
+    </main>
+    <p id="warning" role="status" hidden></p>
+  </div>
+  <dialog id="panel" aria-labelledby="panel-title">
+    <header><h2 id="panel-title"></h2><button id="close" aria-label="关闭"><svg class="icon"><use href="#i-close"/></svg></button></header>
+    <div id="panel-body"></div>
+  </dialog>
+</body>
+</html>
