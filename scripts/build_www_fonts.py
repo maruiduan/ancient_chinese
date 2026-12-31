@@ -25,6 +25,7 @@ PREVIOUS_TITLE_EXTRAS = {
     "title-extra.abf82aa3e323.woff2",
     "title-extra.1bffddd68314.woff2",
     "title-extra.8560f6a54233.woff2",
+    "title-extra.c1b5338a2670.woff2",
 }
 SOURCES = {
     "title": "050080d9255a86808f2945bffac582b31ef32bc36411ce29563b4961670c66f9",

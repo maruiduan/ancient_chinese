@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#fbf8f0" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#20201d" media="(prefers-color-scheme: dark)">
-<meta name="lucca-home-version" content="2026-12-31.7">
+<meta name="lucca-home-version" content="2026-12-31.8">
 <title data-en="lucca · Subject Guide">lucca · 学科目录</title>
 <meta name="description" content="从汉字与拼音到星空天文，按学科找一篇读物，或动手做个实验。" data-en="Explore reading, mathematics, science, technology and society by subject.">
 <link rel="canonical" href="https://lucca.top/">
@@ -41,9 +41,9 @@ _hmt.push(["_trackPageview", "/"]);
 </script>
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23a33a2b'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='%23f6f3ec' font-family='serif'%3EL%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="/shared/print.css?v=0753312bce9f">
+<link rel="stylesheet" href="/shared/print.css?v=b4e1c453f38b">
 <style>
-@font-face{font-family:"Lucca Title Extra";src:url(/shared/fonts/title-extra.c1b5338a2670.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Lucca Title Extra";src:url(/shared/fonts/title-extra.3c07595887b4.woff2) format("woff2");font-weight:400;font-display:swap}
 *{box-sizing:border-box}
 body{
   margin:0;background:var(--paper);color:var(--ink);font:1rem/1.55 var(--sans);
@@ -73,6 +73,7 @@ a{position:relative;color:var(--jade);text-decoration:none;min-height:44px;touch
 .links a span{pointer-events:none}
 .links a+a:before{content:"";position:absolute;left:calc(var(--gap) / -2);height:1em;border-left:1px solid var(--edge);opacity:.5}
 .links a:lang(en){font-family:Georgia,serif}
+#humanities+.links:lang(zh){max-width:18rem}
 svg{display:block;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.6}
 .plate{width:100%;color:var(--art-ink);margin-bottom:.6rem}
 .fine{stroke-width:.9}.hair{stroke-width:.72}.heavy{stroke-width:2.6}
@@ -89,14 +90,14 @@ a:active,button:active{color:var(--seal)}
   .links{--gap:.95rem}
   h1:lang(en){font-size:1rem}
   .brand:lang(en){font-size:1.75rem}
-  #physics+.links:lang(zh){display:grid;grid-template-columns:repeat(2,max-content);--gap:1.5rem}
-  #physics+.links a{justify-content:start}
+  :is(#english,#physics,#space)+.links:lang(zh){display:grid;grid-template-columns:repeat(2,max-content);--gap:1.5rem}
+  :is(#english,#physics,#space)+.links a{justify-content:start}
 }
 @media(max-width:360px){
   header{gap:.625rem}.brand{font-size:1.6rem}h1{font-size:1rem;padding-left:.625rem}
 }
 @media(max-width:315px){
-  #physics+.links:lang(zh){display:flex}
+  :is(#english,#physics,#space)+.links:lang(zh){display:flex}
   header{flex-wrap:wrap;padding:.625rem 0}
 }
 @media(min-width:520px){
@@ -115,6 +116,9 @@ a:active,button:active{color:var(--seal)}
   .links{--gap:1.125rem}
   section:lang(en){padding:.7rem 0}
   footer{padding-bottom:0}
+}
+@media(min-width:1240px){
+  #humanities+.links:lang(zh){max-width:none;--gap:.75rem}
 }
 @media(prefers-color-scheme:dark){
   body{--art-ink:#e5deca;--celadon:#446d66;--brick:#e88869;--ochre-ink:#906a38}
@@ -161,7 +165,9 @@ a:active,button:active{color:var(--seal)}
       <div>
         <h2 id="humanities"><small aria-hidden="true">01</small><span data-en="Chinese &amp; Humanities">语文与人文</span></h2>
         <div class="links">
-          <a class="card live hanzi" href="/hanzi/index.html"><span data-en="Chinese Writing" class="name">汉字与拼音</span></a>
+          <a class="card live hanzi" href="/hanzi/index.html"><span data-en="Chinese Characters" class="name">汉字探源</span></a>
+          <a class="card live writing" href="/writing/index.html"><span data-en="Stroke Order" class="name">田字格写字</span></a>
+          <a class="card live drill" href="/drill/index.html"><span data-en="Pinyin Mine" class="name">拼音矿场</span></a>
           <a class="card live guwen" href="/guwen/index.html"><span data-en="Classical Chinese" class="name">古文</span></a>
           <a class="card live history" href="/history/index.html"><span data-en="River of Time" class="name">历史长河</span></a>
         </div>
@@ -186,6 +192,7 @@ a:active,button:active{color:var(--seal)}
         <h2 id="english"><small aria-hidden="true">02</small><span data-en="English">英语</span></h2>
         <div class="links">
           <a class="card live phonics" href="/phonics/index.html"><span data-en="Phonics" class="name">自然拼读</span></a>
+          <a class="card live phonics-rules" href="/phonics-rules/index.html"><span data-en="Phonics Rules" class="name">拼读规律</span></a>
           <a class="card live decodable" href="/en/decodable/index.html"><span data-en="Decodable Stories" class="name">拼读绘本</span></a>
           <a class="card live en" href="/en/index.html"><span data-en="English Reading" class="name">英语跟读</span></a>
         </div>
@@ -278,7 +285,7 @@ a:active,button:active{color:var(--seal)}
       <div>
         <h2 id="life"><small aria-hidden="true">06</small><span data-en="Life Sciences">生命科学</span></h2>
         <div class="links">
-          <a class="card live biology" href="/biology/index.html"><span data-en="Cells &amp; Genetics" class="name">细胞与遗传</span></a>
+          <a class="card live biology" href="/biology/index.html"><span data-en="Biology" class="name">生物学</span></a>
           <a class="card live body" href="/body/index.html"><span data-en="Human Body &amp; Senses" class="name">人体与感官</span></a>
           <a href="/subjects/index.html#biology"><span data-en="Plant Growth">植物生长</span></a>
         </div>
@@ -302,6 +309,7 @@ a:active,button:active{color:var(--seal)}
         <div class="links">
           <a class="card live astro" href="/astro/index.html"><span data-en="Astronomy" class="name">星空天文</span></a>
           <a class="card live astrophysics" href="/astrophysics/index.html"><span data-en="Astrophysics" class="name lab-title">天体物理</span></a>
+          <a href="/astrophysics/index.html#falcon"><span data-en="Spaceflight">火箭与航天</span></a>
           <a class="card live earth" href="/earth/index.html"><span data-en="Earth &amp; Weather" class="name">地质与气象</span></a>
         </div>
       </div>

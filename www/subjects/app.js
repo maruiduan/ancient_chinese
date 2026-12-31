@@ -77,7 +77,7 @@ function menu() {
       ${preview(id)}
       <h2>${pick(name)}</h2></a>`).join('')}</div>
     ${hall.id === 'physics' ? '' : `<a class="related" href="${url(hall.id+'/')}">${hall.id==='chemistry' ?
-      t('分子与化学','Molecules & Chemistry') : t('细胞与遗传','Cells & Genetics')} →</a>`}`
+      t('分子与化学','Molecules & Chemistry') : t('生物学','Biology')} →</a>`}`
   for (const btn of main.querySelectorAll('[data-room]')) btn.addEventListener('click', () => {
     room = btn.dataset.room
     menu()

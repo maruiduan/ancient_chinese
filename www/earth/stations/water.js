@@ -237,7 +237,7 @@ function water({root,$,showText,t,sound,announce}) {
   function toggle() {
     if (!wet() && !pumping) {
       sound('clink');
-      announce(t('井太浅，把管子往下拉。','Too shallow. Lower the pipe.'));
+      announce(t('井太浅了，点井深条的右端。','Too shallow. Tap the right end of the well depth bar.'));
       return;
     }
     pumping=!pumping;
@@ -314,10 +314,10 @@ function water({root,$,showText,t,sound,announce}) {
 
 export const exhibit={
   id:'water',title:['地下水','Wells'],
-  hint:['点红泵抽水，上下拖井管。','Tap the pump. Drag the pipe.'],
+  hint:['点红泵抽水，点井管换深浅。','Tap the pump, then the pipe.'],
   guide:[
-    '雨水有一部分会往下渗。蓝色表示沙粒和石子之间的空隙里充满了水，蓝色上沿就是地下水面。点红泵，看看井边的水面怎样凹下去。水面降到管口时，泵就停了。等一等，周围的水会流过来。再把井管往上拖，试试浅井还能不能抽到水。两个深度都从井口地面往下量。模型放大了水泵、沙粒和石子，加快了渗流。深度和雨量是示意值。',
-    'Some rain seeps into the ground. Blue marks water filling the gaps between grains. Its upper edge is the water table. Tap the pump and watch the dip form around the well. Pumping stops when water falls to the intake. Wait for water to flow back in. Lift the pipe and try the shallower well. Both depths are measured from the ground at the well. The gravel and pump are enlarged, time is sped up, and depths and rainfall are illustrative.',
+    '雨水有一部分会往下渗。蓝色表示沙粒和石子之间的空隙里充满了水，蓝色上沿就是地下水面。点红泵，看看井边的水面怎样凹下去。水面降到管口时，泵就停了。等一等，周围的水会流过来。再点井管换成浅井，试试还能不能抽到水。两个深度都从井口地面往下量。模型放大了水泵、沙粒和石子，加快了渗流。深度和雨量是示意值。',
+    'Some rain seeps into the ground. Blue marks water filling the gaps between grains. Its upper edge is the water table. Tap the pump and watch the dip form around the well. Pumping stops when water falls to the intake. Wait for water to flow back in. Tap the pipe to try a shallower well. Both depths are measured from the ground at the well. The gravel and pump are enlarged, time is sped up, and depths and rainfall are illustrative.',
   ],
   readings:`<span><svg><use href="#drop"/></svg><span data-en="Water at">水面深</span><b id="water-table"></b></span>
     <span class="warm"><span data-en="Well">井深</span><b id="water-well"></b></span>`,

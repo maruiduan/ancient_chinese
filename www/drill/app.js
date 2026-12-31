@@ -9,10 +9,11 @@ import { chime, speak, silence, unlock } from './engine/audio.js';
 import { dayKey } from './engine/stars.js';
 import { clearEffects, starFeedback, updateStars } from './engine/star-effects.js';
 import { prizeLink, renderTreasure, starRow } from './engine/treasure.js';
+import { topics, pinyinRules, recording, withRuleDrills } from './pinyin-rules.js';
 
 const $ = selector => document.querySelector(selector);
 const panel = $('#panel'), body = $('#panel-body'), question = $('#question'), summary = $('#summary');
-let base, pack, state, round, item, run, world;
+let base, pack, allCards, state, round, item, run, world;
 let advance, restart = false, waiting = false, loading = false;
 let startTime = 0, elapsedBefore = 0, paused = true;
 const elapsed = () => Math.max(1, Math.round(elapsedBefore + (paused ? 0 : performance.now() - startTime)));
@@ -64,7 +65,7 @@ function hud() {
   $('#xp').textContent = state.quest.xp + ' XP';
   $('#combo').textContent = run.combo;
   updateStars(state.stars);
-  const weak = weakItems(pack, state);
+  const weak = weakItems(allCards, state);
   $('#badge').hidden = !weak.length;
   $('#badge').textContent = weak.length > 99 ? '99+' : weak.length;
   $('#sound').replaceChildren(icon(state.settings.sound ? 'sound' : 'mute'));
@@ -82,8 +83,10 @@ function ask() {
   const number = round.count + 1;
   $('#step').textContent = number + ' / ' + round.length;
   $('#progress').style.width = (100 * number / round.length) + '%';
-  $('#quest').textContent = round.retry ? '再试一次' : round.island?.name ?? names[round.kind];
-  const play = fallback => speak(item, pack.lang, fallback);
+  $('#quest').textContent = round.retry ? '再试一次' : round.island?.name ??
+    (round.rule && round.kind === 'daily' ? '拼音规律' : names[round.kind]);
+  const cue = item.task?.probe || item.prompt;
+  const play = fallback => speak({ prompt: cue }, pack.lang, fallback);
   renderQuestion(question, {
     pack, item, mode, play, elapsed,
     done(result) {
@@ -95,7 +98,7 @@ function ask() {
       if (result.correct) world?.hit();
       if (state.settings.sound) {
         if (award.earned) chime(award.earned);
-        else play();
+        else speak(item, pack.lang);
       }
       hud();
       // Some queues finish before their nominal length. Resolve the next card
@@ -113,13 +116,16 @@ function ask() {
   updateClock();
 }
 
-function start(kind = 'daily', options = {}) {
+function start(kind = 'daily', { rule, ...options } = {}) {
   clearTimeout(advance);
   clearEffects();
   pause();
   restart = false;
   if (panel.open) panel.close();
-  round = beginRound(pack, state, { kind, ...options });
+  const bank = rule || kind === 'mistakes' ? allCards : pack;
+  if (rule) options.group = rule;
+  round = beginRound(bank, state, { kind, ...options });
+  round.rule = rule;
   item = nextItem(round);
   run = newRun();
   question.hidden = false;
@@ -155,9 +161,10 @@ function finish() {
     summary.append(element('h2', '', round.kind === 'transfer' ? '这组新题已经练完了' : '暂时没有待练题目'));
   }
   const actions = element('div', 'actions');
-  if (weakItems(pack, state).length)
+  if (weakItems(allCards, state).length)
     actions.append(button('练错题', 'secondary', mistakes));
-  actions.append(button('再来一轮', 'action', () => round.island ? playIsland(round.island.id) : start()));
+  actions.append(round.rule ? button('选拼音规律', 'action', showRules) :
+    button('再来一轮', 'action', () => round.island ? playIsland(round.island.id) : start()));
   summary.append(actions);
 }
 
@@ -185,7 +192,7 @@ panel.addEventListener('close', () => {
 
 function mistakes() {
   showPanel('错题本', 'compact mistakes');
-  const weak = weakItems(pack, state);
+  const weak = weakItems(allCards, state);
   if (!weak.length) {
     body.append(element('p', 'empty', '答错或还不够快的题会留在这里。'));
     return;
@@ -194,14 +201,15 @@ function mistakes() {
   action.id = 'only-mistakes';
   action.append(icon('arrow'));
   body.append(action);
-  for (const group of pack.groups) {
+  for (const group of allCards.groups) {
     const list = weak.filter(i => i.group === group.id);
     if (!list.length) continue;
     body.append(element('h3', '', group.name));
     for (const i of list) {
       const stat = state.progress.items[i.id];
       const row = element('div', 'mistake');
-      row.append(element('strong', '', i.prompt.text));
+      const pair = i.task?.probe ? i.prompt.text + ' / ' + i.task.probe.text : i.prompt.text;
+      row.append(element('strong', '', pair));
       if (i.prompt.text !== i.answer) row.append(element('b', '', i.answer));
       const reason = stat.errors ? '错 ' + stat.errors + ' 次' : '再快一点';
       const replay = button(null, 'replay', () => speak(i, pack.lang));
@@ -232,6 +240,7 @@ function modes() {
     btn.dataset.mode = mode;
     grid.append(btn);
   }
+  if (pack.id === 'pinyin') grid.append(button('拼音规律', 'secondary', showRules));
   for (const kind of ['boss', 'transfer']) {
     if (kind === 'transfer' && !pack.items.some(i => i.transfer)) continue;
     const btn = button(names[kind], 'special', () => start(kind));
@@ -239,6 +248,36 @@ function modes() {
     grid.append(btn);
   }
   body.append(packs, daily, grid);
+}
+
+function showRules() {
+  showPanel('拼音规律', 'compact rules');
+  for (const topic of topics) {
+    body.append(element('h3', '', topic.name), element('p', '', topic.description));
+    for (const rule of pinyinRules.filter(r => r.group === topic.id)) {
+      const row = element('details');
+      const label = element('summary', '', rule.title + ' · ' + rule.label);
+      const best = state.stars.best['group_' + rule.id];
+      if (best) label.append(starRow(best));
+      const examples = element('div', 'examples');
+      const example = element('p', 'sample');
+      example.setAttribute('aria-live', 'polite');
+      for (const x of rule.examples) {
+        examples.append(button(x.word, '', () => {
+          example.textContent = [x.parts.join(' + '), x.audioText, x.hint].filter(Boolean).join(' · ');
+          speak({ prompt: recording(x) }, pack.lang);
+        }));
+      }
+      const note = element('details');
+      note.append(element('summary', '', '家长讲解'), element('p', '', rule.parent));
+      const actions = element('div', 'actions');
+      const options = { rule: rule.id };
+      actions.append(button('练一练', 'action', () => start('daily', options)),
+        button('试试新题', 'special', () => start('transfer', options)));
+      row.append(label, element('p', '', rule.tip), examples, example, note, actions);
+      body.append(row);
+    }
+  }
 }
 
 function playIsland(id) {
@@ -287,6 +326,7 @@ function parent() {
     save(next) {
       state = next;
       pack = applyOverrides(base, state);
+      allCards = withRuleDrills(pack);
       restart = true;
       save();
       return pack;
@@ -304,6 +344,7 @@ async function select(id) {
     base = data;
     state = loadState(base);
     pack = applyOverrides(base, state);
+    allCards = withRuleDrills(pack);
     $('#title').textContent = pack.name.length <= 2 ? pack.name + '矿场' : pack.name;
     document.title = pack.name + '矿场 · 熟练度闯关';
     history.replaceState(null, '', id === registry[0].id ? location.pathname : '?pack=' + id);

@@ -340,8 +340,8 @@ export function scope({s,t,caption,status,note,button,slider,sound}) {
   s.x??=0; s.y??=0; s.zoom??=1; s.focus??=50;
   s.found??=[false,false,false];
   note(t('一滴水里有几种生命？','Who lives in a drop of water?'),
-    t('把生物拖到正中，再慢慢滑动调焦。同一视野里，不同深度的生物会轮流清晰。草履虫是一个细胞，两朵会伸缩的“小花”是排出多余水分的伸缩泡和周围的管道。舟形藻也是一个细胞。水绵却是许多细胞接成的长丝。看得出每一格的边界吗？',
-      'Center a living thing and move the focus slider. Different depths come into view in turn. A paramecium is one cell. The two pulsing stars are contractile vacuoles and their canals, which remove extra water. The boat-shaped diatom is one cell too. Spirogyra is a chain of cells. Can you see the borders?'),
+    t('点一下生物让它居中、对焦，再试试改变滑杆的位置。同一视野里，不同深度的生物会轮流清晰。草履虫是一个细胞，两朵会伸缩的“小花”是排出多余水分的伸缩泡和周围的管道。舟形藻也是一个细胞。水绵却是许多细胞接成的长丝。看得出每一格的边界吗？',
+      'Tap a living thing to center and focus it. Try changing the focus slider. Different depths come into view in turn. A paramecium is one cell. The two pulsing stars are contractile vacuoles and their canals, which remove extra water. The boat-shaped diatom is one cell too. Spirogyra is a chain of cells. Can you see the borders?'),
     t('1 毫米等于 1000 微米（µm）。看看尺子，图里这只约 200 微米长的草履虫，几只能排满 1 毫米？用纸画一画。放大时尺子也跟着变，生物本身没变大。画面用插图模拟淡水里的三个例子，颜色、运动和调焦程度都作了简化。',
       'One millimeter is 1,000 micrometers (µm). Our paramecium is about 200 µm long. Draw how many would fit end to end in a millimeter. Watch the scale bar change as you zoom. The living things stay the same size. This illustrated freshwater scene simplifies color, motion and focus.'));
   let art,cacheKey,time=0,drag,cx,cy,scale,previous;
@@ -366,11 +366,11 @@ export function scope({s,t,caption,status,note,button,slider,sound}) {
   }
   function update() {
     const part=specimenAt(s.x,s.y);
-    let title=t('一滴池水','A pond drop'), message=t('把生物拖到正中间','Drag a living thing to the center');
+    let title=t('一滴池水','A pond drop'), message=t('点一下生物，让它移到中间','Tap a living thing to center it');
     if (part) {
       title=t(...part.name);
       if (defocus(part.focus,s.focus)) {
-        message=s.focus<part.focus?t('向右滑动调焦 →','Slide right to focus →'):t('← 向左滑动调焦','← Slide left to focus');
+        message=s.focus<part.focus?t('点它，或向右调焦 →','Tap it or focus right →'):t('← 点它，或向左调焦','← Tap it or focus left');
       } else {
         message=t(...(s.zoom===1?part.feature:part.detail));
         if (!s.found[part.kind] && s.found.some(Boolean)) sound('snap');
@@ -380,7 +380,7 @@ export function scope({s,t,caption,status,note,button,slider,sound}) {
     const key=title+message+s.zoom;
     if (key===previous) return;
     previous=key;
-    caption(title,t('拖到中间 · 滑动调焦','Drag to center · Slide to focus'),part?t(...part.voice):message);
+    caption(title,t('点生物调焦，再点放大','Tap to focus, tap again to zoom'),part?t(...part.voice):message);
     status(message);
     zoom.textContent=s.zoom===1?t('放大','Zoom in'):t('缩小','Zoom out');
     focus.setAttribute('aria-valuetext',title+' · '+message);
@@ -445,7 +445,10 @@ export function scope({s,t,caption,status,note,button,slider,sound}) {
       if (drag && !drag.moved) {
         const part=specimenAt(s.x+(x-cx)/scale,s.y+(y-cy)/scale,Math.max(10,16/scale));
         if (part) {
-          if (Math.hypot(part.x-s.x,part.y-s.y)<12) s.zoom=s.zoom===1?2:1;
+          if (defocus(part.focus,s.focus)) {
+            s.focus=part.focus;
+            focus.value=s.focus;
+          } else if (Math.hypot(part.x-s.x,part.y-s.y)<12) s.zoom=s.zoom===1?2:1;
           center(part);
         }
       }

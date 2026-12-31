@@ -8,8 +8,8 @@ import { sound } from '../audio.js';
 
 export function guide(t) {
   return [t('墨镜也能挡住飞溅的液滴吗？','Would sunglasses stop a splash?'),
-    t('让孩子找找墨镜边上的空隙。防飞溅护目镜能护住眼睛周围，大小要合适。进实验室前扎好长发，食物和书包留在外面。演练时，请孩子说出“老师，液体洒了！”遇到不明液体，退开，不碰、不闻、不尝，马上告诉老师。实验要有大人全程指导，结束后用肥皂和水洗手。',
-      'Look for the gaps around sunglasses. Chemical splash goggles protect the area around the eyes and must fit properly. Tie back long hair and leave bags and food outside. Practice saying “Teacher, there’s a spill!” Step away from unknown liquids. Never touch, sniff or taste them. Tell the teacher right away. An adult must supervise throughout. Wash hands with soap and water afterward.')];
+    t('让孩子找找墨镜边上的空隙。防飞溅护目镜能护住眼睛周围，大小要合适。进实验室前扎好长发，食物和书包留在外面。演练时，看到液体洒了，点「退后，告诉老师」。遇到不明液体，退开，不碰、不闻、不尝，马上告诉老师。实验要有大人全程指导，结束后用肥皂和水洗手。',
+      'Look for the gaps around sunglasses. Chemical splash goggles protect the area around the eyes and must fit properly. Tie back long hair and leave bags and food outside. In the drill, tap the teacher to report a spill. Step away from unknown liquids. Never touch, sniff or taste them. Tell the teacher right away. An adult must supervise throughout. Wash hands with soap and water afterward.')];
 }
 
 function path(c,d,fill,stroke,width=2) {
@@ -200,13 +200,13 @@ export function safety({state,t,controls,button,reading,request}) {
   let retreat=state.phase==='done'?1:0;
   const ready=()=>tasks.filter(key=>state[key]).length;
   const hints={
-    pack:t('拖拖看，进实验室前做三件事','Drag to get ready'),
+    pack:t('点选物品，做三项准备','Tap items to prepare'),
     goggles:t('用护目镜挡住飞溅的液滴','Block splashes'),
     shades:t('墨镜有空隙，试试护目镜','Shades have gaps'),
     tie:t('把长发扎起来','Tie hair back'),
     apple:t('苹果和书包留在门外','Keep food outside'),
     bag:t('把苹果放进书包','Pack the apple'),
-    head:t('拖到小朋友头上','Drag to the head'),
+    head:t('点一下要戴的物品','Tap an item to wear'),
     ready:t('点「进实验室」试试下一关','Tap Enter'),
     spill:t('退后，马上告诉老师','Step back and tell'),
     handsOff:t('别碰！快叫老师','Hands off! Tell!'),

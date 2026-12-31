@@ -15,8 +15,9 @@ The accompanying copyright and license texts are in licenses/.
   `title-extra.82de81d83caa.woff2`,
   `title-extra.55fbdc23aaad.woff2`, `title-extra.74a61a815136.woff2`,
   `title-extra.643445f0a4b7.woff2`, `title-extra.5d7e4f9c408f.woff2`,
-  `title-extra.abf82aa3e323.woff2`, `title-extra.1bffddd68314.woff2` and
-  `title-extra.8560f6a54233.woff2` remain available for cached homepages.
+  `title-extra.abf82aa3e323.woff2`, `title-extra.1bffddd68314.woff2`,
+  `title-extra.8560f6a54233.woff2` and `title-extra.c1b5338a2670.woff2`
+  remain available for cached homepages.
 * Lucca Pinyin uses [Andika Bold 6.101](https://github.com/silnrsi/font-andika/releases/download/v6.101/Andika-6.101.zip),
   Copyright (c) 2004-2022 SIL International. The subset retains the default
   single-storey a and g, tone marks and combining mark positioning.

@@ -321,7 +321,7 @@ function build({root,$,showText,t,sound,announce,refresh}) {
 export const exhibit={
   id:'layers',
   title:['地球内部','Layers'],
-  hint:['拖着红钮，钻进地心。','Slide the red pin to the centre.'],
+  hint:['点红钮，逐层往里看。','Tap the red pin to change layers.'],
   guide:[
     '点右边的“地壳”，再关掉“地壳 ×12”。按实际比例画，地壳有多薄？这里选了 30 千米厚的大陆地壳，海底的地壳通常更薄。地幔大多是固体，经过漫长岁月也能慢慢流动。外核主要是液态的铁，内核却因压力极大而保持固态。红钮是假想的探针，科学家靠研究地震波来了解地球内部。地表贴图经缩放、压缩和调色，来自',
     'Tap Crust, then switch off Crust ×12. How thin does it look at true scale? We used a 30 km thickness for continental crust. Oceanic crust is usually thinner. Mantle rock is mostly solid but flows slowly over millions of years. The iron-rich outer core is liquid. Immense pressure keeps the inner core solid. Our probe is imaginary. Scientists study seismic waves to discover these layers. Earth map resized, compressed and tinted from',

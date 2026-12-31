@@ -233,7 +233,7 @@ function layout(w,h) {
 
 export const exhibit={
   id:'tides', title:['海洋潮汐','Tides'], flat:true,
-  hint:['拖月球，看小船升降。','Drag the Moon. Watch the boat.'],
+  hint:['选月相，看小船升降。','Pick a phase. Watch the boat.'],
   guide:[
     '让地球转一圈，数数灯塔旁的船升起几次。月球对地球各处的引力不同，海水在朝向和背向月球的两侧隆起。太阳也能引起潮汐，作用约是月球的 46%。新月、满月时两者叠加，上弦、下弦时部分抵消。金色括号标出高潮和低潮的高度差，模型里最大的潮差算作 100%。图中从上方看，月球向阳的一半是亮的。按钮上的月相是从地球看见的。这里夸大了起伏，转地球时固定月球，忽略了海岸、海底形状和潮水涨落的延迟。真实潮时和潮高要查当地潮汐表。',
     'Spin Earth once. How many times does the boat rise? The Moon pulls unevenly on Earth, making the ocean bulge on both the near and far sides. The Sun’s tide-raising effect is about 46% as strong. The effects reinforce each other at new and full moons and partly cancel at quarter moons. The gold bracket marks the range between high and low water. The largest range in this model counts as 100%. We look down on a half-lit Moon. The buttons name its phases as seen from Earth. We exaggerate the bulges and hold the Moon still as Earth spins. Coastlines, seabed shape and tidal lag matter in real life. Check local tide tables for actual times and heights.',

@@ -6,14 +6,10 @@ import { matchesEnglish } from '../www/phonics-rules/english.js';
 import { createEngine, limitFor } from '../www/phonics-rules/engine.js';
 import { createStars, levels, outfits, stickers, streak } from '../www/phonics-rules/stars.js';
 import { clips } from '../www/phonics-rules/speech/index.js';
-import audio from '../www/shared/pinyin-audio.js';
-import pinyin from '../www/shared/pinyin-rules.js';
 
 const en = 'short digraph blend magic team bossy soft end glide heart'.split(' ');
-const py = 'single initial two three compound nasal whole tone'.split(' ').map(s => 'py-' + s);
 const byId = new Map(rules.map(r => [r.id, r]));
 const english = items.filter(q => en.includes(q.group));
-const chinese = items.filter(q => py.includes(q.group));
 const examples = group => rules.filter(r => r.group === group).flatMap(r => r.examples);
 const distinct = values => new Set(values).size === values.length;
 const page = new URL('../www/phonics-rules/', import.meta.url);
@@ -29,8 +25,8 @@ test('No page template, dialog or lesson contains a text field, keyboard or typi
 });
 
 test('Each station has a demo, a teaching cue, a parent note and practice in both directions', () => {
-  assert.deepEqual(groups.map(g => g.id), [...en, ...py]);
-  assert.deepEqual([...new Set(rules.map(r => r.group))], [...en, ...py]);
+  assert.deepEqual(groups.map(g => g.id), en);
+  assert.deepEqual([...new Set(rules.map(r => r.group))], en);
   assert.equal(byId.size, rules.length);
   for (const r of rules) {
     for (const field of ['id', 'title', 'label', 'tip', 'parent']) assert.ok(r[field]?.trim(), r.id + ' ' + field);
@@ -38,7 +34,6 @@ test('Each station has a demo, a teaching cue, a parent note and practice in bot
     for (const x of r.examples) {
       assert.ok(x.word && x.sound && x.focus, r.id + ' ' + x.word);
       assert.ok(x.word.includes(x.focus), x.word + ' / ' + x.focus);
-      if (py.includes(r.group)) assert.equal(x.parts.join(''), x.word);
     }
     const bank = items.filter(q => q.ruleId === r.id);
     assert.ok(bank.some(q => q.kind === 'match'), r.id + ' form recognition');
@@ -77,11 +72,10 @@ test('Demos contrast regular spellings with blocked e, variable teams and all 12
 test('The JSON export includes every graded prompt, with unique IDs and distinct choices', () => {
   const file = new URL('packs/phonics-rules.json', page);
   const pack = JSON.parse(readFileSync(file, 'utf8'));
-  assert.ok(english.length >= 400);
+  assert.equal(english.length, 790);
   assert.ok(distinct(items.map(q => q.id)));
   assert.equal(pack.length, items.length);
   assert.deepEqual(new Set(english.map(q => q.kind)), new Set(['match', 'pick', 'sort', 'odd']));
-  assert.deepEqual(new Set(chinese.map(q => q.kind)), new Set(['match', 'pick', 'sort']));
   for (const [i, q] of items.entries()) {
     assert.deepEqual(pack[i], JSON.parse(JSON.stringify(q)), q.id);
     assert.equal(byId.get(q.ruleId)?.group, q.group, q.id);
@@ -90,7 +84,7 @@ test('The JSON export includes every graded prompt, with unique IDs and distinct
     }
     assert.ok(!('showWord' in q), q.id);
     assert.ok(Array.isArray(q.decoys) && q.decoys.length > 0, q.id);
-    if (q.kind === 'match' || q.cue === 'pinyin') assert.ok([2, 3].includes(q.decoys.length), q.id);
+    if (q.kind === 'match') assert.ok([2, 3].includes(q.decoys.length), q.id);
     const options = [q.answer, ...q.decoys].map(value => value.trim().normalize().toLowerCase());
     assert.ok(options.every(Boolean) && distinct(options), q.id);
   }
@@ -146,82 +140,7 @@ test('English demos, listening prompts and real sound models have a local speech
   }
 });
 
-const pySpellings = {
-  'py-single-vowels': /^(a|o|e|yi|wu|yu)$/, 'py-start': /^[bpmfdtnl]/, 'py-middle': /^[gkhjqx]/,
-  'py-flat': /^[zcs](?!h)/, 'py-curl': /^(zh|ch|sh|r)/, 'py-yw': /^[yw]/,
-  'py-two-simple': /^(zh|ch|sh|[bpmfdtnlgkhjqxrzcs])[aoeiu]$/, 'py-two-dots': /^([jqx]u|[nl]v)$/,
-  'py-three-i': /i(a|ao|an|ang)$/, 'py-three-round': /u(a|o|ai|an|ang)$/,
-  'py-pairs': /(ai|ei|ao|ou)$/, 'py-iu': /iu$/, 'py-ui': /ui$/, 'py-ie': /(ie|ue|ve|er)$/,
-  'py-front': /[aeiu]n$/, 'py-back': /[aeio]ng$/,
-  'py-whole-tip': /^(zhi|chi|shi|ri|zi|ci|si)$/, 'py-whole-zero': /^(yi|wu|yu|ye|yue|yuan|yin|yun|ying)$/,
-  'py-tone-vowel': /[aeiouv].*[aeiouv]/, 'py-tone-iu': /(iu|ui)$/,
-};
-
-test('Pinyin tags, recognition choices, tone placement and recorded syllables agree', () => {
-  const { split, mark, WHOLE } = pinyin.LuccaPinyinRules;
-  const recording = key => {
-    assert.match(key, /^[a-z]+[1-4]$/);
-    const url = audio.LuccaPinyinAudio.url(key);
-    assert.ok(url && statSync(new URL('../www' + url, import.meta.url)).size, key);
-  };
-  const vowels = { yi: 'i', wu: 'u', yu: 'ü' };
-  const written = (key, group) => {
-    const base = key.slice(0, -1);
-    return mark(group === 'py-single' ? vowels[base] || base : base, Number(key.at(-1)));
-  };
-  const characters = Object.groupBy(chinese.filter(q => !q.transfer), q => q.audioText);
-  for (const q of chinese) {
-    recording(q.audioKey);
-    const base = q.audioKey.slice(0, -1);
-    assert.match(base, pySpellings[q.ruleId], q.id);
-    const marked = written(q.audioKey, q.group);
-    const toneQuestion = q.group === 'py-tone' && q.kind === 'pick' && q.cue !== 'pinyin';
-    assert.equal(q.word, q.cue === 'character' ? q.audioText : toneQuestion ? base : marked, q.id);
-    if (q.kind === 'match') {
-      assert.ok(['character', 'audio'].includes(q.cue), q.id);
-      assert.equal(q.answer, q.group === 'py-initial' ? split(base).i : marked, q.id);
-    } else if (q.cue === 'pinyin') {
-      assert.equal(q.kind, 'pick', q.id);
-      assert.equal(q.answer, q.audioText, q.id);
-      for (const option of [q.answer, ...q.decoys]) assert.match(option, /^\p{Script=Han}$/u, q.id);
-      for (const char of q.decoys) assert.ok(characters[char]?.every(c => c.audioKey !== q.audioKey), q.id);
-    } else if (q.probeKey) {
-      recording(q.probeKey);
-      assert.equal(q.probeWord, written(q.probeKey, q.group), q.id);
-      assert.equal(q.answer, q.probeKey === q.audioKey ? '一样' : '不一样', q.id);
-    } else if (toneQuestion) {
-      assert.equal(q.answer, marked, q.id);
-    } else {
-      assert.equal(q.answer, { 'py-flat': '平舌音', 'py-curl': '翘舌音',
-        'py-front': '前鼻韵母', 'py-back': '后鼻韵母' }[q.ruleId], q.id);
-    }
-  }
-  const whole = chinese.filter(q => q.group === 'py-whole').map(q => q.audioKey.slice(0, -1));
-  assert.deepEqual(new Set(whole), new Set(WHOLE));
-  for (const cue of ['character', 'audio', 'pinyin']) assert.ok(chinese.some(q => q.cue === cue), cue);
-  assert.ok(chinese.some(q => q.transfer === 'real' && q.probeKey && !/\p{Script=Han}/u.test(q.word)));
-});
-
-test('Pinyin matches isolate the initial or contrast tone and sound', () => {
-  const { mark } = pinyin.LuccaPinyinRules;
-  // Keep the two dots of ü when removing a tone mark.
-  const base = word => word.normalize('NFD').replace(/[\u0300\u0301\u0304\u030c]/g, '').normalize();
-  for (const q of chinese.filter(q => q.kind === 'match')) {
-    if (q.group === 'py-initial') {
-      const options = q.ruleId === 'py-yw' ? /^[ywiu]$/ : /^(?:[bpmfdtnlgkhjqxrzywcs]|[zcs]h)$/;
-      for (const option of q.decoys) assert.match(option, options, q.id);
-      continue;
-    }
-    for (const option of q.decoys) {
-      assert.match(base(option), /^[a-uw-zü]+$/, q.id);
-      assert.ok([1, 2, 3, 4].some(tone => mark(base(option), tone) === option), q.id);
-    }
-    assert.ok(q.decoys.some(option => base(option) === base(q.answer)), q.id + ' tone contrast');
-    assert.ok(q.decoys.some(option => mark(base(option), Number(q.audioKey.at(-1))) === option), q.id + ' sound contrast');
-  }
-});
-
-test('Transfer keeps unfamiliar English words, pseudo-words and syllables out of practice and demos', () => {
+test('Transfer keeps unfamiliar English words and pseudo-words out of practice and demos', () => {
   const taught = new Set([...en.flatMap(examples).flatMap(x => [x.word, x.base]),
     ...english.filter(q => !q.transfer).flatMap(q => [q.word, q.answer, ...q.decoys])]);
   const probes = english.filter(q => q.transfer);
@@ -233,16 +152,6 @@ test('Transfer keeps unfamiliar English words, pseudo-words and syllables out of
       assert.notEqual(q.kind, 'match', q.id);
       assert.match(q.word, /[aeiouy]/, q.id);
     }
-  }
-  const heard = new Set([...py.flatMap(examples).map(x => x.audioKey),
-    ...chinese.filter(q => !q.transfer).flatMap(q => [q.audioKey, q.probeKey])]);
-  const syllables = chinese.filter(q => q.transfer).map(q => q.audioKey);
-  assert.ok(distinct(syllables));
-  const decoys = new Set(chinese.filter(q => !q.transfer).flatMap(q => q.decoys));
-  for (const key of syllables) {
-    assert.ok(!heard.has(key), key);
-    const marked = pinyin.LuccaPinyinRules.mark(key.slice(0, -1), Number(key.at(-1)));
-    assert.ok(!decoys.has(marked), marked);
   }
 });
 
@@ -277,9 +186,9 @@ function miss(session) {
   session.answer(session.current().decoys[0], 1000);
 }
 
-test('Placement applies the same five-second tap limit to English spellings and marked pinyin', () => {
+test('Placement applies the same five-second tap limit to English spelling choices', () => {
   for (const q of items) assert.equal(limitFor(q), 5000, q.id);
-  for (const group of ['magic', 'py-two']) {
+  for (const group of ['magic', 'short']) {
     for (const ms of [5000, 5001]) {
       const { engine } = practice();
       const session = engine.session({ mode: 'placement', group });
@@ -328,7 +237,6 @@ test('Placement skips fast, accurate groups, retains weak groups and schedules a
     assert.equal(trials.reduce((a, b) => a + b), 1);
   }
   assert.deepEqual(app.engine.needsPlacement(groups), []);
-  assert.deepEqual(app.engine.needsPlacement(py), py);
   const plan = app.engine.plan(groups);
   for (const r of rules.filter(r => r.group === 'short')) {
     assert.equal(app.engine.status(r.id).known, true);
@@ -389,14 +297,14 @@ test('Mistakes persist across reload and the dedicated practice mode stays in sc
   const app = practice(), round = app.quick();
   const q = round.current();
   miss(round);
-  miss(app.quick('py-start'));
+  miss(app.quick('short-a'));
   app.reload();
   assert.equal(app.engine.mistakes().length, 2);
-  assert.deepEqual(app.engine.mistakes(en).map(x => x.id), [q.id]);
-  const retry = app.engine.session({ mode: 'mistakes', groups: en });
+  assert.deepEqual(app.engine.mistakes(['magic']).map(x => x.id), [q.id]);
+  const retry = app.engine.session({ mode: 'mistakes', groups: ['magic'] });
   assert.deepEqual(finish(retry).map(x => x.id), [q.id]);
-  assert.equal(app.engine.mistakes(en).length, 0);
-  assert.equal(app.engine.mistakes(py).length, 1);
+  assert.equal(app.engine.mistakes(['magic']).length, 0);
+  assert.equal(app.engine.mistakes(['short']).length, 1);
 });
 
 test('Saved mistakes, review dates and practice directions survive the switch to choices', () => {
@@ -414,8 +322,8 @@ test('Saved mistakes, review dates and practice directions survive the switch to
   };
   const load = saved => createEngine(rules, items, saved, () => due);
   const engine = load(state);
-  assert.deepEqual(engine.mistakes().map(q => q.id), ['short-e-match-bed', 'py-two-dots-lv4-match']);
-  assert.equal(engine.mistakes(py)[0].answer, 'lǜ');
+  assert.deepEqual(engine.mistakes().map(q => q.id), ['short-e-match-bed']);
+  assert.ok(engine.state.cards['py-two-dots-lv4-match'].miss, 'keep archived progress out of English');
   assert.equal(engine.state.cards['heart-two-match'].nextDue, due);
   const restored = load(JSON.parse(JSON.stringify(engine.state)));
   assert.equal(restored.status('heart-oo').stage, 2);
@@ -525,7 +433,7 @@ test('A missed delayed check returns the rule to training', () => {
 });
 
 test('Transfer sessions prefer unseen probes and never mix English with pinyin', () => {
-  for (const track of [en, py]) {
+  for (const track of [en, ['short', 'magic']]) {
     const app = practice();
     const round = () => finish(app.engine.session({ mode: 'transfer', groups: track }));
     const first = round();
@@ -610,14 +518,13 @@ test('Goal celebrations and streaks use local dates, including across midnight i
 });
 
 test('Every bonus level mixes six practice choices in one course and preserves mastery gates', () => {
-  for (const level of levels) for (const course of ['en', 'py']) {
+  for (const { groups } of levels) {
     const { engine } = practice();
-    const groups = level[course];
     const deck = finish(engine.session({ mode: 'bonus', groups }));
     assert.equal(deck.length, 6);
     assert.ok(distinct(deck.map(q => q.id)));
     assert.deepEqual(new Set(deck.map(q => q.group)), new Set(groups));
-    assert.ok(deck.every(q => !q.transfer && (course === 'en' ? en : py).includes(q.group)));
+    assert.ok(deck.every(q => !q.transfer && en.includes(q.group)));
     assert.ok(deck.some(q => q.kind === 'match') && deck.some(q => q.kind !== 'match'));
     assert.ok(deck.every(q => engine.status(q.ruleId).stage === 0 && !engine.status(q.ruleId).known));
     assert.deepEqual(engine.needsPlacement(groups), groups);

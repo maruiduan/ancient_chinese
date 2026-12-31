@@ -249,7 +249,7 @@ export default function create(root,state,onChange) {
       !state.iron?t('装回铁芯','Fit the core'):
       pull<=weight?t('吸力不够','Too weak'):
       !atLid()?t('放低线圈','Lower coil'):
-      height>0?t('试试断电','Switch off'):t('向上拖线圈','Drag coil up')
+      height>0?t('试试断电','Switch off'):t('点“提起”','Tap Lift')
   }
 
   const plane=new T.Plane(), point=new T.Vector3()

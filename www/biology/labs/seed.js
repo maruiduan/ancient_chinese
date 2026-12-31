@@ -382,7 +382,7 @@ export function seed({s,t,caption,status,note,button,slider,sound}) {
   s.soil??='moist';
   let width,wide,gesture;
   const soils={moist:['湿润','Moist'],flood:['积水','Flooded'],dry:['太干','Dry']};
-  caption(t('橡果变大树','Acorn to oak'),t('左右拖动，看看谁先长出来','Drag sideways. What grows first?'),
+  caption(t('橡果变大树','Acorn to oak'),t('点图看生长，谁先长出来？','Tap to grow. What comes first?'),
     t('白橡树的橡果落在地上，根和芽谁先长出来？换一种土壤再试试。',
       'When a white oak acorn falls, which comes out first, the root or the shoot? Try changing the soil.'));
   note(t('还没长叶子，养分从哪儿来？','Where does the first root get food?'),

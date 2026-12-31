@@ -24,7 +24,7 @@ export function tarnish(id,day) {
 
 export function guide(t) {
   return [t('水里也有氧气吗？','Can there be oxygen in water?'),t(
-    '把时间拖回起点，猜猜哪根铁钉会生锈。先看清水，再换成无氧水。无氧水去掉了溶在水里的氧气（O₂），水分子（H₂O）里的氧原子还在。油层和瓶塞用来隔绝空气。铁接触水和氧气才容易生锈。淡盐水通常让它锈得更快，完整的漆层能把铁和盐水隔开。点下方按钮，会换上放了同样多天的另一瓶样品。锈斑和天数只作示意。尖钉实验只在屏幕上做。',
+    '点时间条的起点，猜猜哪根铁钉会生锈。先看清水，再换成无氧水。无氧水去掉了溶在水里的氧气（O₂），水分子（H₂O）里的氧原子还在。油层和瓶塞用来隔绝空气。铁接触水和氧气才容易生锈。淡盐水通常让它锈得更快，完整的漆层能把铁和盐水隔开。点下方按钮，会换上放了同样多天的另一瓶样品。锈斑和天数只作示意。尖钉实验只在屏幕上做。',
     'Rewind and predict which nails will rust. Compare water containing dissolved oxygen (O₂) with water from which the O₂ has been removed. Each H₂O molecule still contains its oxygen atom. Oil and a stopper keep air out. Rusting needs water and oxygen at the iron surface. Mild salt water usually speeds it up. Intact paint keeps the salt water off the metal. Each choice swaps in a different sample of the same age. The timing and patches are illustrative. Keep sharp nails on screen.'
   )];
 }
@@ -263,7 +263,7 @@ export function rust({state,t,reading,controls,button,target,request}) {
       salt:t('淡盐水让铁锈得更快','Salt speeds it'),
       paint:t('漆把盐水挡在外面','Paint protects'),
     };
-    reading(date,result,inspecting&&day?clue[id]:t('点瓶选样，拖动时间','Tap a jar'));
+    reading(date,result,inspecting&&day?clue[id]:t('点瓶选样，点时间条选天数','Tap a jar and a day'));
     choices.forEach(b=>b.setAttribute('aria-pressed',b.dataset.rust===id));
     jars.forEach((b,i)=>{
       b.setAttribute('aria-pressed',i===selected);

@@ -299,7 +299,7 @@ function minerals({root,$,showText,t,sound,announce,refresh}) {
 
 export const exhibit={
   id:'minerals',title:['矿物硬度','Minerals'],
-  hint:['拖一块矿物去划另一块。','Drag one mineral onto another.'],
+  hint:['依次点两块矿物，试硬度。','Tap two minerals to test hardness.'],
   guide:['试试用紫色的石英划绿色的萤石，再按「对调」。粉末落下后，哪次留下了沟？笔尖装着先选的矿物，每次都划在另一块矿物的干净表面。划痕放大了。莫氏硬度按抗划伤的能力从小到大排，方解石是 3，萤石是 4，石英是 7。数字表示顺序，不能用来算硬几倍。硬的矿物也可能摔碎。再找找看，哪块长得像方盒，哪块有六个侧面？',
     'Try purple quartz on green fluorite, then tap Swap. After the powder falls away, which way leaves a groove? A chip of the first mineral sits in the tip and tests a fresh face of the second. Scratches are enlarged. The Mohs scale ranks resistance to scratching. Calcite is 3, fluorite 4 and quartz 7. The steps vary in size. Even a hard mineral can break. Can you find a cube and a crystal with six sides around its point?'],
   readings:'<span><b id="minerals-pair"></b></span><span class="warm"><b id="minerals-result"></b></span>',

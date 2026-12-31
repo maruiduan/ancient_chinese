@@ -153,7 +153,7 @@ export default function create(root,state,onChange) {
     carriage.position.y=rest+rise/10
     hud.text=t('推力 ','Push ')+push.toFixed(1)+' N · '+t('','Turns ')+turns.toFixed(1)+
       t(' 圈 · 升高 ',' · Lift ')+rise.toFixed(1)+' cm'
-    hud.hint=rise===travel?t('到顶啦！','At the top!'):t('拖红轮或重物','Drag wheel or load')
+    hud.hint=rise===travel?t('到顶啦！','At the top!'):t('点红轮转一圈','Tap the wheel')
   }
   function stop() {
     target=turns

@@ -298,7 +298,7 @@ export function hygiene({s,t,caption,status,note,button,sound}) {
     const hint=s.dry?t('饭前和便后都要洗手','Wash before meals and after toilet use'):
       !dry.disabled?t('用干净的毛巾擦干','Dry with a clean towel'):
       rub.disabled?t('用干净的流水冲净泡沫','Rinse with clean running water'):
-      t('手上有肥皂，拖动搓蓝点','Hands are soapy. Rub the blue marks');
+      t('点一下蓝点，搓出泡沫','Tap the blue marks to lather up');
     caption(t('洗手','Handwashing'),hint);
     const region=i=>t(...regions[washSpots[i][0]]);
     if (!wet && missed<0) status(s.dry?t('记住，真洗手时至少搓 20 秒','Remember to scrub for at least 20 s'):t('冲净了！还要擦干双手','Rinsed! Now dry both hands'));

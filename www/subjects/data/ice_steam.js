@@ -2,7 +2,7 @@ export default {
   id:'ice_steam', room:'heat', renderer:'flat',
   name:{zh:'冰、水和水蒸气',en:'Ice, water & steam'},
   question:{zh:'明明在加热，温度计怎么停了？',en:'Why does the thermometer stop climbing even with the heat on?'},
-  tryPrompt:{zh:'向右拖金色滑块，看冰怎么变。',en:'Slide the gold knob right. Watch the ice.'},
+  tryPrompt:{zh:'点“加热”，看冰怎么变。',en:'Tap Heat. Watch the ice change.'},
   answer:{
     zh:'冰在融化时，吸收的热量帮冰变成水，温度停在 0 °C。冰全化了，水才会变暖。水沸腾时也会停一停，直到全变成水蒸气！',
     en:'While ice melts, heat helps it turn to water. The temperature stays at 0 °C. Once the ice is gone, the water warms up. At boiling point it pauses again until all the water turns to gas!'

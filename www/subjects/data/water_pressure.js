@@ -2,7 +2,7 @@ export default {
   id:'water_pressure', room:'mechanics', renderer:'flat',
   name:{zh:'水压与水柱',en:'Water pressure & jets'},
   question:{zh:'小孔滑到最低，水喷得最快，也最远吗？',en:'The lowest hole shoots water fastest. Does it go farthest?'},
-  tryPrompt:{zh:'上下拖黄钮，让水喷得最远。',en:'Drag the yellow knob for the longest jet.'},
+  tryPrompt:{zh:'点水箱选孔高，哪里喷得最远？',en:'Tap the tank. Which height sprays farthest?'},
   answer:{
     zh:'孔越深，上面压着的水越多，水就喷得越快。可是孔太低，水一下子就落地了。试试把孔移到水面和池底的正中间！',
     en:'Deeper down, more water presses from above, so the jet starts faster. But too low down, the water hits the tray almost at once. Try halfway between the surface and the bottom!'

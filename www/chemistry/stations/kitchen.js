@@ -6,8 +6,8 @@ import {sample} from './kitchen-core.js';
 export function guide(t) {
   return [
     t('为什么右瓶的油滴不容易合在一起？','Why do the drops stay apart on the right?'),
-    t('同时摇两瓶，再拖动时间条。植物油和水很难互溶。摇动让油分散成小滴，形成乳浊液。左瓶油滴逐渐合并，油的密度比水小，最后浮在上面。右瓶多了卵磷脂。看放大镜，磷脂的绿头朝水，尾巴伸进油里，能让小滴更难合并。蛋黄酱也用到蛋黄里的磷脂。时间和大小都是示意，实际分层快慢还与用量、搅拌等有关。',
-      'Shake both jars, then drag the time bar. Vegetable oil barely dissolves in water. Shaking disperses the oil into drops, making an emulsion. On the left, drops merge. Oil is less dense than water and floats. The right jar also contains lecithin. The green heads of its phospholipids face the water and their tails reach into the oil, helping keep drops apart. Egg yolk supplies phospholipids in mayonnaise. Time and size are illustrative. Stability also depends on proportions and mixing.')
+    t('点「一起摇」，再点时间条。植物油和水很难互溶。摇动让油分散成小滴，形成乳浊液。左瓶油滴逐渐合并，油的密度比水小，最后浮在上面。右瓶多了卵磷脂。看放大镜，磷脂的绿头朝水，尾巴伸进油里，能让小滴更难合并。蛋黄酱也用到蛋黄里的磷脂。时间和大小都是示意，实际分层快慢还与用量、搅拌等有关。',
+      'Tap Shake, then tap the time bar. Vegetable oil barely dissolves in water. Shaking disperses the oil into drops, making an emulsion. On the left, drops merge. Oil is less dense than water and floats. The right jar also contains lecithin. The green heads of its phospholipids face the water and their tails reach into the oil, helping keep drops apart. Egg yolk supplies phospholipids in mayonnaise. Time and size are illustrative. Stability also depends on proportions and mixing.')
   ];
 }
 
@@ -157,7 +157,7 @@ export function kitchen({state,t,reading,controls,button,request,target}) {
       join:t('左边油滴合并','Drops join'),rise:t('左边油上浮','Oil rises'),
       end:t('右边还有小油滴','Drops on right')
     };
-    reading(t('油和水','Oil & water'),value[phase],phase==='start'?t('左右拖动瓶子，一起摇','Drag jars to shake'):t('拖时间条，比较两瓶','Slide time bar'));
+    reading(t('油和水','Oil & water'),value[phase],phase==='start'?t('点瓶子，一起摇','Tap a jar to shake'):t('点时间条，比较两瓶','Tap the time bar'));
     buttons.play.querySelector('span').textContent=state.playing?t('暂停','Pause'):t('播放','Play');
     buttons.play.setAttribute('aria-pressed',!!state.playing);
     buttons.later.setAttribute('aria-pressed',age===1);

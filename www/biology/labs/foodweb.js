@@ -319,9 +319,9 @@ export function foodweb({s,t,caption,status,note,button,sound}) {
     const done=complete();
     caption(t('草地食物网','Meadow food web'),
       done?t('点一点，少了它会怎样？','Tap to remove or bring back'):
-        t('从食物拖向吃它的动物','Drag food to its eater'),
+        t('先点食物，再点吃它的动物','Tap food, then its eater'),
       done?t('试着拿掉一种生物，看看青草的能量还能传给谁。','Take one away. Where can energy from grass still go?'):
-        t('兔子吃草。把青草拖向另一个吃草的动物。再想想，谁吃兔子和田鼠？','Rabbits eat grass. Drag grass to another animal that eats it. Who eats rabbits and voles?'));
+        t('兔子吃草。点一下青草，再点另一种吃草的动物。想想看，谁吃兔子和田鼠？','Rabbits eat grass. Tap the grass, then another animal that eats it. Who eats rabbits and voles?'));
     buttons.forEach((b,i)=>{
       b.setAttribute('aria-pressed',String(i===(done?s.missing:s.selected)));
       b.setAttribute('aria-label',done?

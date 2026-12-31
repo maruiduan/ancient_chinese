@@ -9,8 +9,8 @@ import {products,rearrange} from './reaction-core.js';
 export function guide(t) {
   return [
     t('混在一起，就变成水了吗？','Does mixing make water?'),
-    t('点一个氧原子做记号。先混一混，再拖圆钮看它换了哪些伙伴。室温下，只混合氢气和氧气，分子几乎都保持原样。启动反应需要能量。反应时原子重新组合，每种原子的数量都没变。模型按 2 H₂ + O₂ → 2 H₂O 一整组一整组地拼，多出的分子留在盘里。水分子的夹角约为 104.5°。来回拖动只是回放，动画省略了中间步骤。氢氧混合气体有爆炸危险，只在屏幕上玩。',
-      'Mark an oxygen atom. Mix, then drag the knob to see who joins it. Simply mixing these gases at room temperature leaves almost all molecules intact. The reaction needs energy to start. Atoms regroup and the count of each kind stays the same. The model fits whole sets of 2 H₂ + O₂ → 2 H₂O and leaves spare molecules on the tray. Water bends at about 104.5°. Scrubbing back rewinds the picture. The animation skips intermediate steps. Hydrogen and oxygen mixtures can explode. Play on screen only.')
+    t('点一个氧原子做记号。先点「混一混」，再点「看反应」，观察它换了哪些伙伴。室温下，只混合氢气和氧气，分子几乎都保持原样。启动反应需要能量。反应时原子重新组合，每种原子的数量都没变。模型按 2 H₂ + O₂ → 2 H₂O 一整组一整组地拼，多出的分子留在盘里。水分子的夹角约为 104.5°。点进度条可以回放，动画省略了中间步骤。氢氧混合气体有爆炸危险，只在屏幕上玩。',
+      'Mark an oxygen atom. Tap Mix, then React to see which atoms join it. Simply mixing these gases at room temperature leaves almost all molecules intact. The reaction needs energy to start. Atoms regroup and the count of each kind stays the same. The model fits whole sets of 2 H₂ + O₂ → 2 H₂O and leaves spare molecules on the tray. Water bends at about 104.5°. Tap the bar to replay a step. The animation skips intermediate steps. Hydrogen and oxygen mixtures can explode. Play on screen only.')
   ];
 }
 
@@ -161,8 +161,8 @@ export function reaction({state:s,t,reading,controls,button,request,target}) {
     const left=products(s.h2,s.o2);
     const extra=[left.h2 && left.h2+' H₂',left.o2 && left.o2+' O₂'].filter(Boolean).join(' + ');
     const formula=s.h2+' H₂ + '+(s.o2===1?'':s.o2+' ')+'O₂';
-    const hint=s.mark<0?t('点原子做记号，拖圆钮看反应','Tap to tag'):
-      t('跟着金圈，拖圆钮看变化','Drag the knob');
+    const hint=s.mark<0?t('点一个原子做记号','Tap to tag'):
+      t('点进度条，跟着金圈看','Tap the bar');
     if (s.progress===1) reading(t('生成水','Water'),left.water+' H₂O',
       extra?t('还剩 '+extra,extra+' left'):t('原子一个也没少','Same atoms!'));
     else if (s.progress===0) reading(t('只混合','Mixture'),formula,hint);

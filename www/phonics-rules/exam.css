@@ -212,7 +212,6 @@
 }
 .ex-latin { font-size: clamp(26px, 5.5vw, 33px) }
 .ex-wide .ex-latin { font-size: 26px }
-.ex-char { font-size: 36px }
 #exam [data-choice]:active { background: var(--ex-mint) }
 #exam [data-sound] {
   color: var(--ex-green);

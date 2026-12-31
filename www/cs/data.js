@@ -307,8 +307,8 @@ window.CSReading = (() => {
       title: ['冯·诺依曼的电脑和 CPU、GPU 赛车', 'Von Neumann’s computer and the CPU–GPU race'],
       sections: [
         {
-          title: ['先开机，再按键', 'Power up and press a key'],
-          body: ['在冯·诺依曼的存储程序模型里，内存既能放指令，也能放数据。开机时，主板上的固件先运行，启动程序把操作系统从硬盘装进内存，CPU 读取并执行指令。按一下键，跟着光点看程序怎样改变内存里的图案，让显示器画出爱心。这里省略了中断和显示控制器等细节。', 'In the von Neumann model, memory holds both instructions and data. At power-up, firmware on the board runs first. A loader brings the operating system from disk into RAM. The CPU reads and executes instructions. Press a key and follow the change to the picture in memory and on the screen. Our model leaves out details such as interrupts and the display controller.'],
+          title: ['先开机，再换图案', 'Power up and change the picture'],
+          body: ['在冯·诺依曼的存储程序模型里，内存既能放指令，也能放数据。开机时，主板上的固件先运行，启动程序把操作系统从硬盘装进内存，CPU 读取并执行指令。点“换图案”模拟一次按键，跟着光点看程序怎样改变内存里的图案，让显示器画出爱心。这里省略了中断和显示控制器等细节。', 'In the von Neumann model, memory holds both instructions and data. At power-up, firmware on the board runs first. A loader brings the operating system from disk into RAM. The CPU reads and executes instructions. Tap Picture to simulate a keystroke and follow the change in memory and on the screen. Our model leaves out details such as interrupts and the display controller.'],
         },
         {
           title: ['哪一步必须等？', 'Which step has to wait?'],

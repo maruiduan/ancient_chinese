@@ -6,6 +6,7 @@ export const instructions = {
 };
 
 export function chooseMode(round, item) {
+  if (item.task) return item.task.mode;
   const { modes } = round.pack;
   let mode = round.mode;
   if (mode === 'mixed') {
@@ -27,6 +28,13 @@ export function chooseMode(round, item) {
 }
 
 export function questionFor(item, mode) {
+  if (item.task) {
+    const { audioOnly, question, probe } = item.task;
+    return {
+      stimulus: audioOnly ? '' : item.prompt.text,
+      answer: item.answer, decoys: item.decoys, question, audioOnly, probe,
+    };
+  }
   const reverse = mode === 'read' || mode === 'hear';
   const audioOnly = mode === 'listen' || mode === 'hear' ||
     (mode === 'contrast' && item.prompt.text === item.answer);
@@ -42,7 +50,7 @@ export function questionFor(item, mode) {
 }
 
 export function renderQuestion(root, { pack, item, mode, play, done, elapsed }, assisted = false) {
-  const { stimulus, answer, decoys, audioOnly, question } = questionFor(item, mode);
+  const { stimulus, answer, decoys, audioOnly, question, probe } = questionFor(item, mode);
   root.dataset.id = item.id;
   root.dataset.mode = mode;
   root.dataset.status = 'ready';
@@ -52,17 +60,24 @@ export function renderQuestion(root, { pack, item, mode, play, done, elapsed }, 
   const face = element('div', 'face');
   const context = element('div', 'context');
   context.setAttribute('aria-live', 'polite');
-  const options = element('div', 'answers');
+  const options = element('div', decoys.length === 1 ? 'answers pair' : 'answers');
+  const listening = audioOnly || !!probe;
   function sound() {
     if (root.dataset.status !== 'ready') return;
-    if (!audioOnly) assisted = true;
+    if (!listening) assisted = true;
     play(() => {
       if (!root.contains(hero) || root.dataset.status !== 'ready') return;
-      if (!audioOnly) {
+      if (!listening) {
         context.textContent = '暂时无法播放';
         return;
       }
       const reveal = button('听不到？点这里看题', 'reveal', () => {
+        if (item.task) {
+          assisted = true;
+          const cue = probe || item.prompt;
+          context.textContent = '请家长读一读 ' + cue.speech + ' · ' + cue.text;
+          return;
+        }
         // Switch to a visual recognition task, keeping the clock running.
         const fallback = mode === 'hear' ? 'read' : item.rule ? 'rule' : 'choice';
         renderQuestion(root, { pack, item, mode: fallback, play, done, elapsed }, true);
@@ -95,7 +110,8 @@ export function renderQuestion(root, { pack, item, mode, play, done, elapsed }, 
       if (!correct) option.classList.add('miss');
       solution.classList.add('right');
       const pair = mode === 'rule' ? [item.answer, answer] : [item.prompt.text, item.answer];
-      context.textContent = (correct ? '答对了  ' : '正确答案  ') + [...new Set(pair)].join(' · ');
+      context.textContent = item.task?.hint ||
+        (correct ? '答对了  ' : '正确答案  ') + [...new Set(pair)].join(' · ');
       for (const b of root.querySelectorAll('button')) b.disabled = true;
       done({ correct, assisted, ms });
     });
@@ -105,5 +121,5 @@ export function renderQuestion(root, { pack, item, mode, play, done, elapsed }, 
     options.append(option);
   }
   root.replaceChildren(hero, options);
-  if (audioOnly) sound();
+  if (listening) sound();
 }

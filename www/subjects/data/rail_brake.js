@@ -2,7 +2,7 @@ export default {
   id:'rail_brake', room:'mechanics', renderer:'flat',
   name:{zh:'火车进站',en:'Stopping a train'},
   question:{zh:'车速变成两倍，刹车距离也变成两倍吗？',en:'Does a train at twice the speed need twice the distance to brake?'},
-  tryPrompt:{zh:'拖站牌猜停在哪，再点火车刹车。',en:'Drag the stop sign. Tap the train.'},
+  tryPrompt:{zh:'点刻度猜停在哪，再点火车刹车。',en:'Tap a mark, then tap the train.'},
   answer:{
     zh:'刹车一样用力，车速变成两倍，停下来要走四倍远！选重刹试试，慢车走 50 米，快车走 200 米。哪次要更早刹车？',
     en:'With the same braking force, twice the speed takes four times the distance! Try firm braking. The slower train takes 50 metres and the faster one takes 200. Which one needs to brake earlier?'

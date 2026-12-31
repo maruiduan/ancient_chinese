@@ -244,14 +244,14 @@ export function mount({ root, t, play, signal, state, refresh }) {
   window.addEventListener('blur', pause, {signal});
   sync();
   return {
-    hint: t('划一划搭墙，拖动老鼠或奶酪', 'Draw walls. Move pieces.'),
+    hint: t('点格子搭墙，点老鼠再点空格移动', 'Tap to build. Tap a piece, then a tile.'),
     parent: [
       t('老鼠站在起点，还没走，记作 0 步。点「单步」，先给上下左右能走到的格子写 1，再从所有的 1 出发，给还没写过的邻格写 2。每次只走一格，不能斜走，也不能穿墙。',
         'The mouse starts at distance 0. Tap Step. Mark its open neighbours 1. Next, mark the unvisited neighbours of all the 1s with 2. Each move goes one square up, down, left or right. No diagonals or walls.'),
       t('这叫广度优先搜索。每步代价相同，近的格子先找到，所以第一次碰到奶酪就是最少的步数。电脑记下每格是从哪里来的，倒着连回老鼠，就得到图上这条金色的最短路。最短路可能有好几条。',
         'This is breadth-first search. All moves cost the same, so searching in order of distance reaches the cheese in the fewest moves. The computer remembers which square led to each new square. Tracing back to the mouse gives the shortest path shown in gold. Others can tie.'),
-      t('找完后，直接拖动加墙或拆墙，看看最短路怎样变。试着把老鼠围住。如果再也找不到新格子，还是没碰到奶酪，就说明它过不去。',
-        'After a search, draw or erase walls and watch the route update. Try enclosing the mouse. If we run out of new squares before reaching the cheese, there is no route.'),
+      t('找完后，点格子加墙或拆墙，看看最短路怎样变。试着把老鼠围住。如果再也找不到新格子，还是没碰到奶酪，就说明它过不去。',
+        'After a search, tap to add or remove walls and watch the route update. Try enclosing the mouse. If we run out of new squares before reaching the cheese, there is no route.'),
     ],
     pause,
     tick(dt) {

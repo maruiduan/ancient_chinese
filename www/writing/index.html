@@ -6,10 +6,11 @@
   <meta name="theme-color" content="#f8f4e9">
   <meta name="color-scheme" content="light">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'">
-  <title>汉字写字 · 田字格描红与笔顺</title>
-  <meta name="description" content="听读音、看笔顺，在田字格和米字格上描红、临写。给一年级小朋友的 108 个汉字。">
+  <title>汉字写字 · 田字格笔画与笔顺</title>
+  <meta name="description" content="听读音、看笔顺，在田字格和米字格里点选笔画，给一年级小朋友的 108 个汉字。">
+  <link rel="canonical" href="https://lucca.top/writing/index.html">
   <link rel="icon" href="./seal.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/shared/print.css">
+  <link rel="stylesheet" href="/shared/print.css?v=b4e1c453f38b">
   <link rel="stylesheet" href="./styles.css">
   <script src="/shared/pinyin-audio.js" defer></script>
   <script type="module" src="./app.js"></script>
@@ -31,7 +32,6 @@
     <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></symbol>
     <symbol id="swap" viewBox="0 0 24 24"><path d="M3 6h2q3 0 5 4l4 6q1.5 2 4 2h3m-3-3 3 3-3 3M3 18h2q2 0 4-3m5-6q1.5-3 4-3h3m-3-3 3 3-3 3"/></symbol>
     <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12Q12-4 22 12 12 28 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
-    <symbol id="tick" viewBox="0 0 24 24"><path d="m4 13 5 5L20 6"/></symbol>
     <symbol id="field" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="1.4"/><path d="M2 12h20M12 2v20" stroke-width="1.5" stroke-dasharray="3 3"/></symbol>
     <symbol id="rice" viewBox="0 0 24 24"><use href="#field"/><path d="m2 2 20 20m0-20L2 22" stroke-width="1.2" stroke-dasharray="3 3"/></symbol>
     <symbol id="brush" viewBox="0 0 32 32">
@@ -59,7 +59,7 @@
       <img src="./seal.svg" width="30" height="30" alt="">
     </div>
     <div class="today">
-      <button id="shelf-open" aria-haspopup="dialog"><svg><use href="#stamp"/></svg>今日已写 <b id="count">0</b> 字</button>
+      <button id="shelf-open" aria-haspopup="dialog"><svg><use href="#stamp"/></svg>今日已练 <b id="count">0</b> 字</button>
       <button id="sound" class="round" aria-pressed="true" aria-label="提示音" title="提示音"><svg><use href="#volume"/></svg></button>
     </div>
   </header>
@@ -85,8 +85,8 @@
     <section class="practice" aria-label="写字台">
       <div class="modes toggle" aria-label="练习方式" role="group">
         <button data-mode="demo"><svg><use href="#play"/></svg>看笔顺</button>
-        <button data-mode="trace"><svg><use href="#trace"/></svg>描红</button>
-        <button data-mode="copy"><svg><use href="#free"/></svg>临写</button>
+        <button data-mode="trace"><svg><use href="#trace"/></svg>选笔画</button>
+        <button data-mode="copy"><svg><use href="#free"/></svg>自由写</button>
       </div>
       <div class="sheet">
         <canvas id="pad" width="1000" height="1000" aria-label="写字格"></canvas>
@@ -97,8 +97,8 @@
           <strong id="badge"></strong>
           <span id="hint"></span>
         </div>
+        <div id="choices" role="group" aria-label="选出红色的笔画"></div>
         <button id="compare" aria-pressed="false" hidden><svg><use href="#eye"/></svg>对照</button>
-        <button id="finish" hidden><svg><use href="#tick"/></svg>写好了</button>
         <button id="playback" class="round" hidden><svg><use href="#pause"/></svg></button>
         <button id="undo" class="round" title="撤销" aria-label="撤销上一笔"><svg><use href="#backstep"/></svg></button>
         <button id="reset" class="round" title="重写" aria-label="重写"><svg><use href="#erase"/></svg></button>
@@ -134,14 +134,14 @@
   <footer>
     <details>
       <summary><svg><use href="#book"/></svg>给家长的话<svg class="down"><use href="#chevron"/></svg></summary>
-      <p>让孩子自己挑字，先听读音，再跟着笔顺用手指写。轻点笔顺小格，可以只看那一笔。描红时从圆点起笔，顺着箭头一气写完，写对了就会变成墨色。</p>
-      <p>临写时可以照着范字写，再点“对照”看看哪里不同。孩子自己点“写好了”就能盖章，不给字打分。今天写完的字保存在这台设备的浏览器里，重复练习也算一次。</p>
+      <p>让孩子自己挑字，听读音，看笔顺。点选和红色笔画一样的图，选对后这一笔就会变成墨色。按顺序选完就能盖章。轻点笔顺小格，可以单独看那一笔。</p>
+      <p>想动笔时，也可以沿箭头描红，或在“自由写”里随手画，点“对照”看看范字。自由写不计进度。今天练过的字保存在这台设备的浏览器里，重复练习也算一次。</p>
       <p>共 108 个字。字形与笔画数据改编自 Hanzi Writer Data 和 Make Me a Hanzi，原字体版权归文鼎科技所有 © 1999，可按<a href="./ARPHICPL.TXT">文鼎公众授权书</a>再分发，不提供担保。朗读使用设备的普通话语音和<a href="/pinyin/audio/CREDITS.txt">单字录音</a>。</p>
     </details>
   </footer>
   <dialog id="bank-dialog" aria-label="字库"></dialog>
   <dialog id="shelf" aria-labelledby="shelf-title">
-    <div class="shelf-title"><h2 id="shelf-title"><svg><use href="#stamp"/></svg>今天写过的字</h2>
+    <div class="shelf-title"><h2 id="shelf-title"><svg><use href="#stamp"/></svg>今天练过的字</h2>
       <form method="dialog"><button class="round" aria-label="关闭"><svg><use href="#close"/></svg></button></form>
     </div>
     <div id="collection"></div>

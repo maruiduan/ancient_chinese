@@ -255,10 +255,10 @@ function drawMap(c,w,h,view,map,pin,bearing,t) {
 
 export const exhibit={
   id:'maps',flat:true,title:['地图与方向','Maps'],
-  hint:['拖动红旗，离营地多远？','Drag the flag. How far from camp?'],
+  hint:['点地标，离营地多远？','Tap a spot. How far from camp?'],
   guide:[
-    '试着把红旗拖到灯塔，再转动地图。方向和距离变了吗？红针指北，绿箭头指向红旗。拖动罗盘边缘，可以只改方向。方位角从北顺时针量起，正东是 90°。这是练习图，假设磁北和正北重合，现实中两者常有偏差。虚线圈半径 500 米，绿线上每隔 100 米有一个白点。量的是水平直线距离，实际山路可能更长。棕色等高线连着海拔相同的点，相邻两条相差 20 米，越密处坡越陡。',
-    'Drag the flag to the lighthouse, then turn the map. Do distance and direction change? The red needle points north. Drag the green pointer around the rim to change only the bearing to the flag. Bearings run clockwise from north, so east is 90°. On this practice map magnetic north matches true north. In real life they often differ. The dotted circle has a radius of 500 m. White dots are 100 m apart on the straight, horizontal measure. The path over the hill may be longer. Each brown contour joins places of equal elevation. They step up by 20 m, so close lines mean a steep slope.',
+    '点灯塔插上红旗，再转动地图。方向和距离变了吗？红针指北，绿箭头指向红旗。点罗盘边缘，可以只改方向。方位角从北顺时针量起，正东是 90°。这是练习图，假设磁北和正北重合，现实中两者常有偏差。虚线圈半径 500 米，绿线上每隔 100 米有一个白点。量的是水平直线距离，实际山路可能更长。棕色等高线连着海拔相同的点，相邻两条相差 20 米，越密处坡越陡。',
+    'Tap the lighthouse to place the flag, then turn the map. Do distance and direction change? The red needle points north. Tap the compass rim to change only the bearing to the flag. Bearings run clockwise from north, so east is 90°. On this practice map magnetic north matches true north. In real life they often differ. The dotted circle has a radius of 500 m. White dots are 100 m apart on the straight, horizontal measure. The path over the hill may be longer. Each brown contour joins places of equal elevation. They step up by 20 m, so close lines mean a steep slope.',
   ],
   readings:`<span><b id="maps-bearing"></b></span>
     <span><span data-en="Direct">直线</span><b id="maps-distance"></b></span>

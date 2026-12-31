@@ -258,8 +258,8 @@ export function solution({state,t,reading,controls,el,button,request}) {
     buttons.lens.setAttribute('aria-pressed',state.near);
     const hint=state.near ? t('水分子哪头朝里？','Which end is in?') :
       sample.excess ? t('加水，看看杯底','Try adding water') :
-      limits.salt ? t('向下拖动水面','Drag water down') :
-      t('点盐勺，上下拖水面','Tap spoon or drag');
+      limits.salt ? t('点「蒸发」降低水面','Tap Evaporate') :
+      t('点盐勺，看看杯底','Tap the spoon'),
     reading(sample.saturated?t('饱和盐水','Saturated'):t('盐水','Brine'),
       t('含盐 ','Salt ')+sample.percent.toFixed(1)+'%',hint);
     request();

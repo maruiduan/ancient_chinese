@@ -169,9 +169,9 @@ export function ink({state:s,t,controls,button,target,reading,request}) {
         hit?t('换个谜题再试试','Try a new clue'):t('比颜色，也比高度','Compare heights'));
     } else if (done) reading(t('找搭档','Match ?'),t('哪支笔？','A, B, C?'),t('点和问号纸条一样的笔','Tap a pen'));
     else if (dry) reading(t('黑墨水','Black ink'),s.spots.length+' / 3',
-      s.spots.length===3?t('点一起测，看水往上爬','Tap Test all'):t('拖笔到纸上，或一起测','Drag pens to paper'));
+      s.spots.length===3?t('点一起测，看水往上爬','Tap Test all'):t('点黑笔，或点「一起测」','Tap a pen or Test all'));
     else reading(s.running?t('纸在吸水','Wicking'):t('已暂停','Paused'),t('墨水分色','Dyes'),
-      t('上下拖纸面，看回放','Drag to rewind'));
+      s.running?t('点纸面暂停','Tap to pause'):t('点纸面继续','Tap to resume'));
     request();
   }
 

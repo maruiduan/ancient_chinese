@@ -324,7 +324,7 @@ export function mount({ root, t, play, signal, state: s, refresh }) {
   window.addEventListener('resize', () => { if (drag) pause(); }, { signal });
   paint();
   return {
-    hint: t('拖动一辆车，或点两辆车交换', 'Drag a car or tap two to swap'),
+    hint: t('点两辆车交换位置', 'Tap two cars to swap them'),
     parent: [
       t('每辆小车上的木块数和车号一样。试着把 1 号放到最左边，再找 2 号。打乱后，先自己排，再让电脑排。选另一种方法，电脑会从你最后摆好的队形重新开始。按回转箭头能回到打乱时的样子。',
         'Each car carries as many blocks as its number. Try putting 1 at the left, then look for 2. Shuffle, make a few moves, then play. Both methods start from the last order you arranged by hand. The curved arrow restores the starting order.'),

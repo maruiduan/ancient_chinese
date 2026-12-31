@@ -3,7 +3,7 @@ export default {
   name:{zh:'楔子撑开木块', en:'The spreading wedge'},
   question:{zh:'撑开一样大的缝，长楔子和短楔子，哪个压起来更轻松？',
     en:'Which wedge takes less effort to open the same gap?'},
-  tryPrompt:{zh:'下压红把手，换个楔子比一比。', en:'Push the red handle. Swap wedges.'},
+  tryPrompt:{zh:'点“压到底”，换个楔子比一比。', en:'Tap Push. Swap wedges and compare.'},
   answer:{zh:'楔子像两个背靠背的斜坡。往下一压，两边的木块就分开了。长楔子更尖，压下去的路是两倍，手上只要用一半的力！',
     en:'A wedge is like two ramps back to back. Push down and the blocks slide apart. The long wedge is pointier. Push it twice as far with just half the force!'},
   parentNote:{zh:'换楔子时，木块间的缝保持不变。缝宽 60 毫米时，每根弹簧压缩 30 毫米，往回推的力是 12 牛顿。长楔子压下 120 毫米，此时要用 6 牛顿。短的压下 60 毫米，此时要用 12 牛顿。模型假设缓慢移动，忽略楔子的重量和摩擦。两次存进弹簧的能量相同。',

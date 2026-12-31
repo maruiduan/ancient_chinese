@@ -1,5 +1,5 @@
 import * as T from '../shared/three/three.module.js';
-import { box, disc, group, release, shade, star } from '../phonics/parts.js';
+import { box, group, release, shade, star } from '../phonics/parts.js';
 import { miniature } from '../phonics/miniatures.js';
 import { pairs, teams, magnets } from '../phonics/data.js';
 import { bridge, buildHull, lettering, mascot, room, slot, wizard } from './ferry.js';
@@ -19,20 +19,20 @@ const warm = new T.Color(amber), hot = new T.Color(red);
 const joinedSpellings = new Set(['ck-k', 'floss', 'tch', 'dge', 'oi-oy', 'ou-ow', 'au-aw']);
 
 // Blocks pivot from their centres. A printed plate sits slightly proud of the rim.
-function tile(parent, text, width, paint, ink, tall = false) {
+function tile(parent, text, width, paint, ink) {
   const object = group(parent);
   const rim = box(object, paint, width, 1.75, 1.04, 0, 0, 0, .15);
   const face = box(object, cream, width-.135, 1.599, .192, 0, 0, .48, .093);
-  const letter = lettering(object, text, width-.35, tall ? 1.36 : 1.208, .584, ink);
+  const letter = lettering(object, text, width-.35, 1.208, .584, ink);
   // Leave room above and below the writing line for tall letters and tails.
-  if (!tall) letter.position.y = .139 * (Number(/[bdfhiklt]/.test(text))-Number(/[gjpqy]/.test(text)));
+  letter.position.y = .139 * (Number(/[bdfhiklt]/.test(text))-Number(/[gjpqy]/.test(text)));
   return { object, rim: rim.material, face: face.material, ink: letter.material };
 }
 
 function buildWord(hull, rule, example) {
   const root = group(hull);
   const family = rule.group;
-  const magic = family === 'magic', py = family.startsWith('py-');
+  const magic = family === 'magic';
   const heart = family === 'heart', blend = family === 'blend', short = family === 'short';
   const doors = rule.id === 'r-er', soft = family === 'soft';
   const pair = blend || family === 'digraph';
@@ -49,8 +49,8 @@ function buildWord(hull, rule, example) {
   const isSoft = soft && /s|ʒ/.test(example.sound);
   const vowels = short ? sailors[focus] : undefined;
   const tint = exception ? red : ({ heart: red, team: 0x248ab1, bossy: red, glide: 0x4476c6 })[family] || amber;
-  const fuse = py || (family === 'digraph' || family === 'team' || family === 'bossy' || joinedSpellings.has(rule.id)) && focus.length > 1;
-  const unit = Math.min(py ? 2.66 : 2.06, 7.56/(pieces.length + (blend || suffix || le ? .4 : 0)));
+  const fuse = (family === 'digraph' || family === 'team' || family === 'bossy' || joinedSpellings.has(rule.id)) && focus.length > 1;
+  const unit = Math.min(2.06, 7.56/(pieces.length + (blend || suffix || le ? .4 : 0)));
   const xOf = i => (i - (pieces.length-1)/2)*unit;
   const width = unit-.123;
   let cursor = 0;
@@ -60,8 +60,8 @@ function buildWord(hull, rule, example) {
     const target = index < start+focus.length && cursor > start;
     const end = magic && i === pieces.length-1;
     const paint = end ? 0x3440ad : target && !heart ? tint : jade;
-    const ink = end ? 0xffffff : target && !py && !heart ? 0x7d3212 : navy;
-    const piece = tile(root, text, width, paint, ink, py);
+    const ink = end ? 0xffffff : target && !heart ? 0x7d3212 : navy;
+    const piece = tile(root, text, width, paint, ink);
     const x = xOf(i);
     const dark = shade(root, width*1.54, 1.82, x, 1.001, .21, .31);
     const wings = end ? wizard(piece.object) : null;
@@ -83,11 +83,11 @@ function buildWord(hull, rule, example) {
   const high = 3.714;
   const low = 1.884;
   const z = .177;
-  let combined, head, doorSet, arc, placeholder, reveal;
-  if (fuse && (py ? pieces.length : targeted.length) > 1) {
-    combined = tile(root, py ? word : focus, (py ? pieces.length : targeted.length)*unit-.348, tint, navy, py);
+  let combined, head, doorSet, arc, placeholder;
+  if (fuse && targeted.length > 1) {
+    combined = tile(root, focus, targeted.length*unit-.348, tint, navy);
     combined.face.color.setHex(0xffcf52);
-    handles.push({ ...combined, text: py ? word : focus, index: py ? 0 : first.index, target: true });
+    handles.push({ ...combined, text: focus, index: first.index, target: true });
   }
   // One sailor for each audible part of a blend, but only one aboard the
   // joined digraph. They travel with their blocks, even when motion is off.
@@ -99,7 +99,7 @@ function buildWord(hull, rule, example) {
   const model = group(root);
   let toy;
   const modelHandle = { object: model, index: 0 };
-  const useModel = miniatures.has(word) && !short && !heart && !py && !doors && !blend;
+  const useModel = miniatures.has(word) && !short && !heart && !doors && !blend;
   if (useModel) handles.push(modelHandle);
   function swapToy(value) {
     if (value === modelHandle.text) return;
@@ -117,16 +117,6 @@ function buildWord(hull, rule, example) {
     model.position.x = xOf(0)-.152;
   } else if (doors) {
     doorSet = room(root, handles, focus);
-  } else if (py) {
-    reveal = group(root, 0, 3.811, -.329);
-    disc(reveal, amber, 0, 0, 0, .926, .208);
-    disc(reveal, cream, 0, 0, .108, .814, .147);
-    lettering(reveal, example.sound, 1.19, 1.19, .189);
-    const reverse = group(reveal);
-    reverse.rotation.y = PI;
-    disc(reverse, jade, 0, 0, .108, .814, .147);
-    lettering(reverse, '?', 1.04, 1.174, .189, cream);
-    handles.push({ object: reveal, text: word, index: 0, flip: true });
   } else if (!blend && !useModel) {
     const role = heart || exception ? word : short ? focus : soft ? 'e' : 'captain';
     head = mascot(root, role, vowels || (heart ? 0xffc264 : 0x94dbc5));
@@ -144,14 +134,14 @@ function buildWord(hull, rule, example) {
     const joined = combined && k >= .59;
     if (combined) {
       combined.object.visible = joined;
-      combined.object.position.set(py ? 0 : center, low+lift, z);
+      combined.object.position.set(center, low+lift, z);
       combined.object.scale.y = .9 + .1*smoothstep(k, .59, 1);
       combined.face.emissive.setHex(0xffb419);
       combined.face.emissiveIntensity = .228+.19*surge;
     }
     tiles.forEach((piece, i) => {
       const { object, x, target, end, dark } = piece;
-      object.visible = !((py || target) && joined);
+      object.visible = !(target && joined);
       const bob = still ? 0 : .06*sin(time*2.9);
       const tap = tapped === object && tapAge < .3 ? .137*sin(tapAge*PI/.3) : 0;
       const second = le ? i >= start-1 : target;
@@ -184,7 +174,7 @@ function buildWord(hull, rule, example) {
           piece.rim.color.setHex(jade).lerp(hot, k);
         }
         if (combined) {
-          object.position.x = lerp(x, py ? 0 : center, .139*smoothstep(k, 0, .59));
+          object.position.x = lerp(x, center, .139*smoothstep(k, 0, .59));
           object.scale.x = 1-.076*k;
         }
       }
@@ -217,16 +207,12 @@ function buildWord(hull, rule, example) {
       head.rotation.z = sin(time*2.03)*.063;
       head.scale.setScalar(1.16);
     }
-    if (reveal) {
-      reveal.rotation.y = (1-k)*PI;
-      reveal.scale.setScalar(1+.056*surge);
-    }
     const p = (elapsed-.17)/.585;
     sparks.forEach((item, i) => {
       item.visible = !still && p > 0 && p < 1;
       if (!item.visible) return;
       const a = 2*PI*i/sparks.length;
-      item.position.set((py ? 0 : center)+cos(a)*p*1.58, 3.11+p*(1.98+sin(a)*1.09)-p*p*1.28, .957);
+      item.position.set(center+cos(a)*p*1.58, 3.11+p*(1.98+sin(a)*1.09)-p*p*1.28, .957);
       item.rotation.z = 3*p;
       item.scale.setScalar(sin(p*PI));
     });
@@ -398,7 +384,7 @@ export function createDemo(canvas, { onTap, onChange, onLayout, onFocus }) {
         if (piece.focus) {
           if (piece.focus !== example.focus) onFocus?.(piece.focus);
           else onChange(!active);
-        } else if (piece.flip || !active && piece.target && rule.group === 'digraph') onChange(!active);
+        } else if (!active && piece.target && rule.group === 'digraph') onChange(!active);
         else onTap(piece.text, piece.index);
       }
     }

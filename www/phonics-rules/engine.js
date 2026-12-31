@@ -6,7 +6,6 @@ const QUICK_SIZE = 6;
 const PAIRS = [
   ['short-e', 'short-i'], ['digraph-sh', 'digraph-ch'], ['team-ee', 'team-ai'],
   ['team-oo', 'team-ue'], ['soft-c', 'soft-g'], ['r-ar', 'r-or'], ['blend-s', 'digraph-sh'],
-  ['py-flat', 'py-curl'], ['py-front', 'py-back'], ['py-iu', 'py-ui'], ['py-two-simple', 'py-two-dots']
 ];
 
 export function limitFor() {
@@ -15,7 +14,7 @@ export function limitFor() {
 
 const normalized = value => String(value ?? '').trim().normalize('NFC').toLowerCase();
 const cpm = (correct, ms) => ms > 0 ? Math.round(60_000 * correct / ms) : 0;
-// Match a sound or character to print. Other tasks start from print.
+// Match a sound to print. Other tasks start from print.
 const reverse = item => item.kind === 'match';
 const asList = value => Array.isArray(value) ? value : [value];
 

@@ -607,7 +607,7 @@ export function apollo(s) {
   const stops = choices([[0,t('土星五号','Saturn V')],[14,t('分级','Stages')],[58,t('掉头','Turn')],[72,t('对接','Dock')],[86,t('展腿','Legs')],[100,t('登月','Land')]],
     0,value=>jump(value),'triple');
   controls(row('',play,peek),seek,stops);
-  hint(t('横拖快进，竖拖转动','Across for time, up spins'));
+  hint(t('点画面看下一步','Tap to step forward'));
   let start, width, height, lastPeek, lastStop;
   function jump(p,xray=false) {
     Object.assign(s,{p,xray,playing:false});

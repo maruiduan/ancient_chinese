@@ -1,4 +1,4 @@
-import { items, rules, groups } from './curriculum.js';
+import { items, rules, groups as track } from './curriculum.js';
 import { createEngine } from './engine.js';
 import { createWorld } from './world.js';
 import { createDemo } from './demo.js';
@@ -12,7 +12,7 @@ import { icon, statusText, closeButton, parentPage, mistakesPage } from './logbo
 const $ = id => document.getElementById(id);
 const key = 'lucca.letter-islands.v1';
 const ruleFor = id => rules.find(r => r.id === id);
-const names = { en: '英语拼读', py: '汉语拼音' };
+const courseName = '英语拼读';
 const modes = { placement: '起点小测', quick: '站点快练', boss: '全岛挑战', review: '今日复习', mistakes: '只练错题', transfer: '迁移检查' };
 const warn = text => {
   $('warning').textContent = text;
@@ -23,9 +23,9 @@ try { saved = JSON.parse(localStorage.getItem(key)); } catch { /* Session-only i
 const engine = createEngine(rules, items, saved?.learning);
 const stars = createStars(saved?.stars);
 const best = stars.state.best;
-let course = saved?.course === 'py' ? 'py' : 'en';
+const ids = track.map(g => g.id);
 let muted = !!saved?.muted;
-let track, ids, selected, lesson, demo, example, active;
+let selected, lesson, demo, example, active;
 const available = rule => {
   const status = engine.status(rule.id);
   return status.known || status.stage > 0;
@@ -41,7 +41,7 @@ const pad = n => String(n).padStart(2, '0');
 
 function save() {
   try {
-    localStorage.setItem(key, JSON.stringify({ course, muted, learning: engine.state, stars: stars.state }));
+    localStorage.setItem(key, JSON.stringify({ muted, learning: engine.state, stars: stars.state }));
   } catch {
     warn('浏览器无法保存记录，关掉页面后进度可能会丢失。');
   }
@@ -135,8 +135,8 @@ function landing() {
     button = `<button class="action primary" data-lesson="${target.id}">去练一练 ${icon('arrow')}</button>`;
   } else {
     title = '今天的练习完成啦！';
-    body = course === 'py' ? '换一组音节，试试一眼就能读出来吗？' : '换几个新词，看看你会不会读。';
-    button = `<button class="action primary" data-test="transfer">读读新${course === 'en' ? '词' : '音节'} ${icon('arrow')}</button>`;
+    body = '换几个新词，看看你会不会读。';
+    button = `<button class="action primary" data-test="transfer">读读新词 ${icon('arrow')}</button>`;
   }
   $('island').className = 'paper welcome';
   $('island').innerHTML = `
@@ -205,15 +205,6 @@ function showMap(index = -1) {
   window.scrollTo(0, 0);
 }
 
-function switchTrack(name) {
-  course = name;
-  track = groups.filter(g => g.course === course);
-  ids = track.map(g => g.id);
-  for (const btn of document.querySelectorAll('[data-course]')) {
-    btn.setAttribute('aria-pressed', btn.dataset.course === name);
-  }
-  showMap();
-}
 $('back-map').onclick = () => showMap(selected);
 
 const actions = {
@@ -222,8 +213,6 @@ const actions = {
   blend: ['滑着读', '分开读'],
   bossy: ['合起来读', '拆开看看'],
   'r-er': ['打开门', '关上门'],
-  'py-whole': ['看例字', '藏起例字'],
-  'py-single': ['看例字', '藏起例字'],
   short: ['找元音', '放回去'],
   team: ['合起来读', '拆开看看'],
   heart: ['找特别的地方', '藏起来'],
@@ -239,7 +228,7 @@ const currentWord = () => example.base && !active ? example.base : example.word;
 function speakWord() {
   const word = currentWord();
   const audioText = word === example.base ? word : example.audioText || word;
-  say({ word, audioText, audioKey: example.audioKey }).then(ok => {
+  say({ word, audioText }).then(ok => {
     if (ok === false && lesson && word === currentWord()) $('sound-note').textContent = '暂时听不到声音，可请家长读一读。';
   });
 }
@@ -282,9 +271,9 @@ function updateDemo() {
       letters.append(button);
     });
   }
-  const note = course === 'py' && !active ? '' : example.base && !active ? example.baseSound : example.sound;
+  const note = example.base && !active ? example.baseSound : example.sound;
   $('speak').innerHTML = `${icon('volume')}<strong>${word}</strong><small>${note || ''}</small>`;
-  const labels = actions[lesson.id] || actions[lesson.group] || (course === 'py' ? ['一口读出', '看分块'] : ['找一找', '放回去']);
+  const labels = actions[lesson.id] || actions[lesson.group] || ['找一找', '放回去'];
   $('toggle').innerHTML = icon(active ? 'repeat' : 'spark') + labels[Number(active)];
   $('toggle').setAttribute('aria-pressed', active);
   if (lesson.group === 'soft') {
@@ -293,7 +282,7 @@ function updateDemo() {
   }
   const hint = example.base && !active ? instructions.magic : example.hint;
   $('sound-note').textContent = [example.character, hint].filter(Boolean).join(' · ') ||
-    instructions[lesson.group] || (course === 'py' ? '点音节，跟着读一遍。' : '点字母听声音，再连起来读。');
+    instructions[lesson.group] || '点字母听声音，再连起来读。';
   for (const btn of $('examples').children) {
     btn.setAttribute('aria-pressed', lesson.examples[btn.dataset.example] === example);
   }
@@ -311,7 +300,7 @@ function renderLesson() {
     <h2>${lesson.title}</h2>
     <div class="lesson-best">快练最佳 ${bestStars(best['quick/' + lesson.id])}</div>
     <p class="tip">${lesson.tip}</p>
-    <h3>${lesson.group === 'soft' ? '换一换' : course === 'py' ? '换个音节' : '换个词试试'}</h3>
+    <h3>${lesson.group === 'soft' ? '换一换' : '换个词试试'}</h3>
     <div id="examples">${lesson.examples.map((ex, i) => `
       <button data-example="${i}">${ex.blocked ? icon('lock') : ''}${ex.base || ex.word}</button>`).join('')}
     </div>
@@ -415,7 +404,7 @@ function begin(mode, groupsToTest = ids, level) {
   const title = level?.name || modes[mode];
   const targets = mode === 'quick' ? ['quick/' + lesson.id, lesson.group] :
     mode === 'boss' ? ['boss/' + track[selected].id, track[selected].id] :
-    [course + '/' + (level?.id || mode)];
+    ['en/' + (level?.id || mode)];
   if (mode === 'quick') opts.ruleId = lesson.id;
   if (mode === 'boss') opts.group = track[selected].id;
   if (mode === 'review') opts.dueOnly = true;
@@ -449,9 +438,9 @@ function begin(mode, groupsToTest = ids, level) {
 
 function openSheet(page) {
   const sheet = $('sheet');
-  sheet.innerHTML = page === 'parents' ? parentPage(track, engine, names[course], stars) :
-    page === 'mistakes' ? mistakesPage(engine.mistakes(ids), names[course]) :
-    rewardPage(stars, track, course, page === 'levels' ? page : 'collection');
+  sheet.innerHTML = page === 'parents' ? parentPage(track, engine, courseName, stars) :
+    page === 'mistakes' ? mistakesPage(engine.mistakes(ids), courseName) :
+    rewardPage(stars, track, page === 'levels' ? page : 'collection');
   sheet.showModal();
   sheet.scrollTop = 0;
   stop();
@@ -467,7 +456,7 @@ $('sheet').addEventListener('change', event => {
     const panel = el.closest('details');
     const pos = $('sheet').querySelector('.sheet-content').scrollTop;
     const idx = [...$('sheet').querySelectorAll('.rule-log')].indexOf(panel);
-    $('sheet').innerHTML = parentPage(track, engine, names[course], stars);
+    $('sheet').innerHTML = parentPage(track, engine, courseName, stars);
     $('sheet').querySelectorAll('.rule-log')[idx].open = true;
     $('sheet').querySelector(`[data-control="${el.dataset.control}"]`).focus({ preventScroll: true });
     $('sheet').querySelector('.sheet-content').scrollTop = pos;
@@ -492,23 +481,20 @@ document.addEventListener('click', event => {
     }
     const sheet = $('sheet');
     const pane = data.pane || (data.month ? 'calendar' : 'collection');
-    sheet.innerHTML = rewardPage(stars, track, course, pane, Number(data.month || 0));
+    sheet.innerHTML = rewardPage(stars, track, pane, Number(data.month || 0));
     const target = data.equip ? `[data-equip="${data.equip}"]` : `[data-pane="${pane}"]`;
     sheet.querySelector(target).focus({ preventScroll: true });
     return;
   }
   button.closest('dialog')?.close();
-  if (data.course) {
-    switchTrack(data.course);
-    save();
-  } else if ('home' in data) showMap();
+  if ('home' in data) showMap();
   else if (data.group) selectIsland(ids.indexOf(data.group));
   else if (data.rule || data.lesson) openLesson(data.rule || data.lesson);
   else if (data.example) choose(Number(data.example));
   else if (data.sheet) openSheet(data.sheet);
   else if (data.level) {
     const level = stars.level(data.level);
-    if (level) begin('bonus', level[course], level);
+    if (level) begin('bonus', level.groups, level);
   } else if (data.diagnose) begin('placement', [data.diagnose]);
   else if (data.test) begin(data.test, button.id === 'start-placement' ? nextTest() : ids);
 });
@@ -519,4 +505,4 @@ document.addEventListener('visibilitychange', () => {
   if (!lesson && !document.querySelector('dialog[open]')) paintMap();
 });
 soundSetting();
-switchTrack(course);
+showMap();

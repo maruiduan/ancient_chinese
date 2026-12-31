@@ -483,9 +483,7 @@ export function starship(s) {
   function update() {
     if (s.chapter!==lastChapter) {
       chapters.select(s.chapter);
-      hint(s.chapter===1 ? t('上拖分离 · 左右转','Drag up · Turn sideways') :
-        s.chapter===0 ? t('下拖叠放 · 左右转','Drag down · Turn sideways') :
-        t('下拖回收 · 左右转','Drag down · Turn sideways'));
+      hint(t('点播放看慢动作','Tap Play for slow motion'));
       lastChapter = s.chapter;
     }
     if (lastValue!==Math.round(s.p)) motion.set(lastValue = Math.round(s.p));

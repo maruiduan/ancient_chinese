@@ -286,7 +286,7 @@ export function mount({ root, t, play, signal, state: s }) {
   showImage();
   return {
     pause,
-    hint: t('点一格，拖动红、绿、蓝', 'Pick a pixel. Mix R, G, B.'),
+    hint: t('点一格，再点红、绿、蓝三盏灯', 'Pick a pixel. Tap the RGB lights.'),
     parent: [
       t('试试点三盏圆灯。先让它们都变黑，再把红灯和绿灯开到 255，方块里会出现黄色。再开蓝灯呢？屏幕把三种光加在一起，和调颜料的结果不同。',
         'Tap each round light until all three are dark. Turn red and green up to 255. The square turns yellow. What happens when you add blue? Combining light on a screen gives different results from mixing paints.'),

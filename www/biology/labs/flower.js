@@ -291,13 +291,13 @@ export function flower({s,t,caption,status,note,controls,button,slider,sound}) {
     flight=drag=range=labels=null;
     controls.replaceChildren();
     if (!s.inside) {
-      caption(t('樱桃花授粉','Cherry blossoms'),t('拖蜜蜂去两朵花的中心','Drag the bee to both flowers'),
-        t('蜜蜂身上有细毛。把它拖到花心，再飞去另一朵花，看花粉落到了哪里。','Drag the bee to one flower, then the other. Where does the pollen on its hairs go?'));
+      caption(t('樱桃花授粉','Cherry blossoms'),t('依次点两朵花，引蜜蜂采花粉','Tap both flowers to guide the bee'),
+        t('蜜蜂身上有细毛。点一朵花，再点另一朵，看蜜蜂把花粉带到了哪里。','Tap one flower, then the other. Where does the pollen on the bee’s hairs go?'));
       button(t('飞向左花','Fly left'),()=>fly(0));
       button(t('飞向右花','Fly right'),()=>fly(1));
       inside=button('',open);
     } else {
-      caption(t('花心的秘密','Inside the flower'),s.delivered?t('上下拖动，快进或倒放','Drag up or down to scrub time'):t('点一点，认识花的各部分','Tap to explore the parts'),
+      caption(t('花心的秘密','Inside the flower'),s.delivered?t('点进度条，看花怎样结果','Tap the bar to watch fruit grow'):t('点一点，认识花的各部分','Tap to explore the parts'),
         t('柱头在雌蕊顶端。花粉管穿过花柱，把精细胞送到子房里的胚珠。','The stigma sits on top of the pistil. A pollen tube carries sperm cells to an ovule inside the ovary.'));
       button(t('回到花丛','Back'),()=>{s.inside=false; s.playing=false; setup();});
       if (s.delivered) {

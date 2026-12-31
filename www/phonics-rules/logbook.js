@@ -49,13 +49,13 @@ export function parentPage(track, engine, title, stars) {
   return `<div class="sheet-top"><h2 id="sheet-heading">家长手册 · ${title}</h2>${closeButton}</div>
     <div class="sheet-content">
       <div class="parent-stars">
-        <div><small>两门课累计</small><strong>${icon('star')}${total} 星</strong>今天 +${today} 星</div>
+        <div><small>累计星星</small><strong>${icon('star')}${total} 星</strong>今天 +${today} 星</div>
         <div><small>${title}</small><strong>${mastered} / ${stations.length}</strong>已掌握站点</div>
       </div>
       <p>星星鼓励练习，重做答对也能得星。掌握只看独立作答和延时复查。星星不会改变开岛或复查条件。</p>
       <h3>流利度 <small>每分钟答对题数 · 最近 10 轮</small></h3>
       ${chart(engine.trend(ids))}
-      <p>统计每轮独立点选的速度，重做不计入趋势。听辨和看字认读的用时会有差别，请结合题型看变化。</p>
+      <p>统计每轮独立点选的速度，重做不计入趋势。听辨和看词认读的用时会有差别，请结合题型看变化。</p>
       <div class="pair">
         <button class="action" data-test="placement">${icon('compass')}重新小测</button>
         <button class="action" data-test="transfer">${icon('spark')}迁移检查</button>
@@ -63,7 +63,7 @@ export function parentPage(track, engine, title, stars) {
       <details class="method">
         <summary>怎样算掌握？</summary>
         <p>小测每组抽查 2 到 4 题，遇到困难就换组。又快又准可以先跳过，之后抽查，每 30 天再测。家长选「已会」可直接跳过，选「重点」会增加练习。</p>
-        <p>每站至少独立作答 6 次，统计最近 20 次。看词或拼音辨认、反过来选拼法，两个方向都要有又快又准的记录。有迁移题的站点还要快速答对新题。</p>
+        <p>每站至少独立作答 6 次，统计最近 20 次。看词辨认、反过来选拼法，两个方向都要有又快又准的记录。有迁移题的站点还要快速答对新题。</p>
         <p>答对率和 5 秒内答对的比例都要达到 95%。听题从首次播放结束计时，重听不重新计时。请让孩子先读出声再点选，逐步练到一看或一听就能认出。</p>
         <p>初步达标后，依次间隔 1、3、7 天复查。全通过才算掌握。错题当场纠正，下一轮独立快速答对后移出错题本。</p>
         <p>答对得 1 星，5 秒内答对得 2 星，连续快速答对从第 3 题起每题 3 星。答错或查看答案不加星，也不扣星。</p>
@@ -88,7 +88,6 @@ export function mistakesPage(items, title) {
       ${items.map(item => `<div class="mistake">
         <div><small>${item.prompt}</small>
           <strong>${item.word && item.word !== item.answer ? item.word + ' → ' : ''}${item.answer}</strong>
-          ${item.probeKey ? `<small>${item.hint}</small>` : ''}
         </div>
         <button class="text-link" data-lesson="${item.ruleId}">看规律 ${icon('go')}</button>
       </div>`).join('')}` : '<p class="empty">这里还没有错题。答错的题会自动收在这里。</p>'}

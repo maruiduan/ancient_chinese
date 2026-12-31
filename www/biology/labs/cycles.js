@@ -390,9 +390,9 @@ export function cycles({s,t,caption,status,note,button,sound}) {
     const insect=s.kind==='butterfly';
     tabs.forEach((b,i)=>b.setAttribute('aria-pressed',species[i]===s.kind));
     caption(insect?t('帝王蝶的一生','Monarch butterfly'):t('青蛙的一生','Common frog'),
-      t('左右拖动，点图看变化','Drag across or tap a stage'),
+      t('点小图，看每一步的变化','Tap a stage to see the change'),
       insect?t('毛毛虫在哪里变成蝴蝶？点点绿色的蛹，找一找翅膀。','Where does a caterpillar change into a butterfly? Tap the green pupa to look for wings.'):
-        t('蝌蚪的后腿和前腿，哪一对先露出来？拖一拖，看尾巴怎么变。','Which legs appear first? Drag to see what happens to the tail.'));
+        t('蝌蚪的后腿和前腿，哪一对先露出来？点下一步，看尾巴怎么变。','Which legs appear first? Tap Next to see what happens to the tail.'));
   }
   function read() {
     const {name,fact,index,last}=current();

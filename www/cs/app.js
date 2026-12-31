@@ -405,7 +405,7 @@ function readouts() {
     const power = !!s.screen || s.sequence?.kind === 'power';
     dock = button('power', icon('power') + (power ? t('关机', 'Power off') : t('开机', 'Power on')),
       `class="primary" aria-pressed="${power}"`) +
-      button('key', icon('key') + t('按键', 'Press key'), s.screen ? '' : 'disabled');
+      button('key', icon('pixels') + t('换图案', 'Picture'), s.screen ? '' : 'disabled');
     fallback = s.screen ? icon(s.screen) : '';
   } else if (id === 'race') {
     dock = choices('task', { paint: t('画 64 像素', 'Paint 64 pixels'), chain: t('连环算术题', 'Number chain') },
@@ -448,7 +448,7 @@ function actionHint(id) {
     case 'transistor': return t('打开栅极，看电流', 'Switch the gate on');
     case 'signal': return t('选个数，发信号', 'Pick a number and send it');
     case 'chip': return t('运行加法，看金线', 'Run the sum and follow the wires');
-    case 'boot': return s.screen ? t('按键，换个图案', 'Press a key to change the picture') : t('按电源开机', 'Turn the power on');
+    case 'boot': return s.screen ? t('点“换图案”，看信号怎么走', 'Tap Picture and follow the signal') : t('按电源开机', 'Turn the power on');
     case 'race': return t('换道题，再比一次', 'Try both races');
   }
 }

@@ -18,7 +18,6 @@ const paths = {
 const icon = name => `<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none"
   stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="${paths[name]}"/></svg>`;
 const escape = text => String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
-const probe = item => item.probeKey ? { audioKey: item.probeKey, audioText: item.probeText } : item;
 
 function choices(item) {
   const options = [item.answer, ...item.decoys];
@@ -34,7 +33,7 @@ function choices(item) {
       const listen = item.choiceAudio?.[choice];
       return `<div class="ex-option">
         <button data-choice="${text}">
-          <span class="${/^\p{Script=Latin}+$/u.test(choice) ? 'ex-latin' : item.cue === 'pinyin' ? 'ex-char' : ''}">${text}</span>
+          <span class="${/^\p{Script=Latin}+$/u.test(choice) ? 'ex-latin' : ''}">${text}</span>
         </button>
         ${listen ? `<button data-sound="${text}" aria-label="听 ${text}">${icon('listen')}</button>` : ''}
       </div>`;
@@ -95,7 +94,7 @@ function flyStars(dialog) {
 }
 
 export function renderQuestion(dialog, item, { mode, title, done, total, fast, stars }) {
-  const playCue = item.cue === 'audio' || !!item.probeKey;
+  const playCue = item.cue === 'audio';
   dialog.dataset.itemId = item.id;
   dialog.dataset.kind = item.kind;
   dialog.innerHTML = `<div class="ex-sheet">
@@ -119,7 +118,7 @@ export function renderQuestion(dialog, item, { mode, title, done, total, fast, s
   return playCue;
 }
 
-// Underline the letters or tone that distinguish the two choices.
+// Underline the letters that distinguish the two choices.
 function correction(item, chosen) {
   const word = item.answer;
   if (item.kind !== 'match' || word === chosen) return escape(word);
@@ -184,7 +183,7 @@ export function showExam(dialog, { session, mode, title, stars, onAnswer, onDone
     dialog.scrollTop = 0;
     find('#ex-prompt').focus({ preventScroll: true });
     turn.start = performance.now();
-    if (playCue) listen(probe(item), find('[data-listen]'), true);
+    if (playCue) listen(item, find('[data-listen]'), true);
   }
 
   function submit(text, assisted = false) {
@@ -210,7 +209,7 @@ export function showExam(dialog, { session, mode, title, stars, onAnswer, onDone
     }
     const caption = assisted ? '一起读一遍 · 这题不计分' :
       stars.earned ? gain(stars) : '这次没有星星，没关系！一起读一遍。';
-    const audio = item.transfer !== 'pseudo' && (item.audioText || item.audioKey);
+    const audio = item.transfer !== 'pseudo' && item.audioText;
     const hint = item.hint ? `<p>${escape(item.hint)}</p>` : '';
     const answer = escape(item.answer);
     // In a sound comparison the target word and the answer often differ.
@@ -242,9 +241,8 @@ export function showExam(dialog, { session, mode, title, stars, onAnswer, onDone
     const cue = document.createElement('div');
     cue.className = 'ex-parent';
     const { item } = turn;
-    const reading = item.probeWord || (item.audioKey && item.word);
     cue.innerHTML = `<p>请家长读出下面的内容</p>
-      <strong>${escape(probe(item).audioText)}${reading ? ' · ' + escape(reading) : ''}</strong>
+      <strong>${escape(item.audioText)}</strong>
       <button class="ex-go" data-ready>藏起题目，交给孩子${icon('next')}</button>`;
     find('.ex-sheet').append(cue);
     find('[data-ready]').focus();
@@ -258,7 +256,7 @@ export function showExam(dialog, { session, mode, title, stars, onAnswer, onDone
     else if ('next' in data) next();
     else if ('choice' in data) submit(data.choice);
     else if ('sound' in data) listen(item.choiceAudio[data.sound], button);
-    else if ('listen' in data) listen(probe(item), button, true);
+    else if ('listen' in data) listen(item, button, true);
     else if ('correct' in data) listen(item, button);
     else if ('help' in data) help();
     else if ('parent' in data) readAloud();
@@ -290,7 +288,7 @@ export function showExam(dialog, { session, mode, title, stars, onAnswer, onDone
       turn.start += performance.now() - hiddenAt;
       hiddenAt = null;
       if (turn.pending) return next(turn.pending);
-      if (!turn.done && !turn.heard && !turn.parent) listen(probe(turn.item), find('[data-listen]'), true);
+      if (!turn.done && !turn.heard && !turn.parent) listen(turn.item, find('[data-listen]'), true);
     }
   }, opts);
   dialog.setAttribute('aria-labelledby', 'ex-title');

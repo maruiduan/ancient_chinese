@@ -155,7 +155,7 @@ export function rubber({state,t,reading,controls,button,request}) {
   function sync() {
     keys.forEach((b,i)=>b.setAttribute('aria-pressed',[!state.dense,state.dense,state.held&&!dragging,!state.held&&!dragging][i]));
     const hint=dragging?t('松手，看长链怎么变','Let go to recoil'):
-      state.held?t('拉力不变，换一种试试','Same pull. Switch!'):t('往右拉绿钮，再松手','Drag green knob');
+      state.held?t('拉力不变，换一种试试','Same pull. Switch!'):t('点「拉住」，再点「松手」','Tap Pull, then Release');
     const title=stretch<1.04?t('长链卷曲','Coiled'):t('长链展开','Stretched');
     const value=stretch.toFixed(2)+'×';
     if (last!==title+value+hint) reading(title,value,hint);

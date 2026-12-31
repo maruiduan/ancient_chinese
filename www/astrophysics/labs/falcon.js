@@ -404,7 +404,7 @@ export function falcon(s) {
     play.show(s.playing ? t('暂停','Pause') : s.progress===1000 ? t('再来一次','Again') :
       s.aim ? t('降落','Land') : t('播放','Play'),s.playing ? 'pause':'play');
     hint(s.aim ? s.playing || s.progress>practice ? t('观察着陆腿','Watch the legs') :
-      t('左右拖动一级','Drag the booster') : t('左右拖动看飞行','Drag through flight'));
+      t('点甲板选落点','Tap a landing spot') : t('点选飞行阶段','Pick a flight phase'));
   }
   function seek(progress) {
     Object.assign(s,{progress,aim:false,offset:0,playing:false});
@@ -433,6 +433,12 @@ export function falcon(s) {
     discovered: () => s.progress===1000,
     scene:(scene,refresh)=>build(scene,refresh,current,water,deck),
     draw:(c,w,h)=>fallback(c,w,h,current(w,h),water,deck),
+    tap(x) {
+      if (!s.aim) return;
+      // Snap touches in a finger-width band over the deck's centre mark.
+      const dx = x - width / 2;
+      move(Math.abs(dx) <= 20 ? 0 : dx * metres);
+    },
     drag(x,y,start) {
       if (start) origin = {x,p:s.progress,offset:s.offset};
       else if (s.aim) move(origin.offset+(x-origin.x)*metres);

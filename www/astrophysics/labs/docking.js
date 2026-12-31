@@ -410,7 +410,7 @@ export function docking(s) {
     } else {
       align.show(t('自动对准','Auto-align'),'target');
       dock.show(s.playing ? t('暂停','Pause') : t('轻轻靠近','Approach'),s.playing ? 'pause' : 'play');
-      hint(status === 'align' ? t('左右拖，让白圈套住金点','Drag sideways to the dot') :
+      hint(status === 'align' ? t('轻点金圈，让两圈重合','Tap the gold ring') :
         status === 'brake' ? t('调到 15 cm/s 或更慢','Try 15 cm/s or less') :
         t('看两个对接环','Watch the rings'));
       result({

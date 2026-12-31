@@ -161,7 +161,7 @@ function pier({box,cylinder}) {
 }
 
 // The type is printed on an actual tilted block. A face texture keeps paired
-// English letters and the tone marks on the pinyin route sharp at all sizes.
+// English letters sharp at all sizes.
 function alphabetBlock(parent,group,x,z,i,glyph) {
   const color = accents[i], angle = x > 0 ? -.29 : .29, w = glyph.length > 2 ? 1.5 : glyph.length > 1 ? 1.28 : 1.02;
   const frame = transform(x,1.13,z,-.24,angle);

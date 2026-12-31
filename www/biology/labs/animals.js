@@ -466,7 +466,7 @@ export function animals({s,t,button,status,note,sound,caption}) {
   function explain(text) {
     const title=t(...animal.name);
     const count=(s.index+1)+' / '+swimmers.length+'  ·  ';
-    caption(title,count+(s.solved?t(...groups[animal.group]):t('拖动圆圈找线索，再分类','Drag the ring, then sort')),
+    caption(title,count+(s.solved?t(...groups[animal.group]):t('点图找线索，再分类','Tap for clues, then sort')),
       title+t('。','. ')+text);
     status(text);
   }

@@ -135,3 +135,23 @@ export const themes = [
     ],
   },
 ];
+
+// A repeated stroke name must appear only once. Use the current stroke's
+// exact outline, even for short and long versions of the same stroke.
+export function strokeChoices(zi, names, step) {
+  const answer = names[step];
+  const others = [...new Set(names)].filter(name => name !== answer);
+  if (others.length < 2) {
+    for (const name of '横竖撇捺') {
+      if (!names.includes(name)) others.push(name);
+    }
+  }
+  const choices = [];
+  while (choices.length < 2) {
+    const [name] = others.splice(Math.floor(Math.random() * others.length), 1);
+    const index = names.indexOf(name);
+    choices.push(index < 0 ? { zi:'木', name, index:'横竖撇捺'.indexOf(name) } : { zi, name, index });
+  }
+  choices.splice(Math.floor(Math.random() * 3), 0, { zi, name:answer, index:step });
+  return choices;
+}

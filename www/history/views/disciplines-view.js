@@ -6,7 +6,7 @@ const activityLabels = {
   math: ['数学实验', 'Math Labs'],
   physics: ['基础物理', 'Basic Physics'],
   chemistry: ['分子与化学', 'Molecules & Chemistry'],
-  biology: ['细胞与遗传', 'Cells & Genetics'],
+  biology: ['生物学', 'Biology'],
   medicine: ['看看心脏', 'Explore the heart'],
   astronomy: ['星空天文', 'Astronomy'],
   geography: ['山和雨', 'Mountains and rain'],

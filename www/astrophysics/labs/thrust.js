@@ -276,7 +276,7 @@ export function thrust(s) {
   function configure() {
     power.hidden = presets.hidden = s.orbit;
     angle.hidden = directions.hidden = !s.orbit;
-    hint(s.orbit ? t('拖金箭头转向','Drag gold arrow to turn') : t('上下拖绿色箭头','Drag green arrow vertically'));
+    hint(s.orbit ? t('选方向，点试飞','Pick a direction and fly') : t('选推力，点火','Pick thrust and fire'));
     read = s.orbit ?
       readings(t('初始横速','Side speed at start'),t('初始竖速','Up speed at start'),t('当前高度','Altitude'),t('飞行时长','Elapsed')) :
       readings(t('推重比','Thrust / weight'),t('加速度','Acceleration'),t('速度','Speed'),t('高度','Altitude'));

@@ -47,6 +47,24 @@ test('five themed sets cover all 108 characters once, each with a reading, a cue
   }
 });
 
+test('every step offers three distinct taps, one matching the highlighted outline', async () => {
+  const { themes, strokeChoices } = await lessons;
+  const { strokes } = await outlines;
+  const sequences = new Map(themes.flatMap(t => t.entries).map(e => [e[0], e[4].split(' ')]));
+  for (const [zi, names] of sequences) {
+    for (const [step, answer] of names.entries()) {
+      const choices = strokeChoices(zi, names, step);
+      assert.equal(choices.length, 3, zi);
+      assert.equal(new Set(choices.map(c => c.name)).size, 3, zi);
+      assert.deepEqual(choices.find(c => c.name === answer), { zi, name:answer, index:step });
+      for (const choice of choices) {
+        assert.equal(sequences.get(choice.zi)[choice.index], choice.name);
+        assert.ok(strokes[choice.zi].paths[choice.index]);
+      }
+    }
+  }
+});
+
 test('stroke names, outlines and guides agree with the independent count for every character', async () => {
   const { themes } = await lessons;
   const { strokes } = await outlines;

@@ -2,7 +2,7 @@ export default {
   id:'force_cart', room:'mechanics', renderer:'flat',
   name:{zh:'雪橇与惯性',en:'A sled on ice'},
   question:{zh:'手松开了，雪橇为什么还能往前滑？',en:'Why does the sled keep moving after a push?'},
-  tryPrompt:{zh:'横拖雪橇，松手就推一秒。',en:'Drag sideways. Release for a one-second push.'},
+  tryPrompt:{zh:'点左推或右推，观察雪橇。',en:'Tap left or right. Watch the sled.'},
   answer:{
     zh:'不用一直推！没有摩擦和空气阻力，推完它会一直直直地滑下去，一点也不变慢。这就是惯性。点开摩擦力，看它怎样慢下来。',
     en:'After the push, the sled keeps sliding straight at the same speed if there’s no friction or air drag. That’s inertia. Turn on friction to see it slow down.'

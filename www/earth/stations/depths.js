@@ -383,7 +383,7 @@ function dive({$,showText,t,sound,announce}) {
 
 export const exhibit={
   id:'depths',title:['深海探险','Deep sea'],flat:true,
-  hint:['往下拖潜水器，试试关灯。','Drag down. Try lights off.'],
+  hint:['点深海，再试试关灯。','Tap deeper. Try lights off.'],
   readings:`<span><span data-en="Depth">深度</span><b id="depths-depth"></b></span>
     <span class="warm"><span data-en="Pressure">压强</span><b id="depths-pressure"></b></span>`,
   controls:`<button class="green" id="depths-dive"></button>

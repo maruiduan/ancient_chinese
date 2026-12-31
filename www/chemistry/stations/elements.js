@@ -192,7 +192,7 @@ export function elements({state:s,t,reading,controls,button,request}) {
   function sync() {
     const a=table[s.z-1],goal=clues[s.goal];
     const found=s.solved;
-    let hint=t('点方格，或左右拖动原子','Tap or slide');
+    let hint=t('点方格选元素','Tap an element');
     if (s.seeking) {
       const target=table[goal[0]-1].symbol;
       hint=t('在表里找到 '+target,'Find '+target);

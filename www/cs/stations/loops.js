@@ -91,7 +91,7 @@ const symbols = {
   go: '<path d="M12 21V3m-7 7 7-7 7 7"/>',
   left: '<path d="M20 20v-4q0-7-7-7H4m6-6L4 9l6 6"/>',
   right: '<path d="M4 20v-4q0-7 7-7h9m-6-6 6 6-6 6"/>',
-  erase: '<path d="M9 4h13v16H9l-7-8zM12 9l6 6m0-6-6 6"/>',
+  erase: '<path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>',
   loop: '<path d="M5 8h11a5 5 0 0 1 0 10H6M10 3 5 8l5 5"/>',
   less: '<path d="M5 12H19"/>',
 };
@@ -349,14 +349,14 @@ export function mount({ root, t, play, signal, state: s, refresh }) {
   if (!s.code) choose(2);
   compile(s.progress == null);
   return {
-    hint: t('点积木改数字，拖动换顺序', 'Tap to edit. Drag to reorder.'),
+    hint: t('点积木改数字，点单步看轨迹', 'Tap a block, then try Step.'),
     parent: [
       t('海龟从圆点出发，开始时朝右。先选正方形，按「单步」看它前进 4 步，再向自己的右边转 90°。转身时会画线吗？这两块积木重复 4 轮，海龟就回到了起点。每轮换一种墨色，六种颜色轮流用。',
         'The turtle starts at the dot, facing right. Choose Square and press Step. It moves 4 units, then turns 90° to its own right. Does it draw as it turns? Repeat both blocks four times to get home. Ink changes each round, cycling through six colours.'),
       t('试试只把重复次数改成 3，正方形少了哪条边？再点转弯积木，把 90° 改成 120°，会画出什么？每轮都从上一轮停下的位置和朝向继续。转角是海龟转过的角度，等边三角形的每个内角是 60°。',
         'Try just three repeats. Which side is missing? Now tap the turn block to change 90° to 120°. What shape do you get? Each round continues from the previous position and heading. The turtle turns through 120° at each corner of an equilateral triangle whose inside angles are 60°.'),
-      t('加号把指令接在最后，退格键移去最后一块。编辑时直接预览成品，画纸会自动缩放。按回转箭头回到起点，虚线是预告。左右拖动画纸可以回看。用键盘时，左右键移动积木，上下键改数字。',
-        'Add a command at the end with a plus key, or remove the last one with backspace. Edits preview the whole drawing, scaled to fit. Rewind to see the plan in dashes. Drag across the paper to scrub. On a block, use left and right keys to reorder and up and down to change its value.'),
+      t('点带加号的指令把它接在最后，点垃圾桶移去最后一块。点积木改数字，画纸会自动缩放，预览成品。点回转箭头回到起点，虚线是预告。点进度条可以回看。',
+        'Tap a command with a plus sign to add it, or tap the bin to remove the last one. Tap a block to change its value and preview the whole drawing. Rewind to see the plan in dashes. Tap the progress bar to revisit a step.'),
     ],
     pause() {
       cancelDrag();

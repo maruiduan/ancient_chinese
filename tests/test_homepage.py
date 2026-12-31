@@ -35,7 +35,11 @@ class HomepageTests(unittest.TestCase):
             self.assertIn(f'>{title}</span></h2>', section)
             self.assertIn('class="card live', section)
         self.assertNotRegex(page, r'3D|工坊|馆')
-        # The three separate pinyin activities are children of 汉字与拼音.
+        self.assertIn('href="/writing/index.html"', sections[0])
+        self.assertIn('href="/drill/index.html"', sections[0])
+        self.assertIn('href="/phonics-rules/index.html"', sections[1])
+        self.assertIn('href="/astrophysics/index.html#falcon"', sections[6])
+        # Older pinyin activities remain accessible from the Hanzi page.
         hanzi = (root / 'hanzi/index.html').read_text()
         local = {url.split('#')[0] for url in re.findall(r'href="(/[^"]*index.html[^"]*)"', page + hanzi)}
         self.assertEqual(local, home.MODULE_URLS | {
@@ -111,7 +115,7 @@ class HomepageTests(unittest.TestCase):
             self.assertLess(order.index(entry), order.index('index.html'))
 
     def test_imported_activities_do_not_ask_for_text_entry(self):
-        for module in ('en', 'ai'):
+        for module in ('en', 'ai', 'writing', 'drill', 'phonics-rules'):
             for path in (ROOT / 'www' / module).rglob('*'):
                 if path.suffix not in ('.html', '.js'):
                     continue

@@ -60,22 +60,22 @@ function collection({ total, equipped }) {
     </div>`).join('')}</div>`;
 }
 
-function bonusLevels({ total, best }, track, course) {
+function bonusLevels({ total, best }, track) {
   const activities = { placement: '起点小测', review: '今日复习', mistakes: '只练错题', transfer: '迁移检查' };
-  return `<h3>${course === 'en' ? '英语拼读' : '汉语拼音'} · 星星关卡</h3>
+  return `<h3>英语拼读 · 星星关卡</h3>
     <p>每关 6 题，试试把不同岛上的规律一起用。</p>
-    ${levels.map(({ id, name, cost, [course]: ids }, i) => {
+    ${levels.map(({ id, name, cost, groups: ids }, i) => {
       const unlocked = total >= cost;
       const topics = track.filter(g => ids.includes(g.id)).map(g => g.name).join(' · ');
       return `<button data-level="${id}" ${unlocked ? '' : 'disabled'}>
         <span class="level-num">${i + 1}</span>
-        <span>${name} ${bestStars(best[course + '/' + id])}<small>${topics}</small></span>
+        <span>${name} ${bestStars(best['en/' + id])}<small>${topics}</small></span>
         <span>${unlocked ? '出发' + icon('go') : icon('lock') + cost + ' 星'}</span>
       </button>`;
     }).join('')}
     <h3 class="other-bests">其他练习的最佳星级</h3>
     <div class="activity-stars">${Object.entries(activities).map(([mode, label]) =>
-      `<div>${label}${bestStars(best[course + '/' + mode])}</div>`).join('')}</div>`;
+      `<div>${label}${bestStars(best['en/' + mode])}</div>`).join('')}</div>`;
 }
 
 function calendar({ days }, summary, month) {
@@ -105,9 +105,9 @@ function calendar({ days }, summary, month) {
     <p>每天得到一颗星，就能点亮这一天。</p>`;
 }
 
-export function rewardPage(stars, track, course, pane = 'collection', month = 0) {
+export function rewardPage(stars, track, pane = 'collection', month = 0) {
   const titles = { collection: '装扮与贴纸', levels: '星星关卡', calendar: '集星日历' };
-  const body = pane === 'levels' ? bonusLevels(stars.state, track, course) :
+  const body = pane === 'levels' ? bonusLevels(stars.state, track) :
     pane === 'calendar' ? calendar(stars.state, stars.summary(), month) : collection(stars.state);
   return `<div class="sheet-top"><h2 id="sheet-heading">星星宝箱</h2>
       <span class="star-total">${star()}${stars.state.total}</span>${closeButton}</div>

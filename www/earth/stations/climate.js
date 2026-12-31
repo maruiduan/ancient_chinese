@@ -321,10 +321,10 @@ function scene(c,box,latitude,declination,model,t) {
 
 export const exhibit={
   id:'climate',title:['气候带','Climate'],
-  hint:['拖红点或太阳，看影子。','Drag the dot or the Sun.'],
+  hint:['点地球换纬度，看影子。','Tap the globe. Watch the shadow.'],
   guide:[
-    '选春分，把红点从赤道拖向北极。正午太阳越低，同一束光照到的地面越大，杆影也越长。拖太阳也能改变纬度。试试北纬 75° 的六月和十二月，再到南纬 75° 比一比。三个按钮对应春分、六月至日和十二月至日，按太阳中心计算，忽略大气折射。五带按纬度和日照划分。气候要看许多年的气温、降水等，海洋、风和地形也会影响它。画面只是例子，同一纬度也可以既有森林又有沙漠。',
-    'In March, drag from the equator toward the North Pole. A lower noon Sun spreads the same beam over more ground and makes a longer shadow. Dragging the Sun also changes your latitude. Compare June and December at 75° N, then at 75° S. The buttons use the March equinox and the June and December solstices. We use the Sun’s center and ignore refraction. The five belts describe sunlight by latitude. Climate depends on years of temperature and precipitation, shaped by oceans, winds and terrain. The landscapes are examples. Forests and deserts can share a latitude.',
+    '选春分，在地球上点一下赤道，再点北极。正午太阳越低，同一束光照到的地面越大，杆影也越长。点天空也能改变纬度。试试北纬 75° 的六月和十二月，再到南纬 75° 比一比。三个按钮对应春分、六月至日和十二月至日，按太阳中心计算，忽略大气折射。五带按纬度和日照划分。气候要看许多年的气温、降水等，海洋、风和地形也会影响它。画面只是例子，同一纬度也可以既有森林又有沙漠。',
+    'Choose March. Tap the equator, then the North Pole. A lower noon Sun spreads the same beam over more ground and makes a longer shadow. Tapping the sky also changes your latitude. Compare June and December at 75° N, then at 75° S. The buttons use the March equinox and the June and December solstices. We use the Sun’s center and ignore refraction. The five belts describe sunlight by latitude. Climate depends on years of temperature and precipitation, shaped by oceans, winds and terrain. The landscapes are examples. Forests and deserts can share a latitude.',
   ],
   readings:`<span><b id="climate-belt"></b></span><span class="warm"><svg><use href="#sun"/></svg><b id="climate-sun"></b></span>`,
   controls:`<label><span data-en="Latitude">纬度</span><input id="climate-lat" type="range" min="-90" max="90" value="45"></label>

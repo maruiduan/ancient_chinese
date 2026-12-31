@@ -153,12 +153,18 @@ async function writing(send, site, www, mobile) {
   await click('#sound');
   for (const line of lines) await draw(line);
   assert.ok((await evaluate(paint)).dark > drawn.dark, 'copy contains ink');
-  await click('#finish');
-  await wait(`${count} === 2 && document.querySelector("#finish").disabled && !document.querySelector("#seal").hidden`);
-  assert.equal(await evaluate('window.chimes'), 5, 'mute silences completion');
+  assert.equal(await evaluate(count), 1, 'free drawing is ungraded');
   await audit();
   await mode('trace');
   assert.equal(await evaluate(data + '.step'), '4');
+  await click('#reset');
+  const tapStroke = name => evaluate(`[...document.querySelectorAll('#choices button')]
+    .find(b => b.textContent === ${JSON.stringify(name)}).click()`);
+  await evaluate("[...document.querySelectorAll('#choices button')].find(b => b.textContent !== '横').click()");
+  assert.equal(await evaluate(data + '.step'), '0', 'a wrong tap leaves the current step available');
+  for (const name of '横竖撇捺') await tapStroke(name);
+  await wait(`${count} === 2 && !document.querySelector("#seal").hidden`);
+  assert.equal(await evaluate('window.chimes'), 5, 'mute silences completion');
   await click('#next');
   await wait(`${data}.char !== '木' && ${data}.step === '0'`);
   if (mobile) await click('#bank-open');
@@ -166,7 +172,7 @@ async function writing(send, site, www, mobile) {
   await click('[data-theme="0"]');
   await click('#bank [data-char="一"]');
   await wait(`${data}.char === '一'`);
-  await draw(strokes.一.medians[0]);
+  await tapStroke('横');
   await wait(count + ' === 3');
   await evaluate('window.beforeReload = true');
   await send('Page.reload');

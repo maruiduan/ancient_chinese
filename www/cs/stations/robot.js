@@ -286,6 +286,11 @@ export function mount({ root, t, play, signal, state, refresh }) {
     refresh();
   }
   const coordinate = e => new DOMPoint(e.clientX, e.clientY).matrixTransform(table.getScreenCTM().inverse()).x;
+  table.addEventListener('click', e => {
+    if (e.target.closest('[role=slider]')) return;
+    move('wall', (coordinate(e) - 280) / 10);
+    play('wood');
+  }, { signal });
   for (const [part, element] of [['wall', wall], ['car', car]]) {
     element.addEventListener('pointerdown', e => {
       if (drag || !e.isPrimary || e.button !== 0) return;
@@ -326,11 +331,11 @@ export function mount({ root, t, play, signal, state, refresh }) {
   changeGoal();
   motor(false);
   return {
-    hint: t('先点“跟随”，再拖路障。','Tap Follow. Drag the barrier.'),
+    hint: t('先点“跟随”，再点跑道移路障。','Tap Follow, then tap the track.'),
     parent: [
       t('车头有两个小圆筒，一个发出超声波，一个接收回声。图上把声波的往返放慢了。声音跑了一个来回，所以用声速乘以往返时间，还要除以 2，才得到车头和路障之间的距离。',
         'One cylinder sends out an ultrasonic pulse. The other listens for its echo. The drawing slows this down. Sound makes a round trip, so the distance to the barrier is the speed of sound times the travel time, divided by two.'),
-      t('黄色区域和路障一起移动。让孩子猜一猜，车头在哪儿会停？程序比较测到的距离和目标距离。太远就向前，太近就后退，刚好相等就停车。“走一步”执行一次指令，最多走 1 厘米。“跟随”反复测量和判断，停下后还会继续听。试试把路障往回拖，或者把目标距离调大。',
+      t('黄色区域和路障一起移动。让孩子猜一猜，车头在哪儿会停？程序比较测到的距离和目标距离。太远就向前，太近就后退，刚好相等就停车。“走一步”执行一次指令，最多走 1 厘米。“跟随”反复测量和判断，停下后还会继续听。试试点跑道把路障移近，或者把目标距离调大。',
         'The yellow strip moves with the barrier. Where will the robot stop? It compares the measured gap with the goal. Too far means forward, too close means reverse, and equal means stop. Step moves up to 1 cm. Follow keeps measuring even at rest. Bring the barrier closer or increase the goal.'),
       t('这里假设每次测量都准确，小车能立刻停下。运动时屏幕只显示整厘米，保留距离偏大或偏小的方向。真车有惯性，读数也会波动。可以和孩子讨论，允许差一点点就停车，能不能减少来回抖动？',
         'This model measures perfectly and can stop instantly. The moving display rounds to whole centimetres while keeping the comparison correct. Real robots have momentum and noisy readings. Could allowing a small margin help a robot avoid shuttling back and forth?'),

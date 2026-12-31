@@ -43,6 +43,21 @@ export function diagram(canvas, glyph, through = glyph.length) {
   }
 }
 
+// Fit a single outline inside the choice, keeping its aspect ratio.
+export function strokeIcon(canvas, path) {
+  const coords = path.match(/\d+/g).map(Number);
+  const xs = coords.filter((_, i) => i % 2 === 0);
+  const ys = coords.filter((_, i) => i % 2 === 1);
+  const x = Math.min(...xs), y = Math.min(...ys);
+  const w = Math.max(...xs) - x, h = Math.max(...ys) - y;
+  const ctx = canvas.getContext('2d');
+  const scale = Math.min(canvas.width / w, canvas.height / h);
+  ctx.translate(canvas.width / 2, canvas.height / 2);
+  ctx.scale(scale, scale);
+  ctx.translate(-x - w / 2, -y - h / 2);
+  fill(ctx, new Path2D(path), ink);
+}
+
 export function prepare({ paths, medians }) {
   return paths.map((d, i) => {
     const points = medians[i], lengths = [0];
@@ -165,7 +180,7 @@ export function bindPad(canvas, state, commit) {
   }
   canvas.addEventListener('pointerdown', e => {
     if (e.button !== 0 || !e.isPrimary || active || state.mode === 'demo' ||
-        (state.mode === 'trace' ? state.step === state.glyph.length : state.signed)) return;
+        (state.mode === 'trace' && state.step === state.glyph.length)) return;
     e.preventDefault();
     unlockSound();
     bounds = canvas.getBoundingClientRect();

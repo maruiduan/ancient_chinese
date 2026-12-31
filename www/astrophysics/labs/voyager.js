@@ -400,7 +400,7 @@ export function voyager(s) {
     sync();
   },null,'icon-only');
   controls(twin,row('wide',lock,pause,send),discovery,aim,row('stepper',back,stop,next));
-  hint(t('拖动天线瞄准地球','Drag to aim at Earth'));
+  hint(t('点对准，再发信号','Tap Align, then send'));
 
   function sync() {
     const aligned = pointing(s.stop,s.angle)===bearings[s.stop];

@@ -2,7 +2,7 @@ export default {
   id:'lens_focus', room:'optics', renderer:'flat',
   name:{zh:'凸透镜成像',en:'Focus a lens'},
   question:{zh:'为什么白屏上的火箭头朝下？',en:'Why is the rocket upside down on the screen?'},
-  tryPrompt:{zh:'挪动火箭，再拖白屏找清晰的像。',en:'Move the rocket. Slide the screen into focus.'},
+  tryPrompt:{zh:'点“换个距离”，再点“自动对焦”。',en:'Tap Move rocket, then Focus.'},
   answer:{
     zh:'跟着红线看，火箭尖发出的光穿过凸透镜，往下聚到一起。蓝线从火箭尾出发，却往上聚到一起。把白屏移到两对光线各自聚拢的地方，倒着的火箭就清楚了！',
     en:'Follow the red rays from the nose. After the lens, they meet down low. The blue rays from the tail meet up high. Slide the screen to where each pair meets for a sharp upside-down rocket!'

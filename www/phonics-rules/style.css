@@ -59,14 +59,13 @@ button:not(:disabled):active, a:active { translate: 0 2px }
 .text-link .icon { width: 16px; height: 16px }
 #masthead { border-bottom: 1px solid var(--line); background: #fffdf7 }
 #masthead .wrap { display: flex; gap: 20px; justify-content: space-between; align-items: center; min-height: var(--bar) }
-.brand, .tools, .switch { display: flex; align-items: center }
+.brand, .tools { display: flex; align-items: center }
 .brand { gap: 10px }
 .boat { width: 47px; height: 47px; flex: none }
 .brand a { margin-left: -8px }
 h1 { font-size: clamp(20px, 2.1vw, 30px); letter-spacing: .025em }
-.switch { padding: 4px; background: #f0efe6; border-radius: 26px; gap: 2px }
-.switch button { min-height: 39px; border-radius: 22px; padding: 4px 20px; color: #4b5a63 }
-.switch [aria-pressed=true] { color: white; background: var(--teal) }
+.pinyin-link { color: var(--teal); font-size: 15px; gap: 5px; padding: 6px 14px; background: var(--mint) }
+.pinyin-link .icon { width: 18px }
 .tools { gap: clamp(12px, 1.8vw, 34px) }
 .tools .round, .brand a { background: #f3f1e8 }
 #mistakes { position: relative }
@@ -223,7 +222,6 @@ body:has(#exam[open]) :is(.experiment, #guide, #explain, #island) { filter: blur
   #masthead .wrap { gap: 12px }
   .brand { gap: 7px }
   .boat { width: 39px }
-  .switch button { padding: 4px 14px }
   .tools { gap: 14px }
   .tools button { gap: 4px; font-size: 15px }
   #progress { padding: 9px 13px 14px }
@@ -240,7 +238,7 @@ body:has(#exam[open]) :is(.experiment, #guide, #explain, #island) { filter: blur
   .tools { gap: 11px }
   .tools .round { width: 32px; min-height: 32px }
   #masthead .wrap { gap: 8px }
-  .switch button { font-size: 15px; padding: 3px 10px }
+  .pinyin-link { font-size: 14px; padding-inline: 8px }
   .speak-word small { font-size: 15px }
 }
 @media (max-width: 760px) {
@@ -250,8 +248,7 @@ body:has(#exam[open]) :is(.experiment, #guide, #explain, #island) { filter: blur
   .brand a { margin-left: -3px }
   h1 { font-size: 18px; letter-spacing: 0 }
   .boat { width: 32px; height: 37px }
-  .switch { order: 3; width: 100%; padding: 3px }
-  .switch button { flex: 1; min-height: 33px; font-size: 15px }
+  .pinyin-link { order: 3; width: 100% }
   .tools { gap: 6px }
   .tools button { width: 38px; font-size: 14px; display: flex; flex-direction: column; gap: 2px }
   .tools span { font-size: 11px }

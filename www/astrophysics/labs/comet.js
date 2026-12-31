@@ -236,7 +236,7 @@ export function comet(s) {
     m = bodyAt(s.key,s.E);
     const {q,Q,period} = bodies[s.key];
     slider.set((m.r-q)/(Q-q));
-    hint(s.view==='close' ? t('横拖，靠近或远离太阳','Drag left or right') : t('沿轨道拖动','Drag around the orbit'));
+    hint(s.view==='close' ? t('点选两颗天体比一比','Tap to compare bodies') : t('点轨道选位置','Tap the orbit'));
     result(s.key==='eros' ? t('爱神星没有彗尾','Eros has no tail') :
       m.activity<.01 ? t('彗尾难看见','Faint tails') :
       m.activity<.35 ? t('彗尾变淡了','Pale tails') : t('蓝尾背向太阳','Blue tail points away'));

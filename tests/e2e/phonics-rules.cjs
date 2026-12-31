@@ -69,7 +69,7 @@ async function checkBank(tapOnly, overflow) {
       if (forbidden) issues.push(forbidden);
       const shown = dialog.querySelector('#ex-word')?.textContent || '';
       if (shown !== (item.cue === 'audio' ? '' : item.word)) issues.push('wrong visual cue');
-      if (audio !== (item.cue === 'audio' || !!item.probeKey)) issues.push('wrong audio cue');
+      if (audio !== (item.cue === 'audio')) issues.push('wrong audio cue');
       const choices = [...dialog.querySelectorAll('[data-choice]')].map(button => button.innerText.trim());
       const expected = [item.answer, ...item.decoys];
       if (choices.length !== expected.length || expected.some(option => !choices.includes(option))) {
@@ -174,7 +174,7 @@ async function phonicsRules(send, _, base, mobile) {
   const current = `${exam}.open && ${exam}.dataset.itemId`;
   async function respond(item, { wrong = false, shot, goal = false, pause = 0 } = {}) {
     const answer = wrong ? item.decoys[0] : item.answer;
-    if (item.cue === 'audio' || item.probeKey) {
+    if (item.cue === 'audio') {
       await wait(`${query('#exam [data-listen]:not(.ex-playing)')}`, 240);
       assert.ok(!await evaluate(`${query('#exam [data-parent]')}?.checkVisibility()`), 'audio prompt played');
     }
@@ -277,59 +277,23 @@ async function phonicsRules(send, _, base, mobile) {
   await wait(`${demo}.dataset.word === 'cent'`);
   await layout('soft c');
   await tap('#back-map');
-  await tap('[data-course="py"]');
-  await tap('#start-placement');
-  await wait(current);
-  const item = bank.get(await evaluate(current));
-  assert.match(item.group, /^py-/);
-  await respond(item);
-  const match = bank.get(await evaluate(current));
-  assert.equal(match.kind, 'match');
-  assert.equal(match.cue, 'audio');
-  await respond(match);
-  assert.notEqual(bank.get(await evaluate(current)).group, item.group);
-  await tap('#exam [data-close]');
-  await wait(`!${exam}.open`);
-  await layout('pinyin map');
+  assert.equal(await evaluate(`${query('.pinyin-link')}.pathname`), '/drill/index.html');
+  assert.equal(await evaluate('document.querySelectorAll("[data-group]").length'), 10);
   await tap('#parents');
   await wait(`${query('#sheet .method')}`);
   await wait(`${query('#sheet .parent-stars')}?.checkVisibility()`);
   await layout('parent controls');
   assert.ok(await evaluate(`${query('#sheet .sheet-content')}.scrollWidth <= ${query('#sheet .sheet-content')}.clientWidth`));
-  assert.match(await evaluate(`${query('#sheet .parent-stars')}.innerText`), /37 星[\s\S]*0 \/ 20/);
+  assert.match(await evaluate(`${query('#sheet .parent-stars')}.innerText`), /33 星[\s\S]*0 \/ 43/);
   if (!mobile) await capture('parents');
   await tap('#sheet [data-close]');
 
-  // Reopen a pre-upgrade mistake and a new pinyin-to-character choice.
   const beforeRefresh = await stars();
-  assert.equal(beforeRefresh.total, 37, 'partial placement keeps earned stars');
-  await evaluate(`(() => {
-    const saved = JSON.parse(localStorage.getItem('${storage}'));
-    const learning = saved.learning;
-    learning.cards['py-start-ba1-pick'] = { miss: true, turn: ++learning.turn };
-    learning.cards['py-two-dots-lv4-spell'] = { miss: true, turn: ++learning.turn };
-    localStorage.setItem('${storage}', JSON.stringify(saved));
-  })()`);
   await send('Page.reload');
-  await wait(`${query('#mistakes b')}?.textContent === '2'`);
+  await wait(query('[data-group="magic"] .best-stars[data-rating="2"]'));
   assert.deepEqual(await stars(), beforeRefresh);
   await tap('#star-hub');
   await wait(query(hat + '[aria-pressed="true"]'));
-  await tap('#sheet [data-close]');
-  await tap('#mistakes');
-  await tap('[data-test="mistakes"]');
-  await wait(current);
-  for (const cue of ['character', 'pinyin']) {
-    const card = bank.get(await evaluate(current));
-    assert.equal(card.cue, cue);
-    await respond(card, { shot: mobile && cue === 'character' && 'pinyin' });
-  }
-  await tap('#result[open] [data-close]');
-  await wait(`${query('#mistakes b')}.hidden`);
-  assert.equal((await stars()).total, 41);
-  await tap('[data-course="en"]');
-  await wait(query('[data-group="magic"] .best-stars[data-rating="2"]'));
-  await tap('#star-hub');
   await rewardPane('levels');
   await wait(query(reef + ' .best-stars[data-rating="3"]'));
   if (mobile) await capture('levels-mobile');
@@ -340,7 +304,7 @@ async function phonicsRules(send, _, base, mobile) {
   assert(!sweep.exceptionDetails, sweep.exceptionDetails?.exception?.description);
   assert.equal(sweep.result.value, pack.length);
   await layout('after all cards');
-  console.log(`${width}×${height} HTTP 200, WebGL, ${pack.length} tap-only cards, 0 browser errors, 0 overflow, retry after ${retry}, placement, mistakes, ratings, goal, calendar and unlocks passed`);
+  console.log(`${width}×${height} HTTP 200, WebGL, ${pack.length} tap-only cards, 0 browser errors, 0 overflow, retry after ${retry}, mistakes, ratings, goal, calendar and unlocks passed`);
 }
 
 run(phonicsRules, 45000).catch(error => { console.error(error); process.exitCode = 1; });

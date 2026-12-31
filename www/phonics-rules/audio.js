@@ -70,19 +70,6 @@ function play(token, setup, timeout) {
   });
 }
 
-function recorded(token, url) {
-  return play(token, (ended, failed) => {
-    const audio = new Audio(url);
-    audio.onended = ended;
-    audio.onerror = failed;
-    audio.play()?.catch(failed);
-    return () => {
-      audio.onended = audio.onerror = null;
-      audio.pause();
-    };
-  }, 4500);
-}
-
 function speak(token, text, language) {
   return play(token, (ended, failed, deadline) => {
     const synth = window.speechSynthesis;
@@ -151,13 +138,8 @@ export async function say(item) {
   if (!item || item.transfer === 'pseudo') return false;
   const token = request;
   const text = typeof item === 'string' ? item : item.audioText || item.word;
-  const mandarin = item.audioKey || item.group?.startsWith('py-');
-  const url = item.audioKey && window.LuccaPinyinAudio?.url(item.audioKey);
-  let ok = url ? await recorded(token, url) : false;
-  if (text && !ok && token === request) {
-    ok = await speak(token, text, mandarin ? 'zh-CN' : 'en-US');
-    if (!ok && !mandarin) ok = await local(token, text);
-  }
+  let ok = await speak(token, text, 'en-US');
+  if (!ok && token === request) ok = await local(token, text);
   return token === request ? ok : null;
 }
 
@@ -196,7 +178,6 @@ function phone(text, index, rule, example, active) {
 }
 
 export async function soundOf(text, index, rule, example, active) {
-  if (rule.group.startsWith('py-')) return say(example);
   stop();
   const token = request;
   const key = phone(text, index, rule, example, active);

@@ -1,4 +1,4 @@
-// Stars belong to the child across both courses. No reward changes the learning record.
+// No reward changes the learning record.
 const goal = 30;
 export const stickers = [
   { id: 'shell', name: '珍珠贝', cost: 3 },
@@ -12,9 +12,9 @@ export const outfits = [
   { id: 'boat', name: '星光号', cost: 60 },
 ];
 export const levels = [
-  { id: 'reef', name: '珊瑚礁', cost: 15, en: ['short', 'digraph'], py: ['py-single', 'py-initial'] },
-  { id: 'bay', name: '月亮湾', cost: 45, en: ['blend', 'magic', 'team'], py: ['py-two', 'py-three', 'py-compound'] },
-  { id: 'cape', name: '极光岬', cost: 90, en: ['bossy', 'soft', 'end'], py: ['py-nasal', 'py-whole', 'py-tone'] },
+  { id: 'reef', name: '珊瑚礁', cost: 15, groups: ['short', 'digraph'] },
+  { id: 'bay', name: '月亮湾', cost: 45, groups: ['blend', 'magic', 'team'] },
+  { id: 'cape', name: '极光岬', cost: 90, groups: ['bossy', 'soft', 'end'] },
 ];
 const rewards = [...stickers, ...outfits, ...levels].sort((a, b) => a.cost - b.cost);
 

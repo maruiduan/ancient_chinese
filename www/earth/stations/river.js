@@ -229,7 +229,7 @@ function markers(c,{w,r,point,bend},t) {
 
 export const exhibit = {
   id:'river', title:['河流侵蚀','Rivers'], flat:true,
-  hint:['拖动河弯，沙子去哪儿？','Drag the bend. Follow the sand.'],
+  hint:['点河弯，沙子去哪儿？','Tap the bend. Follow the sand.'],
   guide:['沿着白箭头，找找金色沙粒最后落在哪一边。平原上，河弯外侧的水通常流得更快，会冲走河岸的泥沙。内侧水流较慢，沙粒沉下来，渐渐堆成沙洲。点“快进”，观察河弯向外移。把图上左右两端的直线距离当作 100 米，沿河走会多走多少？图中只演示河弯长大的一段过程，沙粒放大，时间加快，真实河道还会受岩土、植被和洪水影响。',
     'Follow the white arrows and watch where the gold grains land. On a plain, faster water usually wears away the outside of a bend. Slower water on the inside lets sand settle into a point bar. Fast-forward to watch bends move outwards. If the map spans 100 metres, how much longer is the route along the river? This model speeds up one stage of meander growth and enlarges the grains. Real banks also respond to soil, vegetation and floods.'],
   readings:`<span><span data-en="Across">直线</span><b>100 m</b></span>

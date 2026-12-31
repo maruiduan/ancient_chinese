@@ -293,7 +293,7 @@ export function teeth({root,s,t,caption,reading,key,watch,controls,note,pressed,
     s.tooth=kind;
     for (const b of choices.querySelectorAll('[data-tooth]')) pressed(b,b.dataset.tooth===kind);
     for (const [id,{sides}] of models) for (const {half} of sides) half.visible=id===kind;
-    caption(t(...teethByShape[kind].title),t('左右拖，点一点牙齿。','Drag halves. Tap a layer.'));
+    caption(t(...teethByShape[kind].title),t('点“认一认”看每一层','Tap Layers to look inside.'));
     move(s.open);
     identify(current);
   }

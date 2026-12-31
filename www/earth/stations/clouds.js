@@ -229,10 +229,10 @@ function diagram(c,w,h,ground,top,height,air,moisture) {
 export const exhibit = {
   id:'clouds',
   title:['云的形成','Clouds'],
-  hint:['往下拖圆圈，云会消失吗？','Drag down. Where does the cloud go?'],
+  hint:['点低处，云会消失吗？','Tap lower. Does the cloud fade?'],
   guide:[
-    '空气下沉变暖，小水滴又蒸发成了看不见的水汽。把圆圈拖回高处，看看放大镜。空气上升时，气压减小，空气膨胀变冷。到了虚线处，水汽（蓝点）开始在微粒（棕点）上凝成小水滴。许多小水滴聚在空中，就成了云。增加地面的水汽，云底会变高还是变低？这里模拟从 25 °C 的地面升起的气流，每升高 1 千米约降温 10 °C。成云后凝结放热，降温较慢，按每千米 6 °C 估算。忽略降雨和周围空气的混入。',
-    'Sinking air warms and droplets evaporate back into invisible vapor. Lift the circle again and watch the lens. As pressure falls, rising air expands and cools. At the dashed line, vapor (blue dots) starts condensing on tiny particles (brown specks). Together the droplets make a visible cloud. Add more vapor at ground level. Does the cloud base rise or fall? We model an updraft starting at 25 °C. Each kilometer of ascent cools the air by about 10 °C before condensation. Condensation releases heat, slowing the cooling, estimated here at 6 °C per kilometer. We omit rain and mixing with nearby air.',
+    '空气下沉变暖，小水滴又蒸发成了看不见的水汽。再点高处，看看放大镜。空气上升时，气压减小，空气膨胀变冷。到了虚线处，水汽（蓝点）开始在微粒（棕点）上凝成小水滴。许多小水滴聚在空中，就成了云。增加地面的水汽，云底会变高还是变低？这里模拟从 25 °C 的地面升起的气流，每升高 1 千米约降温 10 °C。成云后凝结放热，降温较慢，按每千米 6 °C 估算。忽略降雨和周围空气的混入。',
+    'Sinking air warms and droplets evaporate back into invisible vapor. Tap higher up and watch the lens. As pressure falls, rising air expands and cools. At the dashed line, vapor (blue dots) starts condensing on tiny particles (brown specks). Together the droplets make a visible cloud. Add more vapor at ground level. Does the cloud base rise or fall? We model an updraft starting at 25 °C. Each kilometer of ascent cools the air by about 10 °C before condensation. Condensation releases heat, slowing the cooling, estimated here at 6 °C per kilometer. We omit rain and mixing with nearby air.',
   ],
   readings:`<span class="warm"><span data-en="Cloud base">成云高度</span><b id="clouds-base"></b></span>
     <span><svg aria-hidden="true"><use id="clouds-symbol" href="#drop"/></svg><b id="clouds-state"></b></span>`,

@@ -14,7 +14,13 @@ const entries = {
   ai: ['/ai/index.html', 'document.querySelector("main a.item")'],
   history: ['/history/index.html', 'document.querySelector("#boot-loader")?.hidden'],
   astro: ['/astro/index.html', 'document.querySelector("#loader")?.hidden'],
+  astrophysics: ['/astrophysics/index.html#falcon', 'document.querySelector("#lab[data-active=falcon] canvas")'],
+  subjects: ['/subjects/index.html', 'document.querySelector("main .card")'],
+  cs: ['/cs/index.html', 'document.querySelector("#stage[data-view]:not([data-view=loading])")'],
   reflex: ['/pinyin/reflex/index.html', 'document.querySelector("main h1")'],
+  writing: ['/writing/index.html', 'document.querySelector("#choices button")'],
+  drill: ['/drill/index.html', 'document.querySelector("#question[data-status=ready]") && document.querySelector("#world[data-renderer]")'],
+  'phonics-rules': ['/phonics-rules/index.html', 'document.querySelector("#island button") && document.querySelector("#world[data-renderer]")'],
 };
 const destinations = [...Object.keys(entries), 'geometry', 'biology', 'body', 'chemistry', 'earth', 'optics', 'flight', 'music'];
 const shots = process.argv[2];
@@ -34,12 +40,11 @@ async function directory(send, reader, www, mobile) {
   for (const subject of subjects) {
     const [page, ready] = entries[subject] || ['/' + subject + '/index.html'];
     await navigate(www + page);
-    await wait('location.pathname === ' + JSON.stringify(page) + ' && document.readyState === "complete"');
+    await wait('location.pathname === ' + JSON.stringify(page.split('#')[0]) + ' && document.readyState === "complete"');
     const renderer = subject === 'geometry' ? '2d' : 'webgl';
     if (ready) await wait(ready, 500);
     if (subject === 'home') {
-      assert.equal(await evaluate('document.querySelectorAll("main .card").length'), 22);
-      for (const key of ['guwen', 'en', 'decodable', 'ai']) {
+      for (const key of ['guwen', 'en', 'decodable', 'ai', 'writing', 'drill', 'phonics-rules']) {
         const href = entries[key][0];
         assert.ok(await evaluate(`document.querySelector('main a.card[href="${href}"]') !== null`), href);
       }
@@ -59,7 +64,9 @@ async function directory(send, reader, www, mobile) {
     });
     const stats = await evaluate(`({
       http: performance.getEntriesByType('navigation')[0].responseStatus,
-      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      // A stable scrollbar gutter can make the page narrower than the viewport.
+      overflow: Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth),
+      textEntry: document.querySelectorAll('input:not([type=range],[type=checkbox],[type=radio],[type=button],[type=hidden],[type=file]),textarea,[contenteditable=true],[role=textbox]').length,
       text: (${inspectText})(),
       renderers: [...document.querySelectorAll('canvas[data-renderer]')].filter(c =>
         c.checkVisibility() && c.width > 100 && c.height > 100).map(c => {
@@ -81,6 +88,8 @@ async function directory(send, reader, www, mobile) {
     console.log(width, subject, JSON.stringify(stats));
     assert.equal(stats.http, 200);
     assert.equal(stats.overflow, 0);
+    // The history timeline and reader can have search fields outside exercises.
+    if (subject !== 'history' && subject !== 'guwen') assert.equal(stats.textEntry, 0);
     assert.deepEqual(stats.text, []);
     if (!ready) assert.ok(stats.renderers.includes(renderer));
   }

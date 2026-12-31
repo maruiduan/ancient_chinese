@@ -313,7 +313,7 @@ export function relay(s) {
     offset.hidden = photo.hidden = !!s.orbit;
     orbit.show(s.orbit ? t('回去传照片','Back to photos') : t('从地球看鹊桥','View from Earth'),s.orbit ? 'back' : 'ellipse');
     play.show(s.playing ? t('暂停','Pause') : t('播放','Play'),s.playing ? 'pause' : 'play');
-    hint(s.orbit ? t('沿虚线拖鹊桥','Drag around the path') : t('上下拖动鹊桥','Drag Queqiao up or down'));
+    hint(s.orbit ? t('点虚线选位置','Tap the orbit') : t('点月球上方移鹊桥','Tap above the Moon'));
     if (s.orbit) result(t('月球挡不住了','Clear of the Moon'));
     else if (s.direct) result(t('直传被月球挡住','Direct path blocked'));
     else if (s.sending) result(t('照片传送中','Sending…'));

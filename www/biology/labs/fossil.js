@@ -242,8 +242,8 @@ export function fossil({s,t,caption,status,note,button,sound,request}) {
     const text=clue ? t(...clue.detail) : s.found.size===3 ?
       t('鸟类是恐龙家族的一支。','Birds belong to the dinosaur family.') :
       t('哪里像今天的鸟？','What looks like a bird?');
-    const hint=s.found.size===3 ? t('拖动看细节，点描线对照','Drag to inspect. Try tracing.') :
-      t('刷开沙土，找三条线索','Brush the sand for three clues');
+    const hint=s.found.size===3 ? t('点图看细节，点描线对照','Tap to inspect. Try Trace.') :
+      t('点开沙土，找三条线索','Tap the sand for three clues');
     caption(title,hint,t('始祖鸟是一种长着羽毛的恐龙。','Archaeopteryx was a feathered dinosaur. ')+text);
     status(s.found.size+' / 3 · '+text);
     ink.setAttribute('aria-pressed',s.trace);

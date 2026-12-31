@@ -323,7 +323,7 @@ export default function create(root,state,onChange) {
       const rpm=Math.round(Math.abs(speed)*60/tau)+t(' 转/分',' rpm')
       hud.text=rpm+'   ·   '+reading
       hud.hint=state.motor?t('电池 → 转动','Cell → spin'):state.unplug?t('断路，灯灭','Open circuit'):
-        power>.002?t('转动 → 亮灯','Spin → light'):t('拖动红把手','Turn crank')
+        power>.002?t('转动 → 亮灯','Spin → light'):t('点“拨一下”','Tap Flick wheel')
     }
   }
 }

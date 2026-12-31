@@ -1,7 +1,7 @@
-import { themes } from './lessons.js';
+import { strokeChoices, themes } from './lessons.js';
 import { strokes } from './strokes.js';
 import { matchesStroke } from './match.js';
-import { bindPad, diagram, prepare } from './pad.js';
+import { bindPad, diagram, prepare, strokeIcon } from './pad.js';
 import { chime, setSound, speak, stopSpeech, unlockSound } from './audio.js';
 
 const $ = selector => document.querySelector(selector);
@@ -11,7 +11,7 @@ const shelf = $('#shelf');
 const entries = themes.flatMap(t => t.entries);
 const state = {
   mode:'trace', gridType:'tian', tool:'brush',
-  step:0, nudge:1, signed:false, copies:[], compare:false,
+  step:0, nudge:1, copies:[], compare:false,
 };
 const { redraw, cancel } = bindPad(pad, state, commit);
 let current, group, names, character, pinyin, sound = true;
@@ -97,12 +97,12 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) refr
 function showCollection() {
   const collection = $('#collection');
   collection.replaceChildren();
-  if (!today.items.length) collection.textContent = '写好一个字，就能在这里盖章啦！';
+  if (!today.items.length) collection.textContent = '选完一个字的笔画，就能在这里盖章啦！';
   for (const c of today.items.slice().reverse()) {
     const item = button(c, () => {
       shelf.close();
       choose(c);
-    }, '再写一次' + c);
+    }, '再练一次' + c);
     collection.append(item);
   }
 }
@@ -200,9 +200,9 @@ function choose(c) {
   pinyin = reading;
   names = sequence.split(' ');
   state.glyph = prepare(strokes[c]);
-  state.step = 0;
+  setStep(0);
   state.copies = [];
-  state.signed = state.compare = false;
+  state.compare = false;
   const index = themes.findIndex(t => t.entries.includes(entries[current]));
   if (group !== index) showGroup(index);
   else markBank();
@@ -232,33 +232,56 @@ function move(delta) {
 $('#prev').onclick = () => move(-1);
 $('#next').onclick = () => move(1);
 
-const tips = { 横:'从圆点向右写', 竖:'从圆点向下写', 撇:'从圆点向左下写', 捺:'从圆点向右下写' };
+function setStep(step) {
+  state.step = step;
+  const choices = $('#choices');
+  choices.replaceChildren();
+  if (step === names.length) return;
+  for (const { zi, name, index } of strokeChoices(character, names, step)) {
+    const option = button(name, () => {
+      cancel();
+      unlockSound();
+      option.disabled = true;
+      answer(name === names[step]);
+    });
+    const sample = document.createElement('canvas');
+    sample.width = 120;
+    sample.height = 60;
+    strokeIcon(sample, strokes[zi].paths[index]);
+    option.prepend(sample);
+    choices.append(option);
+  }
+}
+
 function update() {
-  const { mode, demo, step, signed, copies, compare } = state;
+  const { mode, demo, step, copies, compare } = state;
   const copying = mode === 'copy', watching = mode === 'demo';
-  const done = copying ? signed : !watching && step === names.length;
+  const done = mode === 'trace' && step === names.length;
   const number = watching ? demo.index : step;
-  pad.dataset.step = copying ? copies.length : watching ? number : step;
+  pad.dataset.step = copying ? copies.length : number;
   $('#seal').hidden = !done;
-  $('#compare').hidden = $('#finish').hidden = !copying;
+  $('#choices').hidden = copying || watching || done;
+  $('#compare').hidden = !copying;
   $('#compare').setAttribute('aria-pressed', compare);
-  $('#finish').disabled = !copies.length || signed;
   $('#playback').hidden = !watching;
-  $('#undo').hidden = watching;
-  $('#undo').disabled = copying ? !copies.length || signed : !step || done;
+  $('#undo').hidden = !copying;
+  $('#undo').disabled = !copies.length;
   icon($('#reset'), 'erase', watching ? '重播' : '重写');
   if (watching) icon($('#playback'), demo.playing ? 'pause' : 'play', demo.playing ? '暂停' : '播放');
 
   const badge = $('#badge'), hint = $('#hint');
-  badge.hidden = copying && !done;
+  badge.hidden = copying;
   if (done) {
-    badge.textContent = '写好啦！';
-    hint.textContent = copying ? '' : '试试下一个字吧';
+    badge.textContent = '练好啦！';
+    hint.textContent = '试试下一个字吧';
   } else if (copying) {
-    hint.textContent = compare ? '比一比' : '照着写';
-  } else {
+    hint.textContent = compare ? '比一比' : '随手画一画';
+  } else if (watching) {
     badge.textContent = '第 ' + (number+1) + ' 笔 · ' + names[number];
-    hint.textContent = watching ? '' : state.nudge !== 1 ? '跟着箭头再试试' : tips[names[number]] || '从圆点起笔';
+    hint.textContent = '';
+  } else {
+    badge.textContent = '第 ' + (step+1) + ' 笔';
+    hint.textContent = state.nudge === 1 ? '选红色笔画' : '看箭头再选';
   }
   pad.setAttribute('aria-label', character + '，' + (badge.hidden ? '' : badge.textContent) + hint.textContent);
 
@@ -328,34 +351,31 @@ $('#playback').onclick = () => {
 function commit(stroke) {
   if (state.mode === 'copy') {
     state.copies.push(stroke);
+    update();
   } else {
-    stopMotion();
-    if (matchesStroke(stroke.points, state.glyph[state.step].points)) {
-      state.step++;
-      if (state.step === names.length) stamp();
-      else chime(false);
-    } else {
-      const start = performance.now();
-      function nudge(time) {
-        state.nudge = Math.max(.08, Math.min(1, (time - start) / 900));
-        if (state.nudge < 1) motion = requestAnimationFrame(nudge);
-        else update();
-        redraw();
-      }
-      nudge(start);
+    answer(matchesStroke(stroke.points, state.glyph[state.step].points));
+  }
+}
+
+function answer(correct) {
+  stopMotion();
+  if (correct) {
+    setStep(state.step + 1);
+    if (state.step === names.length) stamp();
+    else chime(false);
+  } else {
+    const start = performance.now();
+    function nudge(time) {
+      state.nudge = Math.max(.08, Math.min(1, (time - start) / 900));
+      if (state.nudge < 1) motion = requestAnimationFrame(nudge);
+      else update();
+      redraw();
     }
+    nudge(start);
   }
   update();
 }
 
-$('#finish').onclick = () => {
-  cancel();
-  unlockSound();
-  state.signed = true;
-  state.compare = false;
-  stamp();
-  update();
-};
 $('#compare').onclick = () => {
   state.compare = !state.compare;
   update();
@@ -366,15 +386,14 @@ $('#reset').onclick = () => {
   if (state.mode === 'demo') return changeMode('demo');
   if (state.mode === 'copy') {
     state.copies = [];
-    state.signed = state.compare = false;
-  } else state.step = 0;
+    state.compare = false;
+  } else setStep(0);
   update();
 };
 $('#undo').onclick = () => {
   cancel();
   stopMotion();
-  if (state.mode === 'copy') state.copies.pop();
-  else state.step--;
+  state.copies.pop();
   update();
 };
 for (const el of document.querySelectorAll('button[data-mode]')) {

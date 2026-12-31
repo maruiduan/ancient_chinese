@@ -247,10 +247,10 @@ function thermalPlot(c,left,right,base,unit,p,t) {
 
 export const exhibit={
   id:'air',flat:true,title:['大气分层','Atmosphere'],
-  hint:['拖动火箭，找找流星在哪层。','Drag the rocket to the meteor.'],
+  hint:['点流星，看看它在哪层。','Tap the meteor. Which layer?'],
   guide:[
-    '把火箭从云朵拖到流星，再往上找空间站。切到测温，看看气温一路都在下降吗？平流层里的臭氧吸收紫外线，使上部变暖。热层里的粒子运动很快，却稀少到很难把热量传给物体。每层画得一样高，实际厚度差别很大。分界会变，外逸层还延伸到图外。温度是美国标准大气（1976）的近似值，曲线横向只表示冷暖，高温段做了压缩。',
-    'Drag the rocket from clouds to meteors and then to the space station. Switch to temperature. Does it always get colder as you climb? Ozone absorbs ultraviolet light, warming the upper stratosphere. In the thermosphere, particles move fast but are too sparse to transfer much heat. Each layer gets equal space here. Their real thicknesses differ, boundaries shift and the exosphere continues beyond the picture. Temperatures approximate the 1976 U.S. Standard Atmosphere. Right means warmer, with high temperatures compressed.',
+    '依次点云朵、流星和空间站，看看火箭飞多高。切到测温，看看气温一路都在下降吗？平流层里的臭氧吸收紫外线，使上部变暖。热层里的粒子运动很快，却稀少到很难把热量传给物体。每层画得一样高，实际厚度差别很大。分界会变，外逸层还延伸到图外。温度是美国标准大气（1976）的近似值，曲线横向只表示冷暖，高温段做了压缩。',
+    'Tap a cloud, a meteor and the space station in turn. Watch the rocket climb. Switch to temperature. Does it always get colder as you climb? Ozone absorbs ultraviolet light, warming the upper stratosphere. In the thermosphere, particles move fast but are too sparse to transfer much heat. Each layer gets equal space here. Their real thicknesses differ, boundaries shift and the exosphere continues beyond the picture. Temperatures approximate the 1976 U.S. Standard Atmosphere. Right means warmer, with high temperatures compressed.',
   ],
   readings:'<span><b id="air-height"></b></span><span class="warm"><b id="air-result"></b></span>',
   controls:`<button class="green" id="air-play"></button>

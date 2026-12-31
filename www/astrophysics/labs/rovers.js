@@ -579,8 +579,7 @@ export function rovers(s) {
     if (!(s.distance<s.goal)) s.goal=end;
   });
   controls(rover,road,row('with-action',distance,play));
-  const view=document.querySelector('#stage').dataset.renderer==='webgl';
-  hint(view ? t('左右开车 · 上下转视角','Drag ↔ to drive · ↕ for view') : t('左右拖动开车','Drag to drive'));
+  hint(t('选路面，点播放','Choose terrain and play'));
   function stop() {
     s.playing=false;
     s.goal=end;

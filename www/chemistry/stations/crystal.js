@@ -8,8 +8,8 @@ import { alumFaces, alumGrowth } from './crystal-core.js';
 export function guide(t) {
   return [
     t('水少了，明矾怎么长大了？','How does losing water grow a crystal?'),
-    t('拖低水面，对照线上的小晶体和放大镜。杯里的水已经溶满了明矾。水慢慢蒸发，多出来的明矾在晶种表面有序排列，晶体就长大了。加水又能溶掉一部分。转动模型，找齐八个三角形。明矾（KAl(SO₄)₂·12H₂O）晶体通常无色透明，图中借反光区分晶面。模型假设温度不变，始终保留一颗晶种。时间和尺寸是示意，真实晶体还可能长出小切面。',
-      'Drag the water level down. Compare the seed on the thread with the magnified view. The water already holds as much dissolved alum as it can. As water slowly evaporates, excess alum joins the seed in an orderly pattern. Adding water can dissolve some of it again. Turn the crystal to find eight triangular faces. Potassium alum (KAl(SO₄)₂·12H₂O) is usually clear and colorless. Reflections distinguish its faces. This model keeps one seed at constant temperature. Size and time are illustrative. Real crystals may develop extra small faces.')
+    t('点「蒸发」，对照线上的小晶体和放大镜。杯里的水已经溶满了明矾。水慢慢蒸发，多出来的明矾在晶种表面有序排列，晶体就长大了。加水又能溶掉一部分。点「数晶面」，再点「翻转」找齐八个三角形。明矾（KAl(SO₄)₂·12H₂O）晶体通常无色透明，图中借反光区分晶面。模型假设温度不变，始终保留一颗晶种。时间和尺寸是示意，真实晶体还可能长出小切面。',
+      'Tap Evaporate. Compare the seed on the thread with the magnified view. The water already holds as much dissolved alum as it can. As water slowly evaporates, excess alum joins the seed in an orderly pattern. Adding water can dissolve some of it again. Tap Count, then Turn to find all eight triangular faces. Potassium alum (KAl(SO₄)₂·12H₂O) is usually clear and colorless. Reflections distinguish its faces. This model keeps one seed at constant temperature. Size and time are illustrative. Real crystals may develop extra small faces.')
   ];
 }
 
@@ -187,11 +187,11 @@ export function crystal({root,state,t,reading,controls,button,place,home,request
     const n=state.seen.length;
     if (state.counting) {
       reading(n===8?t('八面体','Octahedron'):t('三角形','Faces'),n+' / 8',
-        n===8?t('八个面都找到了','All eight faces!'):t('转动晶体找新面','Turn to find more'));
+        n===8?t('八个面都找到了','All eight faces!'):t('点「翻转」找新面','Tap Turn'));
     } else {
       const value=speed>0?t('正在长大','Growing'):speed<0?t('正在溶解','Dissolving'):
         state.fraction===1?t('大晶体','Grown'):state.fraction===0?t('小晶种','Seed'):t('晶体','Crystal');
-      reading(t('明矾','Alum'),value,t('拖动水面，转转晶体','Drag water or turn'));
+      reading(t('明矾','Alum'),value,t('点「蒸发」或「加水」','Evaporate or add water'));
     }
     actions.evaporate.setAttribute('aria-pressed',speed>0);
     actions.water.setAttribute('aria-pressed',speed<0);

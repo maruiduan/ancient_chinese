@@ -63,6 +63,7 @@ svg { flex: none; }
 }
 .topbar { margin: 0 2px 24px; gap: 20px; }
 .topbar h1 { font-size: 29px; font-weight: 900; letter-spacing: .04em; line-height: 1.2; }
+.topbar h1 a { display: grid; min-height: 44px; place-items: center; }
 .topbar h1, #title { min-width: 0; }
 #title { overflow-wrap: anywhere; }
 .topbar button, .topbar nav { flex-shrink: 0; }
@@ -164,6 +165,8 @@ main {
 [data-status=wrong] .context { color: var(--gold); }
 .reveal { text-decoration: underline; }
 .answers { margin-top: 4px; display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 20px 16px; }
+.option:nth-child(3):last-child { grid-column: 1 / -1; }
+#question .pair .option { font-size: clamp(23px, 6.7vw, 38px); }
 .option, .secondary {
   background: #fbfaf3;
   border: 2px solid #d9daca;
@@ -218,6 +221,17 @@ dialog h2 { font-size: 22px; }
 .secondary, .special { font: 700 17px/1.45 var(--sans); min-height: 54px; border-radius: 14px; padding: 6px; }
 .secondary { padding-inline: 15px; border-width: 1px; box-shadow: 0 3px 0 #dddecd; }
 .special { background: #ffefd0; color: #764718; }
+.rules summary { cursor: pointer; padding-block: 13px; font: 700 17px/1.45 var(--pinyin); }
+.rules .rating { display: inline-flex; margin-inline-start: 7px; vertical-align: middle; }
+.rules details { border-bottom: 1px solid var(--line); }
+.rules details details { border: none; }
+.rules details details summary { color: var(--green); font-size: 15px; }
+.rules p { color: var(--muted); }
+.rules .examples { display: flex; flex-wrap: wrap; gap: 7px; margin-block: 12px; }
+.rules .examples button { background: var(--mint); min-width: 48px; padding-inline: 10px; font: 700 21px/1.4 var(--pinyin); }
+.rules .sample { font: 700 19px/1.45 var(--pinyin); color: var(--green); }
+.rules .actions { margin-bottom: 16px; }
+.rules .actions button { flex: 1; }
 .layer-title { justify-content: flex-start; }
 .map-row, .mistake { display: flex; align-items: center; gap: 12px; width: 100%; border-top: 1px solid var(--line); padding: 10px 0; border-radius: 0; }
 .map-row b, .mistake span { font-size: 15px; white-space: nowrap; margin-left: auto; color: var(--muted); }

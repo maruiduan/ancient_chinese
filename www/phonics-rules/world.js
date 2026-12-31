@@ -3,29 +3,19 @@ import { models, random, slope } from './map-models.js';
 
 const tau = 2*Math.PI;
 const phonics = ['a','sh','bl','e','ee','R','c','ck','oi','?'];
-const pinyin = ['ā','b','mā','guā','ai','an','zhī','ǎ'];
 
 // The same winding voyage folds to a fourth row in portrait. Project the
 // island centres and their labels together so their targets never drift apart.
 function chart(w,h,n) {
   const portrait = w/h < 1.12, wide = w/h > 1.85;
-  const glyphs = n === 8 ? pinyin : phonics;
   let positions, area;
-  if (n === 8 && portrait) {
-    area = [11.9,21.45];
-    positions = [[.234,.163],[.73,.173],[.771,.403],[.265,.412],
-      [.226,.646],[.715,.632],[.762,.87],[.289,.878]];
-  } else if (wide) {
+  if (wide) {
     const step = 2/n;
     area = [n*2.95,11.5];
     positions = Array.from({length:n}, (_,i) => {
       const top = i<n/2, u = step*((top ? i : n-i-1)+(top ? .44 : .56));
       return [u,(top ? .327 : .763)+Math.sin(2.3*i)*.043];
     });
-  } else if (n === 8) {
-    area = [19.5,15.62];
-    positions = [[.17,.229],[.479,.214],[.809,.237],[.684,.536],
-      [.338,.513],[.157,.826],[.482,.804],[.823,.832]];
   } else if (portrait) {
     area = [15.9,21.4];
     positions = [[.262,.173],[.707,.158],[.832,.397],[.503,.385],[.164,.414],
@@ -37,7 +27,7 @@ function chart(w,h,n) {
   }
   const unit = Math.min(w/area[0], h/area[1]);
   const width = w/unit, height = h/unit;
-  const sites = positions.map(([u,v],i) => ({x:width*u, y:height*v, glyph:glyphs[i]}));
+  const sites = positions.map(([u,v],i) => ({x:width*u, y:height*v, glyph:phonics[i]}));
   return { width,height,unit,sites };
 }
 

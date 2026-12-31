@@ -229,7 +229,7 @@ export function candle({root,state,t,controls,button,target,reading,place,reques
       reading(down.length===2?t(state.race?'一起盖':'都盖上','Both'):down[0]==='small'?t('小罩','Small jar'):t('大罩','Big jar'),
         t('氧气变少','Less O₂'),t('看氧气表，谁先灭？','Watch dials'));
     } else {
-      reading(t('两支蜡烛','Candles'),t('谁先灭？','Which first?'),t('只在屏幕上拖下玻璃罩','Drag jars down'));
+      reading(t('两支蜡烛','Candles'),t('谁先灭？','Which first?'),t('只在屏幕上点「一起盖」','Tap Both'));
     }
   }
 

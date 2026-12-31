@@ -7,6 +7,17 @@ const { LuccaPinyinRules: rules } = spelling.default ?? globalThis;
 const { ReflexWords } = readings.default ?? globalThis;
 const { LuccaPinyinAudio: audio } = recordings.default ?? globalThis;
 
+export const topics = [
+  ['py-single', 0, '单韵母', '看口形，听声调'],
+  ['py-initial', 0, '声母', '听音节开头的声音'],
+  ['py-two', 1, '两拼音节', '声母和韵母连成一个音节'],
+  ['py-three', 1, '三拼音节', '带上介母，一口读出'],
+  ['py-compound', 2, '复韵母', '换口形时声音别断'],
+  ['py-nasal', 3, '鼻韵母', '听清韵尾 n 和 ng'],
+  ['py-whole', 4, '整体认读', '看到完整音节就读出来'],
+  ['py-tone', 4, '标调规则', '声调应该标在哪里'],
+].map(([id, level, name, description]) => ({ id, level, name, description }));
+
 // Each row ends with demonstration, additional practice and held-out recordings.
 // The last set must never be used as an earlier demonstration or audio distractor.
 const lessons = [
@@ -331,4 +342,31 @@ for (const { group, id, regular, transfer } of stations) {
   transfer.forEach((c, i) => {
     add(c, i % 2 ? matchTask(c, group, i === 3) : decode(c, i === 0), true);
   });
+}
+
+export function recording({ word, audioKey, audioText }) {
+  return { text: word, audio: audio.url(audioKey), speech: audioText };
+}
+
+// These prompts each teach a specific recognition task. Keep them out of the
+// reversible, four-choice placement cards, but use the same scheduler, notebook
+// and rewards. The original IDs distinguish two different sounds for one word.
+export function withRuleDrills(pack) {
+  if (pack.id !== 'pinyin') return pack;
+  const groups = pinyinRules.map(rule => ({
+    id: rule.id, name: rule.title, level: topics.find(t => t.id === rule.group).level,
+    focus: rule.examples.map(x => x.focus),
+  }));
+  const items = pinyinItems.map(q => ({
+    id: q.id, group: q.ruleId, tags: [q.word], difficulty: 1,
+    prompt: recording(q), answer: q.answer, decoys: q.decoys,
+    transfer: q.transfer ? 'unseen' : undefined,
+    task: {
+      mode: q.kind === 'match' ? 'choice' : 'read',
+      question: q.prompt, hint: q.hint, audioOnly: q.cue === 'audio',
+      // A comparison plays the probe first and the actual reading on correction.
+      probe: q.probeKey && { text: q.probeWord, audio: audio.url(q.probeKey), speech: q.probeText },
+    },
+  }));
+  return { ...pack, groups: pack.groups.concat(groups), items: pack.items.concat(items) };
 }

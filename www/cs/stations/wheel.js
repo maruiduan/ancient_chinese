@@ -88,8 +88,8 @@ export function mount({ root, t, play, signal, state, refresh }) {
         <output class="distance"></output>
         <button data-turn="1" aria-label="${t('多移一格','Shift one more')}">+</button>
       </div>
-      <div class="strip" role="group" aria-label="${t('选格子换字母','Choose a letter to change')}">
-        ${[...state.word].map((_, i) => `<button data-place="${i}" aria-keyshortcuts="ArrowUp ArrowDown"><span></span><b></b></button>`).join('')}
+      <div class="strip" role="group" aria-label="${t('点字母看对应关系','Choose a letter to inspect')}">
+        ${[...state.word].map((_, i) => `<button data-place="${i}"><span></span><b></b></button>`).join('')}
         <button class="primary read"></button>
       </div>
       <div class="choices" role="group" aria-label="${t('换个词','Choose a word')}">
@@ -102,26 +102,29 @@ export function mount({ root, t, play, signal, state, refresh }) {
   const dial = $('.dial'), read = $('.read');
   const slots = [...root.querySelectorAll('[data-place]')];
   const inner = [...dial.querySelectorAll('.inner')];
-  let drag, mode, elapsed;
+  let drag, mode, elapsed, preview;
 
   function display() {
     const { word, shift, index } = state;
     const result = shiftWord(word, shift);
-    const current = letters.indexOf(word[index]);
+    const selected = preview ?? word[index];
+    const paired = shiftWord(selected, shift);
+    const current = letters.indexOf(selected);
     $('.distance').textContent = t(`移 ${shift} 格`, `Shift ${shift}`);
     $('.selector').setAttribute('transform', `rotate(${current * sector})`);
-    $('.pair text').textContent = word[index];
-    $('.pair text:last-child').textContent = result[index];
+    $('.pair text').textContent = selected;
+    $('.pair text:last-child').textContent = paired;
     inner.forEach((el, i) => { el.textContent = letters[wrap(i + shift)]; });
     for (const button of root.querySelectorAll('[data-word]'))
       button.ariaPressed = String(button.dataset.word === word);
     slots.forEach((slot, i) => {
       slot.firstElementChild.textContent = word[i];
       slot.lastElementChild.textContent = result[i];
-      slot.ariaPressed = String(index === i);
+      slot.ariaPressed = String(!preview && index === i);
       slot.ariaLabel = t(`第 ${i+1} 格，${word[i]} 变成 ${result[i]}`, `Place ${i+1}, ${word[i]} becomes ${result[i]}`);
     });
-    $('.sr-only').textContent = mode === 'playing' ? slots[index].ariaLabel
+    $('.sr-only').textContent = preview ? `${selected} → ${paired}`
+      : mode === 'playing' ? slots[index].ariaLabel
       : t(`${word} 移 ${shift} 格，${result}`, `${word} shifted by ${shift}, ${result}`);
   }
 
@@ -136,8 +139,8 @@ export function mount({ root, t, play, signal, state, refresh }) {
   }
 
   function choose(letter) {
-    const { word, index } = state;
-    state.word = word.slice(0, index) + letter + word.slice(index + 1);
+    // The ring shows one pair at a time. Only the word buttons change the example.
+    preview = letter;
     display();
     play('key');
   }
@@ -166,7 +169,7 @@ export function mount({ root, t, play, signal, state, refresh }) {
     if (radius < 45) return;
     if (drag.outer) {
       const letter = letters[wrap(Math.round(angle))];
-      if (letter !== state.word[state.index]) choose(letter);
+      if (letter !== preview) choose(letter);
     } else changeShift(turn(drag.shift, drag.angle, angle));
   }
 
@@ -194,28 +197,19 @@ export function mount({ root, t, play, signal, state, refresh }) {
     if (!button) return;
     release();
     if (button === read) {
+      preview = null;
       if (mode === 'ready') state.index = 0;
       playback(mode === 'playing' ? 'paused' : 'playing');
     } else {
       playback('ready');
       const { turn, place, word } = button.dataset;
       if (turn) return changeShift(wrap(state.shift + Number(turn)));
+      preview = null;
       if (word) Object.assign(state, { word, index: 0 });
       else state.index = Number(place);
     }
     display();
     play('click');
-  }, { signal });
-
-  root.addEventListener('keydown', e => {
-    if (!e.target.hasAttribute('data-place') || e.ctrlKey || e.metaKey || e.altKey) return;
-    const delta = { ArrowUp: 1, ArrowDown: -1 }[e.key];
-    if (!delta && !/^[a-zA-Z]$/.test(e.key)) return;
-    e.preventDefault();
-    release();
-    playback('ready');
-    state.index = Number(e.target.dataset.place);
-    choose(delta ? letters[wrap(letters.indexOf(state.word[state.index]) + delta)] : e.key.toUpperCase());
   }, { signal });
 
   function pause() {
@@ -226,12 +220,12 @@ export function mount({ root, t, play, signal, state, refresh }) {
   playback('ready');
   display();
   return {
-    hint: t('点外圈换字母，拖动内圈', 'Tap outer letters, drag inner ring'),
+    hint: t('点字母看配对，点加减号转动', 'Tap a letter. Turn with + or −.'),
     parent: [
-      t('先点一个字母格，再点外圈的 A。把内圈转到“移 3 格”，从 A 往后数三步，B、C、D！外圈是原来的字母，正对着的内圈是换好的字母。选 ZEBRA，看看走过 Z 以后会怎样。',
-        'Pick a tile, then tap A on the outer ring. Set the shift to 3 and count three hops from A. B, C, D! Each outer letter lines up with its replacement on the inner ring. Try ZEBRA and see what happens past Z.'),
-      t('每个字母都按同一个数移动。这个数就是这里的密钥。给 A 到 Z 编上 0 到 25，编号加上移动格数，满 26 就从 0 接着数。选中字母格后，也能用键盘上的字母键或上下键换字母。',
-        'All letters move by the same amount, called the key. Number A to Z from 0 to 25. Add the shift and start counting again at 0 when you reach 26. With a tile focused, use letter keys or the up and down arrows to edit it.'),
+      t('点外圈的 A。用加减号调到“移 3 格”，从 A 往后数三步，B、C、D！外圈是原来的字母，正对着的内圈是换好的字母。选 ZEBRA，看看走过 Z 以后会怎样。',
+        'Tap A on the outer ring. Use + or − to shift by 3 and count three hops from A. B, C, D! Each outer letter lines up with its replacement on the inner ring. Try ZEBRA and see what happens past Z.'),
+      t('每个字母都按同一个数移动。这个数就是这里的密钥。给 A 到 Z 编上 0 到 25，编号加上移动格数，满 26 就从 0 接着数。',
+        'All letters move by the same amount, called the key. Number A to Z from 0 to 25. Add the shift and start counting again at 0 when you reach 26.'),
       t('古罗马作家苏埃托尼乌斯在《恺撒传》中写到，恺撒曾用 D 代替 A 来传信。这里用现代英语的 26 个字母做成转盘，演示恺撒密码。它只适合做历史小游戏，别用来保护真正的秘密。',
         'Suetonius describes Julius Caesar using D in place of A in letters. Our teaching wheel illustrates the Caesar cipher with the modern English alphabet. It is a history game. Keep real secrets out of it.'),
     ],

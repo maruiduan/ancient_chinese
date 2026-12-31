@@ -299,9 +299,9 @@ export function leaf({s,t,caption,status,note,button,sound}) {
   s.co2 ??= true;
   s.water ??= true;
   s.trace ??= -1;
-  caption(t('叶子怎样造糖？','How leaves make sugar'),t('上下拖太阳，点土壤或叶子','Slide the sun. Tap soil or leaves.'),
-    t('根吸水，叶子吸收二氧化碳。叶子用光的能量制造糖，还放出氧气。拖下太阳试试！',
-      'Roots take up water. Leaves take in carbon dioxide and use light energy to make sugars, releasing oxygen. Pull the sun down!'));
+  caption(t('叶子怎样造糖？','How leaves make sugar'),t('点点太阳、土壤或叶子','Tap the sun, soil or leaves.'),
+    t('根吸水，叶子吸收二氧化碳。叶子用光的能量制造糖，还放出氧气。点一下太阳试试！',
+      'Roots take up water. Leaves take in carbon dioxide and use light energy to make sugars, releasing oxygen. Try tapping the sun!'));
   note(t('树长大，碳从哪儿来？','Where does the carbon in a tree come from?'),
     t('找一片叶子，顺着叶脉摸到叶柄。水从根进入木质部，沿着茎和叶脉上升。大部分水以水蒸气的形式从叶片的气孔散出，蒸腾产生的拉力帮助水向上走。试着关掉二氧化碳，水还能走吗？',
       'Follow the veins of a leaf back to its stalk. Water enters through roots and travels up the xylem in the stem and veins. Most escapes as water vapor through tiny pores called stomata. This loss pulls more water up. Can you still trace water with carbon dioxide switched off?'),

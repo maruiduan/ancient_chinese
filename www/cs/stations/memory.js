@@ -209,7 +209,7 @@ export function mount({ root, t, play, state, signal, refresh }) {
   render();
   stopMotion();
   return {
-    hint: t('点一行选地址，滑过开关改数字', 'Pick a row. Swipe the bits.'),
+    hint: t('点一行选地址，点开关改数字', 'Pick a row. Tap the bits.'),
     parent: [
       t('左边的地址像门牌号，右边是格子里放的数。每格存一个字节，也就是 8 位。我们把 1 画成亮点，0 画成暗点。8 格正好能装下这张双色小图。',
         'The address on the left is like a house number. The value on the right is what lives there. Each row holds one byte of eight bits. We show a 1 as a bright dot and a 0 as a dark dot. Eight rows hold this entire two-colour picture.'),

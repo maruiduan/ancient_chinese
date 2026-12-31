@@ -111,7 +111,7 @@ main {
 .toggle button { flex: 1; color: var(--soft) }
 .modes { margin: 0 auto 18px; width: min(100%, 464px) }
 .modes button { font-size: 18px; gap: 9px }
-.modes button[aria-pressed=true], #finish {
+.modes button[aria-pressed=true] {
   background-color: var(--seal);
   color: #fffdf6;
 }
@@ -155,8 +155,19 @@ main {
   color: #ab3928; padding: 7px 12px; border-radius: 9px;
   background: var(--peach); font-size: 17px;
 }
-#compare, #finish { padding: 0 12px }
-#compare { color: var(--jade); border: 1px solid #90a597 }
+.actions:has(#choices:not([hidden])) #feedback {
+  flex-direction: column; flex-wrap: nowrap; gap: 4px;
+  flex: none; line-height: 1.35; white-space: nowrap;
+}
+.actions:has(#choices:not([hidden])) #badge { background: none; padding: 0 }
+#choices { display: flex; gap: 6px; flex: 1 }
+#choices button {
+  flex: 1; flex-direction: column; gap: 2px; min-height: 48px;
+  border: 1px solid #90a597; background: var(--surface); color: var(--jade);
+  font-size: 16px; line-height: 1.2;
+}
+#choices canvas { width: 42px; height: 21px; pointer-events: none }
+#compare { color: var(--jade); border: 1px solid #90a597; padding: 0 12px }
 #compare[aria-pressed=true] { background: var(--jade); color: white }
 
 /* Character bank */
@@ -354,7 +365,8 @@ body:has(dialog[open]) { overflow: hidden }
   .actions { margin: 13px 0 0; gap: 6px }
   #feedback { gap: 7px; font-size: 14px; flex-wrap: wrap }
   #badge { font-size: 15px; padding: 6px 9px }
-  #finish, #compare { font-size: 14px; padding: 0 8px; gap: 3px }
+  #choices button { font-size: 15px }
+  #compare { font-size: 14px; padding: 0 8px; gap: 3px }
   .actions svg { width: 20px }
   .tools { grid-area: tools; grid-template-columns: 1fr 1.08fr; gap: 8px }
   .tools .toggle { padding: 3px; gap: 2px; border-radius: 11px }
@@ -377,7 +389,8 @@ body:has(dialog[open]) { overflow: hidden }
   summary { font-size: 12px }
 }
 @media (max-width: 370px) {
-  .brand img, #shelf-open svg, #finish svg, .panda { display: none }
+  .brand img, #shelf-open svg, .panda { display: none }
+  #choices button { font-size: 13px }
   h1 { width: 90px }
   .tools button { font-size: 13px; gap: 2px }
   #feedback { font-size: 13px }
