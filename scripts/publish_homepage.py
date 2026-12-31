@@ -2,32 +2,26 @@
 """Publish one audited lucca.top tree, with the directory and release stamp last."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import quote, urljoin, urlsplit
-import hashlib
+from urllib.parse import urljoin, urlsplit
 import json
 import re
 import subprocess
 import sys
-import tempfile
-import urllib.request
 import xml.etree.ElementTree as ET
 
 import deploy_oss
 import english_lessons
+import oss_headers
 import publish_pinyin
-from publish_shared import REQUIRED as SHARED_ASSETS, publish_shared
+from publish_shared import REQUIRED as SHARED_ASSETS, shared_names
 from put_oss_object import put_object
-import verify_live
+import stage_site
 
 FLUENCY_PAGE = 'pinyin-fluency/index.html'
-FILES = ('robots.txt', 'sitemap.xml', 'favicon.ico', 'og.png', FLUENCY_PAGE, 'index.html')  # Homepage last.
-ORIGIN = 'https://lucca-www.oss-cn-hongkong.aliyuncs.com/'
-# In upload order. Every module publishes its full tree, including nested GLBs,
-# before its index. Check key dependencies before the first upload so a missing
-# source file cannot leave a partially published module.
+FILES = ('robots.txt', 'sitemap.xml', 'favicon.ico', 'og.png', FLUENCY_PAGE, 'index.html')
+# Validate key dependencies before publishing any part of the audited tree.
 MODULE_ASSETS = {
     'en': (
         'assets/en.css', 'assets/core.js', 'assets/catalog.js', 'assets/lesson.js',
@@ -208,7 +202,6 @@ def validate(root: Path):
         if locations.count('https://lucca.top' + path) != 1:
             raise ValueError('Homepage sitemap must list each local page exactly once: ' + path)
 
-    # Shared assets upload separately, before these pages.
     for name in SHARED_ASSETS:
         if not (root / name).is_file() or not (root / name).read_bytes():
             raise ValueError('Missing shared asset: ' + name)
@@ -225,47 +218,23 @@ def validate(root: Path):
     return bodies
 
 
-def publish_reader(reader: Path, sha: str):
+def validate_reader(reader: Path, sha: str):
     # Use the audited reader as-is, including the active compatibility hashes.
     version = json.loads((reader / 'version.json').read_bytes())
     if version.get('sha') != sha:
         raise ValueError('The staged reader must match the audited checkout')
-    deploy_oss.publish(reader, 'oss://lucca-www/guwen')
-    verify_live.verify(reader, ORIGIN + 'guwen/')
+    stage_site.validate(reader)
 
 
-def publish(root: Path, uploader=put_object, opener=urllib.request.urlopen):
-    bodies = validate(root)  # Validate all files before making any changes.
-    pinyin = root / 'pinyin'
-    paths = publish_pinyin.validate(pinyin)
+def publish(root: Path, uploader=put_object, opener=None):
+    validate(root)
+    shared_names(root)
+    publish_pinyin.validate(root / 'pinyin')
     sha = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=Path(__file__).resolve().parents[1], text=True).strip()
+    validate_reader(root / 'guwen', sha)
     print(f'Publishing lucca-www from {sha}')
-    publish_reader(root / 'guwen', sha)
-    publish_shared(root, uploader=uploader, opener=opener)
-    publish_pinyin.publish_files(pinyin, paths, uploader,
-                                 lambda key: publish_pinyin.public_etag(key, opener=opener))
-
-    def upload_and_verify(path, name, expected):
-        uploader(path, 'oss://lucca-www/' + name)
-        digest = hashlib.sha256(expected).hexdigest()
-        request = urllib.request.Request(ORIGIN + quote(name) + '?release=' + digest,
-                                         headers={'Cache-Control': 'no-cache'})
-        with opener(request, timeout=60) as response:
-            actual = response.read()
-        if actual != expected:
-            raise RuntimeError('Homepage public bytes differ from published file: ' + name)
-        print('Verified homepage ' + name)
-
-    for name, body in bodies.items():
-        upload_and_verify(root / name, name, body)
-
-    # Stamp the verified checkout even if master advanced during the upload.
-    with tempfile.TemporaryDirectory() as tmp:
-        stamp = Path(tmp) / 'version.json'
-        now = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
-        body = (json.dumps({'sha': sha, 'published_at': now}) + '\n').encode('utf-8')
-        stamp.write_bytes(body)
-        upload_and_verify(stamp, stamp.name, body)
+    return deploy_oss.publish_files(deploy_oss.tree_files(root), oss_headers.WWW_BUCKET,
+                                    release_sha=sha, uploader=uploader, opener=opener)
 
 
 def main():

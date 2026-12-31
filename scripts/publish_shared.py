@@ -2,13 +2,12 @@
 """Upload www/shared assets used by 拼音闯关 and 龙语群岛."""
 from __future__ import annotations
 
-import hashlib
-import urllib.request
 from pathlib import Path
 
+import deploy_oss
+import oss_headers
 from put_oss_object import put_object
 
-ORIGIN = 'https://lucca-www.oss-cn-hongkong.aliyuncs.com/'
 REQUIRED = (
     'shared/disciplines.js',
     'shared/physics/cannon-es.js',
@@ -39,24 +38,8 @@ def shared_names(root: Path) -> list[str]:
     return names
 
 
-def publish_shared(root: Path, uploader=put_object, opener=urllib.request.urlopen) -> list[str]:
+def publish_shared(root: Path, uploader=put_object, opener=None) -> list[str]:
     names = shared_names(root)
-    bodies = {name: (root / name).read_bytes() for name in names}
-
-    def verify(name):
-        expected = bodies[name]
-        digest = hashlib.sha256(expected).hexdigest()
-        request = urllib.request.Request(
-            ORIGIN + name + '?release=' + digest,
-            headers={'Cache-Control': 'no-cache'},
-        )
-        with opener(request, timeout=60) as response:
-            actual = response.read()
-        if actual != expected:
-            raise RuntimeError('Shared public bytes differ from published file: ' + name)
-
-    for name in names:
-        uploader(root / name, 'oss://lucca-www/' + name)
-        verify(name)
-    print('Published shared: ' + str(len(names)) + ' files')
+    deploy_oss.publish_files({name: root / name for name in names}, oss_headers.WWW_BUCKET,
+                             partial=True, uploader=uploader, opener=opener)
     return names

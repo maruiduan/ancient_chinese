@@ -14,13 +14,12 @@ on:
 permissions:
   contents: read
 
-# Serialize the complete release, including audit and OSS publish.
-concurrency:
-  group: site-${{ github.ref }}
-  cancel-in-progress: false
-
 jobs:
   audit:
+    # A new audit can start while the previous release finishes publishing.
+    concurrency:
+      group: site-audit-${{ github.ref }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     outputs:
       artifact-id: ${{ steps.site.outputs.artifact-id }}

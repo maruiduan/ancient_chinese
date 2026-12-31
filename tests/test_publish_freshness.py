@@ -92,12 +92,21 @@ class PublishFreshnessTests(unittest.TestCase):
 class PublishWorkflowTests(unittest.TestCase):
     def test_audit_keeps_its_own_group_and_only_releases_master_after_success(self):
         audit = (WORKFLOWS / 'audit-content.yml').read_text()
-        self.assertIn('group: site-${{ github.ref }}\n  cancel-in-progress: false', audit)
+        self.assertNotIn('\nconcurrency:', audit)
+        self.assertIn('group: site-audit-${{ github.ref }}\n      cancel-in-progress: true', audit)
         self.assertNotIn('lucca-www-publish', audit)
         self.assertIn("""  oss:
     needs: audit
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
     uses: ./.github/workflows/publish-www.yml""", audit)
+
+    def test_publish_replaces_pending_jobs_but_finishes_the_active_writer(self):
+        deploy = (WORKFLOWS / 'publish-www.yml').read_text()
+        self.assertIn("""    concurrency:
+      group: lucca-www-publish
+      queue: single
+      cancel-in-progress: false""", deploy)
+        self.assertNotIn('ossutil', deploy)
 
     def test_newer_reader_stamp_protects_the_entire_site(self):
         self.assertEqual(check.VERSION, 'https://lucca-www.oss-cn-hongkong.aliyuncs.com/guwen/version.json')
