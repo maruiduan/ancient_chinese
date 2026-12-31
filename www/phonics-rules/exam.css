@@ -81,6 +81,84 @@
 #exam progress::-webkit-progress-bar { background: #e6ebe6 }
 #exam progress::-webkit-progress-value { background: var(--ex-green); border-radius: 7px }
 #exam progress::-moz-progress-bar { background: var(--ex-green) }
+.ex-stars, .ex-bank {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #75400e;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.ex-stars { margin-top: 14px }
+.ex-bank { gap: 5px; background: #fff1c3; border-radius: 24px; padding: 3px 12px 3px 7px }
+.ex-bank .gold-star { font-size: 25px }
+.ex-bank b { font-size: 18px }
+#exam .ex-stars progress { margin: 0; min-width: 0; height: 9px; background: #f6ecd5 }
+#exam .ex-stars progress::-webkit-progress-bar { background: #f6ecd5 }
+#exam .ex-stars progress::-webkit-progress-value { background: #ffb826 }
+#exam .ex-stars progress::-moz-progress-bar { background: #ffb826 }
+.ex-stage { position: relative }
+.ex-win .ex-stimulus, .ex-win .ex-work { visibility: hidden }
+.ex-win .ex-notice {
+  display: grid;
+  position: absolute;
+  inset: 0;
+  place-items: center;
+  background: radial-gradient(closest-side, #fff0be, transparent);
+}
+.ex-win .ex-notice:has(.ex-celebrate) {
+  background: radial-gradient(closest-side, #fff6d9 28%, #fffdf700 80%),
+    repeating-conic-gradient(#ffecad88 0 9deg, transparent 9deg 18deg);
+  border-radius: 20px;
+  top: 14px;
+}
+.ex-gain {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  font-size: 16px;
+  font-weight: 700;
+  color: #75400e;
+}
+.ex-gain b { font-size: clamp(22px, 5.5vw, 30px); color: var(--ex-green) }
+.ex-flight {
+  display: flex;
+  justify-content: center;
+  font-size: clamp(64px, 18vw, 88px);
+  filter: drop-shadow(0 4px 6px #ffb62155);
+  pointer-events: none;
+}
+.ex-feedback .ex-flight { font-size: 30px }
+.ex-feedback .ex-gain b { font-size: 20px }
+.ex-celebrate {
+  margin-block: 5px;
+  padding: 5px 20px;
+  font-size: 19px;
+  background: var(--ex-gold);
+  border-radius: 25px;
+  color: var(--ink);
+}
+.ex-celebrate::before, .ex-celebrate::after { content: '✦'; padding-inline: 6px }
+@media (prefers-reduced-motion: no-preference) {
+  .ex-feedback .ex-flight { position: absolute; justify-self: start; font-size: 60px; translate: 0 -65% }
+  .ex-flying .gold-star { animation: ex-fly .62s ease-in-out both }
+  .ex-flying .gold-star:nth-child(2) { animation-delay: .05s }
+  .ex-flying .gold-star:nth-child(3) { animation-delay: .1s }
+  .ex-pulse { animation: ex-pulse .26s .56s ease-out }
+  .ex-celebrate { animation: ex-pulse .56s ease-out 2 }
+}
+@keyframes ex-fly {
+  0% { transform: translateY(30px) rotate(-40deg) scale(.2); opacity: 0 }
+  28% { transform: translateY(-7px) rotate(8deg) scale(1.1); opacity: 1 }
+  50% { transform: translateY(0) }
+  96% { transform: translate(var(--dx), var(--dy)) rotate(-72deg) scale(.3); opacity: 1 }
+  100% { transform: translate(var(--dx), var(--dy)) scale(.18); opacity: 0 }
+}
+@keyframes ex-pulse {
+  50% { transform: scale(1.13); box-shadow: 0 0 0 6px #ffd54566 }
+}
 .ex-stimulus { padding: clamp(22px, 4dvh, 36px) 0 20px }
 #ex-prompt {
   margin: 0;
@@ -174,7 +252,7 @@
   color: var(--ex-muted);
 }
 #exam [data-parent] { color: var(--ex-green) }
-.ex-notice:not(:empty) { color: #9c351c; font-size: 14px; margin-top: 12px }
+.ex-stage:not(.ex-win) .ex-notice:not(:empty) { color: #9c351c; font-size: 14px; margin-top: 12px }
 #exam .ex-go {
   margin-top: 16px;
   width: min(100%, 340px);
@@ -192,7 +270,7 @@
   text-wrap: balance;
   font-size: 17px;
 }
-.ex-feedback > div {
+.ex-answer {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -202,7 +280,7 @@
 }
 .ex-feedback strong { font-size: 32px; color: var(--ex-green) }
 .ex-feedback u { text-decoration: underline 4px #d2952f; text-underline-offset: .16em }
-.ex-feedback s { color: #9c351c; font-size: 20px }
+.ex-feedback s { color: var(--ex-muted); font-size: 20px; text-decoration: none }
 #exam [data-correct], #exam .ex-feedback [data-sound] {
   background: white;
   min-width: 44px;

@@ -41,10 +41,18 @@ function controls(rule, status) {
   </div>`;
 }
 
-export function parentPage(track, engine, title) {
+export function parentPage(track, engine, title, stars) {
+  const { total, today } = stars.summary();
+  const stations = track.flatMap(g => g.rules);
+  const mastered = stations.filter(r => engine.status(r.id).mastered).length;
   const ids = track.map(g => g.id);
   return `<div class="sheet-top"><h2 id="sheet-heading">家长手册 · ${title}</h2>${closeButton}</div>
     <div class="sheet-content">
+      <div class="parent-stars">
+        <div><small>两门课累计</small><strong>${icon('star')}${total} 星</strong>今天 +${today} 星</div>
+        <div><small>${title}</small><strong>${mastered} / ${stations.length}</strong>已掌握站点</div>
+      </div>
+      <p>星星鼓励练习，重做答对也能得星。掌握只看独立作答和延时复查。星星不会改变开岛或复查条件。</p>
       <h3>流利度 <small>每分钟答对题数 · 最近 10 轮</small></h3>
       ${chart(engine.trend(ids))}
       <p>统计每轮独立点选的速度，重做不计入趋势。听辨和看字认读的用时会有差别，请结合题型看变化。</p>
@@ -58,6 +66,8 @@ export function parentPage(track, engine, title) {
         <p>每站至少独立作答 6 次，统计最近 20 次。看词或拼音辨认、反过来选拼法，两个方向都要有又快又准的记录。有迁移题的站点还要快速答对新题。</p>
         <p>答对率和 5 秒内答对的比例都要达到 95%。听题从首次播放结束计时，重听不重新计时。请让孩子先读出声再点选，逐步练到一看或一听就能认出。</p>
         <p>初步达标后，依次间隔 1、3、7 天复查。全通过才算掌握。错题当场纠正，下一轮独立快速答对后移出错题本。</p>
+        <p>答对得 1 星，5 秒内答对得 2 星，连续快速答对从第 3 题起每题 3 星。答错或查看答案不加星，也不扣星。</p>
+        <p>完成一轮评 1 星，至少 80% 的题答对评 2 星，全部快速答对评 3 星。看过答案的题不算答对。评级不另加星。地图展示各岛快练或全岛挑战的最高评级。</p>
         <p>这里的速度是练习目标。可随时退出，已答的题会保存在本机浏览器里。</p>
       </details>
       <h3>分组练习与设置</h3>

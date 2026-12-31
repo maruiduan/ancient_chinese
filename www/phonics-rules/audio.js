@@ -20,6 +20,23 @@ export function unlock() {
   return unlockEffects();
 }
 
+// A single soft bell with a short, bright overtone. Keep speech independent.
+export function starChime() {
+  if (muted || context?.state !== 'running') return;
+  const t = context.currentTime;
+  for (const [hz, volume, duration] of [[784, .055, .48], [1580, .018, .24], [2790, .006, .11]]) {
+    const tone = context.createOscillator();
+    const gain = context.createGain();
+    tone.frequency.value = hz;
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(volume, t + .012);
+    gain.gain.exponentialRampToValueAtTime(.0001, t + duration);
+    tone.connect(gain).connect(context.destination);
+    tone.start(t);
+    tone.stop(t + duration);
+  }
+}
+
 export function stop() {
   ++request;
   cancel?.();

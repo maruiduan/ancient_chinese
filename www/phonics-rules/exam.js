@@ -1,4 +1,5 @@
-import { say, stop, effect } from './audio.js';
+import { say, stop, starChime } from './audio.js';
+import { star } from './star-ui.js';
 
 const paths = {
   close: 'M6 6l12 12M18 6 6 18',
@@ -11,6 +12,7 @@ const paths = {
   review: 'M3 5v6h6M3 11a9 9 0 1 1 2 7M12 7v5l3 2',
   mistakes: 'M5 3h14v18l-7-4-7 4ZM9 10l2 2 4-5',
   transfer: 'M4 5h16v14H4zM9 5v14M12 12h6m-2-2 2 2-2 2',
+  bonus: 'M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z',
   pseudo: 'M3 14a9 8 0 0 1 18 0v4c0 3-18 3-18 0ZM12 6V3m-2 0h4M8 12v1m8-1v1m-6 3q2 2 4 0',
 };
 const icon = name => `<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none"
@@ -61,7 +63,38 @@ function listening() {
   </div>`;
 }
 
-export function renderQuestion(dialog, item, { mode, title, done, total, fast }) {
+function starMeter({ today = 0, total = 0, goal = 30 } = {}) {
+  return `<div class="ex-bank">${star()}累计 <b data-star-total>${total}</b></div>
+    <progress value="${Math.min(today, goal)}" max="${goal}" aria-label="今天的星星"></progress>
+    <span>今日 ${today} / ${goal}</span>`;
+}
+
+function gain({ earned, combo, reached, unlocked }) {
+  const cheer = earned === 3 ? `${combo} 连击！` : earned === 2 ? '又快又准！' : '答对啦！';
+  return `<div class="ex-gain">
+    <span class="ex-flight">${star().repeat(earned)}</span>
+    <b>${cheer} +${earned} 颗星</b>
+    ${combo === 2 && !reached && !unlocked.length ? '<span>下一题又快又准就能拿 3 星！</span>' : ''}
+    ${reached ? '<span class="ex-celebrate">今天的目标达成啦！</span>' : ''}
+    ${unlocked.length ? `<span>解锁了${escape(unlocked.join('、'))}！</span>` : ''}
+  </div>`;
+}
+
+// Measure both endpoints after the feedback has taken its final place.
+function flyStars(dialog) {
+  starChime();
+  const target = dialog.querySelector('.ex-bank .gold-star').getBoundingClientRect();
+  const flight = dialog.querySelector('.ex-flight');
+  for (const svg of flight.children) {
+    const from = svg.getBoundingClientRect();
+    svg.style.setProperty('--dx', target.x - from.x + (target.width - from.width) / 2 + 'px');
+    svg.style.setProperty('--dy', target.y - from.y + (target.height - from.height) / 2 + 'px');
+  }
+  flight.classList.add('ex-flying');
+  dialog.querySelector('.ex-bank').classList.add('ex-pulse');
+}
+
+export function renderQuestion(dialog, item, { mode, title, done, total, fast, stars }) {
   const playCue = item.cue === 'audio' || !!item.probeKey;
   dialog.dataset.itemId = item.id;
   dialog.dataset.kind = item.kind;
@@ -73,12 +106,15 @@ export function renderQuestion(dialog, item, { mode, title, done, total, fast })
       <button data-close aria-label="结束本轮">${icon('close')}</button>
     </div>
     <progress value="${done}" max="${total}" aria-label="本轮进度"></progress>
-    ${stimulus(item)}
-    <div class="ex-work">
-      ${playCue ? listening() : ''}
-      ${choices(item)}
+    <div class="ex-stars">${starMeter(stars)}</div>
+    <div class="ex-stage">
+      ${stimulus(item)}
+      <div class="ex-work">
+        ${playCue ? listening() : ''}
+        ${choices(item)}
+      </div>
+      <div class="ex-notice" role="status"></div>
     </div>
-    <div class="ex-notice" role="status"></div>
   </div>`;
   return playCue;
 }
@@ -95,13 +131,14 @@ function correction(item, chosen) {
   return escape(word.slice(0, start)) + '<u>' + escape(word.slice(start, end)) + '</u>' + escape(word.slice(end));
 }
 
-export function showExam(dialog, { session, mode, title, onAnswer, onDone, onClose }) {
+export function showExam(dialog, { session, mode, title, stars, onAnswer, onDone, onClose }) {
   const events = new AbortController();
   const opts = { signal: events.signal };
   const find = selector => dialog.querySelector(selector);
-  let turn, playback = 0, hiddenAt;
+  let turn, playback = 0, hiddenAt, advance;
 
   function finish(complete) {
+    clearTimeout(advance);
     events.abort();
     ++playback;
     stop();
@@ -141,7 +178,7 @@ export function showExam(dialog, { session, mode, title, onAnswer, onDone, onClo
     const item = session.current();
     if (!item) return finish(true);
     const { done, total } = session.progress();
-    const playCue = renderQuestion(dialog, item, { mode, title, done, total, fast: previous?.fast });
+    const playCue = renderQuestion(dialog, item, { mode, title, done, total, fast: previous?.fast, stars });
     turn = { item, heard: !playCue };
     if (!dialog.open) dialog.showModal();
     dialog.scrollTop = 0;
@@ -158,13 +195,21 @@ export function showExam(dialog, { session, mode, title, onAnswer, onDone, onClo
     ++playback;
     stop();
     const result = session.answer(text, ms, { assisted });
-    onAnswer(item, result);
-    if (result.correct && result.fast && !assisted) {
-      effect('win');
-      return next(result);
+    stars = onAnswer(item, result);
+    find('.ex-stars').innerHTML = starMeter(stars);
+    if (result.fast) {
+      // Keep the next question and its timer off screen until the stars land.
+      find('.ex-stage').classList.add('ex-win');
+      find('.ex-notice').innerHTML = gain(stars);
+      flyStars(dialog);
+      advance = setTimeout(() => {
+        if (document.hidden) turn.pending = result;
+        else next(result);
+      }, stars.reached || stars.unlocked.length ? 1500 : 850);
+      return;
     }
     const caption = assisted ? '一起读一遍 · 这题不计分' :
-      result.correct ? '答对了，下次再快一点' : '一起看看正确答案';
+      stars.earned ? gain(stars) : '这次没有星星，没关系！一起读一遍。';
     const audio = item.transfer !== 'pseudo' && (item.audioText || item.audioKey);
     const hint = item.hint ? `<p>${escape(item.hint)}</p>` : '';
     const answer = escape(item.answer);
@@ -177,13 +222,14 @@ export function showExam(dialog, { session, mode, title, onAnswer, onDone, onClo
       ? `<button data-sound="${answer}" aria-label="听 ${answer}">${icon('listen')}</button>` : '';
     find('.ex-notice').textContent = '';
     find('.ex-work').innerHTML = `<div class="ex-feedback" role="status">
-      <p>${caption}</p>
-      <div>${!result.correct && !assisted ? `<s>${escape(text)}</s>${icon('next')}` : ''}
+      ${caption}
+      <div class="ex-answer">${!result.correct && !assisted ? `<s>${escape(text)}</s>${icon('next')}` : ''}
         <strong>${correction(item, text)}</strong>
         ${focus ? hearAnswer : replay}
       </div>${hint}
     </div>
     <button class="ex-go" data-next>${session.current() ? '下一题' : '看结果'}${icon('next')}</button>`;
+    if (stars.earned) flyStars(dialog);
     find('[data-next]').focus({ preventScroll: true });
     if (audio) listen(item, find('[data-correct]'));
   }
@@ -208,7 +254,7 @@ export function showExam(dialog, { session, mode, title, onAnswer, onDone, onClo
     const button = e.target.closest('button');
     if (!button) return;
     const { item } = turn, data = button.dataset;
-    if ('close' in data) finish(false);
+    if ('close' in data) finish(!session.current());
     else if ('next' in data) next();
     else if ('choice' in data) submit(data.choice);
     else if ('sound' in data) listen(item.choiceAudio[data.sound], button);
@@ -232,7 +278,7 @@ export function showExam(dialog, { session, mode, title, onAnswer, onDone, onClo
 
   dialog.addEventListener('cancel', e => {
     e.preventDefault();
-    finish(false);
+    finish(!session.current());
   }, opts);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
@@ -243,6 +289,7 @@ export function showExam(dialog, { session, mode, title, onAnswer, onDone, onClo
     } else if (hiddenAt != null) {
       turn.start += performance.now() - hiddenAt;
       hiddenAt = null;
+      if (turn.pending) return next(turn.pending);
       if (!turn.done && !turn.heard && !turn.parent) listen(probe(turn.item), find('[data-listen]'), true);
     }
   }, opts);

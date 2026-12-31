@@ -1,0 +1,177 @@
+/* The total and today's target stay together on the map and at each station. */
+.gold-star { flex: none; vertical-align: middle }
+.gold-star.unfilled path:first-child { fill: #ebe9de; stroke: #b9b8a9 }
+.gold-star.unfilled path + path { display: none }
+#star-hub {
+  color: #784312; background: #fff4d4; border: 1px solid #efce79;
+  padding: 7px 11px; gap: 12px; border-radius: 18px; white-space: nowrap;
+}
+#star-hub:hover { background: #ffedb9 }
+#star-hub .icon { width: 16px }
+.treasury, .star-total { display: flex; align-items: center; gap: 6px; font-size: 14px }
+.treasury > span { margin-left: 3px; padding-left: 9px; border-left: 1px solid #e2c581 }
+.treasury b, .star-total { font-size: 20px; font-weight: 800 }
+.treasury .gold-star, .star-total .gold-star { font-size: 30px; rotate: -9deg }
+.daily-goal { display: grid; gap: 5px; min-width: 112px; font-size: 13px; font-weight: 600; color: #784312 }
+.daily-goal > span { display: flex; align-items: center; justify-content: space-between; gap: 6px }
+.daily-goal progress {
+  display: block; appearance: none; border: 0; width: 100%; min-width: 0;
+  height: 8px; border-radius: 8px; background: #ecdfbc; overflow: hidden;
+}
+.daily-goal progress::-webkit-progress-bar { background: #ecdfbc }
+.daily-goal progress::-webkit-progress-value { background: #ffb526; border-radius: inherit }
+.daily-goal progress::-moz-progress-bar { background: #ffb526 }
+.best-stars { display: inline-flex; vertical-align: middle; gap: 1px; font-size: 18px }
+.tag .best-stars, #labels .best-stars { display: flex; justify-content: center; font-size: 14px; margin: 0 auto }
+#labels .best-stars { margin-top: 2px }
+.lesson-best { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 14px; color: var(--sub) }
+.boss .best-stars { font-size: 15px }
+
+/* Round summary */
+#result:has(.prize) {
+  background: radial-gradient(ellipse 85% 290px at 50% 0, #fff0bd, var(--cream));
+  padding: 26px 24px 16px; width: min(432px, 94vw);
+}
+#result .round { z-index: 1 }
+.prize, .round-rating, .round-earned, .new-treasures { display: flex; justify-content: center; align-items: center }
+.prize { margin: 20px 0 12px; gap: 8px }
+.prize > .icon { color: #ee9512; align-self: flex-start; fill: #ffda63; rotate: -10deg }
+.prize > .icon:last-child { scale: -1 1 }
+.round-rating { font-size: clamp(58px, 19vw, 82px); filter: drop-shadow(0 5px 0 #efb44b44) }
+.round-rating svg { rotate: -12deg; animation: star-pop .44s cubic-bezier(.18,.9,.45,1.42) both }
+.round-rating svg:nth-child(2) { font-size: 1.24em; translate: 0 -9px; rotate: 0deg; animation-delay: .18s }
+.round-rating svg:last-child { rotate: 12deg; animation-delay: .36s }
+@keyframes star-pop {
+  from { opacity: 0; transform: scale(.25) rotate(-38deg) }
+  to { opacity: 1; transform: none }
+}
+.round-earned { gap: 6px; font-size: 17px; font-weight: 700; color: #864509 }
+.round-earned b { font-size: 26px; line-height: 1.2 }
+.round-earned .gold-star { font-size: 24px }
+.round-earned span { padding-left: 14px; margin-left: 8px; border-left: 1px solid #d5bd83; font-size: 15px }
+#result .daily-goal { margin: 16px auto 0; max-width: 310px; font-size: 15px }
+.new-treasures { width: 100%; margin: 14px 0 0; color: #805015; background: #ffefbb; gap: 6px; padding: 6px; font-size: 15px }
+.new-treasures .icon { width: 17px }
+#result .results { margin-top: 17px }
+#result .results div + div { border-left: 1px solid var(--line) }
+#result .text-link { margin-top: 6px }
+
+/* Collection, bonus challenges and local calendar */
+.star-total {
+  border-radius: 24px; margin-right: auto; padding: 3px 12px 3px 7px;
+  color: #784312; background: #fff1c3; font-size: 17px;
+}
+.star-total .gold-star { font-size: 24px }
+.rewards { padding: 14px 22px 18px }
+.rewards nav { display: flex; gap: 3px; background: #f0efe6; border-radius: 24px; padding: 3px; margin-bottom: 16px }
+.rewards nav button { font-size: 15px; flex: 1; border-radius: 24px; min-height: 40px; color: var(--sub) }
+.rewards nav [aria-pressed=true] { background: var(--teal); color: #fff }
+.rewards p { color: var(--sub); font-size: 15px; margin-top: 6px; line-height: 1.6 }
+.closet { display: flex; align-items: center; gap: 18px; margin-bottom: 12px }
+.closet .captain-scene { width: 44%; height: auto; flex: none; border-radius: 16px; background: #bce8e9 }
+.stickers, .outfits { display: grid; gap: 10px; grid-template-columns: repeat(4, minmax(0,1fr)); margin-top: 8px }
+.outfits { grid-template-columns: repeat(3, minmax(0,1fr)); margin-bottom: 18px }
+.stickers > div, .outfits button {
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  gap: 2px; padding: 7px 2px; font-size: 15px; font-weight: 700;
+}
+.outfits button { border: 2px solid #ecd49c; background: #fff5d6; border-radius: 16px }
+.outfits button:disabled { border-color: #e7e6da; background: #f6f5ee }
+.outfits button[aria-pressed=true] { border-color: #159780; background: #e3f7ee }
+.stickers small, .outfits small { display: flex; align-items: center; gap: 3px; font-size: 13px; font-weight: 600; color: var(--teal) }
+.rewards .icon { height: 17px; width: 17px; stroke-width: 2.4 }
+.locked small, .outfits button:disabled small { color: var(--sub) }
+.locked .treasure-art, .outfits button:disabled .treasure-art { filter: saturate(.42); opacity: .68 }
+.stickers > :not(.locked) .treasure-art { filter: drop-shadow(0 3px 1px #21365024) }
+
+.score-guide {
+  display: flex; justify-content: space-around; flex-wrap: wrap; gap: 5px;
+  border-top: 1px dashed #d5d6c8; padding-top: 13px; margin-top: 14px;
+  font-size: 14px; color: #784312; font-weight: 650;
+}
+.score-guide .gold-star { font-size: 19px; margin-right: 4px; vertical-align: -3px }
+[data-level] {
+  display: flex; padding: 16px 12px; margin-top: 14px; width: 100%; text-align: left;
+  background: var(--mint); border: 1px solid #addad1; gap: 12px; font-size: 18px;
+}
+[data-level]:disabled { background: #f4f3ec; border-color: var(--line) }
+.level-num {
+  display: grid; place-items: center; color: white; background: var(--teal);
+  width: 37px; height: 37px; flex-shrink: 0; border-radius: 50%;
+}
+[data-level]:disabled .level-num { background: #5d788b }
+[data-level] small { display: block; margin-top: 5px; font-weight: 500 }
+[data-level] > span:last-child { margin-left: auto; flex: none; color: var(--teal); font-size: 15px }
+[data-level]:disabled > span:last-child { color: var(--sub) }
+.other-bests { margin: 18px 0 10px; font-size: 16px }
+.activity-stars { display: flex; justify-content: space-around; font-size: 14px; color: var(--sub) }
+.activity-stars > div { display: grid; justify-items: center; gap: 4px }
+.streak, .month { display: flex; justify-content: space-between; align-items: center }
+.streak { border-radius: 14px; background: #fff4d4; padding: 12px 16px; gap: 10px }
+.streak h3 { color: #784312; gap: 5px }
+.streak .icon { width: 23px; height: 23px; color: #e3552f; fill: #ffda63 }
+.streak .daily-goal { width: 43% }
+.month { margin: 10px 0 }
+.month button { width: 44px; color: var(--teal); background: var(--mint) }
+.month button:disabled { color: #6f7e85; background: #f0efe6 }
+.calendar { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 5px; text-align: center; font-size: 14px }
+.calendar b { color: var(--sub); font-weight: 600; margin-bottom: 3px }
+.calendar > span { background: #f4f3eb; border-radius: 10px; padding: 4px 0; font-weight: 700 }
+.calendar small { display: flex; justify-content: center; align-items: center; font-size: 13px; min-height: 20px }
+.calendar .gold-star { font-size: 16px; margin-right: 2px }
+.calendar .sailed { background: #fff1c3 }
+.calendar .sailed small { color: #784312 }
+.calendar [aria-current] { outline: 2px solid var(--teal); outline-offset: -1px }
+.calendar + p { text-align: center; margin-top: 12px; font-size: 14px }
+.parent-stars { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; text-align: center }
+.parent-stars > div { display: grid; padding: 12px 2px; gap: 4px; border-radius: 14px; font-size: 14px; color: #784312; background: #fff3ce }
+.parent-stars > div + div { background: var(--mint); color: var(--teal) }
+.parent-stars strong { font-size: 22px }
+.parent-stars .icon { color: #d28010; fill: #ffcf33; margin: 0 6px 3px 0 }
+
+@media (max-width: 1220px) and (min-width: 761px) {
+  #star-hub { gap: 7px; padding-inline: 8px }
+  .treasury > span, #star-hub .icon { display: none }
+  .tools { gap: 10px }
+  .tools button { gap: 4px }
+}
+@media (max-width: 1010px) and (min-width: 761px) {
+  .tools button:not(.round) { flex-direction: column; font-size: 12px; gap: 2px }
+  .boat { display: none }
+  #star-hub .daily-goal { font-size: 12px; min-width: 100px }
+}
+@media (max-width: 760px) {
+  #star-hub { order: 4; width: 100%; padding: 6px 10px; border-radius: 15px; margin-top: 3px }
+  .treasury { gap: 5px; font-size: 14px }
+  .treasury b { font-size: 18px }
+  .treasury .gold-star { font-size: 26px }
+  #star-hub .daily-goal { width: 42%; gap: 3px; font-size: 12px; margin-left: auto }
+  #labels .best-stars { font-size: 11px; margin-top: 1px }
+  .lesson-best { font-size: 13px }
+}
+@media (max-width: 540px) {
+  #result:has(.prize) { padding: 23px 18px 12px }
+  #result .results { font-size: 13px }
+  .rewards { padding: 12px 14px 16px }
+  .rewards nav button { font-size: 14px }
+  .rewards h3 { font-size: 16px }
+  .closet { gap: 12px }
+  .closet p, .rewards > p { font-size: 14px }
+  .stickers, .outfits { gap: 6px }
+  .stickers > div, .outfits button { font-size: 14px }
+  .treasure-art { width: 56px; height: 56px }
+  .score-guide { font-size: 12px }
+  .score-guide .gold-star { display: none }
+  [data-level] { gap: 8px; padding: 13px 8px; font-size: 16px }
+  .level-num { width: 30px; height: 30px }
+  [data-level] small { font-size: 13px }
+  .streak { padding: 10px }
+  .calendar { gap: 4px }
+  .calendar small { font-size: 12px }
+  .calendar .gold-star { font-size: 13px }
+}
+@media (max-width: 355px) {
+  #star-hub { gap: 5px }
+  .streak .icon { display: none }
+  .calendar { gap: 3px }
+}

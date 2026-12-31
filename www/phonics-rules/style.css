@@ -105,7 +105,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   box-shadow: 0 3px 0 #ebe8db;
 }
 #island { display: flex; flex-direction: column; flex: 1; overflow: hidden }
-.welcome img { display: block; background: #bce8e9; width: 100%; height: auto }
+.welcome .captain-scene { display: block; background: #bce8e9; width: 100%; height: auto }
 .invitation { flex: 1; padding: 18px 22px; text-align: center; display: flex; flex-direction: column; justify-content: center }
 .invitation p, .directory p { color: var(--sub); line-height: 1.65 }
 .invitation p { margin: 9px auto 19px; max-width: 15em; text-wrap: balance }
@@ -182,6 +182,9 @@ dialog::backdrop { background: #10293985 }
 #exam::backdrop { background: #10293965 }
 body:has(#exam[open]) :is(.experiment, #guide, #explain, #island) { filter: blur(12px) }
 #sheet { max-height: 90dvh; width: min(550px,94vw) }
+#sheet[open]:has(.rule-log) { display: flex; flex-direction: column }
+#sheet:has(.rule-log) .sheet-top { flex: none }
+#sheet:has(.rule-log) .sheet-content { overflow-y: auto; overscroll-behavior: contain }
 #sheet h2, #result h2 { font-size: 22px }
 .sheet-top, .setting, .mistake, .results { display: flex; align-items: center; justify-content: space-between; gap: 10px }
 .sheet-top { position: sticky; top: 0; z-index: 1; padding: 14px 20px; background: var(--cream); border-bottom: 1px solid var(--line) }
@@ -205,8 +208,6 @@ body:has(#exam[open]) :is(.experiment, #guide, #explain, #island) { filter: blur
 .mistake button { flex-shrink: 0 }
 #result { width: min(402px,92vw); padding: 28px; text-align: center }
 #result .round { position: absolute; top: 12px; right: 12px }
-.prize { display: grid; place-items: center; background: var(--gold); border-radius: 50%; width: 58px; height: 58px; margin: 0 auto 14px }
-.prize .icon { width: 34px; height: 34px }
 .results { margin: 20px 0 12px; font-size: 14px }
 .results strong { display: block; color: var(--teal); font-size: 24px }
 #result .text-link { margin-top: 10px }
@@ -258,12 +259,12 @@ body:has(#exam[open]) :is(.experiment, #guide, #explain, #island) { filter: blur
   .tools .round { width: 30px; margin-left: 2px }
   #mistakes b { position: absolute; top: 0; right: -4px; font-size: 10px; line-height: 15px; min-width: 15px; padding: 0 3px }
   #map-view, .lesson { display: flex; flex-direction: column; gap: var(--gap); min-height: 0 }
-  .sea { height: clamp(375px, min(53svh, 122vw), 540px) }
+  .sea { height: clamp(375px, min(49svh, 122vw), 540px) }
   #labels button { min-height: 26px; font-size: 12px; padding: 3px 7px 3px 3px; gap: 4px }
   #labels b { width: 19px; height: 19px; font-size: 12px }
   .side { gap: 10px }
   #island.welcome { display: grid; grid-template-columns: 33% 1fr }
-  .welcome img { height: 100%; object-fit: cover; object-position: center }
+  .welcome .captain-scene { height: 100%; min-width: 0 }
   .invitation { text-align: left; padding: 12px 13px 15px }
   .invitation h2 { font-size: 19px }
   .invitation p { font-size: 14px; margin: 5px 0 9px; line-height: 1.45; text-wrap: pretty }

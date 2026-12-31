@@ -233,6 +233,14 @@ export function createEngine(rules, items, state = {}, now = Date.now, random = 
           if (deck.length > QUICK_SIZE) deck.splice(3, 0, deck.pop());
         }
       }
+    } else if (mode === 'bonus') {
+      // Optional mixed practice. Leave unseen transfer probes for their usual checks.
+      const pools = groupIds.map(group => scope.filter(rule => rule.group === group)
+        .flatMap(rule => bank.get(rule.id)).filter(item => !item.transfer));
+      for (let i = 0; pools.length && i < QUICK_SIZE; i++) {
+        const match = Math.floor(i / pools.length) % 2 === 1;
+        add(pools[i % pools.length], item => reverse(item) === match);
+      }
     } else if (mode === 'transfer') {
       const pool = scope.flatMap(rule => bank.get(rule.id)).filter(item => item.transfer);
       const fresh = pool.filter(item => !cards[item.id]);
@@ -273,7 +281,7 @@ export function createEngine(rules, items, state = {}, now = Date.now, random = 
   function session({ mode, ruleId, group, groups, dueOnly = false }) {
     let scope = filter(group ?? groups ?? (ruleId ? [byId.get(ruleId).group] : allGroups))
       .filter(rule => !ruleId || rule.id === ruleId);
-    if (mode === 'boss' || mode === 'transfer') {
+    if (mode === 'boss' || mode === 'transfer' || mode === 'bonus') {
       const practice = scope.filter(rule => status(rule.id).override !== 'known');
       if (practice.length) scope = practice;
     }

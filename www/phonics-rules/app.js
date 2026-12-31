@@ -4,6 +4,9 @@ import { createWorld } from './world.js';
 import { createDemo } from './demo.js';
 import { unlock, effect, say, stop, setMuted, soundOf } from './audio.js';
 import { showExam } from './exam.js';
+import { captain } from './treasure-art.js';
+import { createStars } from './stars.js';
+import { starHub, bestStars, roundPrize, rewardPage } from './star-ui.js';
 import { icon, statusText, closeButton, parentPage, mistakesPage } from './logbook.js';
 
 const $ = id => document.getElementById(id);
@@ -18,6 +21,8 @@ const warn = text => {
 let saved;
 try { saved = JSON.parse(localStorage.getItem(key)); } catch { /* Session-only is still useful. */ }
 const engine = createEngine(rules, items, saved?.learning);
+const stars = createStars(saved?.stars);
+const best = stars.state.best;
 let course = saved?.course === 'py' ? 'py' : 'en';
 let muted = !!saved?.muted;
 let track, ids, selected, lesson, demo, example, active;
@@ -36,7 +41,7 @@ const pad = n => String(n).padStart(2, '0');
 
 function save() {
   try {
-    localStorage.setItem(key, JSON.stringify({ course, muted, learning: engine.state }));
+    localStorage.setItem(key, JSON.stringify({ course, muted, learning: engine.state, stars: stars.state }));
   } catch {
     warn('浏览器无法保存记录，关掉页面后进度可能会丢失。');
   }
@@ -74,7 +79,14 @@ function pause() {
   demo?.pause(modal || !lesson);
 }
 
+function refreshStars({ total, today, goal } = stars.summary()) {
+  const hub = $('star-hub');
+  hub.setAttribute('aria-label', `星星宝箱，累计 ${total} 星，今日 ${today} 星，目标 ${goal} 星`);
+  hub.innerHTML = starHub({ total, today, goal });
+}
+
 function refreshCount() {
+  refreshStars();
   const counter = $('mistakes').querySelector('b');
   const n = engine.mistakes(ids).length;
   counter.textContent = n;
@@ -128,7 +140,7 @@ function landing() {
   }
   $('island').className = 'paper welcome';
   $('island').innerHTML = `
-    <img src="./captain.svg" width="360" height="240" alt="">
+    ${captain(stars.state.equipped)}
     <div class="invitation"><h2>${title}</h2><p>${body}</p>${button}
       <small>${icon('route')}也可以点小岛，探索${track.length} 组规律</small>
     </div>`;
@@ -145,17 +157,17 @@ function district() {
     <div class="island-title"><strong>第 ${pad(selected + 1)} 岛 ${locked ? '· 预览' : ''}</strong>
       <button class="round" data-home aria-label="回到学习计划">${icon('close')}</button>
     </div>
-    <h2>${group.name}</h2><p>${order}</p>
+    <h2>${group.name} ${bestStars(best[group.id])}</h2><p>${order}</p>
     <div class="rule-list">${group.rules.map(rule => {
       const s = engine.status(rule.id);
       return `<button data-rule="${rule.id}">
-        <span class="tag">${rule.label}</span>
+        <span class="tag">${rule.label}${bestStars(best['quick/' + rule.id])}</span>
         <span>${rule.title}${s.attempts || s.known ? `<small>${statusText(s)}</small>` : ''}</span>
         ${icon(s.mastered ? 'check' : 'go')}
       </button>`;
     }).join('')}</div>
     <button class="action boss" data-test="boss" ${locked || notReady ? 'disabled' : ''}>
-      ${icon(locked || notReady ? 'lock' : 'trophy')}全岛挑战
+      ${icon(locked || notReady ? 'lock' : 'trophy')}全岛挑战${bestStars(best['boss/' + group.id])}
     </button>
     <small>${locked ? '按航线依次开岛' : notReady ? '各站初步达标后开启挑战' : '听、读、选，混合闯关'}</small>`;
 }
@@ -165,7 +177,7 @@ function paintMap() {
   const unlocked = track.map((g, i) => openIsland(i));
   $('labels').innerHTML = track.map((g, i) => `
     <button data-group="${g.id}" aria-pressed="${i === selected}" class="${progress[i] === 1 ? 'lit' : unlocked[i] ? 'free' : ''}">
-      <b>${progress[i] === 1 ? icon('check') : i + 1}</b>${g.name}
+      <b>${progress[i] === 1 ? icon('check') : i + 1}</b><span>${g.name}${best[g.id] ? bestStars(best[g.id]) : ''}</span>
     </button>`).join('');
   selected >= 0 ? district() : landing();
   renderProgress();
@@ -297,6 +309,7 @@ function renderLesson() {
   $('guide').innerHTML = `
     <div class="eyebrow">${icon('flag')}第 ${index + 1} / ${group.rules.length} 站</div>
     <h2>${lesson.title}</h2>
+    <div class="lesson-best">快练最佳 ${bestStars(best['quick/' + lesson.id])}</div>
     <p class="tip">${lesson.tip}</p>
     <h3>${lesson.group === 'soft' ? '换一换' : course === 'py' ? '换个音节' : '换个词试试'}</h3>
     <div id="examples">${lesson.examples.map((ex, i) => `
@@ -343,14 +356,15 @@ $('speak').onclick = speakWord;
 function afterExam() {
   save();
   refreshCount();
-  if (!lesson) paintMap();
+  if (lesson) $('guide').querySelector('.best-stars').outerHTML = bestStars(best['quick/' + lesson.id]);
+  else paintMap();
   pause();
 }
 
-function finish(mode, session, tested, assisted) {
-  const { done, correct, fast, cpm } = session.progress();
+function finish({ mode, title, tested, assisted, prize, progress }) {
+  const { done, correct, fast, cpm } = progress;
   const scored = done - assisted;
-  const perfect = scored > 0 && scored === fast;
+  const perfect = prize.rating === 3;
   const target = recommendation();
   let text, follow = '';
   if (mode === 'placement') {
@@ -366,6 +380,9 @@ function finish(mode, session, tested, assisted) {
     } else if (!available(lesson)) {
       follow = `<button class="action primary" data-test="quick">${icon('repeat')}再练一轮</button>`;
     }
+  } else if (mode === 'bonus') {
+    text = perfect ? '六题全都又快又准！' : '又完成一段航程，下一次也要仔细听、慢慢读。';
+    follow = `<button class="action primary" data-sheet="levels">${icon('route')}回到星星关卡</button>`;
   } else if (mode === 'mistakes') {
     const n = engine.mistakes(ids).length;
     text = n ? `还剩 ${n} 题，下一轮独立答对又够快就能划掉。` : '错题本已经清空了！';
@@ -377,8 +394,9 @@ function finish(mode, session, tested, assisted) {
     follow = `<button class="action primary" data-lesson="${target.id}">去练 ${target.title} ${icon('arrow')}</button>`;
   }
   const dialog = $('result');
-  dialog.innerHTML = `${closeButton}<div class="prize">${icon(perfect ? 'trophy' : 'flag')}</div>
-    <h2 id="result-title">${modes[mode]}完成</h2>
+  dialog.innerHTML = `${closeButton}
+    <h2 id="result-title">${title}完成</h2>
+    ${roundPrize(prize, stars.summary())}
     <div class="results">
       <div><strong>${scored ? correct + '/' + scored : '—'}</strong>答对</div>
       <div><strong>${fast}</strong>又快又准</div>
@@ -392,8 +410,12 @@ function finish(mode, session, tested, assisted) {
   afterExam();
 }
 
-function begin(mode, groupsToTest = ids) {
+function begin(mode, groupsToTest = ids, level) {
   const opts = { mode, groups: groupsToTest };
+  const title = level?.name || modes[mode];
+  const targets = mode === 'quick' ? ['quick/' + lesson.id, lesson.group] :
+    mode === 'boss' ? ['boss/' + track[selected].id, track[selected].id] :
+    [course + '/' + (level?.id || mode)];
   if (mode === 'quick') opts.ruleId = lesson.id;
   if (mode === 'boss') opts.group = track[selected].id;
   if (mode === 'review') opts.dueOnly = true;
@@ -406,14 +428,20 @@ function begin(mode, groupsToTest = ids) {
     pause();
     return;
   }
-  let assisted = 0;
+  const round = stars.round();
+  let assisted = 0, prize;
   showExam($('exam'), {
-    session, mode, title: modes[mode],
+    session, mode, title, stars: stars.summary(),
     onAnswer(item, result) {
       if (result.assisted) assisted++;
+      const reward = round.answer(result);
+      refreshStars(reward);
+      // Persist before any animation, including on the very last tap.
+      if (!session.current()) prize = round.finish(session.progress(), targets);
       save();
+      return reward;
     },
-    onDone: () => finish(mode, session, groupsToTest, assisted),
+    onDone: () => finish({ mode, title, tested: groupsToTest, assisted, prize, progress: session.progress() }),
     onClose: afterExam,
   });
   pause();
@@ -421,8 +449,9 @@ function begin(mode, groupsToTest = ids) {
 
 function openSheet(page) {
   const sheet = $('sheet');
-  sheet.innerHTML = page === 'parents' ? parentPage(track, engine, names[course]) :
-    mistakesPage(engine.mistakes(ids), names[course]);
+  sheet.innerHTML = page === 'parents' ? parentPage(track, engine, names[course], stars) :
+    page === 'mistakes' ? mistakesPage(engine.mistakes(ids), names[course]) :
+    rewardPage(stars, track, course, page === 'levels' ? page : 'collection');
   sheet.showModal();
   sheet.scrollTop = 0;
   stop();
@@ -436,12 +465,12 @@ $('sheet').addEventListener('change', event => {
     engine.override(el.dataset.control, el.value || null);
     save();
     const panel = el.closest('details');
-    const pos = $('sheet').scrollTop;
+    const pos = $('sheet').querySelector('.sheet-content').scrollTop;
     const idx = [...$('sheet').querySelectorAll('.rule-log')].indexOf(panel);
-    $('sheet').innerHTML = parentPage(track, engine, names[course]);
+    $('sheet').innerHTML = parentPage(track, engine, names[course], stars);
     $('sheet').querySelectorAll('.rule-log')[idx].open = true;
     $('sheet').querySelector(`[data-control="${el.dataset.control}"]`).focus({ preventScroll: true });
-    $('sheet').scrollTop = pos;
+    $('sheet').querySelector('.sheet-content').scrollTop = pos;
     if (!lesson) paintMap();
   }
 });
@@ -454,6 +483,20 @@ document.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button || button.closest('#exam') || button.disabled) return;
   const data = button.dataset;
+  if (data.pane || data.month || data.equip) {
+    if (data.equip) {
+      stars.toggle(data.equip);
+      save();
+      effect('wood');
+      if (!lesson && selected < 0) landing();
+    }
+    const sheet = $('sheet');
+    const pane = data.pane || (data.month ? 'calendar' : 'collection');
+    sheet.innerHTML = rewardPage(stars, track, course, pane, Number(data.month || 0));
+    const target = data.equip ? `[data-equip="${data.equip}"]` : `[data-pane="${pane}"]`;
+    sheet.querySelector(target).focus({ preventScroll: true });
+    return;
+  }
   button.closest('dialog')?.close();
   if (data.course) {
     switchTrack(data.course);
@@ -463,12 +506,17 @@ document.addEventListener('click', event => {
   else if (data.rule || data.lesson) openLesson(data.rule || data.lesson);
   else if (data.example) choose(Number(data.example));
   else if (data.sheet) openSheet(data.sheet);
-  else if (data.diagnose) begin('placement', [data.diagnose]);
+  else if (data.level) {
+    const level = stars.level(data.level);
+    if (level) begin('bonus', level[course], level);
+  } else if (data.diagnose) begin('placement', [data.diagnose]);
   else if (data.test) begin(data.test, button.id === 'start-placement' ? nextTest() : ids);
 });
 window.addEventListener('pageshow', pause);
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && !lesson && !document.querySelector('dialog[open]')) paintMap();
+  if (document.hidden) return;
+  refreshCount();
+  if (!lesson && !document.querySelector('dialog[open]')) paintMap();
 });
 soundSetting();
 switchTrack(course);

@@ -88,6 +88,15 @@ async function phonicsRules(send, _, base, mobile) {
   const { evaluate, wait, navigate } = controls(send);
   const [width, height] = mobile ? [390, 844] : [1280, 800];
   const query = selector => `document.querySelector(${JSON.stringify(selector)})`;
+  const storage = 'lucca.letter-islands.v1';
+  const stars = () => evaluate(`JSON.parse(localStorage.getItem('${storage}')).stars`);
+  const hat = '#sheet [data-equip="hat"]';
+  const reef = '#sheet [data-level="reef"]';
+  async function rewardPane(name) {
+    await tap(`#sheet [data-pane="${name}"]`);
+    await wait(query(`#sheet [data-pane="${name}"][aria-pressed="true"]`));
+    await layout(name);
+  }
   async function layout(view) {
     // controls.wait also fails on page exceptions, console errors, network failures and HTTP errors.
     await wait('document.fonts.status === "loaded"');
@@ -138,6 +147,14 @@ async function phonicsRules(send, _, base, mobile) {
   await layout('map');
   await capture(mobile ? 'mobile' : 'map');
 
+  await tap('#star-hub');
+  await wait(query(hat));
+  await layout('locked rewards');
+  assert.ok(await evaluate(`${query(hat)}.disabled`));
+  await rewardPane('levels');
+  assert.ok(await evaluate(`${query(reef)}.disabled`));
+  await tap('#sheet [data-close]');
+
   await tap('[data-group="magic"]');
   await tap('[data-rule="magic-e"]');
   const demo = query('#demo');
@@ -155,7 +172,7 @@ async function phonicsRules(send, _, base, mobile) {
   const bank = new Map(pack.map(item => [item.id, item]));
   const exam = query('#exam'), next = query('#exam [data-next]');
   const current = `${exam}.open && ${exam}.dataset.itemId`;
-  async function respond(item, wrong = false, shot) {
+  async function respond(item, { wrong = false, shot, goal = false, pause = 0 } = {}) {
     const answer = wrong ? item.decoys[0] : item.answer;
     if (item.cue === 'audio' || item.probeKey) {
       await wait(`${query('#exam [data-listen]:not(.ex-playing)')}`, 240);
@@ -163,12 +180,25 @@ async function phonicsRules(send, _, base, mobile) {
     }
     await layout(item.id);
     if (shot) await capture(shot);
+    if (process.env.SHOTS && pause) await delay(pause);
     await tap(`#exam [data-choice=${JSON.stringify(answer)}]`);
+    if (goal) {
+      await wait(`${query('#exam .ex-celebrate')}?.checkVisibility()`);
+      assert.equal(await evaluate(`document.querySelectorAll('#exam .ex-flight .gold-star').length`), 3);
+      assert.equal(await evaluate(`${query('#exam .ex-stars progress')}.value`), 30);
+      assert.equal(await evaluate(`${query('#exam [data-star-total]')}.textContent.trim()`), '30');
+      await layout('goal celebration');
+      if (mobile && process.env.SHOTS) {
+        await delay(320);
+        await capture('goal-mobile');
+      }
+    }
     const changed = `(${current}) !== ${JSON.stringify(item.id)}`;
     await wait(`${changed} || ${next}?.checkVisibility()`);
     if (wrong) {
       await layout('correction');
       assert.equal(await evaluate(current), item.id);
+      assert.equal(await evaluate(query('#exam .ex-gain')), null);
       assert.ok(await evaluate(`${next}?.checkVisibility()`), 'immediate correction');
       assert.equal(await evaluate(`${query('#exam .ex-feedback strong')}.textContent`), item.answer);
     }
@@ -177,8 +207,10 @@ async function phonicsRules(send, _, base, mobile) {
   }
   await tap('#quick');
   await wait(current);
+  assert.equal(await evaluate(`${query('#exam .ex-stars progress')}.max`), 30);
   let missed, retry;
   const seen = new Set();
+  const expectedTotals = [2, 2, 4, 6, 9, 12, 15];
   for (let i = 0; i < 14 && await evaluate(current); i++) {
     const item = bank.get(await evaluate(current));
     assert.ok(item, 'every displayed item must be exported');
@@ -186,20 +218,58 @@ async function phonicsRules(send, _, base, mobile) {
     if (firstMatch) missed = { id: item.id, index: i };
     else if (item.id === missed?.id) retry = i - missed.index - 1;
     seen.add(item.kind);
-    await respond(item, firstMatch, firstMatch && (mobile ? 'exam-mobile' : 'exam'));
+    await respond(item, { wrong: firstMatch, shot: firstMatch && (mobile ? 'exam-mobile' : 'exam') });
+    assert.equal((await stars()).total, expectedTotals[i], 'reward on tap ' + (i + 1));
   }
   for (const kind of ['pick', 'match', 'sort', 'odd']) assert.ok(seen.has(kind), kind);
   assert.ok(retry >= 2 && retry <= 4, 'wrong item returned after ' + retry + ' intervening questions');
   await layout('result');
+  assert.ok(await evaluate(query('#result .round-rating[data-rating="2"]')));
+  assert.match(await evaluate(`${query('#result .round-earned')}.textContent`), /15/);
   await tap('#result[open] [data-close]');
+  await wait(query('#guide .best-stars[data-rating="2"]'));
   await tap('#mistakes');
   await layout('mistakes');
   await tap('[data-test="mistakes"]');
   await wait(current);
   assert.equal(await evaluate(current), missed.id, 'the corrected retry still needs independent retrieval');
   await respond(bank.get(missed.id));
+  assert.equal((await stars()).total, 17, 'fresh combo on the next round');
   await tap('#result[open] [data-close]');
   await tap('#back-map');
+  await wait(query('[data-group="magic"] .best-stars[data-rating="2"]'));
+  assert.ok(await evaluate(`${query('#island [data-test="boss"]')}.disabled`), 'stars cannot bypass mastery gates');
+  await layout('rated map');
+  if (!mobile) await capture('rated-map');
+
+  await tap('#star-hub');
+  await tap(hat);
+  await wait(query(hat + '[aria-pressed="true"]'));
+  assert.deepEqual((await stars()).equipped, ['hat']);
+  await layout('equipped hat');
+  if (!mobile) await capture('rewards');
+  await rewardPane('levels');
+  assert.ok(await evaluate(`${query('#sheet [data-level="bay"]')}.disabled`));
+  await tap(reef);
+  await wait(current);
+  for (let i = 0; i < 6; i++) {
+    // Allow reading time so the result screenshot reflects a normal pace.
+    await respond(bank.get(await evaluate(current)), { goal: i === 4, pause: 1200 });
+  }
+  await wait(query('#result[open] .round-rating[data-rating="3"]'));
+  assert.equal((await stars()).total, 33);
+  await delay(1100);
+  await layout('three-star result');
+  await capture(mobile ? 'result-mobile' : 'result');
+  await tap('#result [data-close]');
+  await tap('#star-hub');
+  await rewardPane('calendar');
+  const today = '#sheet [data-day][aria-current="date"]';
+  assert.match(await evaluate(`${query(today)}.textContent`), /33/);
+  assert.equal((await stars()).days[await evaluate(`${query(today)}.dataset.day`)], 33);
+  if (mobile) await capture('calendar-mobile');
+  await tap('#sheet [data-close]');
+
   await tap('[data-group="soft"]');
   await tap('[data-rule="soft-c"]');
   await wait(`${demo}.dataset.word === 'cat'`);
@@ -223,11 +293,16 @@ async function phonicsRules(send, _, base, mobile) {
   await layout('pinyin map');
   await tap('#parents');
   await wait(`${query('#sheet .method')}`);
-  assert.equal(await evaluate(`(${tapOnly})()`), null, 'parent controls');
+  await wait(`${query('#sheet .parent-stars')}?.checkVisibility()`);
+  await layout('parent controls');
+  assert.ok(await evaluate(`${query('#sheet .sheet-content')}.scrollWidth <= ${query('#sheet .sheet-content')}.clientWidth`));
+  assert.match(await evaluate(`${query('#sheet .parent-stars')}.innerText`), /37 星[\s\S]*0 \/ 20/);
+  if (!mobile) await capture('parents');
   await tap('#sheet [data-close]');
 
   // Reopen a pre-upgrade mistake and a new pinyin-to-character choice.
-  const storage = 'lucca.letter-islands.v1';
+  const beforeRefresh = await stars();
+  assert.equal(beforeRefresh.total, 37, 'partial placement keeps earned stars');
   await evaluate(`(() => {
     const saved = JSON.parse(localStorage.getItem('${storage}'));
     const learning = saved.learning;
@@ -237,23 +312,35 @@ async function phonicsRules(send, _, base, mobile) {
   })()`);
   await send('Page.reload');
   await wait(`${query('#mistakes b')}?.textContent === '2'`);
+  assert.deepEqual(await stars(), beforeRefresh);
+  await tap('#star-hub');
+  await wait(query(hat + '[aria-pressed="true"]'));
+  await tap('#sheet [data-close]');
   await tap('#mistakes');
   await tap('[data-test="mistakes"]');
   await wait(current);
   for (const cue of ['character', 'pinyin']) {
     const card = bank.get(await evaluate(current));
     assert.equal(card.cue, cue);
-    await respond(card, false, mobile && cue === 'character' && 'pinyin');
+    await respond(card, { shot: mobile && cue === 'character' && 'pinyin' });
   }
   await tap('#result[open] [data-close]');
   await wait(`${query('#mistakes b')}.hidden`);
+  assert.equal((await stars()).total, 41);
+  await tap('[data-course="en"]');
+  await wait(query('[data-group="magic"] .best-stars[data-rating="2"]'));
+  await tap('#star-hub');
+  await rewardPane('levels');
+  await wait(query(reef + ' .best-stars[data-rating="3"]'));
+  if (mobile) await capture('levels-mobile');
+  await tap('#sheet [data-close]');
   const sweep = await send('Runtime.evaluate', {
     expression: `(${checkBank})(${tapOnly}, ${overflow})`, awaitPromise: true, returnByValue: true,
   });
   assert(!sweep.exceptionDetails, sweep.exceptionDetails?.exception?.description);
   assert.equal(sweep.result.value, pack.length);
   await layout('after all cards');
-  console.log(`${width}×${height} HTTP 200, WebGL, ${pack.length} tap-only cards, 0 browser errors, 0 overflow, retry after ${retry}, placement and saved mistakes passed`);
+  console.log(`${width}×${height} HTTP 200, WebGL, ${pack.length} tap-only cards, 0 browser errors, 0 overflow, retry after ${retry}, placement, mistakes, ratings, goal, calendar and unlocks passed`);
 }
 
 run(phonicsRules, 45000).catch(error => { console.error(error); process.exitCode = 1; });

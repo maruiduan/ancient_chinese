@@ -4,6 +4,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { groups, rules, items } from '../www/phonics-rules/curriculum.js';
 import { matchesEnglish } from '../www/phonics-rules/english.js';
 import { createEngine, limitFor } from '../www/phonics-rules/engine.js';
+import { createStars, levels, outfits, stickers, streak } from '../www/phonics-rules/stars.js';
 import { clips } from '../www/phonics-rules/speech/index.js';
 import audio from '../www/shared/pinyin-audio.js';
 import pinyin from '../www/shared/pinyin-rules.js';
@@ -535,5 +536,90 @@ test('Transfer sessions prefer unseen probes and never mix English with pinyin',
     assert.ok(probes.every(q => q.transfer && track.includes(q.group)));
     assert.ok(distinct(probes.map(q => q.id)));
     if (track === en) assert.ok(probes.some(q => q.transfer === 'pseudo'));
+  }
+});
+
+test('Stars follow the engine clock and consecutive fast answers within one round', () => {
+  for (const [mode, earned] of [['slow', 1], ['wrong', 0], ['assisted', 0]]) {
+    const app = practice(), session = app.quick(), stars = createStars(), round = stars.round();
+    const fast = () => round.answer(session.answer(session.current().answer, 5000));
+    assert.deepEqual([fast().earned, fast().earned, fast().earned], [2, 2, 3]);
+    const q = session.current();
+    const result = session.answer(mode === 'wrong' ? q.decoys[0] : q.answer,
+      mode === 'slow' ? 5001 : 1000, { assisted: mode === 'assisted' });
+    const interrupted = round.answer(result);
+    assert.equal(interrupted.earned, earned);
+    assert.equal(interrupted.total, 7 + earned);
+    assert.equal(interrupted.combo, 0);
+    assert.equal(fast().earned, 2);
+    assert.equal(fast().earned, 2);
+    assert.equal(stars.round().answer({ correct: true, fast: true }).earned, 2);
+    assert.equal(app.status().stage, 0);
+  }
+});
+
+test('Finishing a round keeps the highest rating for each target without adding extra stars', () => {
+  const stars = createStars(), keys = ['magic-e', 'magic'];
+  for (const [correct, fast, rating] of [[4, 4, 2], [5, 5, 3], [3, 3, 1], [5, 4, 2]]) {
+    const round = stars.round();
+    for (let i = 0; i < 5; i++) round.answer({ correct: i < correct, fast: i < fast });
+    const before = stars.state.total;
+    const result = round.finish({ done: 5, correct, fast }, keys);
+    assert.equal(result.rating, rating);
+    assert.equal(stars.state.total, before);
+    if (rating === 3) assert.equal(result.earned, 13);
+  }
+  const restored = createStars(JSON.parse(JSON.stringify(stars.state)));
+  assert.deepEqual(restored.state.best, { 'magic-e': 3, magic: 3 });
+});
+
+test('Each reward unlocks once at its threshold and switching equipment never spends stars', () => {
+  for (const item of [...levels, ...stickers, ...outfits]) {
+    const stars = createStars({ total: item.cost - 1 }), round = stars.round();
+    assert.equal(stars.level(item.id), undefined);
+    stars.toggle(item.id);
+    assert.deepEqual(stars.state.equipped, []);
+    assert.deepEqual(round.answer({ correct: true, fast: false }).unlocked, [item.name]);
+    const restored = createStars(JSON.parse(JSON.stringify(stars.state)));
+    assert.deepEqual(restored.level(item.id), levels.includes(item) ? item : undefined);
+    restored.toggle(item.id);
+    const saved = createStars(JSON.parse(JSON.stringify(restored.state)));
+    assert.deepEqual(saved.state.equipped, outfits.includes(item) ? [item.id] : []);
+    saved.toggle(item.id);
+    assert.deepEqual(saved.state.equipped, []);
+    assert.equal(saved.state.total, item.cost);
+    assert.deepEqual(saved.round().answer({ correct: true, fast: false }).unlocked, []);
+  }
+});
+
+test('Goal celebrations and streaks use local dates, including across midnight in a round', () => {
+  const now = new Date(2026, 11, 31, 23, 59);
+  const stars = createStars({ total: 29, days: { '2026-12-31': 29 } }, () => now.getTime());
+  const round = stars.round(), fast = () => round.answer({ correct: true, fast: true });
+  assert.equal(fast().reached, true);
+  assert.equal(fast().reached, false);
+  now.setMinutes(60);
+  assert.deepEqual(stars.summary(), { today: 0, goal: 30, total: 33 });
+  assert.equal(streak(stars.state.days, now), 1);
+  for (let i = 1; i <= 10; i++) assert.equal(fast().reached, i === 10);
+  const saved = createStars(JSON.parse(JSON.stringify(stars.state)));
+  assert.deepEqual(saved.state.days, { '2026-12-31': 33, '2027-01-01': 30 });
+  assert.equal(streak(saved.state.days, now), 2);
+  now.setDate(3);
+  assert.equal(streak(saved.state.days, now), 0);
+});
+
+test('Every bonus level mixes six practice choices in one course and preserves mastery gates', () => {
+  for (const level of levels) for (const course of ['en', 'py']) {
+    const { engine } = practice();
+    const groups = level[course];
+    const deck = finish(engine.session({ mode: 'bonus', groups }));
+    assert.equal(deck.length, 6);
+    assert.ok(distinct(deck.map(q => q.id)));
+    assert.deepEqual(new Set(deck.map(q => q.group)), new Set(groups));
+    assert.ok(deck.every(q => !q.transfer && (course === 'en' ? en : py).includes(q.group)));
+    assert.ok(deck.some(q => q.kind === 'match') && deck.some(q => q.kind !== 'match'));
+    assert.ok(deck.every(q => engine.status(q.ruleId).stage === 0 && !engine.status(q.ruleId).known));
+    assert.deepEqual(engine.needsPlacement(groups), groups);
   }
 });
