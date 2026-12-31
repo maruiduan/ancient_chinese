@@ -143,6 +143,7 @@ export function studio(canvas, availabilityChanged) {
   function release(e) {
     if (pointer?.id!==e.pointerId) return;
     if (pointer.drag && !pointer.moved && e.type==='pointerup') pointer.drag.tap?.();
+    pointer.drag?.end?.(e.type!=='pointerup');
     pointer=null;
     invalidate();
   }
@@ -167,16 +168,19 @@ export function studio(canvas, availabilityChanged) {
   }
   requestAnimationFrame(frame);
   return {
+    refresh:invalidate,
     get available() { return running; },
     show(station) {
       if (current) current.root.removeFromParent();
-      current=station;
-      bench.add(current.root);
+      pointer?.drag?.end?.(true);
       pointer=null;
+      current=station;
+      if (!current) return;
+      bench.add(current.root);
       yaw=station.overhead ? -.21 : 0;
       tilt=0;
       last=performance.now();
-      frameView();
+      resize();
     },
   };
 }
