@@ -7,6 +7,7 @@ import { stars } from './labs/stars.js';
 import { lens } from './labs/black-hole.js';
 import { moon, seasons } from './labs/eclipses-seasons.js';
 import { scale } from './labs/cosmic-scale.js';
+import { missions, missionMenu, earnStar } from './missions.js';
 
 const labs = {
   orbits: [[cannon, '牛顿大炮', 'Newton’s cannon'], [mars, '飞向火星', 'To Mars']],
@@ -23,6 +24,7 @@ const exhibits = {
 };
 const stage = $('#stage'), flat = $('canvas'), c = flat.getContext('2d');
 let canvas = flat, view, revision = 0;
+const selectTopic = missionMenu($('#labs'), $('#topics'));
 const tabs = [...document.querySelectorAll('[data-lab]')];
 const saved = new Map();
 let current, requested, experiment, frame, previous, pointer, ready;
@@ -37,10 +39,11 @@ function draw(now) {
   }
   const dt = previous ? Math.min(0.1, Math.max(0, (now - previous) / 1000)) : 0;
   previous = now;
-  if (w !== rect.width || h !== rect.height || scaleFactor !== devicePixelRatio) {
+  const ratio = Math.min(2, devicePixelRatio);
+  if (w !== rect.width || h !== rect.height || scaleFactor !== ratio) {
     w = rect.width;
     h = rect.height;
-    scaleFactor = devicePixelRatio;
+    scaleFactor = ratio;
     if (view) view.resize(w,h,scaleFactor);
     else {
       canvas.width = Math.round(w * scaleFactor);
@@ -57,6 +60,7 @@ function draw(now) {
     experiment.draw(c, w, h);
     c.restore();
   }
+  if (experiment.discovered?.()) earnStar(current);
   ready = true;
   if (running) return refresh();
   // A change to the controls can resize the stage between observer callbacks.
@@ -71,14 +75,23 @@ function refresh() {
 
 async function mount(id, reset = false) {
   const exhibit = Object.hasOwn(exhibits,id);
-  if (!exhibit && !Object.hasOwn(labs,id)) id = 'orbits';
+  const mission = Object.hasOwn(missions,id) && missions[id];
+  if (!mission && !exhibit && !Object.hasOwn(labs,id)) id = 'orbits';
   requested = id;
+  selectTopic(id);
   const ticket = ++revision;
   let space;
-  if (exhibit) {
-    const [module, studio] = await Promise.all([exhibits[id](),import('./space.js')]);
+  if (exhibit || mission) {
+    const [module, studio] = await Promise.all([
+      mission ? mission.load() : exhibits[id](),
+      exhibit || mission.webgl ? import('./space.js') : null,
+    ]);
     if (ticket !== revision) return;
     labs[id] = [[module[id]]];
+    if (mission) {
+      titles[id] = module.title;
+      explanations[module[id].name] = module.explanation;
+    }
     space = studio;
   }
   silence();
@@ -90,7 +103,9 @@ async function mount(id, reset = false) {
   stage.dataset.renderer = canvas === flat ? '2d' : 'webgl';
   $('#audio').replaceChildren();
   if (exhibit) audioControls(id);
-  $('#note').textContent = exhibit ? t('科学小秘密','Science Note') : t('数据与原理','Data & physics');
+  $('#lab').toggleAttribute('data-mission', !!mission);
+  $('#note').textContent = mission ? t('家长讲解','For parents') :
+    exhibit ? t('科学小秘密','Science Note') : t('数据与原理','Data & physics');
   previous = 0;
   ready = false;
   pointer = null;
@@ -124,7 +139,7 @@ async function mount(id, reset = false) {
   $('#result').setAttribute('aria-live',factory === seasons || factory === lens ? 'off' : 'polite');
   if (reset) lab.states[key] = {};
   experiment = factory(lab.states[key] ??= {}, lab.mode);
-  if (canvas !== flat) view = space.createView(experiment.scene);
+  if (canvas !== flat) view = space.createView(scene => experiment.scene(scene, refresh));
   canvas.classList.toggle('interactive', !!(experiment.drag || experiment.scrub || experiment.tap));
   canvas.classList.toggle('scrub', !!experiment.scrub);
   refresh();
