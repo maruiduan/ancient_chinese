@@ -21,12 +21,14 @@ test('Interactive exhibits have bilingual copy, safe lab labels and controls', a
   const { HALLS, BRANCHES } = await catalogue
   const all = await exhibits
   assert.deepEqual(HALLS.map(h => h.id), ['physics', 'chemistry', 'biology'])
-  assert.deepEqual(HALLS.map(h => h.exhibits.length), [14,2,1])
+  assert.deepEqual(HALLS.map(h => h.exhibits.length), [24,2,1])
   assert.ok(!BRANCHES.some(b=>b.en==='Life' || b.zh==='生命'))
   assert.deepEqual(HALLS[2].rooms,[{id:'plants',zh:'植物',en:'Plants'}])
   assert.deepEqual(HALLS[0].rooms.find(r=>r.id==='waves'),{id:'waves',zh:'声波',en:'Sound & Waves'})
   assert.equal(new Set(all.map(x => x.id)).size, all.length)
-  assert.deepEqual(all.map(e=>e.id), ['prism_rainbow','marble_coaster','lever_balance','circuit_board','pulley_hoist','buoyancy_tank','magnet_field','gear_train','light_shadows','pulley_system','sound_waves','inclined_plane','optical_prism','circuit_lab_v2','chem_lab','flame_colors','seed_sprout'])
+  assert.deepEqual(all.map(e=>e.id), ['prism_rainbow','marble_coaster','lever_balance','circuit_board','pulley_hoist','buoyancy_tank','magnet_field','gear_train','light_shadows','pulley_system','sound_waves','inclined_plane','optical_prism','circuit_lab_v2',
+    'force_cart','falling_race','wedge_split','screw_jack','water_pressure','ice_steam','lens_focus','coil_crane','motor_dynamo','rail_brake',
+    'chem_lab','flame_colors','seed_sprout'])
   assert.deepEqual(HALLS[0].rooms.find(r=>r.id==='circuits'),{id:'circuits',zh:'电磁',en:'Electricity & Magnetism'})
   for (const hall of HALLS) {
     assert.equal(hall.available, true)
@@ -61,8 +63,8 @@ test('Interactive exhibits have bilingual copy, safe lab labels and controls', a
   }
 })
 
-test('every exhibit GLB is a compact binary glTF 2 model', async () => {
-  for (const { id } of await exhibits) {
+test('every exhibit has a preview and a procedural scene or compact binary glTF 2 model', async () => {
+  for (const { id,renderer } of await exhibits) {
     const preview = fs.readFileSync(path.join(models, '../previews', id + '.webp'))
     assert.equal(preview.toString('ascii', 0, 4), 'RIFF', id)
     assert.equal(preview.readUInt32LE(4) + 8, preview.length, id)
@@ -73,6 +75,13 @@ test('every exhibit GLB is a compact binary glTF 2 model', async () => {
       : type === 'VP8L' ? [(preview.readUInt16LE(21)&16383)+1,((preview.readUInt32LE(21)>>>14)&16383)+1]
       : [preview.readUInt16LE(26)&16383,preview.readUInt16LE(28)&16383]
     assert.deepEqual(size, [560,396], id)
+    if (renderer) {
+      assert.ok(['flat','solid'].includes(renderer),id)
+      const scene=await import('../www/subjects/scenes/'+id+'.js')
+      assert.equal(typeof scene.default,'function',id)
+      assert.equal(fs.existsSync(path.join(models,id+'.glb')),false,id)
+      continue
+    }
     const file = fs.readFileSync(path.join(models, id + '.glb'))
     assert.ok(file.length < 1500000, id)
     assert.equal(file.toString('ascii', 0, 4), 'glTF')
@@ -1650,4 +1659,46 @@ test('a language change translates live readings without restarting any Wave 4 e
       {text:'第 14 天 · 阳 80% · 水 80% · 吐 O₂',hint:'吐 O₂'})
   }
   notes.sim.dispose()
+})
+
+test('the mechanisms clear the instruments and camera controls as their loads move', async () => {
+  const T=await import('../www/shared/three/three.module.js')
+  const {framing}=await import('../www/subjects/scenes/framing.js')
+  const moves={
+    wedge_split:['lift'],screw_jack:['auto'],coil_crane:['power','lift'],motor_dynamo:['unplug']
+  }
+  const solid=(await exhibits).filter(e=>e.renderer==='solid')
+  assert.deepEqual(solid.map(e=>e.id),Object.keys(moves))
+  for(const {id,controls} of solid) {
+    const {default:create}=await import('../www/subjects/scenes/'+id+'.js')
+    const state=Object.fromEntries(controls.map(c=>[c.key,c.value]))
+    const root=new T.Group()
+    const sim=create(root,state,()=>{})
+    for(const moved of [false,true]) {
+      if(moved) for(const key of moves[id]) sim.action(key)
+      for(let i=0;i<(moved?135:1);i++) sim.update(.1)
+      root.updateMatrixWorld(true)
+      for(const [w,h] of [[361,397],[535,527],[645,575],[701,575],[761,684]]) {
+        const camera=new T.PerspectiveCamera(sim.fov,w/h,.03,100)
+        const {target,orbit}=framing(sim,camera.aspect,camera.fov)
+        camera.position.setFromSpherical(orbit).add(target)
+        camera.lookAt(target)
+        camera.updateMatrixWorld()
+        const box=new T.Box2(), p=new T.Vector3()
+        root.traverseVisible(o=>{
+          // Omit the invisible touch helpers and the ground's shadow catcher.
+          if(!o.isMesh || o.material.isShadowMaterial || !o.material.visible) return
+          const position=o.geometry.attributes.position
+          for(let i=0;i<position.count;i++) {
+            p.fromBufferAttribute(position,i).applyMatrix4(o.matrixWorld).project(camera)
+            box.expandByPoint(p)
+          }
+        })
+        const {min,max}=box, label=id+' '+w+'×'+h
+        assert.ok((max.x-min.x)/2>.6 && (max.y-min.y)/2>.52,label+' size')
+        assert.ok((min.x+1)*w/2>8 && (1-max.x)*w/2>8,label+' sides')
+        assert.ok((1-max.y)*h/2>48 && (1+min.y)*h/2>54,label+' instruments')
+      }
+    }
+  }
 })

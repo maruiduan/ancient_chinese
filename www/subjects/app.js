@@ -39,7 +39,7 @@ function tree() {
       ${[0,60,120].map(a => `<ellipse rx="44" ry="17" transform="rotate(${a})"/>`).join('')}
       <circle r="8" fill="currentColor"/><circle cx="32" cy="-12" r="5" fill="#efb449"/></svg>
       <h2>${pick(physics)}</h2>
-      <strong>${counter(idsOf(physics))}</strong><p>${t('光、力、电和声音','Light, forces, circuits and sound')}</p>
+      <strong>${counter(idsOf(physics))}</strong><p>${t('声、光、热、力、电','Sound, light, heat, forces and electricity')}</p>
       <b aria-hidden="true">→</b></a>
     <a class="hall-card chemistry" data-hall="chemistry" href="#chemistry">
       <svg viewBox="-50 -50 100 100" aria-hidden="true"><path d="M-16-39H16M-11-39V-9L-36 28Q-42 39-28 39H28Q42 39 36 28L11-9V-39"/>
@@ -146,7 +146,7 @@ function exhibit() {
       <button id="listen" aria-label="${t('听一听','Listen')}">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3Z M16 8a6 6 0 0 1 0 8 M19 5a10 10 0 0 1 0 14"/></svg>
       </button></div><div class="experiment">
-    <section class="bench"><div class="frame"><div class="viewport stage" data-model="${id}"></div>
+    <section class="bench"><div class="frame"><div class="viewport stage" data-model="${id}" data-renderer="${current.renderer || 'glb'}"></div>
       <div class="camera"><button id="in" aria-label="${t('放大','Zoom in')}">+</button><button id="out" aria-label="${t('缩小','Zoom out')}">−</button>
       <button id="reset" aria-label="${resetView}">↺ <span>${resetView}</span></button></div>
       <div class="status" ${loading || failed ? '' : 'hidden'}>${failed ?
@@ -156,7 +156,7 @@ function exhibit() {
     </section>
     <aside>${id==='chem_lab'?'<section class="reaction" aria-live="polite"></section>':''}
       <details class="why" ${expanded?'open':''}>
-        <summary>${t('为什么？','Why?')}</summary>
+        <summary>${current.renderer ? t('家长讲解','For grown-ups') : t('为什么？','Why?')}</summary>
         <h2>${pick(question)}</h2>
         <div class="answer" aria-live="polite"></div>
         <h3>${t('给家长','For grown-ups')}</h3><p>${pick(parentNote)}</p>
@@ -165,7 +165,12 @@ function exhibit() {
       </details>
     </aside></div>`
   if (hint) main.querySelector('.camera').prepend(hint)
-  if (viewport) main.querySelector('.viewport').replaceWith(viewport)
+  if (viewport) {
+    main.querySelector('.viewport').replaceWith(viewport)
+    viewport.setAttribute('aria-label',pick(name)+' · '+pick(tryPrompt))
+    stage?.refresh?.()
+  }
+  if (current.renderer==='flat') main.querySelector('.camera').remove()
   if (id==='chem_lab') labPanel?.(main,state)
   const reactionNote = main.querySelector('.reaction details')
   if (reactionNote && expandedReaction) reactionNote.open = true
@@ -244,16 +249,20 @@ async function route() {
   if (!current) return
   try {
     const [{openStage}, createScene, panel] = await Promise.all([
-      import('./scenes/stage.js'),
-      hall.id === 'chemistry' ? import('./scenes/chemistry-scenes.js').then(m => m.chemistryScene)
+      current.renderer==='flat' ? import('./scenes/flat-stage.js') : import('./scenes/stage.js'),
+      current.renderer ? import(`./scenes/${current.id}.js`).then(m=>m.default)
+        : hall.id === 'chemistry' ? import('./scenes/chemistry-scenes.js').then(m => m.chemistryScene)
         : hall.id === 'biology' ? import('./scenes/biology-scenes.js').then(m => m.biologyScene)
         : import('./scenes/physics-scenes.js').then(m => m.physicsScene),
       current.id==='chem_lab' ? import('./lab-panel.js') : null
     ])
     if (ticket !== revision) return
     labPanel=panel?.renderLab
-    const next = ids[(ids.indexOf(current.id)+1)%ids.length]
-    stage = openStage(createScene, main.querySelector('.viewport'), current.id, next, state, (ratio, bytes) => {
+    const next = hall.exhibits[(ids.indexOf(current.id)+1)%ids.length]
+    const viewport = main.querySelector('.viewport')
+    viewport.setAttribute('role','group')
+    viewport.setAttribute('aria-label',pick(current.name)+' · '+pick(current.tryPrompt))
+    stage = openStage(createScene, viewport, current.id, next.renderer ? null : next.id, state, (ratio, bytes) => {
       if (ticket !== revision) return
       main.querySelector('progress').value = ratio
       if (bytes.loaded) main.querySelector('.status span').textContent = Math.ceil(bytes.loaded/1024) + ' KB'
@@ -267,7 +276,7 @@ async function route() {
       } else if (input.type === 'checkbox') input.checked = state[key]
       else input.value = state[key]
       if (input.type === 'range') input.nextElementSibling.value = input.value + unit(current.controls.find(c => c.key === key))
-    })
+    },current.renderer==='solid')
     await stage.ready
     if (ticket !== revision) return
     labPanel?.(main,state)
