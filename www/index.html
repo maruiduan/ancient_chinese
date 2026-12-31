@@ -53,7 +53,7 @@ body{
 }
 .wrap{max-width:78rem;margin:auto;padding:0 clamp(1rem,4vw,3rem)}
 header,footer,.brand,.language,h2,a{display:flex;align-items:center}
-header{gap:clamp(12px,2vw,24px);min-height:clamp(4.5rem,10vw,5.5rem)}
+header{gap:clamp(12px,2vw,24px);min-height:4.5rem}
 .brand{font:400 2rem/1.2 var(--title);letter-spacing:-.04em;gap:.25em}
 .brand svg{width:1.05em;transform:rotate(-3deg)}
 h1,h2{font:400 1.25rem/1.35 var(--title);letter-spacing:.05em;margin:0}
@@ -114,20 +114,20 @@ footer a:active,button:active{color:var(--seal)}
 @media(max-width:315px){
   header{flex-wrap:wrap;padding:.625rem 0}
 }
-/* On larger screens, short subjects share a row without splitting the group. */
+/* Keep subjects together. Seven tiles and up to eight gaps fit across a landscape tablet. */
 @media(min-width:37rem){
   .brand{font-size:2.45rem}h1{font-size:1.375rem}
   main{
-    --gap:clamp(.75rem,1.5vw,1.25rem);
+    --gap:clamp(.75rem,1.25vw,1rem);
     display:flex;flex-wrap:wrap;justify-content:center;align-items:end;
-    gap:clamp(1.5rem,3vw,2.25rem) calc(2 * var(--gap));padding-top:1.5rem
+    gap:clamp(1rem,4vw - 1rem,1.5rem) calc(2 * var(--gap))
   }
   section{width:max-content}
-  h2{font-size:clamp(1.25rem,2.4vw,1.5rem);margin-bottom:.85rem;text-align:center}
+  h2{font-size:clamp(1.25rem,2.4vw,1.5rem);margin-bottom:.5em;text-align:center}
   h2::before{content:"";flex:1;border-top:1px solid var(--rule)}
-  .links{justify-content:center;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:clamp(7.5rem,14.25vw,9.75rem)}
-  .links a{font-size:clamp(1.125rem,2vw,1.25rem)}
-  .links a:lang(en){font-size:clamp(1rem,1.75vw,1.125rem)}
+  .links{justify-content:center;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:clamp(7rem,11.5vw,9rem)}
+  .links a{min-height:0;font-size:clamp(1.125rem,1.8vw,1.25rem)}
+  .links a:lang(en){aspect-ratio:1;font-size:clamp(1rem,1.5vw,1.125rem)}
 }
 @media(prefers-color-scheme:dark){
   body{--art-ink:#e5deca;--celadon:#446d66;--brick:#e88869;--ochre-ink:#906a38}
