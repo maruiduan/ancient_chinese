@@ -93,11 +93,13 @@ export function studio(host) {
   function mount(factory) {
     pointer=null;
     targets.clear();
+    delete canvas.dataset.model;
     if (root) dispose(root);
     build=factory;
+    if (!build) { root=current=null; return; }
     root=group(scene);
     narrow=host.clientWidth<710;
-    current=build({root,narrow,reduced:reduced.matches,request,webgl:!!renderer,
+    current=build({root,narrow,canvas,reduced:reduced.matches,request,webgl:!!renderer,
       turn(y,x=0) { yaw=y; pitch=x; root.rotation.set(pitch,yaw,0,'YXZ'); request(); },
       watch:(part,handlers)=>targets.set(part,handlers)});
     // Avoid environment prefiltering and the PBR shader on CPU-only WebGL.

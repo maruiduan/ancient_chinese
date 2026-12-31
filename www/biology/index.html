@@ -6,12 +6,14 @@
   <meta name="theme-color" content="#fbf8f0">
   <meta name="color-scheme" content="light">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' blob:">
-  <title data-en="Cells &amp; Genetics · lucca">细胞与遗传 · lucca</title>
-  <meta name="description" content="观察动植物细胞，给 DNA 碱基配对，看看抗体和白细胞怎样对付病毒。" data-en="Explore animal and plant cells, pair DNA bases and see how antibodies and white blood cells work together.">
+  <title data-en="Biology · lucca">生物学 · lucca</title>
+  <meta name="description" content="用显微镜看池塘里的生命，探索细胞、遗传和免疫，看种子长成树，帮花朵传粉，追踪食物网，寻找化石里的线索。" data-en="Look at pond life through a microscope, explore cells, genes and immunity, grow a tree, pollinate flowers, trace a food web and uncover clues in a fossil.">
   <link rel="canonical" href="https://lucca.top/biology/index.html">
   <link rel="icon" href="../favicon.ico">
   <link rel="stylesheet" href="../shared/print.css?v=0753312bce9f">
   <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="../biology/han.css">
+  <link rel="stylesheet" href="../biology/field.css">
   <link rel="modulepreload" href="../shared/three/three.module.js">
   <script type="module" src="./app.js"></script>
 </head>
@@ -43,6 +45,42 @@
       <path fill="#9fcbd7" d="M20 3Q28 8 35 8c0 14-3 22-15 29C8 30 5 22 5 8Q14 7 20 3Z"/>
       <path fill="#fff7d9" d="M20 7q5 4 11 4-1 16-11 21Q10 26 9 11q6-1 11-4Z"/>
       <path stroke="#297565" stroke-width="4.8" d="m14 15 6 6 6-6m-6 6v5"/>
+    </symbol>
+    <symbol id="scope-icon" viewBox="0 0 40 40">
+      <path fill="#92b9b4" d="M19 10C39 5 41 32 24 34H13v-4h11c12-2 9-19-3-15Z"/>
+      <path fill="#e0b66e" d="m9 20 8-15 7 4-9 15ZM7 33h25l3 4H4Z"/>
+      <path stroke-width="3" d="m18 3 7 4M7 27h15"/>
+      <circle cx="21" cy="13" r="4" fill="#fff4d9"/>
+    </symbol>
+    <symbol id="seed-icon" viewBox="0 0 40 40">
+      <path fill="#88b577" d="M19 15Q8 17 5 6q11-1 14 9 1-13 16-12-2 14-16 12Z"/>
+      <path d="M19 14q-1 5 3 10m2 5q-1 6 6 6l5 2m-6-2 5-3"/>
+      <path fill="#dea469" d="M9 23q1 17 18 7 3-1 5-1Q28 11 9 23Z"/>
+      <path fill="#aa784d" d="M10 34Q-3 20 15 17l3 1q-8 4-6 14Z"/>
+    </symbol>
+    <symbol id="leaf-icon" viewBox="0 0 40 40">
+      <circle cx="10" cy="10" r="5" fill="#ffc35d"/>
+      <path stroke="#a56525" d="M10 1v2m0 14v2M1 10h2m14 0h2M3 3l2 2m0 10-2 2M17 3l-2 2"/>
+      <path fill="#8fbd77" d="M11 31C6 12 25 17 35 6q3 30-24 25Z"/>
+      <path d="M5 37 29 15m-6 6 1-5m-7 11v-6m0 6 9-1"/>
+    </symbol>
+    <symbol id="cycles-icon" viewBox="0 0 40 40">
+      <path fill="#e79c54" d="M20 22C10 1-5 2 6 21c-5 13 7 19 14 4 7 15 19 9 14-4C45 2 30 1 20 22Z"/>
+      <path d="M17 22 6 21m17 1 11-1M20 17Q20 9 15 6m5 11q0-8 5-11"/>
+      <ellipse cx="20" cy="23" rx="2" ry="8" fill="#584331"/>
+      <path stroke="#fff2be" stroke-width="4" d="m8 13 3 3m21-3-3 3M11 27h1m16 0h1"/>
+    </symbol>
+    <symbol id="web-icon" viewBox="0 0 40 40">
+      <path d="M6 21 14 9l-6 1m6-1 1 6m11-6 8 12-6-2m6 2 1-6M16 31h8"/>
+      <circle cx="20" cy="7" r="5" fill="#e89a6e"/>
+      <circle cx="32" cy="31" r="6" fill="#87b9ce"/>
+      <path fill="#8ab977" d="M5 35Q0 25 17 23q-1 15-12 12Z"/>
+      <path d="m2 38 10-10"/>
+    </symbol>
+    <symbol id="fossil-icon" viewBox="0 0 40 40">
+      <path fill="#d4b18b" d="m2 26 5-18 19-5 10 9 2 17-16 8-17-3Z"/>
+      <path fill="#fff0c5" d="M10 30Q6 14 27 9l4-1-1 9q-4 10-20 13Z"/>
+      <path d="M7 33 27 13M14 25v-5m0 5 7-1m-2-4v-5m0 5 7-1"/>
     </symbol>
     <symbol id="animal" viewBox="0 0 40 40">
       <path fill="#ffb449" d="M24 20Q31 10 38 10q0 8-4 10 5 3 4 10-7 0-14-10ZM12 12l5-7q9 2 9 11M14 29l6 6 4-9"/>
@@ -85,7 +123,7 @@
   </svg>
   <header>
     <a href="/" id="home" aria-label="返回首页" data-label="Home"><span class="seal">L</span><span>lucca</span></a>
-    <h1 data-en="Cells &amp; Genetics">细胞与遗传</h1>
+    <h1 data-en="Biology">生物学</h1>
     <div class="language" role="group" aria-label="语言" data-label="Language">
       <button data-lang="zh" lang="zh-CN">中文</button><button data-lang="en" lang="en">EN</button>
     </div>
@@ -93,10 +131,18 @@
   </header>
   <main>
     <nav id="labs" aria-label="学习主题" data-label="Topics">
-      <button data-lab="cell"><svg aria-hidden="true"><use href="#cell"/></svg><span data-en="Inside cells">细胞结构</span></button>
-      <button data-lab="dna"><svg aria-hidden="true"><use href="#dna"/></svg><span data-en="DNA &amp; traits">DNA 与遗传</span></button>
-      <button data-lab="immune"><svg aria-hidden="true"><use href="#immune"/></svg><span data-en="Immunity">病毒与免疫</span></button>
-      <button data-lab="tree"><svg aria-hidden="true"><use href="#tree"/></svg><span data-en="Life forms">生物分类</span></button>
+      <button data-lab="cell"><svg aria-hidden="true"><use href="#cell"/></svg><span data-en="Cells">细胞结构</span></button>
+      <button data-lab="dna"><svg aria-hidden="true"><use href="#dna"/></svg><span data-en="DNA">遗传</span></button>
+      <button data-lab="immune"><svg aria-hidden="true"><use href="#immune"/></svg><span data-en="Immunity">免疫</span></button>
+      <button data-lab="tree"><svg aria-hidden="true"><use href="#tree"/></svg><span data-en="Life">生物分类</span></button>
+      <button data-lab="scope"><svg aria-hidden="true"><use href="#scope-icon"/></svg><span data-en="Scope">显微镜</span></button>
+      <button data-lab="seed"><svg aria-hidden="true"><use href="#seed-icon"/></svg><span data-en="Seed">种子发芽</span></button>
+      <button data-lab="leaf"><svg aria-hidden="true"><use href="#leaf-icon"/></svg><span data-en="Leaf">光合作用</span></button>
+      <button data-lab="flower"><svg aria-hidden="true"><use href="#plant"/></svg><span data-en="Pollen">传粉</span></button>
+      <button data-lab="animals"><svg aria-hidden="true"><use href="#animal"/></svg><span data-en="Animals">动物</span></button>
+      <button data-lab="cycles"><svg aria-hidden="true"><use href="#cycles-icon"/></svg><span data-en="Cycles">变态发育</span></button>
+      <button data-lab="foodweb"><svg aria-hidden="true"><use href="#web-icon"/></svg><span data-en="Food web">食物网</span></button>
+      <button data-lab="fossil"><svg aria-hidden="true"><use href="#fossil-icon"/></svg><span data-en="Fossils">化石</span></button>
     </nav>
     <article id="lab" aria-labelledby="title">
       <div id="stage">
