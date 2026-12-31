@@ -16,11 +16,16 @@ button:active { transform:scale(.97) }
 :focus-visible { outline:2px solid var(--seal); outline-offset:3px }
 header { border-bottom:1px solid var(--rule); background:var(--surface) }
 .bar, main { width:min(93%,1240px); margin:auto }
-.bar,nav,.pager,.branches,.filters,fieldset { display:flex; align-items:center; gap:14px }
+.bar,.menu-title,.pager,.branches,.filters,fieldset { display:flex; align-items:center; gap:14px }
 .bar { min-height:70px }
-.brand { font:400 1.28rem Georgia,var(--song); margin-right:auto }
-nav { gap:24px; margin-right:20px }
-nav a,p,.branches,.pager { color:var(--soft) }
+.brand { font:400 1.28rem Georgia,var(--song); margin-right:auto; color:var(--ink) }
+.seal {
+  display:grid; place-items:center; width:39px; height:39px; flex:none;
+  font:26px/1 Georgia,serif; color:var(--paper); background:var(--seal);
+  border-radius:4px 3px 5px 2px; outline:1px solid var(--paper); outline-offset:-4px; transform:rotate(-3deg)
+}
+.wordmark { font:30px/1 Georgia,serif; border-right:1px solid var(--rule); padding-right:14px }
+p,.pager { color:var(--soft) }
 .score,.star { color:var(--ochre); font-variant-numeric:tabular-nums }
 .score,#lang { white-space:nowrap }
 main { padding:20px 0 56px }
@@ -29,8 +34,8 @@ h1 { font-size:clamp(1.75rem,3.2vw,2.5rem); line-height:1.25; margin:10px 0 20px
 h2 { font-size:1.3rem; line-height:1.4 }
 h3 { font-size:1.05rem; margin-bottom:6px }
 small { color:var(--seal); letter-spacing:.12em; font-weight:600 }
-.intro { text-align:center; margin:1vh auto 0 }
-.intro h1 { font-size:clamp(2rem,5vw,3.6rem); margin:8px auto }
+.intro { display:flow-root; text-align:center; margin:1vh auto 0 }
+.intro h1 { line-height:1.5; font-size:clamp(2rem,5vw,3.6rem); margin:8px auto }
 .garden { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); max-width:1000px; margin:auto; gap:12px 2vw }
 .garden img { grid-column:1/-1; width:clamp(180px,28vh,300px); height:auto; margin:auto }
 .hall-card,.card,.bench,aside section,details {
@@ -44,13 +49,18 @@ small { color:var(--seal); letter-spacing:.12em; font-weight:600 }
 .hall-card h2 { font-size:1.6rem; color:var(--ink) }
 .hall-card p { font-weight:400; margin:2px 0 12px }
 .hall-card b { margin-top:auto; max-width:100%; text-wrap:balance; padding:10px 20px; border-top:1px solid var(--rule) }
-[aria-pressed=true],fieldset button,#reveal { color:var(--surface); background:var(--seal); border-color:var(--seal) }
+[aria-pressed=true],#reveal,.bench [name=pluck1] { color:var(--surface); background:var(--seal); border-color:var(--seal) }
 @media (hover:hover) and (pointer:fine) {
   .hall-card:hover,.card:hover { border-color:currentColor; background:var(--tint) }
 }
-.branches { justify-content:center; gap:5vw; margin-top:3vh }
-.branches span { display:flex; align-items:center; gap:6px; color:var(--ink) }
+.branches { justify-content:center; flex-wrap:wrap; gap:8px 4vw; margin-top:3vh }
+.branches a { gap:6px; color:var(--soft) }
+.branches a:hover { color:var(--seal) }
 .branches svg { width:24px; height:24px; color:var(--seal); fill:none; stroke:currentColor; stroke-width:1.65; stroke-linejoin:round; stroke-linecap:round }
+.menu-title { justify-content:space-between; margin:10px 0 20px }
+.menu-title h1 { margin:0 }
+.menu-title a { font-size:.94rem; flex:none }
+.related { margin-top:16px }
 .filters,fieldset { flex-wrap:wrap; gap:8px }
 .grid { margin-top:24px; display:grid; grid-template-columns:repeat(4,1fr); gap:18px }
 .card { display:grid; grid-template-columns:1fr auto; align-content:start; align-items:center; gap:0; padding:12px 10px 20px; color:var(--ink) }
@@ -65,7 +75,7 @@ small { color:var(--seal); letter-spacing:.12em; font-weight:600 }
 .exhibit-title h1 { margin:0 }
 #listen { display:grid; place-items:center; padding:0; color:var(--seal); border-radius:50% }
 #listen svg { width:23px; height:23px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; stroke-linecap:round }
-.experiment { display:grid; grid-template-columns:3fr 2fr; gap:22px; align-items:start }
+.experiment { display:grid; grid-template-columns:3fr 2fr; gap:0 22px; align-items:start }
 .bench,.experiment > * { min-width:0 }
 .bench { overflow:hidden }
 .frame { position:relative; background:var(--tint); container-type:inline-size }
@@ -75,6 +85,7 @@ small { color:var(--seal); letter-spacing:.12em; font-weight:600 }
 .viewport:is([data-model=magnet_field],[data-model=gear_train],[data-model=light_shadows],
   [data-model=pulley_system],[data-model=sound_waves],[data-model=seed_sprout]) { min-height:calc(var(--bench-height,54cqw) + 150px) }
 .viewport:is([data-model=pulley_system],[data-model=seed_sprout]) { --bench-height:66cqw }
+.viewport[data-model=gear_train] { --bench-height:60cqw }
 .viewport[data-model=sound_waves] { --bench-height:61cqw }
 .bench:has([data-model=pulley_system]) fieldset { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)) }
 .bench:has([data-model=pulley_system]) button[name] { padding-inline:5px }
@@ -85,9 +96,9 @@ small { color:var(--seal); letter-spacing:.12em; font-weight:600 }
 }
 .bench:has([data-model=sound_waves]) fieldset { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) }
 .bench:has([data-model=sound_waves]) button[name^=pluck] { padding-inline:4px }
-.bench:has([data-model=sound_waves]) [name=pluck2] { background:#215885; border-color:#215885 }
+.bench:has([data-model=sound_waves]) [name=pluck2] { background:#375568; border-color:#375568 }
 .bench:has([data-model=sound_waves]) [name=pluck3] { background:var(--jade); border-color:var(--jade) }
-.bench:has([data-model=sound_waves]) [name=pluck4] { background:#713881; border-color:#713881 }
+.bench:has([data-model=sound_waves]) [name=pluck4] { background:#604263; border-color:#604263 }
 canvas { display:block; width:100%; height:100%; touch-action:none }
 .status { position:absolute; background:var(--surface); font-size:.9rem; top:50%; left:50%; transform:translate(-50%,-50%); padding:12px; border-radius:4px; text-align:center }
 .bench p { padding:18px 20px 0; border-top:1px solid var(--rule) }
@@ -102,8 +113,9 @@ label:has([type=checkbox]) { padding-right:8px }
 output { min-width:3em; text-align:right; color:var(--seal) }
 aside { display:grid; grid-template-columns:minmax(0,1fr); gap:16px }
 aside section,details { padding:18px 22px }
-.why { background:var(--tint); border-left:3px solid var(--seal) }
 .why h3,summary { color:var(--seal) }
+.why > h3,.lab { margin-top:18px; padding-top:14px; border-top:1px solid var(--rule) }
+.lab { padding-inline:0; padding-bottom:0; border-width:1px 0 0; border-radius:0 }
 .answer { margin-top:16px }
 #reveal { width:100%; padding-block:11px }
 .answer h3 { color:var(--ochre) }
@@ -113,18 +125,36 @@ details[open] { padding-bottom:18px }
 .lab h3 { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:6px }
 .lab span { font:600 .82rem/2 var(--sans); color:var(--jade); background:var(--tint); border-radius:3px; padding:0 10px }
 .lab .adult { color:var(--seal) }
+@media(min-width:981px) {
+  /* Keep the apparatus and its controls in view at the same time. */
+  main:has(.experiment) { padding-block:6px 12px }
+  .exhibit-title { margin:7px 0 8px }
+  .exhibit-title h1 { font-size:1.95rem }
+  .bench { display:contents; overflow:visible }
+  .frame { grid-area:1/1/4/2; border-radius:4px; overflow:hidden }
+  .bench > p,fieldset,aside { grid-column:2 }
+  .bench > p { border-top:none; background:var(--surface); color:var(--ink); padding-bottom:4px }
+  .experiment { grid-template-rows:auto auto 1fr }
+  fieldset { background:var(--surface); margin-bottom:16px }
+  .bench:has([data-model=pulley_system]):lang(en) button[aria-pressed] { grid-column:span 2 }
+  .bench:has([data-model=sound_waves]) button { padding-inline:6px }
+}
+@media(min-width:981px) and (max-height:840px) {
+  main:has([data-model=optical_prism]) { max-width:1040px }
+}
 @media(max-width:980px) {
   .hall-card b { padding:10px 6px; font-size:min(.88rem,1.9vw) }
   .grid { grid-template-columns:repeat(3,1fr) }
-  nav { gap:12px; margin:0 }
-  .experiment { grid-template-columns:100% }
+  .experiment { grid-template-columns:100%; gap:14px }
   .viewport { height:clamp(420px,46vh,560px) }
 }
 @media(max-width:740px) {
   :root { font-size:16px }
-  .bar { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:4px 10px; padding-top:8px }
-  nav { grid-column:1/-1; grid-row:2; flex-wrap:wrap; width:100%; margin-right:0; justify-content:space-around }
-  .brand { font-size:1rem }
+  .bar { gap:8px; min-height:58px; font-size:.875rem }
+  .brand { font-size:1.125rem; line-height:1.35; gap:6px }
+  .seal { width:32px; height:32px; font-size:20px }
+  .wordmark { display:none }
+  .menu-title { margin:4px 0 12px }
   .score { font-size:.86rem }
   button,select { padding:6px 11px }
   main { padding-top:10px }
@@ -136,18 +166,17 @@ details[open] { padding-bottom:18px }
   .hall-card { display:grid; grid-template-columns:auto 1fr auto; gap:2px 12px; padding:10px 14px; text-align:left; border-top-width:1px; border-top-color:var(--rule); border-left:3px solid currentColor }
   .hall-card svg { width:54px; grid-row:1/4 }
   .hall-card strong { justify-self:end; font-size:.88rem }
-  .hall-card p,.hall-card b { grid-column:2/-1; margin:0 }
+  .hall-card p { grid-column:2/-1; margin:0 }
   .hall-card h2,.card h2 { font-size:1.05rem }
   .hall-card p,.branches,.filters,.pager { font-size:.87rem }
-  .hall-card b { padding:0; border:0; font-size:.88rem }
+  .hall-card b { display:none }
   .branches,.pager { gap:10px }
-  .branches { justify-content:space-around; flex-wrap:wrap }
-  .branches span { flex-direction:column; gap:2px }
+  .branches { justify-content:center; gap:0 4vw }
+  .branches svg { width:18px }
   .viewport { height:max(320px,43vh) }
   .exhibit-title h1:lang(en) { line-height:1.55; text-wrap:balance }
   fieldset,aside section { padding:14px }
   .bench p { padding:14px 14px 0 }
-  .experiment { gap:14px }
   .slider { flex-basis:100% }
 }
 @media(prefers-reduced-motion:no-preference) {
@@ -156,8 +185,6 @@ details[open] { padding-bottom:18px }
   @keyframes float { to { transform:translateY(-6px) } }
   @keyframes enter { from { opacity:.3; translate:0 5px } }
 }
-
-.card p { font-size:.88rem; font-weight:400 }
 
 .card svg { width:100%; margin:8px auto; display:block }
 .card small,.card .star { padding:2px 8px }
@@ -170,6 +197,8 @@ details[open] { padding-bottom:18px }
 .pill,.hint { pointer-events:none; padding:7px 13px; background:var(--surface); border:1px solid var(--edge); border-radius:4px; color:var(--ink) }
 .pill { top:12px; left:12px; max-width:calc(100% - 24px); white-space:pre-line; font-variant-numeric:tabular-nums }
 .hint { margin-right:auto; min-width:0; text-wrap:balance }
+.hint:empty { display:none }
+.reaction details { margin-top:12px; padding:0; border:none }
 @container (max-width:350px) {
   .viewport[data-model=seed_sprout] .pill { font-size:clamp(.75rem,4cqw,.82rem); padding-inline:7px }
   .viewport:is([data-model=pulley_system],[data-model=sound_waves],[data-model=seed_sprout],[data-model=inclined_plane],[data-model=buoyancy_tank],[data-model=optical_prism],[data-model=circuit_lab_v2]) + .camera #reset span { display:none }
@@ -222,6 +251,8 @@ fieldset button[aria-pressed=true] { background:var(--jade); color:var(--surface
 .bench:is(:has([data-model=inclined_plane]),:has([data-model=buoyancy_tank])) fieldset button:nth-last-child(-n+2),
 .bench:has([data-model=circuit_lab_v2]) fieldset button[name] { grid-column:span 3 }
 @media(max-width:520px) {
+  /* A side-on ramp needs less headroom. Keep its release controls on screen. */
+  .viewport[data-model=inclined_plane] { min-height:max(51svh,calc(68cqw + 166px)) }
   .exhibit-title { margin:4px 0 10px }
   .exhibit-title h1 { font-size:1.55rem }
   .bench:has([data-model=inclined_plane],[data-model=buoyancy_tank],[data-model=optical_prism],[data-model=circuit_lab_v2]) :is(p,fieldset) {

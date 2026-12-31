@@ -55,11 +55,11 @@ const grit = texture(512,256,(c,w,h) => {
 grit.repeat.set(.27,.54);
 
 export const paint = (color, options) => new T.MeshStandardMaterial({ color, roughness:.6, envMapIntensity:.65, ...options });
-export const brass = paint(0xe2a754,{metalness:.73, roughness:.29, envMapIntensity:1.15});
-export const bronze = paint(0x864022,{metalness:.58, roughness:.36});
-export const oak = paint(0xe2a268,{map:grain, roughness:.44});
-export const walnut = paint(0x99522a,{map:grain, roughness:.45});
-export const enamel = paint(0xffefd1,{roughness:.32});
+export const brass = paint(0xcba368,{metalness:.73, roughness:.38, envMapIntensity:1.05});
+export const bronze = paint(0x805639,{metalness:.58, roughness:.43});
+export const oak = paint(0xd6b78b,{map:grain, roughness:.54});
+export const walnut = paint(0x815838,{map:grain, roughness:.53});
+export const enamel = paint(0xf8f1e1,{roughness:.42});
 export const rock = color => paint(color,{map:grit, roughness:.88});
 export const fire = (color, strength=.6) => paint(color,{emissive:color, emissiveIntensity:strength, roughness:.46});
 const colors = new Map();
@@ -257,7 +257,7 @@ export function pine(parent,x,y,z,h,tint=0) {
   const tree = group(parent,[x,y,z]);
   contact(tree,[h*.068,.013,-.024],h*.79,h*.51);
   drum(tree,walnut,[0,.22*h,0],h*.055,h*.44,h*.04,8);
-  const shades = [[0x205146,0x2a7257,0x48916b],[0x4b6a38,0x638e49,0x89ad5e],[0x1e5041,0x2f6655,0x468463]][tint];
+  const shades = [[0x304f45,0x436656,0x5e846a],[0x556644,0x6c8358,0x899c67],[0x2b4b42,0x3e5e51,0x5b7864]][tint];
   for (let i=0; i<3; i++) {
     const radius=h*(.263-i*.049);
     const crown=drum(tree,shades[i],[0,h*(.406+i*.194),0],radius,.43*h,.008,9);

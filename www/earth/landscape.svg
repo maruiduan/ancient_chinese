@@ -1,21 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 540" preserveAspectRatio="none">
   <defs>
-    <radialGradient id="light" cx=".45" cy=".47" r=".69">
-      <stop stop-color="#fffdf2"/><stop offset=".64" stop-color="#fff7e6"/><stop offset="1" stop-color="#f2e3c7"/>
-    </radialGradient>
-    <linearGradient id="table" x2="0" y2="1">
-      <stop stop-color="#f7e7c9" stop-opacity="0"/><stop offset=".32" stop-color="#f6e4c7"/>
-      <stop offset=".85" stop-color="#ebcca4"/><stop offset="1" stop-color="#e4c196"/>
-    </linearGradient>
-    <linearGradient id="mist" x2="0" y2="1">
-      <stop stop-color="#a2b3a2"/><stop offset="1" stop-color="#eddbb6"/>
-    </linearGradient>
     <filter id="grain" x="0" y="0" width="100%" height="100%">
       <feTurbulence type="fractalNoise" baseFrequency=".006 .51" numOctaves="3" stitchTiles="stitch"/>
       <feColorMatrix values="0 0 0 0 .46 0 0 0 0 .25 0 0 0 0 .06 0 0 0 .43 -.13"/>
     </filter>
-    <filter id="soft"><feGaussianBlur stdDeviation="2.6"/></filter>
-    <filter id="haze" x="-50%" width="200%"><feGaussianBlur stdDeviation="9"/></filter>
     <path id="pine" d="M0 0l-6 21h3l-6 12h4l-8 14h6l-8 15h13v10h4V62h13L7 47h6L5 33h4L3 21h3Z"/>
     <g id="grove">
       <use href="#pine" transform="translate(3) scale(1.3)"/><use href="#pine" x="20" y="19"/>
@@ -24,21 +12,18 @@
       <use href="#pine" x="130" y="32"/><use href="#pine" x="149" y="18"/>
     </g>
   </defs>
-  <rect width="1200" height="540" fill="url(#light)"/>
-  <g opacity=".36" filter="url(#soft)">
+  <rect width="1200" height="540" fill="#f1efe5"/>
+  <g opacity=".25">
     <path fill="#c4c9b0" d="M-5 198l72 28 41-20 23 4 77-51 15 9 13-4 76 56 238 53 213-23 98-35 37 5 68-48 47 18 55-41 10-1 25-23 13 5 72 67 43-4v182H-5Z"/>
     <path fill="#fff8e9" d="m141 212 67-53 17 10 12-4 49 40-40-20 9 15-40-23 13 28-28-23-27 24 8-19zm869-16 61-48 8-1 24-23 12 4 54 51-41-25 9 21-27-24-5 23-8-21-41 30 12-17z"/>
-    <path fill="url(#mist)" d="M-5 238l53-26 26 10 58 41 35 6 95-46 40 12 89 38 288 1 96-34 65-3 85-35 22 6 41 34 35-8 49-29 20 2 39-19 37 12 43 22v155H-5z"/>
+    <path fill="#a1b4a7" d="M-5 238l53-26 26 10 58 41 35 6 95-46 40 12 89 38 288 1 96-34 65-3 85-35 22 6 41 34 35-8 49-29 20 2 39-19 37 12 43 22v155H-5z"/>
     <path fill="#fff7e5" d="M0 250q244 39 437 12l393-17q203 32 370-19v159H0Z"/>
-    <g fill="#9ea78a">
+    <g fill="#8d9f8d">
       <use href="#grove" transform="translate(-10 264)"/><use href="#grove" transform="translate(143 283) scale(.64)"/>
       <use href="#grove" transform="translate(925 283) scale(.76)"/><use href="#grove" transform="translate(1221 241) scale(-1.25 1.15)"/>
       <path d="M0 261q127 29 233 71h689q170-69 278-66v117H0z"/>
     </g>
   </g>
-  <rect y="301" width="1200" height="239" fill="url(#table)"/>
-  <rect y="364" width="1200" height="176" filter="url(#grain)" opacity=".82"/>
-  <g fill="#fffce9" opacity=".46" filter="url(#haze)">
-    <path d="M-40 30 144 0l416 535H344zm269-51h80l411 544h-69z"/>
-  </g>
+  <rect y="364" width="1200" height="176" fill="#e8dfce"/>
+  <rect y="364" width="1200" height="176" filter="url(#grain)" opacity=".42"/>
 </svg>

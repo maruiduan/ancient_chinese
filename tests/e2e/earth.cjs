@@ -92,7 +92,7 @@ async function workshop(send, site, www, mobile) {
       if (document.documentElement.scrollWidth>innerWidth) problems.push('horizontal overflow');
       const gl=canvas.getContext('webgl2');
       if (gl!==originalGL || gl.isContextLost() || gl.getError()) problems.push('WebGL');
-      const boxes=[...document.querySelectorAll('button, h2, #hint, .readings > *, .slopes > *, label, input')]
+      const boxes=[...document.querySelectorAll('button, #home, h1, #hint, .readings > *, .slopes > *, label, input')]
         .filter(el=>el.checkVisibility());
       for (const el of boxes) {
         const box=el.getBoundingClientRect();
@@ -113,12 +113,13 @@ async function workshop(send, site, www, mobile) {
   await wait('document.querySelector("canvas")?.dataset.renderer==="webgl" && document.fonts.status==="loaded"');
   await evaluate('window.originalCanvas=document.querySelector("canvas");window.originalGL=originalCanvas.getContext("webgl2");true');
   assert.ok(await evaluate('!document.querySelector("details").open'));
+  assert.equal(await evaluate('document.querySelector("h1").textContent'),'地质与气象');
   await inspect();
   // The Chrome profile is reused, so the desktop preference should
   // still be active at the beginning of the phone run.
   assert.equal(await evaluate('document.getElementById("mute").ariaPressed'),String(mobile));
   await click('#mute');
-  if (mobile) await drag(.26,.61,.6,.61);
+  if (mobile) await drag(.26,.54,.6,.54);
   else await drag(.36,.53,.7,.53);
   await wait('Number(document.getElementById("plates").value)>90');
   await until('parseFloat('+reading('pressure')+')>70');
@@ -167,7 +168,7 @@ async function workshop(send, site, www, mobile) {
   if (mobile) {
     await drag(.88,.25,.18,.5);
     // Left edge of the tilted press, inside the old screen-space dig zone.
-    await drag(.60,.556);
+    await drag(.615,.556);
     await rock('沉积岩');
     await find('0 / 3');
     await click('#reset');
@@ -176,11 +177,11 @@ async function workshop(send, site, www, mobile) {
   await drag(.35,.52,.57,.52);
   await find('恐龙骨');
   const {width:w,height:h}=await evaluate(oldCanvas+'.getBoundingClientRect().toJSON()');
-  const tapColumn=()=>drag(234/w,239/h);
+  const tapColumn=()=>drag(234/w,223/h);
   if (mobile) {
     // The left brass post shows through the space left by the top veneer.
     // Reuse the same canvas pixel after excavating all three layers.
-    await drag(32/w,110/h,142/w,110/h);
+    await drag(32/w,110/h,102/w,110/h);
     await tapColumn();
     await rock('沉积岩');
     assert.match(await evaluate(reading('find')),/恐龙骨/);
@@ -206,6 +207,7 @@ async function workshop(send, site, www, mobile) {
   await click('#cool');
   await rock('岩浆岩');
   await click('[data-lang=en]');
+  assert.equal(await evaluate('document.querySelector("h1").textContent'),'Earth & Weather');
   await find('Trilobite');
   if (mobile) await resize(320);
   await inspect();
@@ -258,8 +260,8 @@ async function workshop(send, site, www, mobile) {
       && !document.querySelector('#stage [data-for]:not([hidden])')`));
   }
   await navigate(www+'/?lang=en');
-  await wait('document.querySelector(\'a[href="/earth/index.html?lang=en"] .name\')?.textContent==="Earth & Weather Workshop"');
-  console.log('Earth Workshop',width,'WebGL, gestures, readouts, layout and language passed');
+  await wait('document.querySelector(\'a[href="/earth/index.html?lang=en"] .name\')?.textContent==="Earth & Weather"');
+  console.log('Earth & Weather',width,'WebGL, gestures, readouts, layout and language passed');
 }
 
 run(workshop,60000).catch(error=>{console.error(error); process.exitCode=1;});

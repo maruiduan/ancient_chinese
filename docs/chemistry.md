@@ -1,6 +1,8 @@
-# Chemistry Molecular Workshop
+# Molecules & Chemistry
 
-The four stations in `www/chemistry/` share an orthographic Three.js scene and pointer controls. Use `?renderer=2d` for the Canvas painter and `?lang=en` for English. The station fragments are `#build`, `#thermal`, `#acid` and `#flame`.
+The four stations in `www/chemistry/` share a front-facing orthographic camera. Dragging a molecule rotates the specimen while its tray stays put. The piston moves vertically, the dropper follows the pointer and the spectrum uses a flat wavelength scale. The station fragments are `#build`, `#thermal`, `#acid` and `#flame`.
+
+Use `?lang=en` for English and `?renderer=2d` for the Canvas painter. Software WebGL uses direct lights to avoid the cost of filtering an HDR environment on the CPU. If WebGL is unavailable or loses its context, Canvas draws the same models and keeps the current experiment.
 
 ## What the models show
 

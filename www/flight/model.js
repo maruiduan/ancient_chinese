@@ -18,12 +18,12 @@ export function texture(ctx) {
   return map
 }
 const finishes = {
-  walnut: ['#99522b', .42, .03, true], rose: ['#6d311b', .46, .02, true],
-  oak: ['#e1944c', .45, 0, true], maple: ['#ffcd80', .43, 0, true],
-  brass: ['#e6a346', .29, .73], gold: ['#ffcf70', .26, .68], bronze: ['#a7692c', .34, .59],
-  iron: ['#3a5054', .31, .58], teal: ['#197f7b', .34, .12], red: ['#d54a30', .33, .09],
-  blue: ['#287db1', .32, .02], cream: ['#fff1cd', .52], ivory: ['#fffae8', .38],
-  honey: ['#ffad23', .3, .12], ink: ['#30221d', .48],
+  walnut: ['#795035', .57, 0, true], rose: ['#50311f', .54, 0, true],
+  oak: ['#b58758', .56, 0, true], maple: ['#e7c59a', .54, 0, true],
+  brass: ['#c39655', .41, .55], gold: ['#ddb774', .38, .52], bronze: ['#865f3d', .43, .41],
+  iron: ['#3c494c', .46, .48], teal: ['#266764', .53], red: ['#a6422c', .62],
+  blue: ['#3c677c', .50], cream: ['#ece1c6', .65], ivory: ['#f5f1e7', .64],
+  honey: ['#bf8133', .62], ink: ['#30221d', .48],
 }
 const materials = new Map(), shapes = new Map()
 let grain
@@ -238,8 +238,8 @@ export function propeller(parent, x, y, z, r, blades) {
 // Moving patches of reflected light on the water, seen through the ripples.
 export function water(parent, width, depth, y, opacity) {
   const geo = new T.PlaneGeometry(width, depth, 65, 52)
-  const mat = new T.MeshPhongMaterial({ color: 0x5ac4bd, transparent:true, opacity,
-    shininess: 58, specular: 0xabcfc9, side:T.DoubleSide, depthWrite:false })
+  const mat = new T.MeshPhongMaterial({ color: 0x5e9994, transparent:true, opacity,
+    shininess: 58, specular: 0x789d98, side:T.DoubleSide, depthWrite:false })
   const surface = mesh(parent, geo, mat, 0, y, 0)
   surface.rotation.x = -Math.PI / 2
   surface.renderOrder = 2

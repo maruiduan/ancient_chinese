@@ -13,9 +13,10 @@ function print({s,t,title,read,pick,actions}) {
   const custom=[...'马铭山水'];
   const slots=[];
   let movable=false,inked=false,selected=0,dragOrigin;
-  s.view(7.64,7.74,1.86,.78,0);
+  const pitch=.87;
+  s.flat(7.64,7.95,1.86,pitch);
   const desk=group(s.root,0,1.86,0);
-  desk.rotation.x=-.87;
+  desk.rotation.x=-pitch;
   box(desk,'walnut',0,0,-.343,6.974,6.024,.532,.166);
   box(desk,'oak',0,0,-.086,6.878,5.913,.091);
   const frame=group(desk,0,-.294,0);

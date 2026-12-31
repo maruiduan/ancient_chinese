@@ -11,7 +11,7 @@ export function openStudio(T, canvas) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   const scene = new T.Scene(), camera = new T.OrthographicCamera(-5,5,5,-5,.1,120);
-  const key = new T.DirectionalLight(0xffe8c9,2.05), fill = new T.DirectionalLight(0xe5efff,1.12);
+  const key = new T.DirectionalLight(0xfff3e4,2.05), fill = new T.DirectionalLight(0xe5efff,1.12);
   key.position.set(-6,11,-4);
   key.castShadow = true;
   const info = context.getExtension('WEBGL_debug_renderer_info');
@@ -22,7 +22,7 @@ export function openStudio(T, canvas) {
   key.shadow.bias = -.00024;
   key.shadow.normalBias = .009;
   fill.position.set(4,5,6);
-  scene.add(key,fill,new T.HemisphereLight(0xfff7ef,0xe1af86,.84));
+  scene.add(key,fill,new T.HemisphereLight(0xfff7ef,0xdac8b8,.84));
   scene.background = new T.Color('#fbf8f0');
 
   // Broad windows and strips for real grazing highlights on turned metal.
@@ -77,7 +77,7 @@ export function openStudio(T, canvas) {
     c.fillRect(0,0,128,128);
   });
   const ground = new T.Mesh(new T.PlaneGeometry(300,300),
-    new T.MeshStandardMaterial({ color:0xfff4df,roughness:1 }));
+    new T.MeshStandardMaterial({ color:0xfffaf0,roughness:1 }));
   ground.rotation.x = -Math.PI/2;
   ground.receiveShadow = true;
   scene.add(ground);
@@ -86,7 +86,7 @@ export function openStudio(T, canvas) {
     ground.position.y = -.48;
     const materials = new Map();
     const root = group(scene);
-    const ray = new T.Raycaster(), plane = new T.Plane(new T.Vector3(0,1,0),0);
+    const ray = new T.Raycaster();
     let width, height;
     function render(w,h,dpr,paint) {
       if (canvas.width !== Math.floor(w*dpr) || canvas.height !== Math.floor(h*dpr) ||
@@ -113,11 +113,6 @@ export function openStudio(T, canvas) {
       ray.setFromCamera(new T.Vector2(x*2/width-1,1-y*2/height),camera);
       return ray;
     }
-    function onTable(p,y=0) {
-      plane.constant = -y;
-      const hit = aim(p).ray.intersectPlane(plane,new T.Vector3());
-      return hit && [hit.x,hit.z];
-    }
     function project(point) {
       const p = new T.Vector3(...point).project(camera);
       return [(p.x+1)*width/2,(1-p.y)*height/2];
@@ -126,10 +121,6 @@ export function openStudio(T, canvas) {
       parent.traverse(o => {
         if (o.isInstancedMesh) o.dispose();
         o.geometry?.dispose();
-        if (o.userData.label) {
-          o.material.map.dispose();
-          o.material.dispose();
-        }
       });
       parent.clear();
     }
@@ -144,18 +135,17 @@ export function openStudio(T, canvas) {
       if (color.isMaterial) return color;
       const key = [color,kind,opacity].join('/');
       if (materials.has(key)) return materials.get(key);
-      const basic = ['ink','glow','shade'].includes(kind);
+      const basic = ['cut','shade'].includes(kind);
       const opts = { color, transparent:opacity<1, opacity, depthWrite:opacity===1 };
       if (basic) {
         opts.toneMapped = false;
-        if (kind==='glow') Object.assign(opts,{ depthTest:false,depthWrite:false });
+        if (kind==='cut') Object.assign(opts,{ depthTest:false,depthWrite:false });
         if (kind==='shade') opts.map = feather;
       } else {
         opts.roughness = .55;
         opts.envMapIntensity = kind==='brass' ? 1.15 : .68;
-        if (kind==='wood') Object.assign(opts,{ map:grain,roughness:.46 });
-        if (kind==='brass') Object.assign(opts,{ metalness:.83,roughness:.25 });
-        if (kind==='lacquer') opts.roughness = .31;
+        if (kind==='wood') Object.assign(opts,{ map:grain,roughness:.63 });
+        if (kind==='brass') Object.assign(opts,{ metalness:.72,roughness:.36 });
         if (kind==='glass') Object.assign(opts,{ side:T.DoubleSide,roughness:.15,metalness:.2 });
       }
       const mat = basic ? new T.MeshBasicMaterial(opts) : new T.MeshStandardMaterial(opts);
@@ -163,7 +153,7 @@ export function openStudio(T, canvas) {
       return mat;
     }
     const wood = color => finish(color,'wood');
-    const brass = finish('#fbb955','brass'), bronze = finish('#ad6024','brass');
+    const brass = finish('#c8a675','brass'), bronze = finish('#836443','brass');
     function group(parent,x=0,y=0,z=0) {
       const obj = new T.Group();
       obj.position.set(x,y,z);
@@ -180,8 +170,7 @@ export function openStudio(T, canvas) {
     function box(parent,mat,w,h,d,x=0,y=0,z=0) {
       return mesh(parent,new T.BoxGeometry(w,h,d),mat,x,y,z);
     }
-    // Ruler divisions and radial scales are repeated boxes. Render the
-    // entire scale as one mesh even when the wheel is in motion.
+    // Render all radial divisions as one mesh.
     function marks(parent,mat,divisions) {
       const ticks = new T.InstancedMesh(new T.BoxGeometry(),finish(mat),divisions.length);
       const matrix = new T.Matrix4();
@@ -219,10 +208,6 @@ export function openStudio(T, canvas) {
       parent.add(batch);
       return batch;
     }
-    function tube(parent,mat,points,r,closed=false) {
-      const curve = new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)),closed);
-      return mesh(parent,new T.TubeGeometry(curve,Math.max(16,points.length*3),r,10,closed),mat);
-    }
     function outline(parent,mat,points,y,r) {
       for (const [i,[x,z]] of points.entries()) {
         const [u,v] = points.at(i-1);
@@ -244,73 +229,20 @@ export function openStudio(T, canvas) {
     }
     function slab(parent,mat,points,h,y=0,bevel=.035,gap=.006) {
       const r = Math.min(h*.45,bevel);
-      const shape = points instanceof T.Shape ? points : new T.Shape(
+      const shape = new T.Shape(
         inset(points,r+gap).map(([x,z])=>new T.Vector2(x,-z)));
       const geo = new T.ExtrudeGeometry(shape,{ depth:h-2*r,bevelEnabled:r>0,
         bevelThickness:r,bevelSize:r,bevelSegments:3,curveSegments:6 });
       geo.rotateX(-Math.PI/2);
       return mesh(parent,geo,mat,0,y+r,0);
     }
-    function panel(parent,mat,width,depth,y,h,r=.25,bevel=.055) {
-      const a = width/2-bevel, b = depth/2-bevel;
-      const path = new T.Shape();
-      path.moveTo(-a+r,-b);
-      path.lineTo(a-r,-b);
-      path.quadraticCurveTo(a,-b,a,-b+r);
-      path.lineTo(a,b-r);
-      path.quadraticCurveTo(a,b,a-r,b);
-      path.lineTo(-a+r,b);
-      path.quadraticCurveTo(-a,b,-a,b-r);
-      path.lineTo(-a,-b+r);
-      path.quadraticCurveTo(-a,-b,-a+r,-b);
-      return slab(parent,mat,path,h,y,bevel);
-    }
-    function screw(parent,x,y,z,r=.075) {
-      const head = cylinder(parent,brass,x,y,z,r,.035,r*1.12,20);
-      box(head,bronze,r*1.5,.007,r*.21,0,.018,0).rotation.y = x*1.2+.4;
-      return head;
-    }
     function shade(parent,x,y,z,w,d,opacity=.35) {
       const obj = mesh(parent,new T.PlaneGeometry(w,d),finish('#ffffff','shade',opacity),x,y,z);
       obj.rotation.x = -Math.PI/2;
       return obj;
     }
-    // Typeset short measurements directly on the surface or facing the eye.
-    function stamp(parent,text,x,y,z,size,color='#4b2b16',upright=false,bg='') {
-      const w = Math.ceil(42*String(text).length+44);
-      const map = texture(w,96,c => {
-        if (bg) {
-          c.fillStyle = bg;
-          c.beginPath();
-          c.roundRect(0,0,w,96,25);
-          c.fill();
-        }
-        c.fillStyle = color;
-        c.font = 'bold 65px Georgia, serif';
-        c.textBaseline = 'middle';
-        c.textAlign = 'center';
-        c.fillText(text,w/2,51,w-5);
-      });
-      const mat = new T.MeshBasicMaterial({ map,transparent:true,depthWrite:false,toneMapped:false });
-      const label = mesh(parent,new T.PlaneGeometry(w/96*size,size),mat,x,y,z);
-      if (upright) label.quaternion.copy(camera.quaternion);
-      else label.rotation.x = -Math.PI/2;
-      label.userData.label = true;
-      label.renderOrder = 5;
-      return label;
-    }
-    function board(parent,w,d,surface=wood('#bc7843')) {
-      shade(parent,.17,-.473,.1,w*1.39,d*1.41,.37);
-      panel(parent,wood('#693622'),w-.12,d-.12,-.47,.21,.31,.065);
-      panel(parent,bronze,w-.05,d-.05,-.30,.06,.33,.016);
-      panel(parent,wood('#98532b'),w,d,-.26,.22,.35,.075);
-      panel(parent,brass,w-.31,d-.31,-.09,.06,.26,.02);
-      panel(parent,surface,w-.39,d-.39,-.074,.074,.23,.026);
-      for (const x of [-1,1]) for (const z of [-1,1]) screw(parent,x*(w/2-.35),0,z*(d/2-.35),.088);
-    }
-    return { T, root, camera, ground, view, render, dispose, clear, aim, onTable, project,
-      group, mesh, box, marks, cylinder, ring, rod, rods, tube, outline, slab, inset, panel, board,
-      screw, shade, stamp, finish, wood, brass, bronze };
+    return { T, root, ground, view, render, dispose, clear, aim, project, group, mesh,
+      box, marks, cylinder, ring, rod, rods, outline, slab, inset, shade, finish, wood, brass, bronze };
   }
   // Three installs new resource listeners when it rebuilds the GL context.
   // Release the previous bindings on loss, even between lab mounts. The CPU

@@ -1,4 +1,4 @@
-import { ice, makeParticles, phase, phases, pressure, stepParticles, ceiling, waterSites,
+import { atoms, ice, makeParticles, phase, phases, pressure, stepParticles, ceiling, waterSites,
   waterBond, hydrogenRadius, chamberRadius, clamp } from '../chemistry-core.js';
 import { group, stand, ball, drum, ring, rod, brass, steel, gold, bronze, jade, block, flat, gauge, tube } from '../model.js';
 import { vessel, graduations, plume } from '../apparatus.js';
@@ -48,11 +48,11 @@ export function thermal({root,state,t,reading,controls,button,el,place,request})
   let value=pressure(state.temp,state.compression);
   const molecules=particles.map(()=>{
     const molecule=group(lab);
-    ball(molecule,0xe82b17,[0,0,0],.164);
+    ball(molecule,atoms.O.color,[0,0,0],.164);
     for (const [x,y] of waterSites.slice(1)) {
       const p=[x*waterBond,y*waterBond,0];
       rod(molecule,steel,[0,0,0],p,.037);
-      ball(molecule,0xfffdf1,p,hydrogenRadius);
+      ball(molecule,atoms.H.color,p,hydrogenRadius);
     }
     return molecule;
   });
@@ -92,7 +92,7 @@ export function thermal({root,state,t,reading,controls,button,el,place,request})
     heat.fire.scale.setScalar(state.temp===25?.19:.26+.0011*state.temp);
     heat.tint(state.temp===25?0x1598fc:0xff7915);
     piston.position.y=ceiling(state.compression);
-    reading(state.temp+'°C',t(...phases[mode]),t('上下拖活塞或炉火','Drag up/down'));
+    reading(state.temp+'°C',t(...phases[mode]),t('上下拖动活塞','Drag piston'));
     if (audible) sound(state.temp>25?'whoosh':'glass');
     request();
   }

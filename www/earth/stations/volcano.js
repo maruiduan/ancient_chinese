@@ -123,12 +123,12 @@ export function volcano({root,$,showText,sound}) {
   const drift=x=>.1*Math.sin(2.2*x)+.066*Math.sin(3.2*x+.7);
   const layers=[0,x=>.2+drift(x)*.7,x=>.27+drift(x)*.7,x=>.64+drift(x),x=>.73+drift(x),
     x=>1.15+drift(x),x=>1.24+drift(x),x=>1.59+.12*Math.sin(x*1.2)];
-  [0x943325,0xe06c2f,0xb73d23,0xef8636,0xc9512e,0xf69449,0x9e402a].forEach((color,i)=>
+  [0x753d33,0xbd784d,0x92422d,0xc48153,0x9c5039,0xce8e5c,0x894734].forEach((color,i)=>
     band(mantle,rock(color),-5,5,layers[i],layers[i+1],1.78,3.56));
   const rand=random(17);
   for (let i=0;i<66;i++) {
     const x=rand()*9.7-4.85;
-    ball(mantle,i%3?0xffad53:0x802f24,[x,.1+rand()*1.15,1.783],rand()*.051+.02,.024,.014,true);
+    ball(mantle,i%3?0xe0a576:0x743d34,[x,.1+rand()*1.15,1.783],rand()*.051+.02,.024,.014,true);
   }
   bake(mantle);
 
@@ -140,8 +140,8 @@ export function volcano({root,$,showText,sound}) {
     const line=f=>(x,u)=>lerp(slabBottom(x,u),seafloor(x),f);
     slab.push(band(root,rock(color),-5,1,line(oceanBands[i]),line(oceanBands[i+1]),1.865,3.63));
   });
-  const water=band(root,paint(0x238a9c,{roughness:.24}),-5,-1,1.79,2.43,1.81,3.61);
-  const surface=band(root,paint(0x45babe,{roughness:.17}),-5,-1,2.43,2.525,1.82,3.62);
+  const water=band(root,paint(0x3e6f80,{roughness:.27}),-5,-1,1.79,2.43,1.81,3.61);
+  const surface=band(root,paint(0x719fab,{roughness:.22}),-5,-1,2.43,2.525,1.82,3.62);
   const foam=ripples(root,-5,-1.98,2.533,38);
   const sail=boat(root,-3.27,2.55,-.29);
   const birds=group(root);
@@ -155,7 +155,7 @@ export function volcano({root,$,showText,sound}) {
     +fold*(.23+.17*Math.cos(4*x)*Math.exp(-x*x*.12))-.49*(1-smoothstep(x,edge+split,edge+split+.88));
   const join=(x,u)=>lerp(1.31+.08*Math.cos(x*1.63),ground(x),u)+(.072+fold*.113)*Math.sin(x*4.12+u*4)*Math.sin(Math.PI*u);
   const boundaries=[0,.095,.27,.37,.57,.63,.84,.925,1];
-  [0x703b2b,0xb06441,0xecac70,0xb6613a,0xffd399,0xd68a55,0x77422b,0x769843].forEach((color,i)=>{
+  [0x684d39,0x9b7052,0xceac7c,0x99684f,0xe6d0aa,0xbf9463,0x664b3b,0x778749].forEach((color,i)=>{
     land.push(band(root,rock(color),-1,5,x=>join(x,boundaries[i]),x=>join(x,boundaries[i+1]),1.827,3.627));
   });
   const left=arrow(root,-2.44,1.62,1), right=arrow(root,3.65,2.16,-1);

@@ -37,7 +37,7 @@ export function acid({root,state,t,reading,controls,button,target,place,screen,r
   fill.userData.layer=.035;
   ring(flask,flat(0xe0f9ed,.87),[0,1.06,0],.75,.023);
   const balloon=group(flask,[0,2.31,0]);
-  const rubber={color:0xe9472b,roughness:.26};
+  const rubber={color:0xc54934,roughness:.46};
   ring(flask,rubber,[0,2.3,0],.368,.068);
   drum(flask,rubber,[0,2.44,0],.21,.22,.397);
   const contour=new T.SplineCurve([[.25,.15],[.21,.44],[.33,.54],[.64,.77],[.88,1.06],[1,1.43],
@@ -71,7 +71,7 @@ export function acid({root,state,t,reading,controls,button,target,place,screen,r
   function sync() {
     const s=solutions[state.sample];
     reading('pH '+s.ph.toFixed(1),t(...s.name),state.inflated?t('气球里是 CO₂','CO₂ in balloon'):
-      t('点小瓶，给紫甘蓝汁变色','Tap a dropper'));
+      t('点小瓶，看变色','Tap a dropper'));
     bottles.forEach(b=>b.setAttribute('aria-pressed',b.value===selected));
   }
   function fizz() {

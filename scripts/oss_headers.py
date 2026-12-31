@@ -58,6 +58,10 @@ LOCAL_HALL_CSP = (
     "script-src 'self'; style-src 'self'; img-src 'self' data:; form-action 'self'"
 )
 
+# GLTFLoader decodes embedded textures through blob URLs. These GLBs do not need WebAssembly.
+LIFE_SCIENCE_CSP = LOCAL_HALL_CSP.replace(
+    "img-src 'self' data:;", "img-src 'self' data: blob:; connect-src 'self' blob:;")
+
 # Cached versions of OrbitControls still import "three" through Hanzi's pinned import map.
 HANZI_CSP = LOCAL_HALL_CSP.replace("script-src 'self';",
     "script-src 'self' 'sha256-wwWbWCnBG2hOgAdmqloXLlsUMvbjubi7EebO72NN99U=';")
@@ -113,9 +117,11 @@ def persistent_pairs(bucket: str, key: str) -> tuple[tuple[str, str], ...] | Non
         csp = WWW_CSP if bucket == WWW_BUCKET else GUWEN_CSP
         if bucket == WWW_BUCKET and key == "pinyin-fluency/index.html":
             csp = FLUENCY_CSP
+        elif bucket == WWW_BUCKET and key in {"body/index.html", "biology/index.html"}:
+            csp = LIFE_SCIENCE_CSP
         elif bucket == WWW_BUCKET and key in {
-            "geometry/index.html", "biology/index.html", "civics/index.html",
-            "engineering/index.html", "body/index.html",
+            "geometry/index.html", "civics/index.html", "engineering/index.html",
+            "earth/index.html", "chemistry/index.html", "optics/index.html", "flight/index.html",
         }:
             csp = LOCAL_HALL_CSP
         elif bucket == WWW_BUCKET and key == "hanzi/index.html":

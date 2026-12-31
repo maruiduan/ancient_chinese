@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="color-scheme" content="light">
-  <meta name="theme-color" content="#f8f3ea">
+  <meta name="theme-color" content="#fbf8f0">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'">
-  <title data-en="Music Workshop · lucca">乐器工坊 · lucca</title>
-  <meta name="description" content="在彩虹木琴、黄铜鼓轮和独弦琴上，一起听见比例和分数。" data-en="Hear ratios and fractions on a wooden marimba, a brass drum wheel and a monochord.">
+  <title data-en="Music &amp; Rhythm · lucca">音乐与节拍 · lucca</title>
+  <meta name="description" content="敲木琴、编节拍、拨琴弦，听听比例和分数的声音。" data-en="Hear ratios and fractions on a wooden marimba, a brass drum wheel and a monochord.">
   <link rel="canonical" href="https://www.lucca.top/music/index.html">
   <link rel="icon" href="/favicon.ico">
-  <link rel="stylesheet" href="/shared/print.css?v=4dca22df64df">
+  <link rel="stylesheet" href="/shared/print.css?v=85679b1dbc9e">
   <link rel="stylesheet" href="./styles.css">
   <link rel="modulepreload" href="../shared/three/three.module.js">
   <script type="module" src="./app.js"></script>
@@ -43,17 +43,17 @@
       <a id="home" href="/" aria-label="返回首页" data-en-label="Back home">
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
       </a>
-      <h1><span data-en="Music Workshop">乐器工坊</span><span class="short" data-en="Music">乐器工坊</span></h1>
+      <h1><span data-en="Music &amp; Rhythm">音乐与节拍</span><span class="short" data-en="Music">音乐</span></h1>
     </div>
     <nav id="labs" aria-label="音乐实验" data-en-label="Music labs">
       <button data-lab="xylophone" aria-controls="xylophone">
         <svg class="illustration" viewBox="0 0 48 42" aria-hidden="true">
           <g transform="rotate(-10 24 22)">
             <path d="M3 14l41 4m-41 12 41-4" stroke-width="3"/>
-            <rect x="6" y="7" width="7" height="30" rx="1.5" fill="#de8c73"/>
-            <rect x="16" y="9" width="7" height="26" rx="1.5" fill="#f2c376"/>
-            <rect x="26" y="11" width="7" height="22" rx="1.5" fill="#adbf88"/>
-            <rect x="36" y="13" width="7" height="18" rx="1.5" fill="#8ebeb1"/>
+            <rect x="6" y="7" width="7" height="30" rx="1.5" fill="#c79269"/>
+            <rect x="16" y="9" width="7" height="26" rx="1.5" fill="#daae7e"/>
+            <rect x="26" y="11" width="7" height="22" rx="1.5" fill="#e0bb91"/>
+            <rect x="36" y="13" width="7" height="18" rx="1.5" fill="#ecd0a9"/>
           </g>
           <path d="m29 33 15 6" stroke-width="2.5"/><circle cx="28" cy="33" r="3.5" fill="#efd2a0"/>
         </svg>
@@ -101,14 +101,14 @@
   <main>
     <article id="xylophone" aria-labelledby="xy-title">
       <div class="heading">
-        <h2 id="xy-title"><b>01</b><span data-en="Rainbow marimba">彩虹木琴</span></h2>
+        <h2 id="xy-title"><b>01</b><span data-en="Pitch &amp; length">音高与长短</span></h2>
         <div class="switch" role="group" aria-label="音阶" data-en-label="Scale">
           <button data-scale="major" data-en="C major">C大调</button>
           <button data-scale="pentatonic" data-en="Pentatonic" aria-label="中国五声音阶" data-en-label="Chinese pentatonic">五声音阶</button>
         </div>
       </div>
       <figure class="instrument">
-        <div class="stage" id="marimba" role="img" aria-label="敲击或滑过彩虹琴条" data-en-label="Tap or slide across the wooden bars"></div>
+        <div class="stage" id="marimba" role="img" aria-label="敲击或滑过琴条" data-en-label="Tap or slide across the wooden bars"></div>
         <figcaption>
           <div class="reading" role="status">
             <svg id="vibrations" viewBox="0 0 106 52" aria-hidden="true"></svg>
@@ -120,7 +120,7 @@
         </figcaption>
       </figure>
       <section class="panel" aria-label="演奏" data-en-label="Play along">
-        <h2 class="book-title" data-en="Songbook">小小曲谱</h2>
+        <h2 class="book-title" data-en="Songbook">曲谱</h2>
         <div id="songs">
           <button id="free">
             <svg class="illustration" viewBox="0 0 64 56" aria-hidden="true">
@@ -158,6 +158,7 @@
             </svg><span data-en="Jasmine">茉莉花</span>
           </button>
         </div>
+        <span id="free-hint" class="hint" data-en="Slide across the bars.">用手指划过琴条。</span>
         <div id="guide">
           <div class="row"><strong id="prompt" role="status"></strong><output id="count"></output></div>
           <progress id="progress" aria-label="演奏进度" data-en-label="Song progress"></progress>
@@ -185,7 +186,8 @@
 
     <article id="rhythm" aria-labelledby="rhythm-title" hidden>
       <div class="heading">
-        <h2 id="rhythm-title"><b>02</b><span data-en="Brass drum wheel">黄铜节拍鼓轮</span></h2>
+        <h2 id="rhythm-title"><b>02</b><span data-en="Rhythm wheel">节拍鼓轮</span></h2>
+        <span class="hint" data-en="Tap the pegs.">点鼓钉，改节拍。</span>
         <div class="switch" role="group" aria-label="每圈格数" data-en-label="Slices per turn" id="slices">
           <span data-en="Slices">格数</span><button data-slices="4">4</button><button data-slices="6">6</button>
           <button data-slices="8">8</button><button data-slices="12">12</button>
@@ -247,7 +249,8 @@
 
     <article id="waves" aria-labelledby="wave-title" hidden>
       <div class="heading">
-        <h2 id="wave-title"><b>03</b><span data-en="Monochord">琴弦与声波</span></h2>
+        <h2 id="wave-title"><b>03</b><span data-en="Sound waves">琴弦与声波</span></h2>
+        <span class="hint" data-en="Slide the bridge.">左右拖动琴码。</span>
         <div class="selectors">
           <label>A<select id="note-a" aria-label="音符 A" data-en-label="Note A"></select></label>
           <label>B<select id="note-b" aria-label="音符 B" data-en-label="Note B"></select></label>

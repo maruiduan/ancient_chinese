@@ -12,13 +12,13 @@ const counter = (ids = allIds) => '★ ' + countStars(ids) + ' / ' + ids.length
 let hall, ids, labPanel
 const number = i => String(i + 1).padStart(2, '0')
 let room = '', current, stage, state, revealed, loading, failed
+const directory = () => t('科学实验', 'Science')
+const url = path => '/' + path + 'index.html' + t('', '?lang=en')
 
 function renderHeader() {
   header.innerHTML = `<div class="bar">
-    <a class="brand" href="#tree">Lucca · ${t('学科馆', 'Science Halls')}</a>
-    <nav><a href="/index.html">${t('首页','Home')}</a>
-    <a href="/astro/index.html">${t('天文馆','Planetarium')}</a>
-    <a href="/history/index.html">${t('时间长河','River of Time')}</a></nav>
+    <a class="brand" href="#tree"><span aria-hidden="true" class="seal">L</span><span class="wordmark">lucca</span>${directory()}</a>
+    <a href="${url('')}">${t('首页','Home')}</a>
     <strong class="score" aria-live="polite">${counter()}</strong>
     <button id="lang">${t('EN','中文')}</button></div>`
   header.querySelector('button').addEventListener('click', () => {
@@ -30,9 +30,8 @@ function renderHeader() {
 
 function tree() {
   const [physics, chemistry, biology] = active
-  main.innerHTML = `<section class="intro"><small>LUCCA · SCIENCE HALLS</small>
-    <h1>${t('知识树','Knowledge Tree')}</h1>
-    <p>${t('选一座馆，动手做实验，点亮你的星星。','Pick a hall, try an experiment and light up a star.')}</p></section>
+  main.innerHTML = `<section class="intro">
+    <h1>${t('实验目录','Experiments')}</h1></section>
     <div class="garden">
     <img src="./assets/tree.svg" width="440" height="430" alt="">
     <a class="hall-card" data-hall="physics" href="#physics">
@@ -40,25 +39,27 @@ function tree() {
       ${[0,60,120].map(a => `<ellipse rx="44" ry="17" transform="rotate(${a})"/>`).join('')}
       <circle r="8" fill="currentColor"/><circle cx="32" cy="-12" r="5" fill="#efb449"/></svg>
       <h2>${pick(physics)}</h2>
-      <strong>${counter(idsOf(physics))}</strong><p>${t(`${physics.exhibits.length} 件 3D 展品`,`${physics.exhibits.length} interactive exhibits`)}</p>
-      <b>${t('进入物理馆','Explore physics')} →</b></a>
+      <strong>${counter(idsOf(physics))}</strong><p>${t('光、力、电和声音','Light, forces, circuits and sound')}</p>
+      <b aria-hidden="true">→</b></a>
     <a class="hall-card chemistry" data-hall="chemistry" href="#chemistry">
       <svg viewBox="-50 -50 100 100" aria-hidden="true"><path d="M-16-39H16M-11-39V-9L-36 28Q-42 39-28 39H28Q42 39 36 28L11-9V-39"/>
       <path d="M-23 9Q-11 4 0 9T23 9L36 28Q42 39 28 39H-28Q-42 39-36 28Z" fill="#efb449"/>
       <circle cy="-5" r="4"/><circle cx="22" cy="-22" r="6"/></svg>
       <h2>${pick(chemistry)}</h2>
-      <strong>${counter(idsOf(chemistry))}</strong><p>${t(`${chemistry.exhibits.length} 件 3D 化学魔术`,`${chemistry.exhibits.length} chemistry tricks`)}</p>
-      <b>${t('进入化学馆','Explore chemistry')} →</b></a>
+      <strong>${counter(idsOf(chemistry))}</strong><p>${t('烧杯和火焰','Beakers and flames')}</p>
+      <b aria-hidden="true">→</b></a>
     <a class="hall-card biology" data-hall="biology" href="#biology">
       <svg viewBox="-50 -50 100 100" aria-hidden="true">
       <path d="M2 3Q-2-32 40-37Q44 4 2 3Z" fill="#b8d5a0"/>
       <path d="M0 15Q-34 19-39-15Q-7-17 0 15Z" fill="#efc361"/>
       <path d="M0 34Q-4-5 25-23M0 20Q-8 7-24-3M-32 39Q0 27 32 39"/></svg>
       <h2>${pick(biology)}</h2>
-      <strong>${counter(idsOf(biology))}</strong><p>${t(`${biology.exhibits.length} 件 3D 展品`,`${biology.exhibits.length} interactive exhibit${biology.exhibits.length === 1 ? '' : 's'}`)}</p>
-      <b>${t('进入生物馆','Explore biology')} →</b></a></div>
-    <div class="branches">${BRANCHES.map(b => `<span>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${b.icon}"/></svg>${pick(b)}</span>`).join('')}</div>`
+      <strong>${counter(idsOf(biology))}</strong><p>${t('种子怎样发芽','How seeds sprout')}</p>
+      <b aria-hidden="true">→</b></a></div>
+    <nav class="branches">${BRANCHES.map(b => `<a href="${url(b.id+'/')}">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${b.icon}"/></svg>${pick(b)}</a>`).join('')}
+      <a href="${url('astro/')}">${t('星空天文','Astronomy')}</a>
+      <a href="${url('history/')}">${t('历史长河','History')}</a></nav>`
 }
 
 function preview(id) {
@@ -66,15 +67,17 @@ function preview(id) {
 }
 
 function menu() {
-  main.innerHTML = `<a href="#tree">← ${t('知识树','Knowledge Tree')}</a>
-    <h1>${pick(hall)}</h1><div class="filters">
+  main.innerHTML = `<div class="menu-title"><h1>${pick(hall)}</h1>
+    <a href="#tree">${t('实验目录','Experiments')} →</a></div><div class="filters">
     ${[{id:'',zh:'全部',en:'All'}, ...hall.rooms].map(r =>
       `<button data-room="${r.id}" aria-pressed="${room === r.id}">${pick(r)}</button>`).join('')}</div>
     <div class="grid">${hall.exhibits.map(({id,name,room:r},i) => room && r !== room ? '' :
       `<a class="card" href="#${hall.id}/${id}"><small>${number(i)}</small>
       <span class="star">${isLit(id) ? '★' : '☆'}</span>
       ${preview(id)}
-      <h2>${pick(name)}</h2>${hall.exhibits[i].tagline ? `<p>${pick(hall.exhibits[i].tagline)}</p>` : ''}</a>`).join('')}</div>`
+      <h2>${pick(name)}</h2></a>`).join('')}</div>
+    ${hall.id === 'physics' ? '' : `<a class="related" href="${url(hall.id+'/')}">${hall.id==='chemistry' ?
+      t('分子与化学','Molecules & Chemistry') : t('细胞与遗传','Cells & Genetics')} →</a>`}`
   for (const btn of main.querySelectorAll('[data-room]')) btn.addEventListener('click', () => {
     room = btn.dataset.room
     menu()
@@ -97,7 +100,7 @@ function control(c) {
 function answer() {
   main.querySelector('.answer').innerHTML = revealed ?
     `<h3>★ ${t('答案','Answer')}</h3>${pick(current.answer)}` :
-    `<button id="reveal">${t('揭晓答案并点亮星星 ★','Reveal the answer & light a star ★')}</button>`
+    `<button id="reveal">${t('看答案 ★','Show answer ★')}</button>`
 }
 
 let narration
@@ -112,7 +115,8 @@ function narrate() {
   try {
     const synth = window.speechSynthesis
     if (!synth?.speak || !window.SpeechSynthesisUtterance) return
-    const words = revealed ? pick(current.answer) : pick(current.question) + ' ' + pick(current.tryPrompt)
+    const words = revealed && main.querySelector('.why').open ?
+      pick(current.answer) : pick(current.question) + ' ' + pick(current.tryPrompt)
     const line = new window.SpeechSynthesisUtterance(words)
     line.lang = t('zh-CN','en-US')
     const child = synth.getVoices?.().find(v =>
@@ -134,8 +138,9 @@ function exhibit() {
   const viewport = main.querySelector('.viewport')
   const hint = main.querySelector('.hint')
   const resetView = t('重置视角','Reset view')
-  const expanded = main.querySelector('details')?.open
-  main.innerHTML = `<div class="pager"><a href="#${hall.id}">← ${t('返回'+pick(hall),'Back to Hall')}</a>
+  const expanded = main.querySelector('.why')?.open
+  const expandedReaction = main.querySelector('.reaction details')?.open
+  main.innerHTML = `<div class="pager"><a href="#${hall.id}">← ${pick(hall)}</a>
     ${ids.length>1 ? `<span class="pages"><a href="${link(-1)}">‹ ${t('上一个','Prev')}</a>${number(i)} / ${ids.length}<a href="${link(1)}">${t('下一个','Next')} ›</a></span>` : ''}</div>
     <div class="exhibit-title"><h1>${pick(name)}</h1>
       <button id="listen" aria-label="${t('听一听','Listen')}">
@@ -149,15 +154,21 @@ function exhibit() {
         '<progress max="1"></progress> <span></span>'}</div></div>
       <p>${pick(tryPrompt)}</p><fieldset ${!loading ? '' : 'disabled'}>${controls.map(control).join('')}</fieldset>
     </section>
-    <aside>${id==='chem_lab'?'<section class="reaction" aria-live="polite"></section>':''}<section class="why"><h3>${t('为什么？','Why?')}</h3><h2>${pick(question)}</h2>
-      <div class="answer" aria-live="polite"></div></section>
-      <details ${expanded?'open':''}><summary>${t('讲给孩子听','Explain it to a child')}</summary>${pick(parentNote)}</details>
-      <section class="lab"><h3>${t('在家也能做','Home lab')}<span class="${lab.adultNeeded?'adult':''}">${lab.adultNeeded?t('大人陪同','With an adult'):t('可独立尝试','Try solo')}</span></h3><b>${pick(lab.title)}</b><br>${pick(lab.steps)}</section>
-      ${historyLink ? `<a href="/history/index.html#river/${historyLink.id}">${t('去时间长河看看','Visit the River of Time')} →</a>` : ''}
+    <aside>${id==='chem_lab'?'<section class="reaction" aria-live="polite"></section>':''}
+      <details class="why" ${expanded?'open':''}>
+        <summary>${t('为什么？','Why?')}</summary>
+        <h2>${pick(question)}</h2>
+        <div class="answer" aria-live="polite"></div>
+        <h3>${t('给家长','For grown-ups')}</h3><p>${pick(parentNote)}</p>
+        <section class="lab"><h3>${t('在家试试','Try at home')}<span class="${lab.adultNeeded?'adult':''}">${lab.adultNeeded?t('大人陪同','With an adult'):t('可独立尝试','Try solo')}</span></h3><b>${pick(lab.title)}</b><br>${pick(lab.steps)}</section>
+        ${historyLink ? `<a href="${url('history/')}#river/${historyLink.id}">${t('历史长河','History')} →</a>` : ''}
+      </details>
     </aside></div>`
   if (hint) main.querySelector('.camera').prepend(hint)
   if (viewport) main.querySelector('.viewport').replaceWith(viewport)
   if (id==='chem_lab') labPanel?.(main,state)
+  const reactionNote = main.querySelector('.reaction details')
+  if (reactionNote && expandedReaction) reactionNote.open = true
   answer()
 }
 
@@ -194,9 +205,9 @@ main.addEventListener('click', ({target}) => {
 
 function render() {
   renderHeader()
-  document.title = (current ? pick(current.name) : hall && location.hash === '#' + hall.id ? pick(hall) : t('知识树','Knowledge Tree')) + ' · Lucca'
+  document.title = (current ? pick(current.name) : hall ? pick(hall) : directory()) + ' · lucca'
   if (current) exhibit()
-  else if (hall && location.hash === '#' + hall.id) menu()
+  else if (hall) menu()
   else tree()
 }
 
@@ -207,7 +218,9 @@ async function route() {
   stage?.dispose()
   stage = null
   main.replaceChildren()
-  const nextHall = active.find(h => '#' + h.id === location.hash.split('/')[0])
+  // Keep #tree and every bookmarked experiment. A plain link now opens physics.
+  const section = location.hash.split('/')[0] || '#physics'
+  const nextHall = active.find(h => '#' + h.id === section)
   if (nextHall !== hall) room = ''
   hall = nextHall
   ids = hall && idsOf(hall)

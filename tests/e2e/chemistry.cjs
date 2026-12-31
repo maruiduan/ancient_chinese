@@ -58,7 +58,7 @@ function inspect() {
   return issues;
 }
 
-async function workshop(send,site,www,mobile) {
+async function chemistry(send,site,www,mobile) {
   const {wait,evaluate,click,navigate}=controls(send);
   const width=mobile?390:1280,height=mobile?844:800;
   await send('Emulation.setDeviceMetricsOverride',{width,height,mobile,deviceScaleFactor:mobile?2:1});
@@ -144,11 +144,20 @@ async function workshop(send,site,www,mobile) {
     }
     await wait(canvas+'?.dataset.renderer==="'+renderer+'" && document.querySelector("[data-atom]") && document.fonts.status==="loaded"',500);
     await read('104.5°');
+    assert.equal(await evaluate('document.querySelector("h1").textContent'),'分子与化学');
+    assert.equal(await evaluate('document.title'),'分子与化学 · lucca');
     assert.equal(await evaluate('document.querySelector("details").open'),false);
     assert.equal(await evaluate('document.querySelectorAll("nav button").length'),4);
     assert.equal(await evaluate('document.querySelectorAll("[data-atom]").length'),6);
     await layout('water');
-    if (!fallback) await wait('performance.getEntriesByType("resource").some(e=>e.name.endsWith("studio_small_09_256.hdr"))');
+    const hdr='performance.getEntriesByType("resource").some(e=>e.name.endsWith("studio_small_09_256.hdr"))';
+    const hardware=!fallback && await evaluate(`(()=>{
+      const gl=${canvas}.getContext('webgl2'),ext=gl.getExtension('WEBGL_debug_renderer_info');
+      return !!gl.getExtension('EXT_color_buffer_float') &&
+        !/swiftshader|llvmpipe|software/i.test(gl.getParameter(ext?.UNMASKED_RENDERER_WEBGL??gl.RENDERER));
+    })()`);
+    if (hardware) await wait(hdr);
+    else assert.equal(await evaluate(hdr),false,'software rendering skips HDR prefiltering');
     const before=fallback && await evaluate(redPixels(false));
     await gesture([.5,.32],[.72,.52]);
     await frame();
@@ -227,6 +236,8 @@ async function workshop(send,site,www,mobile) {
     }
     await click('#reset');await read('蓝焰');
     await click('[data-lang=en]');await read('Blue');await layout('English');
+    assert.equal(await evaluate('document.querySelector("h1").textContent'),'Molecules & Chemistry');
+    assert.equal(await evaluate('document.title'),'Molecules & Chemistry · lucca');
     for (const id of ['build','thermal','acid','flame']) {
       await tab(id);await layout('English '+id);
     }
@@ -244,7 +255,7 @@ async function workshop(send,site,www,mobile) {
       await gesture('[data-salt=Na]');await read('Gold');await layout('live WebGL context loss');
       await gesture('#home');
       await wait(`document.querySelector('a.card.live[href="/chemistry/index.html?lang=en"] .name')
-        ?.textContent==="Chemistry Molecular Workshop"`);
+        ?.textContent==="Molecules & Chemistry"`);
     }
     if (disabled) await send('Page.removeScriptToEvaluateOnNewDocument',disabled);
     console.log('Chemistry',width,height,renderer,'passed');
@@ -253,4 +264,4 @@ async function workshop(send,site,www,mobile) {
 }
 // Keep the page compositor off SwiftShader. WebGL still uses SwiftShader,
 // verified above, while the Canvas fallback can run entirely in software.
-run(workshop,60000,['--disable-gpu-compositing']).catch(error=>{console.error(error);process.exitCode=1});
+run(chemistry,60000,['--disable-gpu-compositing']).catch(error=>{console.error(error);process.exitCode=1});

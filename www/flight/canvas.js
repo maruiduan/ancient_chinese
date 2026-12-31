@@ -3,7 +3,7 @@
 import { airfoil, buoys, depths, layer, pad, profile, sailForces } from './flight-core.js'
 
 const tau = Math.PI * 2
-const cream = '#fff4d6', brass = '#c4883c', red = '#c5522c', green = '#167366'
+const cream = '#fff6e1', brass = '#ad7d45', red = '#a7462d', green = '#1b6457'
 
 export function windArrow(wind, i, t) {
   const a = wind * tau / 360
@@ -47,9 +47,9 @@ export function drawDiagram(c, width, height, id, s, t, valve) {
     }
   }
   const half = id === 'boat' ? 4 : 3.16
-  rect(-5, half - .52, 10, .52, '#71391f', .14)
-  rect(-5, half - .48, 10, .28, '#ac6035', .12)
-  rect(-4.96, half - .24, 9.92, .048, '#ffd07a')
+  rect(-5, half - .52, 10, .52, '#50311f', .14)
+  rect(-5, half - .48, 10, .28, '#795035', .12)
+  rect(-4.96, half - .24, 9.92, .048, '#ddb774')
   if (id === 'wing') {
     const f = airfoil(s), y = -.14 - s.rise * .68
     rect(-4.74, -2.86, 9.48, 5.56, '#a4cfd344')
@@ -68,7 +68,7 @@ export function drawDiagram(c, width, height, id, s, t, valve) {
     c.restore()
     const a = s.angle * tau / 360
     for (const side of [-1, 1]) {
-      const color = (f.lift < 0 ? -side : side) < 0 ? '#cf611c' : '#138598'
+      const color = (f.lift < 0 ? -side : side) < 0 ? '#b35a21' : '#217b81'
       c.setLineDash([.54, .12])
       c.lineDashOffset = -t * (side > 0 ? f.upper : f.lower) * .11
       if (s.speed) for (let k = 0; k < 4; k++) {
@@ -90,17 +90,33 @@ export function drawDiagram(c, width, height, id, s, t, valve) {
       const u = (1 - Math.cos(tau * i / 100)) / 2
       return [4 * u - 2, -4 * profile(u, s.camber, i < 50 ? 1 : -1)]
     })
-    path(shape, '#edb668', true)
+    path(shape, '#e7c59a', true)
     path(shape, '#743815')
     dot(-.15, 0, .13, '#865025')
     c.restore()
   } else if (id === 'boat') {
-    rect(-4.73, -4, 9.46, 7.94, '#97532c', .23)
-    rect(-4.5, -3.78, 9, 7.48, '#8bcfbe', .22)
+    rect(-4.73, -4, 9.46, 7.94, '#795035', .23)
+    rect(-4.5, -3.78, 9, 7.48, '#9dc6bc', .22)
     for (let i = 0; i < 8; i++) arrow(...windArrow(s.wind, i, t), cream)
+    c.setLineDash([.04, .17])
+    path([[-1, 2.7], ...buoys.map(([x, y]) => [x, -y])], cream)
+    c.setLineDash([])
+    c.font = 'bold .47px Georgia, serif'
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
     buoys.forEach(([x, y], i) => {
-      dot(x, -y, .34, s.mark === i ? '#ffda37' : cream)
-      dot(x, -y, .22, s.mark > i ? green : red)
+      if (s.mark === i) {
+        c.beginPath()
+        c.arc(x, -y, .59, 0, tau)
+        c.strokeStyle = '#ffcc24'
+        c.lineWidth = .11
+        c.stroke()
+        c.lineWidth = .055
+      }
+      dot(x, -y, .375, cream)
+      dot(x, -y, .335, s.mark > i ? green : red)
+      c.fillStyle = cream
+      c.fillText(String(i + 1), x, -y)
     })
     const f = sailForces(s), k = 1.9 / Math.max(7, f.force)
     c.translate(s.x, -s.y)
@@ -116,12 +132,12 @@ export function drawDiagram(c, width, height, id, s, t, valve) {
     arrow(k * f.sail[0], -k * f.sail[1], k * f.keel[0], -k * f.keel[1], '#1d60ab')
     arrow(0, 0, k * f.thrust[0], -k * f.thrust[1], green)
   } else if (id === 'sub') {
-    rect(-4.87, -3.14, 9.74, 5.84, '#7fc3c8')
+    rect(-4.87, -3.14, 9.74, 5.84, '#99bcb8')
     rect(-4.87, 2.18, 9.74, .46, '#ebcc8e')
     const y = d => d * .198 - 2.09
     for (let i = 0; i <= 20; i++) rect(-4.79, y(i), i % 5 ? .19 : .44, .05, '#724720')
     rect(-4.35, y(depths[s.target]), 8.81, .055, '#ffea6f')
-    for (let i = -1; i <= 1; i++) rect(-3.55 + i * .34, y(7) + .13 * i, .23, 2.99, '#d75936')
+    for (let i = -1; i <= 1; i++) rect(-3.55 + i * .34, y(7) + .13 * i, .23, 2.99, red)
     rect(2.55, 1.14, 1.77, .75, '#864927', .32)
     rect(3.51, -.04, .11, 1.3, '#67331e')
     c.translate(0, y(s.depth))
@@ -135,7 +151,7 @@ export function drawDiagram(c, width, height, id, s, t, valve) {
     rect(-2.77, -.44, .24, .93, '#a0682b')
     if (valve) for (let i = 0; i < 12; i++) dot(Math.sin(7 * i), -valve * (.66 + (i * .26 + t * 2) % 1.76), .065, cream)
   } else {
-    rect(-4.8, 2.03, 9.6, .63, '#58a8b4')
+    rect(-4.8, 2.03, 9.6, .63, '#659599')
     const x = v => v * .08 - 4
     const y = v => 1.95 - v * .032
     for (const a of [12, 48, 87]) {

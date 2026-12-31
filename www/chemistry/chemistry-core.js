@@ -2,11 +2,11 @@
 // for play. Salt is a repeating ionic crystal, never a two-atom molecule.
 export const atoms = {
   H:  { name:['氢','Hydrogen'], color:0xfffaf0, ink:'#46372d', radius:.68 },
-  O:  { name:['氧','Oxygen'], color:0xd92513, radius:.97 },
-  C:  { name:['碳','Carbon'], color:0x38383a, radius:.90 },
-  N:  { name:['氮','Nitrogen'], color:0x2056c2, radius:.88 },
-  Na: { name:['钠','Sodium'], color:0xb3a2d5, ink:'#30223e', radius:.79 },
-  Cl: { name:['氯','Chlorine'], color:0x008956, radius:1 },
+  O:  { name:['氧','Oxygen'], color:0xb2372a, radius:.97 },
+  C:  { name:['碳','Carbon'], color:0x34363a, radius:.90 },
+  N:  { name:['氮','Nitrogen'], color:0x365a91, radius:.88 },
+  Na: { name:['钠','Sodium'], color:0xb2a3c7, ink:'#30223e', radius:.79 },
+  Cl: { name:['氯','Chlorine'], color:0x287354, radius:1 },
 };
 
 export const clamp = (x, lo=0, hi=1) => Math.min(hi, Math.max(lo,x));

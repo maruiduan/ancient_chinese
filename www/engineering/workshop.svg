@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="660" viewBox="0 0 1440 660">
   <defs>
     <linearGradient id="wall" x2=".2" y2="1">
-      <stop stop-color="#f3debc"/><stop offset=".6" stop-color="#fff2d5"/><stop offset="1" stop-color="#c79761"/>
+      <stop stop-color="#e6ded0"/><stop offset=".6" stop-color="#fff9ed"/><stop offset="1" stop-color="#b29174"/>
     </linearGradient>
     <linearGradient id="sky" x2=".1" y2="1">
       <stop stop-color="#fafdff"/><stop offset=".6" stop-color="#fffbe0"/><stop offset="1" stop-color="#c0cb81"/>
@@ -46,7 +46,7 @@
       <rect x="6" y="93" width="234" height="80" rx="4" fill="#d89950"/>
       <circle cx="124" cy="48" r="16" fill="#63371f"/>
     </g>
-    <path fill="#f8ca90" d="M-40 425h1540v270H-40z"/>
+    <path fill="#d8b493" d="M-40 425h1540v270H-40z"/>
   </g>
-  <path fill="#ffefd2" opacity=".38" d="M0 0h1440v660H0z"/>
+  <path fill="#f8f5ee" opacity=".57" d="M0 0h1440v660H0z"/>
 </svg>

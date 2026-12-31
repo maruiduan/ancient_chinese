@@ -2,8 +2,10 @@
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const os = require('node:os');
 const { setTimeout: delay } = require('node:timers/promises');
 const { run, controls } = require('./browser.cjs');
+const shots = fs.mkdtempSync(os.tmpdir() + '/astro-en-work-');
 
 async function english(send, guwen, www, mobile) {
   const { evaluate, wait, click, navigate } = controls(send);
@@ -45,13 +47,11 @@ async function english(send, guwen, www, mobile) {
     await check(id);
   }
   async function shot(name) {
-    const dir = '/tmp/astro-en-work';
-    fs.mkdirSync(dir, { recursive: true });
     await evaluate('scrollTo(0, 0)');
     await delay(850);
     const { data } = await send('Page.captureScreenshot', { captureBeyondViewport: true,
       clip: { x: 0, y: 0, width, height: await evaluate('document.documentElement.scrollHeight'), scale: 1 } });
-    fs.writeFileSync(dir + '/' + name + '-' + width + '.png', Buffer.from(data, 'base64'));
+    fs.writeFileSync(shots + '/' + name + '-' + width + '.png', Buffer.from(data, 'base64'));
   }
 
   await navigate(www + '/astro/index.html?lang=en&keep=1#sky');
@@ -71,29 +71,32 @@ async function english(send, guwen, www, mobile) {
   await wait(ready + ' && document.documentElement.lang === "zh-CN" && document.querySelector("aside").innerText.includes("木星")');
   assert.equal(await evaluate('localStorage.getItem("lucca-lang")'), 'zh');
   assert.ok(await evaluate('location.search.includes("keep=1") && location.hash === "#sky"'));
-  // Check the narrowest phone and the first desktop width with a separate title column.
+  // Check the directory on the narrowest phone and a compact desktop.
   await send('Emulation.setDeviceMetricsOverride', { ...viewport, width: mobile ? 320 : 1040 });
   await navigate(www + '/');
-  await wait('document.querySelector("[data-lang=zh]")?.ariaPressed === "true" && document.querySelector(".name")?.textContent === "古文"');
+  await wait('document.querySelector("[data-lang=zh]")?.ariaPressed === "true" && document.querySelector(".card.live .name")?.textContent === "汉字与拼音"');
   await wait('document.readyState === "complete" && document.fonts.status === "loaded"');
   assert.deepEqual(await evaluate(`[...document.querySelectorAll(".card .name")].filter(el =>
     el.offsetHeight > Math.ceil(parseFloat(getComputedStyle(el).lineHeight)) || el.scrollWidth > el.clientWidth
   ).map(el => el.innerText)`), [], 'Chinese titles should fit on one line');
   await send('Emulation.setDeviceMetricsOverride', viewport);
   await click('[data-lang=en]');
-  await wait('document.querySelector(".name")?.textContent === "Classical Chinese"');
-  assert.deepEqual(await evaluate('[...document.querySelectorAll(".name")].map(el => el.innerText)'),
-    ['Classical Chinese', 'English', 'AI', 'Astronomy', 'Astrophysics Lab', 'River of Time', 'Science Halls',
-      'Computing Hall', 'Phonics', 'Math Ideas', 'Music and Rhythm Math', 'Geometry Hall',
-      'Life & Biology', 'Civics Sandbox', 'Hanzi and Pinyin Workshop', 'Engineering Workshop',
-      'Human Body & Senses 3D Workshop']);
-  for (const hall of ['astro', 'astrophysics', 'history', 'phonics', 'math', 'music', 'geometry',
-    'biology', 'civics', 'hanzi', 'engineering', 'body'])
-    assert.ok(await evaluate(`document.querySelector('a[href="/${hall}/index.html?lang=en"]')`));
+  await wait('document.querySelector(".card.live .name")?.textContent === "Chinese Writing"');
+  assert.equal(await evaluate('document.title'), 'lucca · Subject Guide');
+  assert.deepEqual(await evaluate('[...document.querySelectorAll(".card.live .name")].map(el => el.textContent.trim())'),
+    ['Chinese Writing', 'Classical Chinese', 'River of Time', 'Phonics', 'English Reading',
+      'Math Labs', 'Geometry', 'Music & Rhythm', 'Basic Physics', 'Machines & Bridges',
+      'Light & Vision', 'Flight & Sailing', 'Molecules & Chemistry', 'Cells & Genetics',
+      'Human Body & Senses', 'Astronomy', 'Astrophysics', 'Earth & Weather', 'Computing', 'Civics', 'AI']);
+  for (const subject of ['hanzi', 'history', 'phonics', 'math', 'geometry', 'music', 'subjects', 'engineering',
+    'optics', 'flight', 'chemistry', 'biology', 'body', 'astro', 'astrophysics', 'earth', 'cs', 'civics'])
+    assert.ok(await evaluate(`document.querySelector('a.card.live[href="/${subject}/index.html?lang=en"]')`), subject);
+  for (const station of ['chemistry', 'biology', 'tree'])
+    assert.ok(await evaluate(`document.querySelector('a[href="/subjects/index.html?lang=en#${station}"]')`), station);
   assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'));
   assert.doesNotMatch(await evaluate('document.querySelector("main").innerText'), /[一-鿿]/);
   if (!mobile) await shot('home');
-  await click('a.card[href="/astrophysics/index.html?lang=en"] .lab-title');
+  await click('a.card[href="/astrophysics/index.html?lang=en"]');
   await wait('document.documentElement?.lang === "en" && document.querySelector("#title")?.textContent === "Orbits & Mars"');
   await click('#home');
   await wait('document.querySelector(\'a.card[href="/music/index.html?lang=en"]\')');
@@ -117,7 +120,7 @@ async function english(send, guwen, www, mobile) {
   console.log(width, 'English quiz, home and solar cards passed');
   if (process.env.ASTRO_CRAWL) await crawl(scene);
   await navigate(www + '/?lang=zh');
-  await wait('document.querySelector("[data-lang=zh]")?.ariaPressed === "true" && document.querySelector(".name")?.textContent === "古文"');
+  await wait('document.querySelector("[data-lang=zh]")?.ariaPressed === "true" && document.querySelector(".card.live .name")?.textContent === "汉字与拼音"');
   assert.equal(await evaluate('localStorage.getItem("lucca-lang")'), 'zh');
 }
 
@@ -147,4 +150,5 @@ async function crawl(scene) {
   await walk('where-leo where-moon where-l2 where-sun where-mars where-saturn where-kuiper where-interstellar');
   await walk('tab-moon earth-solar eclipse-annular earth-lunar earth-season season-0 season-1 season-2 season-3');
 }
-run(english).catch(error => { console.error(error); process.exitCode = 1; });
+run(english, 45000).then(() => console.log('Screenshots', shots))
+  .catch(error => { console.error(error); process.exitCode = 1; });

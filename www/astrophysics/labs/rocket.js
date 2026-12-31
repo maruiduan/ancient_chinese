@@ -58,8 +58,8 @@ function launchSite(root,metal,ivory,red,amber) {
 
 function launcher(scene) {
   const white = finish(0xf6f6eb,.18), alloy = finish(0xb4c7d9,.65,.24);
-  const dark = finish(0x283b52,.65), red = finish(0xe13d25,.32);
-  const gold = finish(0xffaa3b,.56), amber = luminous(0xffb455);
+  const dark = finish(0x343d46,.65), red = finish(0xa44432,.24,.49);
+  const gold = finish(0xcd9755,.56), amber = luminous(0xffb455);
   const site = launchSite(scene,alloy,white,red,amber);
   const boosters = [];
   const parts = heights.map((h,i) => {

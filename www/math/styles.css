@@ -159,7 +159,7 @@ figure {
   border-radius: 16px;
   overflow: hidden;
   box-shadow: inset 0 1px 0 white, 0 4px 18px #5f45100a;
-  background: radial-gradient(ellipse at 46% 30%,#fffefb 12%,#fcf7ec 68%,#f4ebda);
+  background: var(--surface);
 }
 #announcement {
   position: absolute;
@@ -250,7 +250,7 @@ input[type=range] {
   margin: 0;
   appearance: none;
   border-radius: 12px;
-  background: linear-gradient(#bfa77d, #e6d8bc 36%, #efdcb8) center / 100% 10px no-repeat;
+  background: linear-gradient(var(--rule), var(--rule)) center / 100% 6px no-repeat;
 }
 input[type=range]::-webkit-slider-thumb {
   appearance: none;
@@ -258,16 +258,16 @@ input[type=range]::-webkit-slider-thumb {
   height: 31px;
   border: 2px solid #fffaf0;
   border-radius: 50%;
-  box-shadow: 0 1px 0 1px #246251, 0 4px 6px #4b392b47;
-  background: radial-gradient(circle at 40% 25%, #5ea48a, #245e52 65%);
+  box-shadow: 0 0 0 1px var(--jade);
+  background: var(--jade);
 }
 input[type=range]::-moz-range-thumb {
   width: 28px;
   height: 28px;
   border: 2px solid #fffaf0;
   border-radius: 50%;
-  box-shadow: 0 1px 0 1px #246251, 0 4px 6px #4b392b47;
-  background: radial-gradient(circle at 40% 25%, #5ea48a, #245e52 65%);
+  box-shadow: 0 0 0 1px var(--jade);
+  background: var(--jade);
 }
 input[type=range]:disabled { opacity: .5; cursor: default }
 #controls .ranges { gap: 4px }
@@ -312,7 +312,7 @@ h3 { font: 600 1.1rem/1.5 Georgia,var(--sans); color: var(--ochre); margin-botto
 section + section h3 { color: var(--jade) }
 section p { color: var(--soft); text-wrap: pretty }
 
-/* The block workshop keeps the board and its main controls together. */
+/* Keep the board and its main controls together. */
 #lab[data-active=number-theory] #modes button { border-radius: 24px }
 #lab[data-active=number-theory] #controls { gap: 12px }
 #lab[data-active=number-theory] .range {
@@ -430,6 +430,22 @@ section p { color: var(--soft); text-wrap: pretty }
   figcaption { min-height: 25px; padding: 0 6px 4px; gap: 5px }
   figcaption svg { width: 17px }
   #controls { margin-top: 6px; gap: 9px }
+  /* Match the stage to the activity, leaving the first controls in reach. */
+  figure { grid-template-rows: auto clamp(348px, 46svh, 470px) auto }
+  #lab[data-active=galton] figure { grid-template-rows: auto clamp(360px, 50svh, 490px) auto }
+  #lab[data-mode=blocks] figure { grid-template-rows: auto clamp(302px, 38svh, 420px) auto }
+  #lab[data-active=balance] .stack:has(#unit) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  #lab[data-active=balance] .stack:has(#unit) button { font-size: .9rem; padding: 5px 3px }
+  #lab[data-active=balance] .stack:has(#unit) svg { display: none }
+  #lab[data-mode=blocks] #controls { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px }
+  #lab[data-mode=blocks] #controls > div { grid-column: 1 / -1 }
+  #lab[data-mode=blocks] #controls > label { grid-template-columns: 6.5rem 1fr }
+  #lab[data-mode=blocks] #layers { padding-inline: 7px; gap: 4px; font-size: .88rem }
+  #lab[data-mode=blocks]:lang(en) #layers svg { display: none }
   #lab[data-active=integral] .range { display: grid; grid-template-columns: 8rem 1fr; align-items: center; gap: 14px }
   #lab[data-mode=blocks] .range { gap: 12px }
   #lab[data-active=number-theory] #controls { gap: 8px; margin-top: 10px }

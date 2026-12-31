@@ -4,8 +4,8 @@ import { matches, complements, sequence, loci, inherit, traits } from '../biolog
 import { sound } from '../audio.js';
 import { nucleus } from './cell-factory.js';
 
-const colors={ A:0x16aa7a, T:0xf25c2f, C:0x994fc9, G:0x286bd2 };
-const backbones=[0x248792,0xe0873d];
+const colors={ A:0x216b58, T:0xa3462d, C:0x785384, G:0x305881 };
+const backbones=[0x326773,0xb16e3c];
 function helix(g) {
   for (let i=0;i<2;i++) {
     const point=u=>{
@@ -23,22 +23,26 @@ function helix(g) {
 }
 function chromosome(g) {
   for(const side of [-1,1]) {
-    const a=side===1?0x8b51b6:0x6044a9;
+    const a=side===1?0x72537b:0x4c4969;
     const point=u=>[side*(.29+1.03*u*u),u*2.4,.2*Math.sin(u*4)];
     tube(g,a,sample(28,u=>point(2*u-1)),.38);
-    tube(g,side===1?0xe4a7ec:0xb6a6f8,sample(300,u=>{
+    tube(g,side===1?0xba96b6:0x9c93b9,sample(300,u=>{
       const [x,y,z]=point(2*u-1);
       return [x+.333*Math.sin(u*20*tau),y,z+.36*Math.cos(u*20*tau)];
     }),.087);
     for (const end of [-1,1]) ball(g,a,point(end),.38);
   }
-  ball(g,0xffad33,[0,0,.09],.46,.31,.47);
+  ball(g,0xaf7533,[0,0,.09],.46,.31,.47);
 }
-function zoom({root,state,portrait,caption,controls,t,el,button,hear}) {
+function zoom({root,state,portrait,caption,controls,t,el,button,hear,specimen}) {
   state.zoom ??= 0;
   const objects=[nucleus,chromosome,helix].map(build=>{
     const g=group(root);
-    build(g);
+    if (build===helix) {
+      const sketch=group(g);
+      helix(sketch);
+      specimen(sketch,'dna',6.35);
+    } else build(g);
     return g;
   });
   shade(root,[0,-3.16,0],6,4,.3);
@@ -134,7 +138,7 @@ function pairs({root,state,portrait,button,controls,caption,badges,badge,t,hear}
     }
   }
   const ghost=group(root);
-  const highlight=halo(ghost,[0,0,-.23],0xffce23,2.05,.9);
+  const highlight=halo(ghost,[0,0,-.23],0x795326,2.05,.4);
   const holes=Array.from(sequence,b=>block(ghost,complements[b],true,true));
   const tray=group(root);
   let flight,twist=0,celebration=0;
@@ -228,7 +232,7 @@ function pairs({root,state,portrait,button,controls,caption,badges,badge,t,hear}
           }
         }
       }
-      highlight.material.opacity=.75+.23*Math.sin(time*5);
+      highlight.material.opacity=.33+.10*Math.sin(time*5);
       const complete=state.filled===4&&!flight;
       twist=Math.max(0,twist-dt*1.6);
       celebration=reduced?0:Math.max(0,celebration-dt*.7);
@@ -251,7 +255,7 @@ function pairs({root,state,portrait,button,controls,caption,badges,badge,t,hear}
 
 function kitten(g,genes,collar) {
   const {ginger,pointed}=traits(genes);
-  const coat=ginger?0xf99a3d:0xfff5df, stripe=0xb64d1c, milk=0xfff3d6, ink=0x3e2622;
+  const coat=ginger?0xc68443:0xfff5df, stripe=0xb64d1c, milk=0xfff3d6, ink=0x3e2622;
   const body=group(g,[0,-.4,0]);
   ball(body,coat,[0,0,0],.73,.89,.56);
   ball(body,milk,[0,-.15,.23],.51,.64,.41);
@@ -319,7 +323,6 @@ function mixer({root,portrait,state,t,el,controls,button,caption,badges,badge,he
   const merger=group(nest,[0,.21,0],'combine');
   helix(merger);
   merger.scale.setScalar(portrait?.29:.42);
-  const glow=halo(nest,[0,.23,-.59],0xffc341,3.7,.88);
   let child,flight=[],age=10;
   function read() {
     const born=!!state.result;
@@ -413,7 +416,6 @@ function mixer({root,portrait,state,t,el,controls,button,caption,badges,badge,he
       anchors.forEach(({animate},i)=>animate(time+i*2));
       merger.visible=!child||age<.94;
       merger.rotation.set(0,time*1.9,-.34);
-      glow.material.opacity=.42+.17*Math.sin(time*4)+(age<1?.34:0);
       for(const [i,fly] of flight.entries()) {
         const k=smooth(age/.87);
         fly.visible=k<1;

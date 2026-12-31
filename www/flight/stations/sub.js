@@ -11,7 +11,7 @@ function reef(parent, y) {
     rock.rotation.z = Math.sin(i * 4) * .18
   }
   for (let i = 0; i < 5; i++) {
-    const color = ['#ec7040', '#d9413a', '#f8b02b', '#ea4c31', '#e97b57'][i]
+    const color = ['#bf623b', '#a24136', '#c48d37', '#bd5335', '#cf7957'][i]
     const branch = group(root, (i - 2) * .28, y * .66 + .13 * Math.cos(i), (i % 2) * .53)
     branch.rotation.z = (2 - i) * .25
     const h = .7 + (i % 3) * .26
@@ -92,7 +92,7 @@ function vessel(parent) {
   const levels = [-.68, .68].map(x => {
     box(body, 'cream', x, 0, -.28, 1.22, .91, .07)
     box(body, tank, x, 0, .08, 1.16, .92, .77)
-    const fluid = box(sub, '#009fc7', x, -.22, .09, 1.12, .44, .63)
+    const fluid = box(sub, '#1c7097', x, -.22, .09, 1.12, .44, .63)
     const edge = box(sub, paint('#9dfaff'), x, 0, .42, 1.14, .04, .03)
     for (let i = -3; i <= 3; i++) {
       box(body, 'iron', x + .43, .108 * i, .49, i ? .11 : .22, .022, .023)
@@ -144,8 +144,8 @@ export function sub(root, portrait) {
   box(tank, glass('#c3e6eb', .038), 0, height / 2, 0, 9.97, height, 3.52)
   const backdrop = sheet(32, 256)
   const grad = backdrop.createLinearGradient(0, 0, 0, 256)
-  grad.addColorStop(0, '#a1ece2')
-  grad.addColorStop(1, '#317a8b')
+  grad.addColorStop(0, '#b5d6ce')
+  grad.addColorStop(1, '#426f7b')
   backdrop.fillStyle = grad
   backdrop.fillRect(0, 0, 32, 256)
   mesh(tank, new T.PlaneGeometry(9.94, top + .31),
@@ -186,7 +186,7 @@ export function sub(root, portrait) {
     return bubble
   })
   return {
-    view:{ w:11.68, h:height + 1.23, y:height / 2 - .29, pitch:.107, yaw:-.11 },
+    view:{ w:11.68, h:height + 1.43, y:height / 2 - .29, pitch:.072, yaw:0 },
     update(s, t, dt, valve) {
       boat.position.set(.31, atDepth(s.depth), .57)
       update(s, t, dt)

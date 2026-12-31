@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light">
-  <meta name="theme-color" content="#f7f2e8">
+  <meta name="theme-color" content="#fbf8f0">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:">
-  <title data-en="3D Chemistry Molecular Workshop · lucca">3D 化学分子实验工坊 · lucca</title>
+  <title data-en="Molecules &amp; Chemistry · lucca">分子与化学 · lucca</title>
   <meta name="description" content="拼水分子，推活塞，滴一滴紫甘蓝汁，再用铂丝环看看不同的火焰颜色。" data-en="Build a water molecule, push a piston, test cabbage juice and explore flame colors.">
   <link rel="canonical" href="https://www.lucca.top/chemistry/index.html">
   <link rel="icon" href="../favicon.ico">
-  <link rel="stylesheet" href="../shared/print.css?v=4dca22df64df">
+  <link rel="stylesheet" href="../shared/print.css?v=85679b1dbc9e">
   <link rel="stylesheet" href="./styles.css">
   <link rel="modulepreload" href="../shared/three/three.module.js">
   <script type="module" src="./app.js"></script>
@@ -68,18 +68,18 @@
   </svg>
   <header>
     <a id="home" href="/" aria-label="回首页" data-label="Home"><span>L</span><b>lucca</b></a>
-    <h1 data-en="3D Chemistry Workshop">3D 化学分子实验工坊</h1>
+    <h1 data-en="Molecules &amp; Chemistry">分子与化学</h1>
     <div class="language" role="group" aria-label="语言" data-label="Language">
       <button data-lang="zh" aria-label="中文">中</button><button data-lang="en" aria-label="English">EN</button>
     </div>
     <button id="mute" aria-label="静音" data-label="Mute"><svg aria-hidden="true"><use href="#speaker"/></svg></button>
   </header>
   <main>
-    <nav aria-label="实验台" data-label="Workbenches">
-      <button data-station="build"><svg aria-hidden="true"><use href="#molecule"/></svg><span data-en="Build">分子积木</span></button>
-      <button data-station="thermal"><svg aria-hidden="true"><use href="#heat"/></svg><span data-en="Heat">热箱物态</span></button>
-      <button data-station="acid"><svg aria-hidden="true"><use href="#ph"/></svg><span data-en="pH &amp; Fizz">酸碱冒泡</span></button>
-      <button data-station="flame"><svg aria-hidden="true"><use href="#fire"/></svg><span data-en="Flames">焰色实验</span></button>
+    <nav aria-label="化学实验" data-label="Experiments">
+      <button data-station="build"><svg aria-hidden="true"><use href="#molecule"/></svg><span data-en="Build">拼分子</span></button>
+      <button data-station="thermal"><svg aria-hidden="true"><use href="#heat"/></svg><span data-en="Water">水的三态</span></button>
+      <button data-station="acid"><svg aria-hidden="true"><use href="#ph"/></svg><span data-en="pH &amp; Fizz">测酸碱</span></button>
+      <button data-station="flame"><svg aria-hidden="true"><use href="#fire"/></svg><span data-en="Flames">看焰色</span></button>
     </nav>
     <article id="lab">
       <div id="stage">
@@ -100,19 +100,19 @@
       <summary><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg><span data-en="Parent guide">原理与家长卡</span></summary>
       <aside>
         <section>
-          <h2 data-en="Build and turn">分子积木</h2>
+          <h2 data-en="Build and turn">拼分子</h2>
           <p data-en="Try turning methane. All four H atoms are the same distance from C. Water bends, carbon dioxide is straight and has two double bonds. Salt forms a repeating crystal of alternating ions. The formula NaCl gives their ratio. Free play sketches shapes without checking chemical stability.">转转甲烷，看看四颗氢离碳是不是一样远。水分子是弯的，二氧化碳是直的，两边各有一个双键。食盐里钠离子和氯离子交替排成晶体，NaCl 表示它们的数量比。自由拼可以试摆造型，不判断结构能否稳定存在。</p>
         </section>
         <section>
-          <h2 data-en="What changes in the ice?">热箱物态</h2>
+          <h2 data-en="What changes in the ice?">水的三态</h2>
           <p data-en="Watch one red ball with two white ones. Even in ice it jiggles. Steam hits the walls more often when squeezed. This model uses fixed melting and boiling points at normal pressure. The pressure dial shows relative changes only.">找一颗红球和它带着的两颗白球。变成冰，它们还在轻轻抖动。压缩水蒸气时，分子更常撞到箱壁。这里用常压下的冰点和沸点划分物态，压力表只表示相对变化。</p>
         </section>
         <section>
-          <h2 data-en="Where did the gas come from?">酸碱冒泡</h2>
+          <h2 data-en="Where did the gas come from?">测酸碱</h2>
           <p data-en="Cabbage pigments change color with pH. Each drop shows a fresh sample with a typical pH. In the other flask, vinegar reacts with baking soda. Carbon dioxide fills the balloon. Try the two droppers in either order.">紫甘蓝汁里的花青素会随酸碱度变色。每次滴入都表示单独测一份新样品，pH 是示例值。试试先后点白醋和小苏打水。旁边的锥形瓶里，两者反应产生的二氧化碳把气球撑大了。</p>
         </section>
         <section>
-          <h2 data-en="Light from salts">焰色实验</h2>
+          <h2 data-en="Light from salts">看焰色</h2>
           <p data-en="Heated salts emit light at characteristic wavelengths. Compare the yellow sodium lines to the green copper lines. The strip shows selected lines or bands, including a calcium hydroxide band near 622 nm. Explore the burner on screen only.">加热不同的盐，会发出不同波长的光。比较钠的黄光和铜的绿光，亮线的位置一样吗？光谱条选取有代表性的谱线或谱带，钙盐在约 622 nm 处显示的是 CaOH 谱带。火焰实验只在屏幕上玩。</p>
         </section>
       </aside>

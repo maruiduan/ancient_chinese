@@ -3,11 +3,14 @@ The accompanying copyright and license texts are in licenses/.
 
 * Lucca Title uses [Noto Serif SC 2.003](https://raw.githubusercontent.com/google/fonts/8b0a1d0f5983c89bc2b93f1b5fb55f9e252744b5/ofl/notoserifsc/NotoSerifSC%5Bwght%5D.ttf),
   (c) 2017-2024 Adobe (http://www.adobe.com/), instantiated at 400.
-  Lucca Title Extra uses the same source for characters missing from the
-  shared subset in the titles of Astrophysics Lab, Computing Hall, Music
-  and Rhythm Math, Geometry Hall, Life & Biology, Civics Sandbox, Hanzi and Pinyin
-  Workshop, Engineering Workshop, and Human Body & Senses 3D Workshop.
-  Only the homepage loads this file. Previous subsets
+  Lucca Title Extra covers the remaining directory headings and links.
+  Lucca Han uses the same Noto Serif SC source. It supplies missing Han
+  characters after the system fonts in the shared stacks. Each WOFF2 file
+  contains only the used characters in its Unicode range. The basic CJK block
+  is split every 2,048 codepoints. Rare characters share one smaller file.
+  The browser requests a range only if a glyph is needed.
+  Previous directory subsets
+  `title-extra.82de81d83caa.woff2`,
   `title-extra.55fbdc23aaad.woff2`, `title-extra.74a61a815136.woff2`,
   `title-extra.643445f0a4b7.woff2`, `title-extra.5d7e4f9c408f.woff2`,
   `title-extra.abf82aa3e323.woff2`, `title-extra.1bffddd68314.woff2` and

@@ -25,7 +25,7 @@ export function search(b) {
   const { portrait, root, state } = b;
   const dw = portrait ? 1.64 : 2.54, dh = 1.788;
   const width = 4 * dw + .991, height = 4 * dh + 1.064;
-  b.pitch = .135;
+  b.pitch = 0;
   b.base(width, height);
   // Deep compartments between the shelves. All hinges turn out of the
   // recess so even the adjacent door can still be selected.
@@ -44,7 +44,7 @@ export function search(b) {
     b.finish(0xffcc32, { metalness: .6, roughness: .23, emissive: 0xff9d02, emissiveIntensity: .53 }), 0, 0, .25);
   const arrow = b.mesh(root, token(false), b.gold, 0, 0, .25);
   const light = b.halo(root, 0, 0, .74, 2.307, 0xffbb24);
-  const green = b.finish(0x076663);
+  const green = b.finish(0x305a56);
   const doors = Array.from({ length: 16 }, (_, i) => {
     const n = i + 1, x = (i % 4 - 1.5) * dw, y = (1.5 - Math.floor(i / 4)) * dh;
     const w = dw - .166, h = dh - .187;

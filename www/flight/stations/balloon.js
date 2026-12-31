@@ -74,7 +74,7 @@ function balloonModel(parent) {
     [.28, 0], [.37, .28], [.72, .77], [.95, 1.27], [.9, 1.69],
     [.63, 2], [.31, 2.14], [0, 2.18],
   ].map(([x, y]) => new T.Vector3(x, y, 0)))
-  const colors = ['red', 'cream', 'teal', 'cream', 'red', 'honey', 'cream', 'red']
+  const colors = ['red', 'cream', 'red', 'cream']
   const panels = colors.map(key => {
     const m = material(key).clone()
     m.side = T.DoubleSide
@@ -178,7 +178,7 @@ export function balloon(root, portrait) {
   const basket = group(root)
   const update = balloonModel(basket)
   return {
-    view:{ w:11.46, h:height(100) + 4.53, y:height(100) / 2 + 1.08, pitch:.19, yaw:-.105 },
+    view:{ w:11.46, h:height(100) + 4.53, y:height(100) / 2 + 1.08, pitch:.19, yaw:0 },
     update(s, t, dt, burner) {
       basket.position.set(east(s.x), height(s.altitude), .66)
       update(s, t, burner)

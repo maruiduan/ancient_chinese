@@ -30,7 +30,7 @@ function timber() {
     for (let i=0; i<1600; i++) {
       const a = noise()*w, b = noise()*h
       const long = i < 440
-      c.strokeStyle = 'rgba(107,46,7,'+(.045+noise()*.21)+')'
+      c.strokeStyle = 'rgba(92,58,32,'+(.025+noise()*.14)+')'
       c.lineWidth = long ? noise()*1.9+.35 : .65
       c.beginPath()
       for (let x=long ? -2 : a, end=long ? w+3 : a+noise()*48; x<end; x+=3) {
@@ -54,7 +54,7 @@ function polished() {
       const stripe = Math.exp(-((u+.54)**2)*56)+.75*Math.exp(-((u-.76)**2)*100)
       const sheen = .66+.23*y+.13*v-.34*Math.exp(-((v+.18)**2)*25)+stripe*.46+.39*Math.exp(-((v-.66)**2)*17)
       const k = 4*(j*w+i), grain = 3*Math.sin(123*j+Math.sin(i*.03))
-      pixels.data.set([272*sheen+grain,217*sheen+grain,126*sheen+Math.max(0,sheen-1)*230+grain,255],k)
+      pixels.data.set([245*sheen+grain,205*sheen+grain,141*sheen+Math.max(0,sheen-1)*230+grain,255],k)
     }
     c.putImageData(pixels,0,0)
   })
@@ -62,8 +62,8 @@ function polished() {
 }
 
 const grain = timber()
-const wood = color => new T.MeshStandardMaterial({map:grain,color,roughness:.48})
-export const oak = wood(0xe6af72), walnut = wood(0x94502e), maple = wood(0xf5ce92)
+const wood = color => new T.MeshStandardMaterial({map:grain,color,roughness:.66})
+export const oak = wood(0xc8a77d), walnut = wood(0x775343), maple = wood(0xe7d0ab)
 export const brass = polished(), bronze = new T.MeshStandardMaterial({color:0x805124,roughness:.35})
 export const enamel = new T.MeshStandardMaterial({color:0x28574f,roughness:.32})
 const finishes = new Map()

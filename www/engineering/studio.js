@@ -18,7 +18,7 @@ export function studio(host) {
   renderer.toneMappingExposure = .90;
   canvas.dataset.renderer = 'webgl';
 
-  const scene = new T.Scene(), camera = new T.OrthographicCamera(-1, 1, 1, -1, .1, 100);
+  const scene = new T.Scene(), camera = new T.OrthographicCamera(-1, 1, 1, -1, .1, 130);
   const key = new T.DirectionalLight(0xffefd8, 2.35);
   key.position.set(-6, 11, 8);
   key.castShadow = true;
@@ -62,7 +62,8 @@ export function studio(host) {
     camera.bottom = (-height / 2 + shift) / unit;
     const target = new T.Vector3(x, y, 0);
     camera.position.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch))
-      .multiplyScalar(36).add(target);
+      // Leave room for the foreground on a tall phone in the side-on views.
+      .multiplyScalar(74).add(target);
     camera.lookAt(target);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();

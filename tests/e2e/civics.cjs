@@ -30,10 +30,11 @@ async function civics(send, site, www, mobile) {
     return {width, height, top, left, renderer: canvas.dataset.renderer, open: document.querySelector('details').open}
   })()`)
   assert.equal(info.renderer, mobile ? '2d' : 'webgl')
-  assert.ok(info.height >= (mobile ? 844*.6 : 520))
+  assert.ok(info.height >= (mobile ? 440 : 520))
   assert.equal(info.open, false)
   const press = async(x, y, dx = 0) => {
-    const point = {x: info.left+x*info.width, y: info.top+y*info.height}
+    const rect = await evaluate("document.querySelector('#stage canvas').getBoundingClientRect().toJSON()")
+    const point = {x: rect.left+x*rect.width, y: rect.top+y*rect.height}
     if (mobile) {
       await send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [point]})
       if (dx) await send('Input.dispatchTouchEvent', {type: 'touchMove', touchPoints: [{...point, x: point.x+dx}]})
@@ -53,6 +54,11 @@ async function civics(send, site, www, mobile) {
   const checkLayout = async() => {
     assert.ok(await evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth'))
     assert.deepEqual(await evaluate('('+inspectText+')()'), [])
+    if (await evaluate('innerWidth===390')) {
+      // Leave space for the model and every primary control on a phone.
+      assert.ok(await evaluate("document.querySelector('#stage').clientHeight >= 390"))
+      assert.ok(await evaluate("document.querySelector('#controls').getBoundingClientRect().bottom <= innerHeight"))
+    }
     await wait('true')
   }
   const station = async id => {
@@ -77,7 +83,7 @@ async function civics(send, site, www, mobile) {
   await set('hospital', 5)
   assert.equal(await evaluate(field('coins')+'.textContent'), '0')
   await painted()
-  await press(.433, mobile ? .635 : .767) // Empty tray at the front of the island.
+  await press(.433, mobile ? .642 : .767) // Empty tray at the front of the island.
   await wait(field('coins')+'.textContent==="1"', 10)
   assert.equal(await evaluate(field('hospital')+'.value'), '4')
   await click('#test-event')
@@ -96,7 +102,7 @@ async function civics(send, site, www, mobile) {
   await wait(field('coins')+'.textContent==="2"')
   await station('decision')
   await painted()
-  await press(.684, .61) // Front row, to the right of the ballot box.
+  await press(.684, mobile ? .642 : .61) // Front row, to the right of the ballot box.
   await wait('document.querySelector("[data-decision=single]").ariaPressed==="true"', 10)
   // The selected citizen crosses the ballot box during the half-second tap pulse.
   await wait('!document.querySelector("#stage .pulse")')
@@ -110,7 +116,7 @@ async function civics(send, site, www, mobile) {
   await station('rules')
   await painted()
   for (const [i, role] of ['maker', 'executor', 'referee'].entries()) {
-    await press(.518+(i-1)*(mobile ? .203 : .181), (mobile ? .421 : .37)+(i-1)*.012)
+    await press(.518+(i-1)*(mobile ? .190 : .181), (mobile ? .403 : .37)+(i-1)*.012)
     await wait('document.querySelector("[data-rule='+role+']").ariaChecked==="false"', 10)
   }
   for (const scenario of ['chaos', 'biased', 'unchecked', 'balanced']) {

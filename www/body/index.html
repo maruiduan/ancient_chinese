@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#fbf8f0">
   <meta name="color-scheme" content="light">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:">
-  <title data-en="Human Body &amp; Senses 3D Workshop · lucca">人体与感官工坊 · lucca</title>
-  <meta name="description" content="让心脏跳动，拉动膈肌，给眼睛对焦，用手臂举起砝码，看看膝跳反射。" data-en="Pump a heart, pull a diaphragm, focus an eye, lift a weight and follow a knee reflex in 3D.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' blob:">
+  <title data-en="Human Body &amp; Senses · lucca">人体与感官 · lucca</title>
+  <meta name="description" content="让心脏跳动，拉动膈肌，给眼睛对焦，用手臂举起砝码，看看膝跳反射。" data-en="Pump a heart, pull a diaphragm, focus an eye, lift a weight and follow a knee reflex.">
   <link rel="canonical" href="https://www.lucca.top/body/index.html">
   <link rel="icon" href="../favicon.ico">
-  <link rel="stylesheet" href="../shared/print.css?v=4dca22df64df">
+  <link rel="stylesheet" href="../shared/print.css?v=85679b1dbc9e">
   <link rel="stylesheet" href="./styles.css">
   <link rel="modulepreload" href="../shared/three/three.module.js">
   <script type="module" src="./app.js"></script>
@@ -23,25 +23,25 @@
     <symbol id="play" viewBox="0 0 24 24"><path d="m7 4 13 8-13 8z" fill="currentColor"/></symbol>
     <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14M16 5v14"/></symbol>
     <symbol id="heart-icon" viewBox="0 0 40 40">
-      <path fill="#79abc4" d="M9 18V6h5v6l6-4 3 5-8 10Z"/>
-      <path fill="#e8795e" d="M17 17q-1-10 7-10 9 0 9 13h-5q-1-14-7 0ZM21 7V3m5 4 1-4m3 6 3-3"/>
-      <path fill="#ed856e" d="M13 13c-11-3-14 14 1 20 9 4 16 5 18-1 4-10 1-19-9-16l-4 4Z"/>
+      <path fill="#80a3b6" d="M9 18V6h5v6l6-4 3 5-8 10Z"/>
+      <path fill="#c57058" d="M17 17q-1-10 7-10 9 0 9 13h-5q-1-14-7 0ZM21 7V3m5 4 1-4m3 6 3-3"/>
+      <path fill="#ce836b" d="M13 13c-11-3-14 14 1 20 9 4 16 5 18-1 4-10 1-19-9-16l-4 4Z"/>
       <path fill="#8fbbcf" d="M11 12q10 0 10 7 6-9 14-7l2 4q-10-1-12 6l1 5-6 2q-1-6-9-12Z"/>
       <path d="m11 24 5 2 2 5m7-4 4 6m-4-9 5 1"/>
     </symbol>
     <symbol id="lungs-icon" viewBox="0 0 40 40">
-      <path fill="#ed927d" d="M17 11C11 4 3 19 3 31q0 7 12 1c6-3 3-20 2-21Zm6 0c6-7 14 8 14 20q0 7-12 1c-6-3-3-20-2-21Z"/>
+      <path fill="#d59582" d="M17 11C11 4 3 19 3 31q0 7 12 1c6-3 3-20 2-21Zm6 0c6-7 14 8 14 20q0 7-12 1c-6-3-3-20-2-21Z"/>
       <path stroke="#fef4d6" stroke-width="3" d="M19 16 9 26m3-4v-4m9-2 10 10m-4-4v-4"/>
-      <path fill="#efc27e" d="M18 3v10l-5 5 2 3 5-4 5 4 2-3-5-5V3Z"/>
+      <path fill="#d2ae73" d="M18 3v10l-5 5 2 3 5-4 5 4 2-3-5-5V3Z"/>
     </symbol>
     <symbol id="eye-icon" viewBox="0 0 40 40">
       <path fill="#fff7e3" d="M1 20Q20-4 39 20 20 44 1 20Z"/>
-      <circle cx="20" cy="20" r="10" fill="#68aca3"/><circle cx="20" cy="20" r="5" fill="#423832"/>
+      <circle cx="20" cy="20" r="10" fill="#68958c"/><circle cx="20" cy="20" r="5" fill="#423832"/>
       <circle cx="23" cy="17" r="2.7" fill="white" stroke="none"/><path d="M6 10Q20-1 34 10"/>
     </symbol>
     <symbol id="arm-icon" viewBox="0 0 40 40">
-      <path fill="#f0bd87" d="M3 27q5-4 11-1 3-6 10-4L21 12l-4 1-2-5 6-5 6 2q6 12 9 23-1 5-10 6l-14 1-9-3Z"/>
-      <path fill="#dd785e" d="M12 31q5-14 15-7l2 4q-5 4-17 3Z"/><path d="m21 12 3-3m-5-1 2 4"/>
+      <path fill="#dfb08a" d="M3 27q5-4 11-1 3-6 10-4L21 12l-4 1-2-5 6-5 6 2q6 12 9 23-1 5-10 6l-14 1-9-3Z"/>
+      <path fill="#bc7053" d="M12 31q5-14 15-7l2 4q-5 4-17 3Z"/><path d="m21 12 3-3m-5-1 2 4"/>
     </symbol>
     <symbol id="sleep" viewBox="0 0 32 32"><path fill="#f2c66e" d="M15 4A12 12 0 1 0 28 20 11 11 0 0 1 15 4Z"/><path d="M20 6h7l-7 8h7"/></symbol>
     <symbol id="walk" viewBox="0 0 32 32"><circle cx="18" cy="5" r="3" fill="#ebb677"/><path stroke-width="2.7" d="m7 17 4-5 6-2-3 9 6 4 3 6m-9-10-2 5-5 5m10-19 4 6 5 1"/></symbol>
@@ -53,7 +53,7 @@
   </svg>
   <header>
     <a href="/" id="home" aria-label="返回首页" data-label="Home"><span class="seal">L</span><span>lucca</span></a>
-    <h1 data-en="Human Body &amp; Senses 3D Workshop">人体与感官工坊</h1>
+    <h1 data-en="Human Body &amp; Senses">人体与感官</h1>
     <div class="language" role="group" aria-label="语言" data-label="Language">
       <button data-lang="zh" lang="zh-CN">中文</button><button data-lang="en" lang="en">EN</button>
     </div>
@@ -74,6 +74,7 @@
           <p id="hint"></p>
         </div>
         <div class="tools">
+          <button id="specimen" hidden></button>
           <button id="pause-heart" class="round" aria-label="暂停" data-label="Pause"><svg aria-hidden="true"><use href="#pause"/></svg></button>
           <button id="reset" class="round" aria-label="重置再玩" data-label="Reset"><svg aria-hidden="true"><use href="#reset-icon"/></svg></button>
         </div>
@@ -106,6 +107,11 @@
             <button data-glass="convex" data-en="Convex">凸透镜</button>
           </div>
         </div>
+        <div id="eye-angles" class="row" hidden>
+          <button data-angle="front" data-en="Front">正面</button>
+          <button data-angle="section" data-en="Section">切面</button>
+          <button data-angle="back" data-en="Back">背面</button>
+        </div>
         <div id="motion-controls" class="row" hidden>
           <div id="modes" class="choices" role="group" aria-label="运动模型" data-label="Movement model">
             <button data-mode="arm" data-en="Arm lever">手臂杠杆</button>
@@ -117,21 +123,33 @@
       </div>
     </article>
     <details id="notes">
-      <summary><svg aria-hidden="true"><use href="#notes-icon"/></svg><span data-en="Notes">原理小纸条</span></summary>
+      <summary><svg aria-hidden="true"><use href="#notes-icon"/></svg><span data-en="How does it work?">怎么回事？</span></summary>
       <section id="heart-notes">
         <h3 data-en="Two pumps, four one-way doors">两台泵，四道单向门</h3>
         <p data-en="Face the heart. Its right side is on your left. Blood from the body goes through the right atrium, tricuspid valve, right ventricle and pulmonary valve to the lungs. It picks up oxygen there.">面对心脏，它的右边在你的左手边。血液从全身回到右心房，穿过三尖瓣到右心室，再经肺动脉瓣去肺里带上氧气。</p>
         <p data-en="Blood returns through the left atrium and mitral valve. The left ventricle pumps it through the aortic valve to the body. The septum separates the two sides. Blue marks blood with less oxygen. Real blood is always red. The rates are examples.">血液从肺回到左心房，穿过二尖瓣到左心室，再经主动脉瓣送往全身。中间的隔壁把两边分开。蓝色代表含氧少，真的血液始终是红色的。心率是示例值。</p>
+        <p class="credit"><span data-en="We added an illustrative heartbeat.">模型加上了心跳动画，收缩幅度为示意。</span><br>
+          <a href="https://sketchfab.com/3d-models/human-heart-3d-model-anatomy-medical-project-5da08bb137014f0392c69f9997f777cd">Human Heart 3D Model | Anatomy | Medical Project</a>
+          · Mesh-Magnet · Sketchfab · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>
+        </p>
       </section>
       <section id="lungs-notes" hidden>
         <h3 data-en="Why does air rush in?">空气怎么自己跑进来了？</h3>
         <p data-en="The rubber sheet stands for your diaphragm. Pull it down to make more space in the jar. Pressure in the balloons drops below room pressure and air flows in. Let go and air flows out. Hold the slider still and the needle settles at zero.">胶膜像膈肌。往下拉，瓶子里的空间变大，气球里的气压比外面低，空气就进来了。松开拉环，空气又跑出去。滑杆停住不动，指针会慢慢回到零。</p>
         <p data-en="The dial shows a model pressure difference. The bubbles highlight oxygen taken in and carbon dioxide released. Both breaths contain mixed gases.">表盘显示模型里的气压差。小泡泡只标出身体吸收的氧气和排出的二氧化碳。吸入和呼出的空气里都有好几种气体。</p>
+        <p class="credit"><span data-en="We adjusted the surface finish and linked the breathing animation to the slider.">肺模型调整了表面光泽，呼吸动画跟着滑杆变化。</span><br>
+          <a href="https://sketchfab.com/3d-models/lungs-981d026657984895a90422d5e99e7ac2">lungs</a>
+          · reynosa2000 · Sketchfab · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>
+        </p>
       </section>
       <section id="eye-notes" hidden>
         <h3 data-en="Where do the rays meet?">光线在哪里会合？</h3>
         <p data-en="The cornea and lens bend light. Look near and the ciliary muscle tightens, letting the lens round up. When light meets on the retina, the upside-down picture looks sharp. Try the convex glass with the near blocks and the thin lens.">角膜和晶状体会让光线转弯。看近时，睫状肌收缩，晶状体变厚。光线正好在视网膜上会合，倒过来的小图就清楚了。看近处积木时，把晶状体调薄，再试试凸透镜。</p>
         <p data-en="Tired eyes after close work and myopia are different. The myopia switch shows a longer eyeball looking far away. Light meets too early. The concave glass spreads the rays a little so they meet farther back. Distances are exaggerated.">看近后眼睛疲劳和近视是两回事。打开近视开关，模型会用较长的眼球看远处的小树。光线提前会合，凹透镜让光线先散开一点，焦点就往后移了。模型放大了距离的变化。</p>
+        <p class="credit"><span data-en="The cutaway shows the lens and retina.">眼球模型沿中间切开，可以看见晶状体和视网膜。</span><br>
+          <a href="https://sketchfab.com/3d-models/anatomi-mata-eye-anatomy-d63f4d784d914e078196c13a9b650488">Anatomi Mata (Eye Anatomy)</a>
+          · Umar Faruq · Sketchfab · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>
+        </p>
       </section>
       <section id="arm-notes" hidden>
         <h3 data-en="Who pulls the lever?">谁在拉这根杠杆？</h3>

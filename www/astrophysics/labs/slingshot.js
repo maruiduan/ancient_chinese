@@ -4,7 +4,7 @@ import { t } from '../i18n.js';
 import { controls, readings, button, choices, range, result, hint, instruments, banner, $ } from '../ui.js';
 import { unlock, effect } from '../audio.js';
 import { random, sun, disc, path, arrow, craft, radial, gold, mint, steel } from '../draw.js';
-import { group, put, finish, luminous, mesh, orb, box, drum, strut, glow, texture, atmosphere, trail, line3 } from '../space.js';
+import { group, put, finish, luminous, mesh, orb, box, drum, strut, glow, texture, atmosphere, trail } from '../space.js';
 
 const mix = THREE.MathUtils.lerp;
 const smooth = THREE.MathUtils.smoothstep;
@@ -74,7 +74,7 @@ function gasGiant(parent,saturn) {
 
 function voyager(parent) {
   const probe = group(parent);
-  const foil = finish(0xffbb39,.62,.28), titanium = finish(0xd2dfed,.55), black = finish(0x283547,.55);
+  const foil = finish(0xcc9c52,.6,.33), titanium = finish(0xd2dfed,.55), black = finish(0x283547,.55);
   drum(probe,.43,.48,.56,foil,0,0,0,10);
   for (const y of [-.27,.27]) drum(probe,.49,.49,.06,black,0,y,0,10);
   for (let i=0;i<10;i++) {
@@ -116,21 +116,12 @@ function pointer(parent,color) {
 }
 
 function solarPlane(scene) {
-  const grid = new THREE.GridHelper(32,24,0x75b6ed,0x579dda);
+  // The probe path and aiming arrows lie in the screen plane.
+  const grid = new THREE.GridHelper(32,24,0x95abb9,0x80919e);
   grid.material.transparent = true;
   grid.material.opacity = .12;
-  grid.rotation.set(.64,.42,0);
+  grid.rotation.x = Math.PI/2;
   put(scene,grid,0,0,-12);
-  for (let i=0;i<4;i++) {
-    const r = 3.4+i*2.28;
-    const ellipse = Array.from({length:181},(_,j)=>{
-      const a = TAU*j/180;
-      return [r*Math.cos(a),r*.55*Math.sin(a),-4];
-    });
-    const orbit = line3(scene,ellipse,0x7eaad8,.32);
-    orbit.rotation.z = -.34;
-    orbit.position.set(-4,1.55,0);
-  }
   const sun = group(scene);
   orb(sun,.48,luminous(0xffedb9));
   glow(sun,0xff8c23,3.66);

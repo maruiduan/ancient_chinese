@@ -175,13 +175,24 @@ function basin(t, width, height) {
   }
   globalThis.document = { createElement:() => ({ getContext:() => context }) }
   t.after(() => { delete globalThis.document })
-  const exhibit = boat(new T.Group(), width / height < 1.1)
+  const exhibit = boat(new T.Group())
   const camera = new T.OrthographicCamera(-1, 1, 1, -1, .1, 80)
   frameCamera(camera, exhibit.view, width, height)
   return { ...exhibit, camera }
 }
 
 for (const [width, height] of [[802, 576], [368, 424]]) {
+  test(`Sailing stays north-up with minimal foreshortening at ${width}×${height}`, t => {
+    const { camera } = basin(t, width, height)
+    const origin = vec(0, 0, 0).project(camera)
+    const north = vec(0, 0, -1).project(camera).sub(origin)
+    const east = vec(1, 0, 0).project(camera).sub(origin)
+    close(north.x, 0)
+    close(east.y, 0)
+    assert.ok(north.y > 0 && east.x > 0)
+    assert.ok(north.y * height / (east.x * width) >= .95)
+  })
+
   test(`All numbered buoy faces including the top rim steer to the right bearing at ${width}×${height}`, t => {
     const { marks, camera, update } = basin(t, width, height)
     for (const [i, { face }] of marks.entries()) for (const time of [0, .7, 2]) {
@@ -394,10 +405,12 @@ test('A short burner tap cools to exact ambient and lets reduced motion rest', (
   assert.deepEqual(run(warm, stepBalloon, 120), balloon())
 })
 
-test('The workshop uses a pure core, local modules, bilingual controls and a closed parent guide', () => {
+test('Flight uses subject names, a pure core, local modules, bilingual controls and a closed parent guide', () => {
   const root = path.join(__dirname, '../www/flight')
   const read = file => fs.readFileSync(path.join(root, file), 'utf8')
   const html = read('index.html')
+  assert.match(html, /<h1 data-en="Flight &amp; Sailing">飞行与航海<\/h1>/)
+  assert.doesNotMatch(html, /工坊|Workshop|\b3D\b/i)
   assert.match(html, /script-src 'self'; style-src 'self'; img-src 'self' data:/)
   assert.doesNotMatch(html, /<style\b|\s(?:style|on\w+)=|<script(?![^>]*\bsrc=)/i)
   assert.match(html, /<details>\s*<summary>/)

@@ -1,6 +1,6 @@
 import { T, group, sample, vec, tau, ball, drum, disc, rod, post, base, bolt, ring, glass, tube,
   lathe, surface, handle, bone, gold, brass, bronze, jade, clear, lit } from '../model.js';
-import { clamp, mix, breath, automaticPull } from '../body-core.js';
+import { clamp, breath, automaticPull } from '../body-core.js';
 
 function gauge(root,x,floor) {
   const y=.38;
@@ -59,9 +59,9 @@ function balloon(g,sign) {
     return [sign*dx+Math.cos(a)*r,y-sign*Math.cos(a)*r*.15,.8*r*Math.sin(a)];
   }));
   const outline=rows.map(row=>row[0]).concat(rows.map(row=>row[28]).reverse());
-  surface(lung,{color:0xf17b73,roughness:.32},rows,outline);
+  surface(lung,{color:0xce817d,roughness:.56},rows,outline);
   // Shallow lobar fissures, and a small branching bronchial tree.
-  tube(lung,0xcc544e,[[sign*.94,-1.52,.23],[sign*.84,-1.53,.46],[sign*.61,-1.57,.594],
+  tube(lung,0x9c494b,[[sign*.94,-1.52,.23],[sign*.84,-1.53,.46],[sign*.61,-1.57,.594],
     [sign*.32,-1.66,.676],[sign*.15,-1.78,.68]],.023);
   const trunk=[[0,-.21,.38],[0,-.49,.552],[sign*.071,-.95,.656],[sign*.16,-1.57,.70]];
   tube(lung,0xffceab,trunk,.071);
@@ -76,13 +76,7 @@ function balloon(g,sign) {
   };
 }
 
-export function lungs({root,s,narrow,t,$,caption,reading,watch,key,pressed}) {
-  s.pull ??= .44;
-  s.fill ??= s.pull;
-  s.time ??= 0;
-  s.auto ??= false;
-  caption(t('肺与膈肌','Breathing jar'),t('向下拉金环，再松手。','Pull the ring down and let go.'));
-  key(['gold','O₂'],['blue','CO₂']);
+function apparatus(root,watch,action,s) {
   const floor=-2.96;
   const jarX=-.94;
   base(root,floor,7.28,3.33);
@@ -111,7 +105,7 @@ export function lungs({root,s,narrow,t,$,caption,reading,watch,key,pressed}) {
   }
 
   const rubber=group(g,[0,-.777,0]);
-  lathe(rubber,{color:0xba5541,roughness:.59,side:T.DoubleSide},[0,0,0],
+  lathe(rubber,{color:0xa36050,roughness:.59,side:T.DoubleSide},[0,0,0],
     [[.01,-1],[.26,-.976],[.48,-.905],[.7,-.789],[1.14,-.512],[1.7,-.189],[2.08,0]]);
   for (let i=0;i<12;i++) {
     const a=i*tau/12;
@@ -124,8 +118,39 @@ export function lungs({root,s,narrow,t,$,caption,reading,watch,key,pressed}) {
   drum(pull,brass,[0,.41,0],.106,.23);
   ring(pull,gold,[0,0,0],.369,.096);
   handle(pull,[0,0,0],.55);
+  watch(pull,action);
+  watch(rubber,action);
+  let travel=0;
+  return (dt,{fill,gas,pressure,flow})=>{
+    dial(pressure);
+    rubber.scale.y=.09+.99*s.pull;
+    pull.position.y=-1.3-rubber.scale.y;
+    for (const inflate of lungs) inflate(fill);
+    travel+=dt*clamp(Math.abs(flow)*.43,.46,1.34);
+    for (const {curve,sign,bubbles} of streams) bubbles.forEach(({bubble,sphere},i)=>{
+      bubble.visible=!!gas;
+      if (!gas) return;
+      const progress=(travel+i/bubbles.length)%1, u=flow>0?progress:1-progress;
+      curve.getPointAt(u,bubble.position);
+      if (u>.65) {
+        bubble.position.x+=sign*Math.sin(11*i)*.26*(u-.65)/.35;
+        bubble.position.y-=fill*(u-.65)*1.78;
+      }
+      const color=flow>0?0xffbc12:0x487aab;
+      sphere.material.color.set(color);
+      sphere.material.emissive.set(color);
+      bubble.scale.setScalar(Math.min(1,u*14,(1-u)*14,Math.abs(flow)*6));
+    });
+  };
+}
+
+export function lungs({root,s,narrow,t,$,caption,reading,watch,key,pressed,specimen}) {
+  s.pull ??= .44;
+  s.fill ??= s.pull;
+  s.time ??= 0;
+  s.auto ??= false;
   const slider=$('#pull'), auto=$('#auto');
-  let elastic=false, start=0, travel=0;
+  let elastic=false, start=0;
   function automatic(on) {
     s.auto=on;
     elastic=false;
@@ -143,10 +168,18 @@ export function lungs({root,s,narrow,t,$,caption,reading,watch,key,pressed}) {
     move(dx,dy){ s.pull=clamp(start-dy/.99); },
     end(){ elastic=true; },
   };
-  watch(pull,action);
-  watch(rubber,action);
+  let update;
+  if (specimen) {
+    caption(t('肺与呼吸','Lungs'),t('拉动滑杆，让肺吸气。','Slide to breathe in.'));
+    root.add(specimen);
+    update=(_dt,{fill})=>{ specimen.children[0].morphTargetInfluences[0]=fill; };
+  } else {
+    caption(t('肺与膈肌','Breathing jar'),t('向下拉金环，再松手。','Pull and release the ring.'));
+    key(['gold','O₂'],['blue','CO₂']);
+    update=apparatus(root,watch,action,s);
+  }
   return {
-    size:[narrow?7.72:8.2,7.54],pitch:.105,yaw:-.115,
+    size:specimen?[6.6,6.6]:[narrow?7.72:8.2,7.54],pitch:specimen?0:.105,yaw:specimen?0:-.115,
     update(dt) {
       if (s.auto) {
         s.time+=dt;
@@ -159,27 +192,9 @@ export function lungs({root,s,narrow,t,$,caption,reading,watch,key,pressed}) {
       const {fill,gas,pressure,flow}=airflow;
       s.fill=fill;
       slider.value=Math.round(s.pull*100);
-      dial(pressure);
-      rubber.scale.y=.09+.99*s.pull;
-      pull.position.y=-1.3-rubber.scale.y;
-      for (const inflate of lungs) inflate(fill);
+      update(dt,airflow);
       const label=gas==='O₂'?t('吸气','Inhale'):gas?t('呼气','Exhale'):t('气压差','Pressure');
       reading((pressure>.05?'+':'')+(Math.abs(pressure)<.05?'0.0':pressure.toFixed(1)),label);
-      travel+=dt*clamp(Math.abs(flow)*.43,.46,1.34);
-      for (const {curve,sign,bubbles} of streams) bubbles.forEach(({bubble,sphere},i)=>{
-        bubble.visible=!!gas;
-        if (!gas) return;
-        const progress=(travel+i/bubbles.length)%1, u=flow>0?progress:1-progress;
-        curve.getPointAt(u,bubble.position);
-        if (u>.65) {
-          bubble.position.x+=sign*Math.sin(11*i)*.26*(u-.65)/.35;
-          bubble.position.y-=fill*(u-.65)*1.78;
-        }
-        const color=flow>0?0xffbc12:0x487aab;
-        sphere.material.color.set(color);
-        sphere.material.emissive.set(color);
-        bubble.scale.setScalar(Math.min(1,u*14,(1-u)*14,Math.abs(flow)*6));
-      });
       return s.auto || elastic || Math.abs(flow)>.003;
     },
   };

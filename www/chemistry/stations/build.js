@@ -1,14 +1,14 @@
-import { atoms, recipes, addAtom, freeModel, crystal, sockets, formula, clamp, tau } from '../chemistry-core.js';
+import { atoms, recipes, addAtom, freeModel, crystal, sockets, formula, clamp } from '../chemistry-core.js';
 import { group, vec, ball, rod, gold, steel, flat, lettering, stand, rack, glow, dispose, ring } from '../model.js';
 import { sound } from '../audio.js';
 
 function atom(parent,symbol,p,r,ghost=false) {
   const g=group(parent,p), {color,ink}=atoms[symbol];
-  const surface={color,roughness:.21,metalness:.055};
+  const surface={color,roughness:.56};
   if (ghost) Object.assign(surface,{opacity:.23,transparent:true,depthWrite:false});
   ball(g,surface,[0,0,0],r);
   if (ghost) g.userData.outline=ring(g,flat(0x926339,.54),[0,0,0],r,.018,true);
-  const label=lettering(g,symbol,[0,0,r*1.01],r*(symbol.length===1?.85:.65),ghost?'#533e30':ink);
+  const label=lettering(g,symbol,[0,0,r*1.01],r*(symbol.length===1?.92:.81),ghost?'#533e30':ink);
   g.userData.label=label;
   g.userData.radius=r;
   return g;
@@ -35,8 +35,7 @@ export function build({root,state,controls,t,button,target,assemble,reading,plac
   if (!state.pieces) Object.assign(state,{target:'H2O',pieces:[...recipes.H2O.symbols]});
   const base=stand(root,2.91);
   glow(base,[0,.63,3],4.6,.65,0x75441e,.34);
-  const frame=group(root),turn=group(frame),dust=group(root);
-  const stars=Array.from({length:28},(_,i)=>ball(dust,flat([0xffbf24,0xfff3b2,0x268d74][i%3]),[0,0,0],.1));
+  const frame=group(root),turn=group(frame);
   const keys=Object.keys(atoms), {tray,width,slots}=rack(root,keys.length);
   const buttons=slots.map((slot,i)=>{
     const key=keys[i], a=atom(slot,key,[0,.4,0],.482);
@@ -46,7 +45,7 @@ export function build({root,state,controls,t,button,target,assemble,reading,plac
     b.setAttribute('aria-label',key+' '+b.textContent);
     return b;
   });
-  let model,preview,unit,cx,cy,modelHeight,snapTime,showStars=false;
+  let model,preview,unit,cx,cy,modelHeight,snapTime;
   const choices=[],pretty=id=>id.replace(/\d/g,d=>'₀₁₂₃₄₅₆₇₈₉'[d]);
   for (const [id,icon] of [['H2O','molecule'],['CO2','co2'],['CH4','methane'],['NaCl','salt'],['free','free']]) {
     const recipe=recipes[id];
@@ -77,9 +76,8 @@ export function build({root,state,controls,t,button,target,assemble,reading,plac
     modelHeight=baseY-top;
     const size=Math.min(modelHeight/3.26,(w-26)/5.55);
     place(frame,cx,cy,size,0,450);
-    place(dust,cx,cy,size,0,700);
   }
-  function rebuild(celebrate=false,animate=true) {
+  function rebuild(animate=true) {
     if (model) dispose(model);
     model=group(turn);
     const {target:id,pieces}=state, recipe=recipes[id];
@@ -88,7 +86,7 @@ export function build({root,state,controls,t,button,target,assemble,reading,plac
     const filled=sockets(shape,pieces);
     if (id==='NaCl' && complete) {
       for (const {site,symbol,charge} of crystal()) {
-        ball(model,{color:atoms[symbol].color,roughness:.25},site,charge===1?.38:.6);
+        ball(model,{color:atoms[symbol].color,roughness:.56},site,charge===1?.38:.6);
       }
       model.rotation.set(.32,-.46,.03);
       model.scale.setScalar(.57);
@@ -105,18 +103,17 @@ export function build({root,state,controls,t,button,target,assemble,reading,plac
     const name=recipe?t(...recipe.name):t('自由拼','Free play');
     const symbol=id?pretty(id):formula(pieces);
     const value=recipe?(complete?(recipe.angle?'∠ '+recipe.angle+'°':t('立方晶格','Cubic')):pieces.length+' / '+shape.symbols.length):symbol;
-    reading(id?t(name+'  '+symbol,symbol):name,value,complete?t('拖动旋转，点原子开拼','Drag to turn'):
+    reading(id?t(name+'  '+symbol,symbol):name,value,complete?t('拖动模型转一转','Drag to turn'):
       t('拖原子到圆台上','Drag an atom'));
     choices.forEach(b=>b.setAttribute('aria-pressed',b.dataset.recipe===(id??'free')));
     buttons.forEach((b,i)=>b.toggleAttribute('data-needed',!!recipe && !complete && !!sockets(recipe,[...pieces,keys[i]])));
     assemble.hidden=!recipe;
     snapTime=animate?performance.now():-Infinity;
-    showStars=celebrate;
     home();
   }
   function reset() {
     state.pieces=[];
-    rebuild(false,false);
+    rebuild(false);
   }
   function snap(key) {
     const next=addAtom(state,key);
@@ -130,13 +127,13 @@ export function build({root,state,controls,t,button,target,assemble,reading,plac
     Object.assign(state,next);
     const done=state.pieces.length===recipes[state.target]?.symbols.length;
     sound(done?'done':'snap');
-    rebuild(done);
+    rebuild();
   }
   assemble.onclick=()=>{
     state.pieces=[...recipes[state.target].symbols];
-    sound('done');rebuild(true);
+    sound('done');rebuild();
   };
-  rebuild(false,false);
+  rebuild(false);
   return {
     reset,layout,turn,
     drag(key,p) {
@@ -148,8 +145,7 @@ export function build({root,state,controls,t,button,target,assemble,reading,plac
       if (!cancel && (!moved || Math.abs(p.x-cx)<frame.scale.x*3.8 && Math.abs(p.y-cy)<modelHeight*.93)) snap(key);
     },
     update(dt,time,reduced) {
-      const progress=reduced?1:clamp((performance.now()-snapTime)/740);
-      const a=clamp(progress*3);
+      const progress=reduced?1:clamp((performance.now()-snapTime)/250);
       // Fit a vertical CO₂ just as carefully as the horizontal one. Hide
       // labels that would cross a nearer sphere when looking down a bond.
       const pose=turn.quaternion.clone().multiply(model.quaternion), face=pose.clone().invert();
@@ -170,13 +166,7 @@ export function build({root,state,controls,t,button,target,assemble,reading,plac
         Math.hypot(q.x-p.x,q.y-p.y)<q.radius+.35*p.radius);
       const scale=frame.scale.x*model.scale.x;
       const fit=Math.min(modelHeight/(2*Math.max(.1,halfHeight)*scale),(cx-8)/(Math.max(.1,halfWidth)*scale));
-      turn.scale.setScalar(Math.min(fit,1-(1-a)**2*Math.cos(5*a)*.31));
-      dust.visible=showStars && progress<1;
-      if (dust.visible) stars.forEach((s,i)=>{
-        const theta=i*tau/stars.length, r=(1.1+progress*2.5)*(1+i%4*.1);
-        s.position.set(r*Math.cos(theta),.63*r*Math.sin(theta)+progress*(1-progress*1.5),0);
-        s.scale.setScalar((1-progress)*(.048+i%4*.02));
-      });
+      turn.scale.setScalar(Math.min(fit,1-(1-progress)**2*.17));
       return progress<1;
     },
   };

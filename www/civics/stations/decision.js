@@ -2,7 +2,7 @@ import { C, tau, group, box, ball, cyl, rod, ring, gold, glow, paint, tree, citi
 import { decide } from '../civics-core.js'
 import { clamp, smooth, spring } from '../studio.js'
 
-const colors = ['#54b94f', '#5486d4', '#14bdb7']
+const colors = ['#5a935e', '#5078a6', '#398d89']
 
 function dino(p) {
   const green = colors[0]
@@ -93,7 +93,7 @@ function plaza(root) {
 
 function votingBox(p) {
   box(p, C.blue, 0, .093, 0, 1.696, .188, 1.297)
-  box(p, paint('#91e4ff', 'glass'), 0, .741, 0, 1.62, 1.176, 1.181)
+  box(p, paint('#91bbc5', 'glass'), 0, .741, 0, 1.62, 1.176, 1.181)
   for (const s of [-1, 1]) for (const k of [-1, 1]) box(p, C.cream, s*.78, .757, k*.562, .072, 1.118, .074)
   box(p, C.blue, 0, 1.374, 0, 1.729, .164, 1.294)
   box(p, C.navy, 0, 1.461, 0, .971, .026, .157)
@@ -179,7 +179,7 @@ export function decisionStation(root, s) {
         }
         const badge = placard(arms[1], choice)
         const thought = group(person, 0, lead ? 1.642 : 1.337, 0)
-        ball(thought, result.happy[i] ? paint('#3cd36a', 'lit') : single ? C.coral : C.butter, 0, 0, 0, .181)
+        ball(thought, result.happy[i] ? paint('#46ab6a', 'lit') : single ? C.coral : C.butter, 0, 0, 0, .181)
         for (const side of [-1, 1]) {
           ball(thought, C.navy, side*.064, .037, .163, .018, .032, .018)
           box(thought, C.navy, side*.031, -.053, .169, .072, .018, .024).rotation.z = side*(result.happy[i] ? .47 : -.47)

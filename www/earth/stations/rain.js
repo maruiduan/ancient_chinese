@@ -84,7 +84,7 @@ function mill(root) {
   for (const z of [millZ-.215,millZ+.215]) box(posts,walnut,[spill-.49,sill+.043,z],.99,.135,.06,.017);
   for (const x of [3.38,4.07]) rod(posts,bronze,[x,.04,2.186],[3.72,.72,2.186],.082);
   bake(posts);
-  const water=paint(0x2799b6,{roughness:.17});
+  const water=paint(0x4d899c,{roughness:.25});
   const pool=box(root,water,[2.31,0,2.016],1.4,1,.454,.024);
   const flume=box(root,water,[spill-.49,0,millZ],1,.12,.39,.021);
   const wheel=group(root,[3.72,.72,millZ]);
@@ -131,12 +131,12 @@ function sunshine(root) {
 export function rain({root,$,t,showText,sound}) {
   const land=group(root);
   const rockLayers=[0,.32,.57,.76,1.28,1.49,sea];
-  [0x905337,0xbc7550,0xe8b269,0xaa6943,0x73422c,0xc18950].forEach((color,i)=>{
+  [0x765344,0xa37459,0xc7a579,0x986e54,0x635145,0xb49669].forEach((color,i)=>{
     const edge=k=>x=>rockLayers[k]+Math.sin(k*Math.PI/6)*(.103*Math.sin(1.9*x+k*.73)+.055*Math.sin(3.73*x-.932));
     band(land,rock(color),-5,5,edge(i),edge(i+1),1.794,3.58);
   });
-  band(land,paint(0x168590,{roughness:.25}),-5,shore,.43,sea-.113);
-  band(land,paint(0x42bdc7,{roughness:.17}),-5,shore,sea-.113,sea+.009,1.807,3.61);
+  band(land,paint(0x406f7b,{roughness:.27}),-5,shore,.43,sea-.113);
+  band(land,paint(0x76a7b1,{roughness:.22}),-5,shore,sea-.113,sea+.009,1.807,3.61);
   const foam=ripples(root,-5,shore,sea+.018,32);
   const rand=random(31);
   for (let i=0;i<23;i++) {
@@ -197,6 +197,7 @@ export function rain({root,$,t,showText,sound}) {
   }
   return {
     targets:[...range.targets,sunlight.target,arrows],
+    overhead:true,
     span:7.86,
     footroom:98,
     reach:4.89,

@@ -2,8 +2,8 @@
 :root {
   color-scheme: light;
   --ink: #231f1b;
-  --red: #b84a32;
-  --teal: #2e7d73;
+  --red: #9c4430;
+  --teal: #366e62;
   --green: #195f55;
   --edge: #d8c7af;
   --shade: #69402221;
@@ -83,7 +83,7 @@ nav [aria-pressed=true] { color: #184f49; background: #e0ecdf; box-shadow: inset
   position: relative;
   isolation: isolate;
   height: clamp(435px, calc(100svh - 298px), 730px);
-  border-radius: 24px;
+  border-radius: 16px;
   overflow: hidden;
   background: #f5e1be url(./workshop.svg) center / cover;
   user-select: none;
@@ -91,10 +91,10 @@ nav [aria-pressed=true] { color: #184f49; background: #e0ecdf; box-shadow: inset
 }
 #stage::after {
   content: ""; position: absolute; inset: 0; border-radius: inherit;
-  box-shadow: inset 0 0 0 1px #955a1e35, inset 0 0 44px #7f4d1910; pointer-events: none;
+  box-shadow: inset 0 0 0 1px #955a1e35; pointer-events: none;
 }
 [data-active=bridges] #stage, [data-active=catapult] #stage {
-  background: radial-gradient(ellipse at 28% 5%, #fff9e3, transparent 54%), linear-gradient(#c2e3ed, #fff1cb 71%);
+  background: #e2eae7;
 }
 canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none }
 canvas:active { cursor: grabbing }
@@ -105,7 +105,7 @@ canvas:active { cursor: grabbing }
   background: #fffcf2f5;
   box-shadow: 0 3px 9px #61341018;
   border: 1px solid #99703e50;
-  border-radius: 18px;
+  border-radius: 12px;
   color: #4e3b26;
   font-weight: 600;
   font-size: .91rem;
@@ -116,9 +116,9 @@ canvas:active { cursor: grabbing }
 .hud strong { font: bold 1.75rem/1.1 Georgia, serif; color: var(--ink) }
 .hud[data-for=gears] { flex-direction: column; align-items: stretch }
 .gearing { gap: 10px; justify-content: space-between }
-#ratio { display: block; font-size: 2rem; letter-spacing: .04em }
-.driver { --accent: var(--red); color: #a43e29 }
-.driven { --accent: var(--teal); color: #216a62 }
+#ratio { display: block; margin-top: 7px; font-size: 2rem; letter-spacing: .04em }
+.driver { --accent: var(--red); color: #993c2b }
+.driven { --accent: var(--teal); color: #245e52 }
 #direction { gap: 6px }
 #direction svg { width: 30px; height: 30px; color: var(--accent) }
 .reverse { transform: scaleX(-1) }
@@ -133,7 +133,7 @@ progress { display: block; appearance: none; height: 9px; width: 100%; border: 0
 progress::-webkit-progress-bar { background: #e9dfce }
 progress::-webkit-progress-value { background: currentColor; border-radius: inherit }
 progress::-moz-progress-bar { background: currentColor; border-radius: inherit }
-#speed { color: #c05b35 }
+#speed { color: #a64b32 }
 #capacity { width: 108px; height: 10px; margin-top: 6px }
 #capacity.full { color: #c37610 }
 #capacity.over { color: var(--red) }
@@ -147,7 +147,7 @@ progress::-moz-progress-bar { background: currentColor; border-radius: inherit }
 #targets span { display: grid; justify-items: center; gap: 3px }
 #targets span::before { content: ""; width: 20px; height: 14px; background: var(--red); clip-path: polygon(0 0,100% 0,73% 50%,100% 100%,0 100%) }
 #targets span:nth-child(2)::before { background: var(--teal) }
-#targets span:nth-child(3)::before { background: #d69724 }
+#targets span:nth-child(3)::before { background: #b27827 }
 #targets .hit::before { content: "✓"; color: var(--green); background: none !important; clip-path: none; line-height: 1; font-weight: 900 }
 /* Steep shots peak on the left of the wide, side-on view. */
 @media (min-width:981px) {
@@ -173,9 +173,9 @@ progress::-moz-progress-bar { background: currentColor; border-radius: inherit }
 .options { gap: 5px }
 #controls button {
   min-width: 46px; min-height: 46px; padding: 0 15px;
-  border-radius: 14px; border: 1px solid var(--edge);
-  box-shadow: 0 2px 0 #d9cbb6, 0 3px 6px #5e3a1410;
-  background: linear-gradient(#fffefb, #fffaf0);
+  border-radius: 9px; border: 1px solid var(--edge);
+  box-shadow: 0 2px 0 #60452112;
+  background: var(--surface);
   color: var(--ink);
 }
 #controls .setting button { padding: 0 7px; font-size: 1.12rem }
@@ -183,7 +183,7 @@ progress::-moz-progress-bar { background: currentColor; border-radius: inherit }
   color: white;
   border-color: transparent;
   background: var(--accent, var(--teal));
-  box-shadow: 0 3px 0 color-mix(in srgb, var(--accent, var(--teal)) 70%, black), inset 0 1px 0 #ffffff32;
+  box-shadow: 0 2px 2px #3a2a1426;
 }
 #controls .switch { padding-inline: 4px; border: none; background: transparent; box-shadow: none }
 .switch::before {
@@ -204,7 +204,8 @@ summary { display: flex; min-height: 54px; justify-content: start; color: var(--
 summary::-webkit-details-marker { display: none }
 summary::after { content: ""; width: 9px; height: 9px; transform: rotate(45deg); border: solid currentColor; border-width: 0 2px 2px 0; margin: 0 8px 4px auto }
 [open] summary::after { transform: rotate(225deg) }
-details > div { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px 6%; padding: 12px 2% 32px }
+details section { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 5%; padding: 12px 2% 32px }
+details h2 { grid-column: 1 / -1 }
 h2 { color: var(--green); font-size: 1.28rem }
 p { margin: .6em 0; line-height: 1.8; color: var(--soft) }
 @media (hover:hover) and (pointer:fine) {
@@ -289,7 +290,7 @@ p { margin: .6em 0; line-height: 1.8; color: var(--soft) }
   #controls [data-for=catapult] .setting > span { min-width: 5em }
   #mass { gap: 4px }
   #controls label { flex: 1 1 100%; max-width: 100%; gap: 8px }
-  details > div { grid-template-columns: 1fr }
+  details section { grid-template-columns: 1fr }
   summary { font-size: .93rem; min-height: 48px }
 }
 @media (max-width:375px) {

@@ -69,7 +69,6 @@ const ui = {
   title(name,hint,notes=active) {
     $('#title').textContent = name
     $('#hint').textContent = hint
-    label(studio.canvas,name+' · '+hint)
     for (const el of all('[data-notes]')) el.hidden = el.dataset.notes !== notes
   },
   sync:()=>studio.sync(), rebuild:()=>mount(active),
@@ -93,6 +92,7 @@ function mount(id,reset=false) {
   delete reading.dataset.hit
   delete reading.dataset.aligned
   studio.show(station.build,ui,states[active])
+  label(studio.canvas,$('#title').textContent+' · '+$('#hint').textContent)
   if (key) modes.querySelector('[data-'+key+'][aria-pressed=true]')?.focus({preventScroll:true})
 }
 function setLanguage(lang) {

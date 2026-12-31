@@ -6,8 +6,10 @@ const {inspectText} = require('./layout-overlaps.cjs')
 
 function watch(blockWebGL) {
   const get = HTMLCanvasElement.prototype.getContext
+  window.webglRequests = 0
   HTMLCanvasElement.prototype.getContext = function(name,options,...args) {
     if (name.startsWith('webgl')) {
+      window.webglRequests++
       if (blockWebGL) return null
       // Allow a pixel check after the compositor has presented the frame.
       options = {...options,preserveDrawingBuffer:true}
@@ -15,8 +17,7 @@ function watch(blockWebGL) {
     return get.call(this,name,options,...args)
   }
   window.notes = 0
-  // Hold the first strike at 100 ms so even a slow software GPU presents
-  // the moving bell and its glints before the test reads back the frame.
+  // Hold the first strike at 100 ms so we capture the bell mid-swing.
   const frame = window.requestAnimationFrame.bind(window)
   window.requestAnimationFrame = fn=>frame(t=>fn(window.bellTime ?? t))
   const start = OscillatorNode.prototype.start
@@ -74,15 +75,24 @@ function lampScreen(at) {
 }
 
 function bellFrame(at) {
-  // Look for pale gold glints above the stand, and the brass skirt moving
-  // beyond the right edge of the foot onto an otherwise bare patch of oak.
-  let shimmer = 0, red = 0
-  for (let i=0; i<65; i++) for (let j=0; j<30; j++) {
-    const [r,g,b] = at(3.1+i*.026,-2.96+j*.026)
-    if (r>240 && g>227 && b<166) shimmer++
+  // A positive swing moves the clapper left. Measure the centroid of dark
+  // brass below the centre, excluding the static frame.
+  let weight = 0, moment = 0
+  for (let i=-25; i<=25; i++) for (let j=0; j<12; j++) {
+    const x = i*.02, y = .26+j*.022
+    if (Math.hypot(x,y)>.61) continue
+    if (at(3.78+x,-1.38+y)[0]<165) { weight++; moment+=x }
   }
-  for (let i=0; i<8; i++) for (let j=0; j<15; j++) red += at(4.44+i*.02,-1.42+j*.02)[0]
-  return {shimmer,red:red/120}
+  const beam = (x,y)=> {
+    const [r,g,b] = at(x,y)
+    return r>160 && g<90 && b<85
+  }
+  return {
+    centre:moment/weight,
+    // The two reflections are exact right angles in the solved plan.
+    square:beam(-2.36,1.38) && beam(-1.65,.58) && beam(2,-1.38),
+    ringing:at(3.78+.96*Math.cos(.73),-1.38-.96*Math.sin(.73))[0]<180,
+  }
 }
 
 function hourShadow(at) {
@@ -117,7 +127,7 @@ async function optics(send,site,www,mobile) {
   await resize(mobile ? 390 : 1280)
   const entry = www+'/optics/index.html'
   await send('Storage.clearDataForOrigin',{origin:www,storageTypes:'local_storage'})
-  await navigate(entry+'?renderer=webgl')
+  await navigate(entry+'?renderer=webgl#mirrors')
   const el = selector=>'document.querySelector('+JSON.stringify(selector)+')'
   const text = selector=>evaluate(el(selector)+'.textContent')
   const value = id=>evaluate(el('#'+id)+'.valueAsNumber')
@@ -174,9 +184,15 @@ async function optics(send,site,www,mobile) {
     await painted()
   }
   const renderer = mobile ? '2d' : 'webgl'
+  await wait(el('canvas[data-renderer="2d"]')+' && '+el('#title')+'?.textContent')
+  assert.ok(await pressed('[data-station=mirrors]'))
+  assert.equal(await evaluate('window.webglRequests'),0)
+  await sample()
+  await click('[data-station=lights]')
   await wait(el('canvas[data-renderer]')+' && '+el('#title')+'?.textContent')
   assert.equal(await evaluate(el('canvas')+'.dataset.renderer'),renderer)
   assert.equal(await evaluate('document.documentElement.lang'),'zh-CN')
+  assert.equal(await text('h1'),'光影与视觉')
   assert.equal(await evaluate(el('details')+'.open'),false)
   assert.ok(await evaluate(el('#stage')+'.clientHeight') >= (mobile ? 360 : 520))
   await layout()
@@ -201,6 +217,7 @@ async function optics(send,site,www,mobile) {
     assert.equal((await shadows())[0],mask)
   }
   await click('[data-lang=en]')
+  assert.equal(await text('h1'),'Light & Vision')
   assert.ok(await pressed('[data-filter=yellow]'))
   assert.match(await text('#reading'),/Yellow/)
   await layout()
@@ -209,19 +226,24 @@ async function optics(send,site,www,mobile) {
   assert.match(await text('#reading'),/White/)
 
   await station('mirrors')
+  assert.ok(await evaluate(el('canvas')+'.getContext("2d") instanceof CanvasRenderingContext2D'))
   assert.ok(!await hit())
-  await gesture(11.42,7.38,-1.65,.9,.54,0)
+  await gesture(10.8,7.3,-1.65,1.38,.54,0)
   assert.equal(await value('mirror-0'),45)
   assert.ok(await hit())
   const sound = await evaluate('notes')
   assert.equal(sound,5)
   await wait('sound.state==="running"')
-  const swing = await inspect(11.42,7.38,bellFrame)
+  const swing = await inspect(10.8,7.3,bellFrame)
   await evaluate('window.bellTime+=1600')
-  const rest = await inspect(11.42,7.38,bellFrame)
+  const rest = await inspect(10.8,7.3,bellFrame)
   await evaluate('delete window.bellTime')
-  assert.ok(swing.shimmer>rest.shimmer+10 && swing.red<rest.red-15,JSON.stringify({swing,rest}))
+  assert.ok(swing.ringing && !rest.ringing && swing.centre<rest.centre-.08,JSON.stringify({swing,rest}))
+  assert.ok(swing.square && rest.square,JSON.stringify({swing,rest}))
   await click('#mute')
+  // Rotate the rim a quarter turn as well as swiping the pivot.
+  await gesture(10.8,7.3,-.8,1.38,-.85,-.85)
+  assert.equal(await value('mirror-0'),135)
   await set('mirror-0',25)
   assert.match(await text('#reading'),/65°.*65°/)
   await click('#assist')
@@ -239,10 +261,10 @@ async function optics(send,site,www,mobile) {
   await click('[data-level="3"]')
   await click('[data-move=true]')
   const free = await sample()
-  await gesture(11.42,7.38,-.98,.88,1.2,0)
+  await gesture(10.8,7.3,-.98,1.36,1.2,0)
   assert.notEqual((await sample()).sum,free.sum)
   await click('[data-move=false]')
-  await gesture(11.42,7.38,.22,.88)
+  await gesture(10.8,7.3,.22,1.36)
   assert.equal(await value('mirror-0'),65)
   await click('#reset')
   assert.ok(await pressed('[data-level="3"]'))
@@ -253,6 +275,7 @@ async function optics(send,site,www,mobile) {
   await layout()
 
   await station('sun')
+  assert.equal(await evaluate(el('canvas')+'.dataset.renderer'),renderer)
   assert.equal(await value('time'),9)
   await gesture(11.36,9.36,-3.17,-2.31,3.17,-1.28)
   assert.ok(Math.abs(await value('time')-12)<.15)
@@ -346,7 +369,7 @@ async function optics(send,site,www,mobile) {
   }
   await send('Page.removeScriptToEvaluateOnNewDocument',watchId)
   await navigate(www+'/?lang=en')
-  const link = 'a.card[href="/optics/index.html?lang=en"]'
+  const link = 'a[href="/optics/index.html?lang=en"]'
   await wait(el(link))
   await click(link)
   await wait(el('#title')+'?.textContent==="Color shadows"')

@@ -88,11 +88,11 @@ export function board(c, x, y, w, h, color, radius = 7) {
   c.restore();
 }
 
-export const wood = color => finish(color, { map: timber, roughness: .41 });
-export const oak = wood(0xd78a41), spruce = wood(0xffca76), walnut = wood(0x813e21);
-export const brass = finish(0xffc25b, { map: grain(true), metalness: .77, roughness: .24 });
-export const bronze = finish(0x90491e, { metalness: .57, roughness: .34 });
-export const enamel = finish(0x145852, { metalness: .18, roughness: .31 });
+export const wood = color => finish(color, { map: timber, roughness: .61 });
+export const oak = wood(0xb18b64), spruce = wood(0xe4cca4), walnut = wood(0x684932);
+export const brass = finish(0xd1b47d, { map: grain(true), metalness: .73, roughness: .32 });
+export const bronze = finish(0x88603b, { metalness: .57, roughness: .39 });
+export const enamel = finish(0x315a56, { metalness: .18, roughness: .38 });
 
 export function group(parent, x = 0, y = 0, z = 0) {
   const g = new T.Group();
@@ -239,7 +239,7 @@ function studio(gl) {
   renderer.debug.onShaderError = () => { throw new Error('WebGL shader failed to link'); };
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
-  const sun = new T.DirectionalLight(0xfff4de, 1.83);
+  const sun = new T.DirectionalLight(0xfff9ef, 1.83);
   sun.position.set(-5, 11, 4);
   sun.castShadow = true;
   Object.assign(sun.shadow.camera, { top: 7, bottom: -7, left: -7, right: 7, far: 32 });
@@ -248,10 +248,10 @@ function studio(gl) {
   sun.shadow.mapSize.setScalar(software ? 512 : 1024);
   sun.shadow.normalBias = .016;
   sun.shadow.bias = -.0003;
-  const rim = new T.DirectionalLight(0xffedd2, .91);
+  const rim = new T.DirectionalLight(0xf2f6fd, .91);
   rim.position.set(5, 4, -6);
-  scene.add(sun, rim, new T.HemisphereLight(0xfff8f1, 0xe6ba91, .84));
-  const floor = mesh(scene, new T.PlaneGeometry(40, 36), new T.ShadowMaterial({ color: 0x763917, opacity: .16 }));
+  scene.add(sun, rim, new T.HemisphereLight(0xfffbf6, 0xe2cfbc, .84));
+  const floor = mesh(scene, new T.PlaneGeometry(40, 36), new T.ShadowMaterial({ color: 0x524335, opacity: .13 }));
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
   // Window panes reflected in the turned and brushed metal.
@@ -334,11 +334,14 @@ function resize() {
     canvas.height = height * dpr;
   }
   const aspect = width / height;
-  const { w, h, tilt, turn = 0, y, z = 0 } = model.view(aspect, width);
+  const { w, h, tilt, y, z = 0 } = model.view(aspect, width);
   const half = Math.max(h, w / aspect) / 2;
   Object.assign(camera, { left: -half * aspect, right: half * aspect, top: half, bottom: -half });
   const target = new T.Vector3(0, y, z);
-  camera.position.set(Math.sin(turn), Math.tan(tilt), Math.cos(turn)).setLength(24).add(target);
+  // Keep the playing axis horizontal. Explicit up also works straight
+  // overhead, where the default world-up and the view axis coincide.
+  camera.position.set(0, Math.sin(tilt), Math.cos(tilt)).multiplyScalar(24).add(target);
+  camera.up.set(0, Math.cos(tilt), -Math.sin(tilt));
   camera.lookAt(target);
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();

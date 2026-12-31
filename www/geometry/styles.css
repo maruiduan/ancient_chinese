@@ -137,7 +137,6 @@ header { margin-bottom: 12px }
 #stage canvas:focus-visible { outline-offset: -4px }
 #stage .interactive { cursor: grab; touch-action: none }
 #stage .interactive:active { cursor: grabbing }
-#stage .interactive.tap { cursor: pointer; touch-action: pan-y }
 
 .rail { container-type: inline-size; min-width: 0; border-left: 1px solid #d3c7b3; background: #f3ede0 }
 #reading {
@@ -200,10 +199,13 @@ input[type=range] {
   display: block;
   width: 100%;
   margin: 0;
-  background: linear-gradient(#cfc1a9, #e0d5c0) center / 100% 7px no-repeat;
+  background: transparent;
   cursor: grab;
   touch-action: pan-y;
 }
+input[type=range]::-webkit-slider-runnable-track { height: 6px; background: #c9bca6; border-radius: 3px }
+input[type=range]::-webkit-slider-thumb { margin-top: -10px }
+input[type=range]::-moz-range-track { height: 6px; background: #c9bca6; border-radius: 3px }
 input[type=range]:active { cursor: grabbing }
 input[type=range]::-webkit-slider-thumb {
   appearance: none;
@@ -268,6 +270,14 @@ aside p { color: var(--soft); text-wrap: pretty }
   .notes-toggle summary:hover { color: var(--seal) }
   button.primary:hover { color: white; background: #7d291e }
 }
+@media (min-width: 781px) {
+  [data-active=shapes] .options button { gap: 10px; min-height: 60px }
+  [data-active=shapes] .options svg { width: 30px }
+  [data-active=shapes] .row { padding-top: 14px; border-top: 1px solid var(--rule) }
+  [data-active=shapes] .formula { padding-bottom: 10px; margin-bottom: 8px; border-bottom: 1px solid #d3c7b3 }
+  #lab[data-active=polyhedra] #controls { gap: 10px; padding: 12px }
+  #lab[data-active=polyhedra] .solids button:last-child { grid-column: 1 / -1 }
+}
 @media (max-width: 930px) {
   body { padding-inline: 16px }
   #labs { display: flex; flex-wrap: wrap; text-wrap: balance }
@@ -284,12 +294,15 @@ aside p { color: var(--soft); text-wrap: pretty }
   .bench, aside { grid-template-columns: minmax(0, 1fr) }
   .rail { border-left: none; border-top: 1px solid var(--rule) }
   #stage { min-height: clamp(340px, min(100vw, 100svh - 494px), 540px) }
-  #lab[data-active=shapes] #stage { min-height: clamp(340px, min(100vw, 100svh - 480px), 540px) }
+  #lab[data-active=shapes]:has(.range:not([hidden])) #stage { min-height: clamp(340px, min(100vw, 100svh - 504px), 540px) }
   button { padding-inline: 6px; gap: 6px }
   #controls { gap: 6px; padding: 6px 8px; font-size: .875rem }
   #controls:has(> #play) { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 14px }
   #controls:has(> #play) > :is(.options, .row) { grid-column: 1 / -1 }
   #controls > #play { min-width: 100px }
+  [data-mode=pizza] #controls:has(> #play) > .row { grid-column: auto }
+  [data-mode=pizza] #controls:has(> #play) { column-gap: 8px }
+  [data-mode=pizza] .row:has(.range) { gap: 8px }
   #controls .options { gap: 4px }
   .picks button { padding: 2px; font-size: .8125rem }
   #controls .solids { grid-template-columns: repeat(7, minmax(44px,1fr)) }

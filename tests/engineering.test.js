@@ -226,6 +226,23 @@ test('A full pull can reach all three towers and gravity is independent of the w
   }
 });
 
+test('Both range views keep a level baseline and show every shot from release through landing', t => {
+  const { model, root } = workshop(t, catapult);
+  const radius = root.getObjectByName('Projectile').scale.x;
+  for (const compact of [true, false]) {
+    const { x, y, w, h, pitch, yaw } = model.responsiveView(compact);
+    assert.equal(yaw, 0);
+    for (let mass = 1; mass <= 5; mass++) for (let angle = 25; angle <= 65; angle++) {
+      const shot = trajectory(angle, mass);
+      for (const time of [0, shot.vy / 9.81, shot.time]) {
+        const point = shot.position(time);
+        assert.ok(Math.abs(point.x - x) + radius < w / 2);
+        assert.ok(Math.abs(point.y - y) * Math.cos(pitch) + radius < h / 2);
+      }
+    }
+  }
+});
+
 test('The basket and axle clear the launcher frame and wheels throughout the longest pull', t => {
   const { $, root, model } = workshop(t, catapult);
   $('#mass').children[4].click();

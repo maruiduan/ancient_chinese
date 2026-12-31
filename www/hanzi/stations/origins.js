@@ -20,7 +20,7 @@ function tassel(parent,x,y,z) {
   ball(g,'gold',0,-.33,0,.09);
   for (let i=0;i<21;i++) {
     const a=tau*i/21;
-    tube(g,i%3?'red':'#e45424',[[0,-.87,0],[.05*Math.sin(a),-1.19,.05*Math.cos(a)],
+    tube(g,i%3?'red':'#c45d3a',[[0,-.87,0],[.05*Math.sin(a),-1.19,.05*Math.cos(a)],
       [.15*Math.sin(a)+.04,-1.69+i%4*.025,.14*Math.cos(a)]],.023);
   }
   drum(g,'brass',0,-1.12,0,.108,.16,.081);
@@ -59,7 +59,7 @@ function rope({s,t,title,read,actions}) {
       const x=j/60-2.5, a=tau*(j/12+i/3), slope=Math.atan(.54*x), y=.068*Math.cos(a);
       return [x-y*Math.sin(slope),sag(x)+y*Math.cos(slope),.068*Math.sin(a)];
     });
-    tube(hanging,i===1?'#e1a352':'cord',path,.071,400);
+    tube(hanging,i===1?'#b28e5f':'cord',path,.071,400);
   }
   const knots=group(hanging);
   const update=()=>{
@@ -76,7 +76,7 @@ function rope({s,t,title,read,actions}) {
           const r=.27+.086*Math.cos(turn)+.045*Math.cos(b);
           return [.158*Math.sin(turn)+.044*Math.sin(b),r*Math.sin(2*a),r*Math.cos(2*a)];
         });
-        tube(knot,j===2?'#d99343':'cord',points,.062,140);
+        tube(knot,j===2?'#b98450':'cord',points,.062,140);
       }
       for (const dx of [-.246,.246]) {
         ring(knot,'red',dx,0,0,.155,.046).rotation.y=Math.PI/2;
@@ -197,7 +197,7 @@ function pot({s,t,title,read,actions}) {
 
 function bone({s,t,title,read,actions,pick}) {
   title('甲骨刻字','Oracle bones','沿线刻字','Trace a line','刀尖在硬硬的龟甲上转弯很费劲，所以好多笔画像小山一样直直的、有尖角！');
-  s.view(6,6.4,1.97,.2,0);
+  s.flat(6,6.4,1.97,.14);
   bench(s.root,4.66,2.03);
   const plate=shell(s.root);
   plate.position.y=2.1;
@@ -268,7 +268,7 @@ function bone({s,t,title,read,actions,pick}) {
 }
 
 function scroll({s,t,title,read,actions,pick,range}) {
-  s.view(7.4,6,1.9,.21,0);
+  s.flat(7.4,6.3,1.9);
   bench(s.root,6.45,1.77);
   const roll=group(s.root,0,1.95,0);
   const bars=[-1,1].map(k=>{
@@ -309,7 +309,7 @@ function scroll({s,t,title,read,actions,pick,range}) {
     const c=sheet(1040,700);
     c.fillStyle='#3e2417';
     c.textAlign='center';
-    c.font='bold 91px "STKaiti","KaiTi","Noto Serif CJK SC",serif';
+    c.font='bold 91px "STKaiti","KaiTi","Noto Serif CJK SC","Lucca Han",serif';
     poem.forEach((line,i)=>[...line].forEach((char,j)=>c.fillText(char,910-i*260,160+j*110)));
     if (silk) {
       c.strokeStyle='#ae6c39';c.lineWidth=6;c.strokeRect(16,18,1008,664);

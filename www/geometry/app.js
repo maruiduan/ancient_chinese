@@ -11,7 +11,7 @@ const tabs = [...document.querySelectorAll('[data-lab]')];
 const labs = {
   shapes: ['图形与对称', 'Shapes & Mirrors', { shapes }],
   area: ['剪拼面积', 'Cut & Rearrange', { area }],
-  polyhedra: ['立体与展开图', '3D Solids & Nets', { polyhedra }],
+  polyhedra: ['立体与展开图', 'Solids & Nets', { polyhedra }],
   tessellation: ['密铺与七巧板', 'Tiles & Tangrams', { tangram, tessellation }, {
     tangram: ['七巧板', 'Tangram'], tessellation: ['密铺', 'Tiles'],
   }],
@@ -43,7 +43,7 @@ function mount(id, reset = false) {
   const controls = $('#controls');
   controls.replaceChildren();
   const reading = $('#reading');
-  const interactive = mode==='tangram' || mode==='shapes';
+  const interactive = ['shapes','tangram','tessellation'].includes(mode);
   if (interactive) {
     reading.setAttribute('role','status');
     reading.setAttribute('aria-atomic','true');

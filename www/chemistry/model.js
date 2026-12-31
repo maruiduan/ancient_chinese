@@ -2,12 +2,12 @@ import * as T from '../shared/three/three.module.js';
 import { tau } from './chemistry-core.js';
 export { T };
 export const vec=(...p)=>new T.Vector3(...p);
-export const brass={color:0xe2a650,metalness:.74,roughness:.25};
-export const gold={color:0xffce74,metalness:.68,roughness:.23};
-export const bronze={color:0x935220,metalness:.67,roughness:.34};
-export const steel={color:0xf2eddf,metalness:.78,roughness:.21};
-export const enamel={color:0xfff5db,roughness:.23};
-export const jade={color:0x12554a,roughness:.3};
+export const brass={color:0xc29a60,metalness:.72,roughness:.4};
+export const gold={color:0xe6c281,metalness:.68,roughness:.34};
+export const bronze={color:0x7f5632,metalness:.67,roughness:.45};
+export const steel={color:0xe5e5e0,metalness:.74,roughness:.32};
+export const enamel={color:0xf4efdf,roughness:.47};
+export const jade={color:0x2b554d,roughness:.47};
 export const glass={color:0xbce6eb,roughness:.11,opacity:.17,transparent:true,depthWrite:false};
 
 export function texture(w,h,draw) {
@@ -32,8 +32,8 @@ const grain=texture(768,192,(c,w,h)=>{
     c.stroke();
   }
 });
-export const walnut={color:0xb2693d,map:grain,roughness:.42};
-export const oak={...walnut,color:0xebaa66};
+export const walnut={color:0x885b3c,map:grain,roughness:.56};
+export const oak={...walnut,color:0xc59d70};
 const soft=texture(128,128,c=>{
   const g=c.createRadialGradient(64,64,0,64,64,64);
   g.addColorStop(0,'#fff'); g.addColorStop(.46,'#ffffffaa'); g.addColorStop(.8,'#ffffff30'); g.addColorStop(1,'#fff0');

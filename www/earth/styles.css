@@ -1,11 +1,10 @@
 * { box-sizing: border-box }
 :root {
   color-scheme: light;
-  --ink: #231f1b;
-  --green: #2e7d73;
-  --deep: #185b51;
-  --red: #b84a32;
-  --border: #d8c8ac;
+  --green: #34695d;
+  --deep: #204d43;
+  --red: #983e2c;
+  --border: #cfc4ae;
 }
 body {
   margin: 0 auto;
@@ -74,51 +73,49 @@ h1 { padding-left: 20px; border-left: 1px solid var(--border); font-size: 1.45re
 #mute { width: 44px; padding: 0; margin-left: -9px; border: 1px solid var(--rule); background: var(--surface); color: var(--deep); border-radius: 50% }
 #mute[aria-pressed=true] { color: var(--muted) }
 nav { margin: 12px auto 14px; justify-content: center; gap: clamp(8px, 2vw, 36px) }
-nav button { padding: 8px clamp(20px, 2.1vw, 32px); border-radius: 30px; color: #514636; font-size: 1.07rem; gap: .64em }
+nav button { padding: 8px clamp(20px, 2.1vw, 32px); border-radius: 10px; color: var(--soft); font-size: 1.07rem; gap: .64em }
 nav svg { width: 38px; height: 36px; color: #503925; stroke-width: 1.65 }
 nav [aria-pressed=true], .strength [aria-pressed=true] {
-  color: #154e44;
-  background: #dfecdf;
-  box-shadow: inset 0 0 0 1px #92b8a4;
+  color: var(--deep);
+  background: #e5ede5;
+  box-shadow: inset 0 0 0 1px #a0b6a6;
 }
 #stage {
   position: relative;
   isolation: isolate;
   user-select: none;
   overflow: hidden;
-  height: clamp(455px, 100svh - 298px, 765px);
+  height: clamp(455px, 100svh - 313px, 765px);
   min-height: 60svh;
-  border-radius: 26px;
-  background: url(./landscape.svg) center / 100% 100% no-repeat, #f9eed6;
+  border-radius: 14px;
+  background: url(./landscape.svg) center / 100% 100% no-repeat, #f1eee2;
   box-shadow: inset 0 0 0 1px #b6935a42;
 }
 canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none }
 canvas:active { cursor: grabbing }
 canvas[aria-hidden=true] { visibility: hidden }
 [data-active=quake] canvas, [data-active=fossils] canvas { cursor: pointer }
-.caption, .readings, .slopes { position: absolute; pointer-events: none }
-.caption { top: 26px; left: 30px }
-.eyebrow { display: flex; align-items: center; gap: 10px; font-weight: 650; color: #924427; font-size: .87rem; letter-spacing: .12em }
-.eyebrow b { font: bold 1.02rem Georgia, serif; letter-spacing: .045em }
-.eyebrow b::after { content: ""; display: inline-block; width: 24px; height: 1px; background: #b68457; margin-left: 10px; vertical-align: middle }
-.eyebrow:lang(en) { font-size: .75rem }
-h2 { margin: 6px 0 9px; color: #38281b; font-size: clamp(1.6rem, 2.5vw, 2.3rem) }
-#hint { margin: 0; font-size: 1rem; font-weight: 550; color: #665039; text-shadow: 0 1px 2px var(--paper) }
-#hint svg { width: 20px; height: 20px; color: #98532a }
+#hint, .readings, .slopes { position: absolute; pointer-events: none }
+#hint {
+  top: 22px; left: 26px; min-height: 44px; max-width: min(16em, 100% - 146px);
+  font-size: clamp(1.15rem,1.65vw,1.45rem); line-height: 1.45; color: var(--ink);
+  text-wrap: balance;
+}
+#hint svg { color: var(--red) }
 #reset, #controls button, .strength {
-  border-radius: 17px;
+  border-radius: 11px;
   border: 1px solid var(--border);
   background: var(--surface);
   color: #543e29;
-  box-shadow: 0 3px 0 #dfd1ba, 0 4px 6px #6c350a10;
+  box-shadow: 0 2px 0 #dfd6c6;
 }
 #reset {
-  position: absolute; right: 24px; top: 22px; border-radius: 30px; font-size: .95rem; padding-inline: 16px;
-  box-shadow: 0 2px 1px #74401316; border-color: #dac7a492; background: #fffdf6ed;
+  position: absolute; right: 24px; top: 22px; font-size: .95rem; padding-inline: 16px;
+  box-shadow: none;
 }
 .readings { bottom: 16px; left: 0; right: 0; justify-content: center; gap: 12px; font-weight: 600; line-height: 1.2 }
 .readings > span, .slopes span, #trace {
-  border-radius: 28px; background: #fffaf0f7; box-shadow: 0 2px 5px #65310c19, inset 0 0 0 1px #b8803b3d;
+  border-radius: 9px; background: var(--surface); box-shadow: inset 0 0 0 1px #9d865357;
   padding: 8px 18px; color: #59462f; min-height: 42px;
 }
 .readings b { font-variant-numeric: tabular-nums }
@@ -146,8 +143,8 @@ h2 { margin: 6px 0 9px; color: #38281b; font-size: clamp(1.6rem, 2.5vw, 2.3rem) 
 #controls { padding: 18px 0 22px; border: 0; margin: 0; min-width: 0 }
 #controls > div { gap: 22px; justify-content: center; min-height: 56px }
 #controls button { min-height: 54px; padding: 0 26px; font-size: 1.08rem }
-#controls .red { color: white; background: var(--red); border-color: #a53f29; box-shadow: 0 3px 0 #853321, 0 4px 8px #86382020 }
-#controls .green { color: white; background: var(--green); border-color: #26695c; box-shadow: 0 3px 0 #174c45 }
+#controls .red { color: white; background: var(--red); border-color: #863122; box-shadow: 0 2px 0 #742d1e }
+#controls .green { color: white; background: var(--green); border-color: #26695c; box-shadow: 0 2px 0 #174c45 }
 #fire svg { color: var(--red) }
 #cool svg { color: #2b827b }
 .strength { padding: 3px; gap: 4px }
@@ -167,8 +164,8 @@ input[type=range]::-webkit-slider-runnable-track {
 }
 input[type=range]::-webkit-slider-thumb {
   appearance: none; width: 30px; height: 30px; margin-top: -10px; border-radius: 50%; border: 2px solid #815527;
-  background: radial-gradient(circle at 38% 25%, #fff1ae, #e2a957 62%, #ad6b27 100%);
-  box-shadow: inset 0 0 0 2px #fce4a1, inset 0 0 0 3px #b68038, 0 2px 3px #6a35153d;
+  background: #c99c5c;
+  box-shadow: inset 0 0 0 3px #f2e3c5, 0 2px 3px #6a35153d;
 }
 input[type=range]::-moz-range-track { height: 10px; background: #e4d6bc; box-shadow: inset 0 1px 3px #4724095c; border-radius: 8px }
 input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #815527; background: #e2a957 }
@@ -191,9 +188,8 @@ details p { margin: 0 0 22px; max-width: 80ch; color: var(--soft); line-height: 
   body { width: 96% }
   nav { gap: 8px }
   nav button { padding: 7px 16px; font-size: 1rem }
-  .caption { top: 18px; left: 22px }
+  #hint { top: 16px; left: 22px; font-size: 1.1rem }
   #reset { top: 16px; right: 16px }
-  #hint { font-size: .91rem }
   label { flex-direction: column; gap: 0 }
   label input[type=range] { width: 22vw }
 }
@@ -208,17 +204,11 @@ details p { margin: 0 0 22px; max-width: 80ch; color: var(--soft); line-height: 
   .language button { padding: 0 5px; min-width: 40px; font-size: .81rem }
   #mute { margin: 0; min-height: 40px; width: 40px; flex: none }
   nav { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); margin: 8px auto; gap: 3px }
-  nav button { flex-direction: column; border-radius: 14px; padding: 5px 0; gap: 2px; height: 100%; font-size: clamp(.78rem,3.6vw,.94rem) }
+  nav button { flex-direction: column; padding: 5px 0; gap: 2px; height: 100%; font-size: clamp(.78rem,3.6vw,.94rem) }
   nav button:lang(en) { font-size: clamp(.74rem,3.25vw,.94rem) }
   nav svg { width: 34px; height: 30px }
-  #stage { border-radius: 19px; height: clamp(398px,59svh,610px); min-height: 0 }
-  .caption { top: 16px; left: 16px }
-  .eyebrow { font-size: .75rem; gap: 7px }
-  .eyebrow b { font-size: .89rem }
-  .eyebrow b::after { width: 16px; margin-left: 7px }
-  h2 { width: fit-content; margin: 3px 0 7px; font-size: clamp(1.18rem, 5.5vw, 1.55rem); letter-spacing: 0; max-width: calc(100vw - 128px) }
-  h2:lang(en) { font-size: clamp(1.05rem, 4.9vw, 1.45rem) }
-  #hint { font-size: .875rem; gap: 5px }
+  #stage { height: clamp(398px,59svh,610px); min-height: 0 }
+  #hint { top: 13px; left: 16px; font-size: clamp(.94rem,4.3vw,1.12rem); gap: 7px; max-width: calc(100% - 116px); letter-spacing: 0 }
   #hint svg { width: 18px; height: 18px }
   #reset { right: 12px; top: 13px; font-size: .83rem; padding: 0 12px; gap: 4px }
   #reset svg { width: 18px }
@@ -232,7 +222,7 @@ details p { margin: 0 0 22px; max-width: 80ch; color: var(--soft); line-height: 
   .slopes span { padding: 5px 10px }
   #controls { padding: 15px 0 19px }
   #controls > div { gap: 9px; min-height: 52px }
-  #controls button { font-size: .94rem; padding: 0 14px; min-height: 50px; border-radius: 14px; gap: 6px }
+  #controls button { font-size: .94rem; padding: 0 14px; min-height: 50px; gap: 6px }
   #plates { flex: 1; max-width: 40vw }
   #controls [data-for=volcano] button { padding: 0 10px; font-size: .9rem; flex: none }
   #controls [data-for=volcano] button:lang(en) { font-size: .81rem }
@@ -249,7 +239,7 @@ details p { margin: 0 0 22px; max-width: 80ch; color: var(--soft); line-height: 
   header { gap: 4px }
   #reset { width: 44px; padding: 0 }
   #reset span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
-  h2 { max-width: calc(100vw - 100px) }
+  #hint { max-width: calc(100% - 80px) }
   .language button { min-width: 34px; padding-inline: 3px; white-space: nowrap }
   .readings { font-size: .78rem; gap: 4px }
   .readings > span { padding-inline: 8px; gap: 4px }
@@ -258,7 +248,6 @@ details p { margin: 0 0 22px; max-width: 80ch; color: var(--soft); line-height: 
   #controls [data-for=fossils] button:lang(en) { font-size: .81rem }
   #controls button svg { width: 19px }
   #controls .strength button { min-width: 41px }
-  #hint { font-size: .81rem }
 }
 #controls button:disabled, #controls label:has(:disabled), #reset:disabled, #mute:disabled {
   opacity: .53; cursor: default; box-shadow: none; transform: none;

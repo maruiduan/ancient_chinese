@@ -232,7 +232,7 @@ function build(ui,state) {
   const {model} = state
   const names = t(['不可能三角','翻转箭头','大小房间'],['Penrose triangle','Mirror arrow','The Ames room'])
   const tabs = t(['三角','箭头','房间'],['Triangle','Arrow','Room'])
-  ui.title(names[Object.keys(models).indexOf(model)],t('拖动玩具，换个角度看','Drag the toy to look around'),model)
+  ui.title(names[Object.keys(models).indexOf(model)],t('拖一拖，换个角度看','Drag to look around'),model)
   ui.choose(ui.modes,'model',Object.keys(models).map((id,i)=>[id,tabs[i],icons[i]]),model,id=>{
     state.model = id
     state.pose = [...views[id].magic]
@@ -257,8 +257,8 @@ function build(ui,state) {
       read()
     })
   }
-  const align = ui.action('align',t('对齐神奇视角','Align Magic View'),'M3 11V4h7m8 0h7v7m0 6v7h-7m-8 0H3v-7M8 14a6 6 0 1 0 12 0 6 6 0 1 0-12 0',()=>travel('magic'))
-  const reveal = ui.action('reveal',t('转开看真相','Spin to Reveal Truth'),'M6 8c-9 3-5 12 8 12S31 9 17 8m0-4-5 4 5 4',()=>travel('reveal'),true)
+  const align = ui.action('align',t('对齐','Line up'),'M3 11V4h7m8 0h7v7m0 6v7h-7m-8 0H3v-7M8 14a6 6 0 1 0 12 0 6 6 0 1 0-12 0',()=>travel('magic'))
+  const reveal = ui.action('reveal',t('转到侧面','Side view'),'M6 8c-9 3-5 12 8 12S31 9 17 8m0-4-5 4 5 4',()=>travel('reveal'),true)
   if (spinner) {
     spinner.rotation.y = state.spin
     const turn = ui.action('turn',t('箭头转半圈','Turn arrow 180°'),'M4 18a10 10 0 1 1 20 0m-4-3 4 5 3-5',()=>{

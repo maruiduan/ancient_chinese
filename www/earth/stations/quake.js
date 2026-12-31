@@ -8,8 +8,8 @@ function tower(parent,x,isolated) {
   const floors=group(building);
   floors.matrixAutoUpdate=false;
   const g=group(floors);
-  const color=isolated?0x24796c:0xc4492d;
-  const tiles=isolated?0x4b9a85:0xe6673b;
+  const color=isolated?0x325e58:0x9a4933;
+  const tiles=isolated?0x537b71:0xbb674b;
   const bearing=[];
   contact(plinth,[.165,.011,-.16],3.56,2.97);
   box(plinth,walnut,[0,.053,0],2.39,.106,1.92,.035);
@@ -123,7 +123,7 @@ export function quake({root,$,showText,sound,t,announce}) {
   const crust=group(earth);
   const layers=[0,.41,.56,.86,1.18,1.31,1.62,1.93,ground].map((h,i)=>
     x=>h+(Math.sin(x*2.48+i*.6)*.077+Math.sin(x+.7)*.127)*Math.sin(i*.4));
-  [0x784734,0xedac66,0x9e5533,0xbd7446,0xf3c289,0x9c5535,0x663d29,0x8cac56].forEach((color,i)=>
+  [0x685143,0xd1aa72,0x8f6649,0xac825a,0xe2c89f,0x915f45,0x5a4539,0x889961].forEach((color,i)=>
     band(crust,rock(color),-5,5,layers[i],layers[i+1]));
   const rand=random(483);
   for (let i=0;i<106;i++) {

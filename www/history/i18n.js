@@ -14,7 +14,7 @@ export const t = (zh, en) => isEn() ? en : zh
 function documentLanguage() {
   if (typeof document === 'undefined') return
   document.documentElement.lang = t('zh-CN', 'en')
-  document.title = t('Lucca 时间长河 · 从宇宙大爆炸到今天', "Lucca's River of Time · From the Big Bang to Today")
+  document.title = t('Lucca 历史长河 · 从宇宙大爆炸到今天', "Lucca's River of Time · From the Big Bang to Today")
 }
 documentLanguage()
 
@@ -154,7 +154,7 @@ export function riverText() {
     parallel: t('同一时期的世界', 'Around the same time'),
     more: t('探索本时代更多事件', 'More in this era'),
     prev: t('上一个', 'Prev'), next: t('下一个', 'Next'),
-    hall: t('进入 3D 展厅 →', 'Visit the 3D hall →'),
+    hall: t('近看展品 →', 'View exhibit →'),
     related: t('接着探索', 'Keep exploring'), parent: t('给家长', 'For grown-ups'),
     status: { legend: t('传说', 'Legend'), debated: t('尚有争议', 'Debated'), hypothesis: t('科学假说', 'Hypothesis') },
   }

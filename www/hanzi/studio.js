@@ -172,12 +172,21 @@ export class Studio {
     for (const child of [...this.root.children]) dispose(child);
     this.request();
   }
-  view(w=7.2,h=6.35,y=1.55,pitch=.32,yaw=-.17) {
-    this.framing={w,h,y,pitch,yaw};
+  view(w=7.2,h=6.35,y=1.55,pitch=.32,yaw=-.17,rotate=true) {
+    this.framing={w,h,y,pitch,yaw,rotate};
     this.home();
   }
+  // Tracing and sliding need a stable plane. A miss outside the surface
+  // must not turn the sheet or tip a line of letters away from the reader.
+  flat(w,h,y,pitch=0) {
+    this.view(w,h,y,pitch,0,false);
+  }
   home() {
-    const {pitch,yaw,y}=this.framing;
+    const {pitch,yaw,y,rotate}=this.framing;
+    this.orbit.enableRotate=rotate;
+    this.orbit.maxPolarAngle=rotate ? 1.52 : Math.PI/2;
+    document.querySelector('#reset').hidden=!rotate;
+    if (this.floor) this.floor.visible=rotate || pitch<.5;
     this.orbit.target.set(0,y,0);
     this.camera.position.setFromSphericalCoords(18,Math.PI/2-pitch,yaw).add(this.orbit.target);
     this.orbit.update();

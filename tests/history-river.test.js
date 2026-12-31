@@ -57,6 +57,34 @@ test('五条时间线、展品、学科和小游戏齐全', async () => {
   }
 });
 
+test('历史中的学科与共享目录一致，十三条学习路径保留语言和实验位置', async t => {
+  const { DISCIPLINES } = await data;
+  const sharedCatalogue = await import('../www/shared/disciplines.js');
+  assert.deepEqual(DISCIPLINES, sharedCatalogue.DISCIPLINES);
+  const { mount } = await import('../www/history/views/disciplines-view.js');
+  const { setLang } = await import('../www/history/i18n.js');
+  t.after(() => setLang('zh'));
+  for (const lang of ['zh', 'en']) {
+    await setLang(lang);
+    const container = {};
+    mount(container, { chip: () => '' });
+    const html = container.innerHTML;
+    if (lang === 'en') assert.doesNotMatch(html, /\p{Script=Han}/u);
+    const links = [...html.matchAll(/<a class="primary" href="([^"]+)">([^<]+)<\/a>/g)];
+    assert.equal(links.length, DISCIPLINES.length);
+    for (const [i, [, href]] of links.entries()) {
+      const { futureAvailable, futureUrl, id } = DISCIPLINES[i];
+      const url = new URL(href, 'https://www.lucca.top/');
+      assert.ok(futureAvailable, id);
+      assert.equal(url.pathname + url.hash, futureUrl, id);
+      assert.equal(url.searchParams.get('lang'), lang, id);
+      assert.ok(fs.statSync(path.resolve(root, '..', '.' + url.pathname)).isFile(), id);
+    }
+    assert.match(html, /\/civics\/index.html\?lang=\w+#decision/);
+    assert.match(html, /\/civics\/index.html\?lang=\w+#budget/);
+  }
+});
+
 test('卡片年代、层级、双层内容和关联条目有效', async () => {
   const { ALL_CARDS, CARD_MAP, ERA_MAP, DISCIPLINE_MAP, HALL_MAP, TRACKS } = await data;
   for (const c of ALL_CARDS) {
@@ -208,7 +236,7 @@ test('boot loader follows explicit language, shared storage and storage denial',
     assert.match(text, /Lucca's River of Time From the Big Bang to Today/);
     assert.doesNotMatch(text, /\p{Script=Han}/u);
   }
-  assert.match(boot('?lang=zh', 'en'), /时间长河/);
+  assert.match(boot('?lang=zh', 'en'), /历史长河/);
 });
 
 test('history assets stay within the page and model budgets', () => {
@@ -227,8 +255,8 @@ test('history assets stay within the page and model budgets', () => {
   assert.ok(pageBytes <= 1_200_000, String(pageBytes));
 });
 
-test('首页发布包含时间长河', () => {
-  assert.match(read(path.resolve(root, '../../scripts/publish_homepage.py')), /'history'\).rglob\('\*'\)/);
+test('首页发布包含历史长河', () => {
+  assert.match(read(path.resolve(root, '../../scripts/publish_homepage.py')), /'history': \(/);
   assert.match(read(path.resolve(root, '../../.github/workflows/publish-www.yml')), /www\/history\/\*\*/);
 });
 

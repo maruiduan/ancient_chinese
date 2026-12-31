@@ -88,7 +88,7 @@ function bridge(p) {
   p.userData.tap = 'wall'
   for (let i = -11; i <= 11; i++) {
     const x = i*.244
-    box(p, i%2 ? C.oak : '#e7a45c', x, deck(x), 0, .257, .176, 1.482).rotation.z = -.182*x
+    box(p, i%2 ? C.oak : '#ce9e6a', x, deck(x), 0, .257, .176, 1.482).rotation.z = -.182*x
     for (const side of [-1, 1]) {
       const z = side*.694
       box(p, C.brown, x, deck(x)-.141, z, .262, .232, .089).rotation.z = -.182*x

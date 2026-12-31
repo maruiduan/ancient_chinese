@@ -20,8 +20,8 @@ export function studio(canvas, availabilityChanged) {
   renderer.shadowMap.enabled=!software;
   renderer.shadowMap.type=T.PCFSoftShadowMap;
   renderer.toneMapping=T.ACESFilmicToneMapping;
-  renderer.toneMappingExposure=1.08;
-  const sun = new T.DirectionalLight(0xffeed4,2.28);
+  renderer.toneMappingExposure=1;
+  const sun = new T.DirectionalLight(0xfff4e4,2.21);
   sun.position.set(-5,9,5);
   sun.castShadow=true;
   sun.shadow.mapSize.setScalar(1024);
@@ -29,15 +29,15 @@ export function studio(canvas, availabilityChanged) {
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.normalBias=.015;
   sun.shadow.bias=-.00035;
-  const rim = new T.DirectionalLight(0xffdeb0,2.1);
+  const rim = new T.DirectionalLight(0xffeed2,1.6);
   rim.position.set(4,5,-5);
-  scene.add(sun,rim,new T.HemisphereLight(0xfff9ef,0xe1bdad,1.46));
+  scene.add(sun,rim,new T.HemisphereLight(0xfaffff,0xd6c9b5,1.38));
 
   const bench = group(scene);
   workbench(bench);
-  const caption=canvas.parentElement.querySelector('.caption');
+  const caption=canvas.parentElement.querySelector('#hint');
   let framedSpan, current, pointer, width, height, unit, last=0;
-  let yaw=-.21, tilt=0, dirty=true, running=true;
+  let yaw=0, tilt=0, dirty=true, running=true;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   function invalidate() { dirty=true; }
   reduced.addEventListener('change',invalidate);
@@ -51,7 +51,9 @@ export function studio(canvas, availabilityChanged) {
     running=true;
     availabilityChanged();
   });
-  if (gl.getExtension('EXT_color_buffer_float')) {
+  // The studio environment requires a costly cubemap prefilter. With
+  // software rendering use the sun, rim and hemisphere lights directly.
+  if (!software && gl.getExtension('EXT_color_buffer_float')) {
     fetch('../subjects/assets/env/studio_small_09_256.hdr')
       .then(r=>r.arrayBuffer())
       .then(bytes=>{
@@ -62,9 +64,11 @@ export function studio(canvas, availabilityChanged) {
 
   function frameView() {
     const mobile=width<740;
-    const pitch=(mobile ? .36 : .255)+tilt;
+    // Face the cut sections squarely so plate gestures, rock layers and
+    // roof displacements line up. Rain needs a view over the watershed.
+    const pitch=(current?.overhead ? (mobile ? .36 : .255) : .16)+tilt;
     bench.rotation.set(pitch,yaw,0);
-    const stretch=mobile ? 1.14 : 1;
+    const stretch=mobile && current?.overhead ? 1.14 : 1;
     bench.scale.y=stretch;
     framedSpan=current?.span;
     // Project the frontmost corner of the base and the feet. Tilting a
@@ -169,7 +173,7 @@ export function studio(canvas, availabilityChanged) {
       current=station;
       bench.add(current.root);
       pointer=null;
-      yaw=-.21;
+      yaw=station.overhead ? -.21 : 0;
       tilt=0;
       last=performance.now();
       frameView();

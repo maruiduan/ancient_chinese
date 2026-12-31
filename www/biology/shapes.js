@@ -1,4 +1,5 @@
 import * as T from '../shared/three/three.module.js';
+export { releaseObject as dispose } from '../shared/three-loader.js';
 
 export { T };
 export const tau = Math.PI * 2;
@@ -7,8 +8,8 @@ export const clamp = x => T.MathUtils.clamp(x, 0, 1);
 export const smooth = x => T.MathUtils.smoothstep(x, 0, 1);
 export const mix = T.MathUtils.lerp;
 export const sample = (n, fn) => Array.from({ length: n }, (_, i) => fn(i / (n - 1), i));
-export const brass = { color: 0xe5ab52, metalness: .64, roughness: .26 };
-export const enamel = { color: 0xfff4d7, roughness: .28 };
+export const brass = { color: 0xba925c, metalness: .64, roughness: .26 };
+export const enamel = { color: 0xefe5cb, roughness: .28 };
 export const glass = (color, opacity) => ({ color, opacity, transparent: true, depthWrite: false, roughness: .17 });
 export const lit = (color, intensity = .6) => ({ color, emissive: color, emissiveIntensity: intensity });
 
@@ -24,7 +25,7 @@ export function group(parent, p = [0,0,0], id) {
 }
 export function mesh(parent, geometry, paint, p = [0,0,0]) {
   const material = paint.isMaterial ? paint : new T.MeshStandardMaterial({
-    roughness: .43, envMapIntensity: .78, ...(typeof paint === 'object' ? paint : { color: paint }),
+    roughness: .56, envMapIntensity: .52, ...(typeof paint === 'object' ? paint : { color: paint }),
   });
   const m = add(parent, new T.Mesh(geometry, material), p);
   m.castShadow = !material.transparent && !material.isMeshBasicMaterial;
@@ -89,7 +90,7 @@ function texture(w,h,draw) {
   return map;
 }
 function oak() {
-  return { color: 0xe1a467, roughness: .52, map: texture(768,128,(c,w,h) => {
+  return { color: 0xb7855d, roughness: .52, map: texture(768,128,(c,w,h) => {
     c.fillStyle='#fff6e8'; c.fillRect(0,0,w,h);
     for (let i=0; i<145; i++) {
       c.strokeStyle='rgba(121,62,24,'+(.07+.06*Math.cos(i*33))+')';
@@ -186,25 +187,20 @@ export function sunbeam(g, p) {
 export function capsid(g, radius = 1) {
   const shell = group(g);
   shell.scale.setScalar(radius);
-  mesh(shell,new T.IcosahedronGeometry(.77,1),{ color: 0xdd5472, flatShading: true, roughness: .35 });
+  mesh(shell,new T.IcosahedronGeometry(.84,3),{ color: 0x828580, roughness: .77 });
   const tips = [];
   // Spread glycoproteins over the sphere, with one spike pointing down.
   for (let i=0; i<26; i++) {
     const y=2*i/25-1, r=Math.sqrt(1-y*y), a=i*2.4;
     const dir=vec(r*Math.cos(a),y,r*Math.sin(a));
     const pos=k=>dir.clone().multiplyScalar(k).toArray();
-    rod(shell,0xff9c75,pos(.68),pos(1.02),.065,.052);
-    ball(shell,0xff7044,pos(1.05),.122);
+    rod(shell,0x92422f,pos(.8),pos(1.09),.033,.095);
+    const spike=group(shell,pos(1.065));
+    spike.quaternion.setFromUnitVectors(vec(0,1,0),dir);
+    for (const angle of [0,tau/3,-tau/3]) {
+      ball(spike,0xc5573a,[.055*Math.cos(angle),0,.055*Math.sin(angle)],.059,.082,.059);
+    }
     tips.push(pos(1.14));
   }
   return { shell, tips };
-}
-
-export function dispose(g) {
-  g.traverse(o => {
-    if (!o.isSprite) o.geometry?.dispose();
-    o.material?.map?.dispose();
-    o.material?.dispose();
-  });
-  g.removeFromParent();
 }

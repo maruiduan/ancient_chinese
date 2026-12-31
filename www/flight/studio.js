@@ -74,7 +74,8 @@ export function studio(host, gesture, invalidate) {
       gl.toneMapping = T.ACESFilmicToneMapping
       gl.toneMappingExposure = 1.04
       canvas.addEventListener('webglcontextlost', fallback, { once:true })
-      if (context.getExtension('EXT_color_buffer_float')) {
+      // Avoid prefiltering an HDR cubemap on the CPU in software WebGL.
+      if (!software && context.getExtension('EXT_color_buffer_float')) {
         fetch('../subjects/assets/env/studio_small_09_256.hdr').then(r => r.arrayBuffer()).then(data => {
           if (gl) { scene.environment = readRGBE(new Uint8Array(data)); invalidate() }
         }).catch(() => {}) // Keep direct lighting on devices without HDR.

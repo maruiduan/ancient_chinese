@@ -9,10 +9,10 @@ import { fossils } from './stations/fossils.js';
 const $ = selector => document.querySelector(selector);
 const tabs = [...document.querySelectorAll('[data-station]')];
 const stations = {
-  volcano: {build:volcano,title:['板块与火山剖面台','Plates & Volcanoes'],hint:['把两边的板块往中间推。','Drag the plates together.']},
-  quake: {build:quake,title:['地震波与抗震建筑台','Quakes & Buildings'],hint:['点一下震源，看哪座楼摇得小。','Tap the red spot to shake the towers.']},
-  rain: {build:rain,title:['地形雨与水循环沙盘','Mountain Rain'],hint:['上下拖动山峰，看看雨下在哪边。','Lift the peak to make rain.']},
-  fossils: {build:fossils,title:['化石地层与岩石循环台','Fossils & Rocks'],hint:['刷一刷岩层，找出三件化石。','Brush away rock to find fossils.']},
+  volcano: {build:volcano,hint:['往中间推，看火山喷发。','Push the plates together.']},
+  quake: {build:quake,hint:['点红圈，看哪座楼摇得轻。','Tap the red spot to shake the towers.']},
+  rain: {build:rain,hint:['拖高山峰，雨下在哪边？','Lift the peak to make rain.']},
+  fossils: {build:fossils,hint:['刷开岩层，找三件化石。','Brush away rock to find fossils.']},
 };
 const canvas=$('canvas');
 const stage=studio(canvas,select);
@@ -38,10 +38,8 @@ function select() {
   for (const item of document.querySelectorAll('[data-for]')) {
     item.hidden=item.dataset.for!==active || (!available && item.closest('#stage'));
   }
-  showText('#number','0'+(index+1));
-  showText('#title',t(...station.title));
   showText('#hint span',t(...station.hint));
-  canvas.setAttribute('aria-label',t(...station.title));
+  canvas.setAttribute('aria-label',tabs[index].textContent);
   canvas.setAttribute('aria-hidden',!available);
   $('#controls').disabled=$('#reset').disabled=$('#mute').disabled=!available;
   $('#hint').hidden=!available;

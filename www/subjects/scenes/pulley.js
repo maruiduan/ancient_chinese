@@ -64,7 +64,7 @@ export function pulley(root,node,state,onChange) {
     pullLabel(force)
     loadLabel(t('箱重','Load')+' 10 N')
     hud.text=force+'  ·  '+t('拉绳长度','Rope')+' '+pulled.toFixed(2)+' m  ·  '+t('箱子升高','Lift')+' '+(pulled/ratio()).toFixed(2)+' m'
-    hud.hint=t('箱重 10 N · 下拉圆环','10 N box · Pull ring')
+    hud.hint=t('箱重 10 N','Load 10 N')
   }
   draw()
   // Include the gap inside the ring and a finger's width around the brass.

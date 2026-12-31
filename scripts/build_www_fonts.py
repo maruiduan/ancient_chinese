@@ -1,5 +1,6 @@
 """Build the OFL subsets used by www. See www/shared/fonts/README.md."""
 import argparse
+from collections import defaultdict
 import hashlib
 import re
 import unicodedata
@@ -9,14 +10,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 WWW = ROOT / "www"
 SHARED = WWW / "shared"
-PAGES = [WWW / name for name in ("index.html", "pinyin-fluency/index.html", "pinyin/reflex/index.html",
-         "astro/index.html", "astrophysics/index.html", "history/index.html", "subjects/index.html",
-         "cs/index.html", "phonics/index.html", "math/index.html", "music/index.html",
-         "geometry/index.html", "biology/index.html", "civics/index.html", "hanzi/index.html",
-         "engineering/index.html", "body/index.html")]
-PAGES.append(ROOT / "tools/pinyin/src/index.html")
+# The pinyin entry is generated from tools/pinyin/src/index.html.
+PAGES = [WWW / "index.html", *sorted(WWW.glob("*/index.html")),
+         WWW / "pinyin/reflex/index.html", ROOT / "tools/pinyin/src/index.html"]
+PAGES.remove(WWW / "pinyin/index.html")
 # Cached homepages from before the merge still reference these immutable URLs.
 PREVIOUS_TITLE_EXTRAS = {
+    "title-extra.82de81d83caa.woff2",
     "title-extra.55fbdc23aaad.woff2",
     "title-extra.74a61a815136.woff2",
     "title-extra.643445f0a4b7.woff2",
@@ -36,29 +36,64 @@ def digest(path):
 
 
 def characters(role):
-    if role in ("title", "title-extra"):
+    # The original common face is also used by cached learning pages.
+    if role == "title":
+        return " ACEHILMPRSTacdefghilmnorstuvy古启天学拼数文时河然科自英蒙语读长间馆"
+    if role == "title-extra":
         html = PAGES[0].read_text(encoding="utf-8")
-        labels = re.findall(r'<span data-en="([^"]+)" class="name( (?:extra|lab)-title)?">([^<]+)', html)
-        if len(labels) != 17:
-            raise ValueError("Expected seventeen bilingual module titles")
-        # Keep new hall glyphs in the homepage-only subset to preserve the shared CSS hash.
-        shared = "Llucca" + "".join(en + zh for en, extra_title, zh in labels if not extra_title)
-        if role == "title":
-            return shared
-        extra = "".join(unescape(en) + zh for en, extra_title, zh in labels if extra_title)
-        return "".join(sorted(set(extra) - set(shared)))
+        titles = re.findall(r'<(?:h1|span) data-en="([^"]+)"[^>]*>([^<]+)', html)
+        if not titles:
+            raise ValueError("Missing bilingual directory titles")
+        text = "".join(unescape(en + zh) for en, zh in titles)
+        return "".join(sorted(set(text) - set(characters("title"))))
     # Both the spelling keyboard and saved answers can contain decomposed tones.
     letters = "abcdefghijklmnopqrstuvwxyzāáǎàēéěèīíǐìōóǒòūúǔùüǖǘǚǜêńňǹḿ"
     pinyin = letters + letters.upper() + "ɑɡ '’·-0123456789"
     return pinyin + unicodedata.normalize("NFD", pinyin)
 
 
-def build(role, path):
+def www_han():
+    # Include dynamically constructed labels and canvas explanations.
+    han = re.compile(r"[\u2e80-\u2fff\u3005-\u3007\u31c0-\u31ef\u3400-\u9fff\uf900-\ufaff\U00020000-\U000323af]")
+    chars = set()
+    for path in WWW.rglob("*"):
+        if path.suffix in (".html", ".js", ".json", ".svg"):
+            chars.update(han.findall(path.read_text(encoding="utf-8")))
+    return chars
+
+
+def build_han(path):
+    # Stable Unicode buckets limit how many slices change with new lessons.
+    groups = defaultdict(set)
+    for char in www_han():
+        # The few characters outside the basic CJK block fit in one slice.
+        group = ord(char) // 2048 if 0x4E00 <= ord(char) <= 0x9FFF else 0
+        groups[group].add(char)
+    faces = []
+    names = set()
+    for group, chars in sorted(groups.items()):
+        name = build(f"han-{group:02x}", path, chars)
+        names.add(name)
+        start = max(0x4E00, group * 2048)
+        unicode_range = (f"U+{start:X}-{(group+1)*2048-1:X}" if group else
+                         "U+2E80-2FFF,U+3005-3007,U+31C0-31EF,U+3400-4DFF,U+F900-FAFF,U+20000-323AF")
+        faces.append(f'@font-face{{font-family:"Lucca Han";src:url(fonts/{name}) format("woff2");'
+                     f'font-weight:400;font-display:swap;unicode-range:{unicode_range}}}')
+    css = SHARED / "print.css"
+    marker = "/* Generated Chinese fallback slices. See scripts/build_www_fonts.py. */"
+    prefix = css.read_text(encoding="utf-8").partition(marker)[0].rstrip()
+    css.write_text(prefix + "\n\n" + marker + "\n" + "\n".join(faces) + "\n", encoding="utf-8")
+    for old in (SHARED / "fonts").glob("han-??.????????????.woff2"):
+        if old.name not in names:
+            old.unlink()
+
+
+def build(role, path, chars=None):
     from fontTools import subset
     from fontTools.ttLib import TTFont
     from fontTools.varLib.instancer import instantiateVariableFont
 
-    source = "title" if role == "title-extra" else role
+    source = "pinyin" if role == "pinyin" else "title"
     if digest(path) != SOURCES[source]:
         raise ValueError(f"Unexpected source font: {path}")
     font = TTFont(path, recalcTimestamp=False)
@@ -66,7 +101,7 @@ def build(role, path):
     options.layout_features = ["*"]
     options.name_IDs = [0, 5, 13, 14]
     sub = subset.Subsetter(options)
-    required = set(map(ord, characters(role)))
+    required = set(map(ord, chars if chars is not None else characters(role)))
     sub.populate(unicodes=required)
     sub.subset(font)
     if source == "title":
@@ -128,4 +163,5 @@ if __name__ == "__main__":
     names = {role: build(role, path) for role, path in zip(SOURCES, args.fonts)}
     if not args.stamp:
         names["title-extra"] = build("title-extra", args.fonts[0])
+        build_han(args.fonts[0])
     stamp(names)

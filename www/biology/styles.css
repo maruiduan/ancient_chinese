@@ -70,20 +70,26 @@ nav svg, .choices svg { width: 34px; height: 34px; color: #44392f; stroke-width:
   border-radius: 26px;
   height: clamp(454px, calc(100svh - 310px), 740px);
   min-height: 60svh;
-  background: radial-gradient(ellipse at 52% 32%, #fffcf0 8%, #fcf3df 49%, #ebdcc0 100%);
+  background: #f2efe4;
   box-shadow: inset 0 0 0 1px #a987502b;
   overflow: hidden;
   user-select: none;
 }
 #stage::before {
-  content: ""; position: absolute; inset: 0; z-index: -2;
-  background: url(./sunlight.svg) center / 100% 100% no-repeat;
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background: url(./grain.svg) center / 700px 190px;
+  opacity: .17;
 }
-#stage::after {
-  content: ""; position: absolute; inset: 64% 0 0; z-index: -1;
-  background: linear-gradient(0deg,#efd5b3aa,transparent), url(./grain.svg) center / 700px 190px, #efce9b61;
-  mask-image: linear-gradient(transparent, black 40%);
+#credits { padding: 20px 2%; border-top: 1px solid var(--rule) }
+#credits a { display: inline; color: var(--green); text-decoration: underline; text-underline-offset: .2em }
+#credits li { margin-block: .5em }
+#credits ul { padding-inline-start: 1.4em }
+#locator {
+  position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
+  stroke: #79452c; stroke-width: 1.4; display: none;
 }
+#locator:has(path[d]) { display: block }
+#locator circle { fill: var(--paper); stroke-width: 2 }
 canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab }
 canvas[data-cursor=point] { cursor: pointer }
 canvas:active { cursor: grabbing }
@@ -103,6 +109,7 @@ h2 { font-size: clamp(1.6rem, 2.65vw, 2.5rem); color: #312b20 }
 #reset { color: #5e4d3b }
 .tools button { font-size: .9375rem }
 #modes:has(.segment) { padding: 2px }
+#modes #section { position: absolute; top: 56px; right: 0 }
 #modes .segment { background: none; border: none; box-shadow: none; min-height: 42px }
 #modes [aria-pressed=true], #controls button.primary { color: #fff; background: var(--green); border-color: var(--green) }
 #badges { left: 50%; bottom: 18px; transform: translateX(-50%); gap: 8px; justify-content: center; width: max-content; max-width: 100%; pointer-events: none }
@@ -184,6 +191,7 @@ p { margin: .6em 0; font-size: 1rem; line-height: 1.85; color: var(--soft) }
   nav button { flex-direction: column; white-space: nowrap; font-size: .86rem; border-radius: 14px; padding: 5px 0; gap: 3px; height: 100% }
   nav button:lang(en) { font-size: clamp(.69rem, 3.1vw, .875rem) }
   nav svg, .choices svg { width: 30px; height: 30px }
+  #lab:is([data-active=cell],[data-mode=zoom]) #hint { display: flex; right: 15px; top: 16px; bottom: auto; font-size: .8rem }
   #stage { border-radius: 18px; height: max(420px, 62svh) }
   .caption { left: 15px; top: 13px }
   #eyebrow { font-size: .78rem; letter-spacing: 0 }
@@ -196,6 +204,7 @@ p { margin: .6em 0; font-size: 1rem; line-height: 1.85; color: var(--soft) }
   .tools button { font-size: .813rem; gap: 3px; padding-inline: 10px }
   #modes .segment { font-size: .8rem; padding-inline: 8px }
   #lab:is([data-active=cell],[data-active=dna]) .tools { top: auto; bottom: 12px; left: 10px; justify-content: center }
+  #modes #section { top: auto; right: auto; left: 0; bottom: 2px }
   #lab:is([data-active=cell],[data-active=dna]) #reset { position: absolute; right: 0 }
   #lab:is([data-active=cell],[data-active=dna]) #badges { top: 15px; right: 12px; bottom: auto; left: auto; transform: none }
   #badges { bottom: 12px; gap: 4px }
@@ -219,6 +228,7 @@ p { margin: .6em 0; font-size: 1rem; line-height: 1.85; color: var(--soft) }
   .language button { min-width: 36px }
   #modes .segment { padding-inline: 6px; font-size: .77rem }
   #lab[data-active=dna] .tools { justify-content: start }
+  #modes #section { bottom: 58px }
   #badges span { font-size: .73rem; padding-inline: 6px }
   #controls .choices { gap: 3px }
   #lab[data-active=tree] .choices:lang(en) { grid-template-columns: repeat(3,minmax(0,1fr)) }

@@ -1,140 +1,177 @@
-import { T, bench, group, mesh, box, brass, walnut, oak, bronze, enamel, drum, ring, rod,
-  ball, lathe, screw, tube, contact, flat, glass, clear, texture, sample, tau, halo } from '../model.js'
 import { levels, trace, canPlace, clamp, rad, mirrorRadius, bellRadius } from '../optics-core.js'
 
-const beamY = .83, pitch = 53*rad
 const letters = ['A','B','C']
+const tau = Math.PI*2
+const bronze = '#77532d', brass = '#d9ad65', ink = '#294e4b', paper = '#fffdf5'
 
-function instrument(root,letter) {
-  const base = group(root)
-  contact(base,0,.005,0,2.47,2.47)
-  drum(base,walnut,[0,.138,0],1,.256,1.06,64)
-  ring(base,brass,[0,.235,0],.995,.042,true)
-  const map = texture(384,384,(c,w)=>{
-    c.fillStyle = '#f2d59c'
-    c.fillRect(0,0,w,w)
-    c.translate(w/2,w/2)
-    c.fillStyle = '#6a401b'
-    for (let i=0; i<72; i++) {
-      c.fillRect(-1.6,138+(i%9 ? i%3 ? 29 : 17 : 0),3.2,i%9 ? i%3 ? 20 : 32 : 49)
-      c.rotate(tau/72)
+// Draw in the same centimetres used by trace(). The two axes have the same
+// scale, so equal angles at a reflection really look equal on screen.
+function fill(c,color,outline,width=.035) {
+  c.fillStyle = color
+  c.fill()
+  if (outline) {
+    c.lineWidth = width
+    c.strokeStyle = outline
+    c.stroke()
+  }
+}
+function circle(c,x,y,r,color,outline,width) {
+  c.beginPath()
+  c.arc(x,y,r,0,tau)
+  fill(c,color,outline,width)
+}
+function slab(c,x,y,w,h,color,outline,r=.05) {
+  c.beginPath()
+  c.roundRect(x,y,w,h,r)
+  fill(c,color,outline)
+}
+function line(c,a,b,color,width) {
+  c.strokeStyle = color
+  c.lineWidth = width
+  c.beginPath()
+  c.moveTo(...a)
+  c.lineTo(...b)
+  c.stroke()
+}
+function board(c,{source:[x,y],walls}) {
+  slab(c,-5.18,-3.38,10.36,6.83,'#937059',bronze,.14)
+  slab(c,-5.18,-3.45,10.36,6.83,'#cbac84',bronze,.14)
+  slab(c,-4.94,-3.13,9.88,6.26,paper,bronze,.06)
+  for (let i=-9; i<=9; i++) line(c,[i/2,-3.1],[i/2,3.1],'#e2ddce',.014)
+  for (let i=-6; i<=6; i++) line(c,[-4.9,i/2],[4.9,i/2],'#e2ddce',.014)
+  for (const [u,v,w,h] of walls) {
+    slab(c,u-w/2,v-h/2,w,h,'#98725a','#674b3b')
+    for (const s of [-1,1]) {
+      const a = u+s*(w/2-.22), b = v+s*(h/2-.22)
+      circle(c,a,b,.084,brass,bronze)
+      line(c,[a-.04,b+.04],[a+.04,b-.04],bronze,.028)
     }
-  })
-  mesh(base,new T.CircleGeometry(.958,64),flat(0xffffff,{map}),[0,.272,0]).rotation.x = -Math.PI/2
-  // Keep each dial's identifier on its front rim, clear of the moving mirror.
-  const label = texture(128,128,c=>{
-    c.fillStyle = '#f2d59c'
-    c.fillRect(0,0,128,128)
-    c.fillStyle = '#70401e'
-    c.beginPath()
-    c.arc(64,64,58,0,tau)
-    c.fill()
-    c.fillStyle = '#fff6da'
-    c.font = 'bold 88px Georgia,serif'
+  }
+  slab(c,x-1.06,y-.38,.86,.76,ink,'#172e2b',.11)
+  slab(c,x-.35,y-.25,.34,.5,brass,bronze)
+  for (const offset of [.43,.57,.86]) line(c,[x-offset,y-.36],[x-offset,y+.36],brass,.054)
+  line(c,[x-.03,y-.13],[x-.03,y+.13],'#8a3124',.09)
+}
+
+function instrument(c,[x,y,angle],active) {
+  c.save()
+  c.translate(x,y)
+  circle(c,0,0,1.04,active ? '#eff4ed' : '#f7f0de',active ? ink : bronze,active ? .055 : .035)
+  c.save()
+  for (let i=0; i<36; i++) {
+    line(c,[.99,0],[i%9 ? i%3 ? .94 : .89 : .82,0],active ? ink : bronze,i%9 ? .02 : .04)
+    c.rotate(tau/36)
+  }
+  c.restore()
+  c.save()
+  c.rotate(-angle*rad)
+  slab(c,-mirrorRadius,-.095,mirrorRadius*2,.19,'#8ec4c7',ink,.025)
+  line(c,[-.72,-.028],[.72,-.028],paper,.048)
+  for (const s of [-1,1]) circle(c,s*mirrorRadius,0,.091,brass,bronze)
+  c.restore()
+  c.restore()
+}
+
+// Prefer the lower-left rim. Move a badge clear of the ray if it crosses
+// there, without covering a neighbouring dial or changing the light path.
+function labels(c,plan,{points}) {
+  const placed = []
+  plan.mirrors.forEach(([x,y],i)=>{
+    const candidates = [[-1,1],[1,1],[-1,-1],[1,-1],[0,1.4],[0,-1.4],[-1.4,0],[1.4,0]]
+      .map(([dx,dy])=>[x+.88*dx,y+.88*dy])
+    const free = candidates.filter(([a,b])=>
+      Math.abs(a)<4.61 && Math.abs(b)<2.81 &&
+      Math.hypot(a-plan.bell[0],b-plan.bell[1])>1 &&
+      (a>plan.source[0]+.3 || Math.abs(b-plan.source[1])>.68) &&
+      !plan.walls.some(([u,v,w,h])=>Math.abs(u-a)<w/2+.3 && Math.abs(v-b)<h/2+.3) &&
+      !plan.mirrors.some(([u,v],j)=>i!==j && Math.hypot(u-a,v-b)<1.34) &&
+      !placed.some(([u,v])=>Math.hypot(u-a,v-b)<.61))
+    const [a,b] = free.find(([p,q])=>!points.some(([u,v],j)=>{
+      if (!j) return false
+      const [s,t] = points[j-1], dx = u-s, dy = v-t
+      const f = clamp(((p-s)*dx+(q-t)*dy)/(dx*dx+dy*dy),0,1)
+      return Math.hypot(p-s-f*dx,q-t-f*dy)<.44
+    })) ?? free[0] ?? candidates[0]
+    placed.push([a,b])
+    c.save()
+    c.translate(a,b)
+    circle(c,0,0,.284,bronze,paper)
+    // Use a whole-pixel font size for browsers that round text metrics.
+    c.scale(.01,.01)
+    c.font = 'bold 39px Georgia,serif'
     c.textAlign = 'center'
-    c.fillText(letter,64,94)
+    c.fillStyle = paper
+    c.fillText(letters[i],0,13)
+    c.restore()
   })
-  const badge = mesh(base,new T.CircleGeometry(.25,40),
-    flat(0xffffff,{map:label,transparent:true,depthTest:false,depthWrite:false}),[-.43,.25,.89])
-  badge.rotation.x = -pitch
-  badge.renderOrder = 1
-  const dial = group(base)
-  drum(dial,brass,[0,.32,0],.21,.08)
-  const shine = texture(128,128,c=>{
-    c.fillStyle = '#abcdd3'
-    c.fillRect(0,0,128,128)
-    c.fillStyle = '#e5f6f4'
-    for (const [x,w] of [[-45,38],[5,9],[57,18]]) {
-      c.beginPath()
-      c.moveTo(x,128); c.lineTo(x+65,0); c.lineTo(x+65+w,0); c.lineTo(x+w,128); c.fill()
-    }
-  })
-  const silver = flat(0xffffff,{map:shine})
-  box(dial,brass,[0,beamY,0],[mirrorRadius*2,1,.17])
+}
+
+function bell(c,[x,y],swing) {
+  c.save()
+  c.translate(x,y)
+  circle(c,0,0,bellRadius+.215,'#f5e9ca',bronze)
+  c.translate(0,-.49)
+  c.rotate(swing)
+  circle(c,0,0,.12,brass,bronze)
+  circle(c,0,.92,.13,bronze)
+  c.beginPath()
+  c.moveTo(-.52,.83)
+  c.bezierCurveTo(-.22,.59,-.5,.05,0,.05)
+  c.bezierCurveTo(.5,.05,.22,.59,.52,.83)
+  c.closePath()
+  fill(c,brass,bronze,.046)
+  line(c,[-.4,.7],[.4,.7],bronze,.035)
+  line(c,[-.18,.29],[-.21,.55],'#fff1b9',.073)
+  c.restore()
+  if (!swing) return
   for (const s of [-1,1]) {
-    box(dial,silver,[0,beamY,s*.088],[1.5,.84,.02],.005)
-    box(dial,bronze,[s*.77,1.35,0],[.095,.07,.2])
-  }
-  box(dial,enamel,[0,1.35,0],[1.36,.054,.082])
-  return {base,dial}
-}
-
-function emitter(root,[x,z]) {
-  const g = group(root,[x,0,z])
-  contact(g,-.45,.002,0,1.58,1.42)
-  box(g,walnut,[-.48,.14,0],[1.28,.28,1.04],.08)
-  box(g,brass,[-.48,.41,0],[.6,.32,.67])
-  for (const [color,offset,r,h] of [[enamel,-.62,.373,.88],[brass,-.97,.41,.15],[brass,-.27,.41,.16],
-    [bronze,-.12,.27,.19],[brass,-.05,.28,.087],[flat(0xff481f),0,.19,.033]]) {
-    drum(g,color,[offset,beamY,0],r,h).rotation.z = Math.PI/2
-  }
-  for (const t of [-.54,-.64,-.74]) ring(g,brass,[t,beamY,0],.374,.017).rotation.y = Math.PI/2
-}
-
-function bell(root,[x,z],studio,sideMount) {
-  const stand = group(root,[x,0,z])
-  contact(stand,0,.006,0,2.2,2)
-  drum(stand,walnut,[0,.11,0],.72,.21,.77)
-  ring(stand,brass,[0,.205,0],.67,.042,true)
-  const support = tube(stand,bronze,[[0,.13,-.68],[0,1.9,-.68],[0,2.13,-.5],[0,2.15,-.19],[0,2.04,0],[0,1.92,0]],.071)
-  // The third puzzle approaches from behind the bell.
-  if (sideMount) support.rotation.y = -Math.PI/2
-  const hinge = group(stand,[0,1.89,0])
-  ring(hinge,brass,[0,-.075,0],.135,.048)
-  lathe(hinge,brass,[0,0,0],[[0,-1.27],[.55,-1.27],[.6,-1.23],[.55,-1.17],[bellRadius,beamY-1.89],
-    [.409,-.88],[.39,-.61],[.36,-.43],[.25,-.32],[.105,-.27],[.1,-.19],[0,-.18]])
-  ring(hinge,bronze,[0,-1.124,0],.515,.021,true)
-  ring(hinge,bronze,[0,-.59,0],.392,.026,true)
-  ball(hinge,bronze,[0,-1.34,0],.142)
-  const dust = group(stand,[0,1.21,0])
-  const bits = sample(17,(_,i)=>ball(dust,flat(i%2 ? 0xffee98 : 0xe1870d),[0,0,0],.08))
-  const glow = halo(dust,0xffc639,[0,0,0],2.98,2.98,.57)
-  dust.visible = false
-  return ([dx,dz])=>{
-    const axis = new T.Vector3(-dz,0,dx).normalize()
-    studio.animate('bell',1540,t=>{
-      hinge.quaternion.setFromAxisAngle(axis,.65*Math.sin(t*24)*Math.exp(-t*3.9)*(1-t))
-      const u = Math.min(1,t*1.85)
-      dust.visible = u<1
-      glow.material.opacity = .54*(1-u)
-      bits.forEach((bit,i)=>{
-        const a = i*2.4, r = (.4+u)*(i%3*.23+.9)
-        bit.position.set(r*Math.cos(a),.18+Math.sin(a)*r+u*(1.4-u*1.65),r*Math.sin(i*1.47))
-        bit.scale.setScalar((1-u)*(.055+i%4*.017))
-      })
-    })
+    for (const a of [-.73,-.39,.39,.73]) {
+      const pt = r=>[x+s*r*Math.cos(a),y+r*Math.sin(a)]
+      line(c,pt(.83),pt(1.12),'#93621b',.065)
+    }
   }
 }
-
-function lightPath(root,result,adjusting) {
-  clear(root)
-  for (let i=1; i<result.points.length; i++) {
-    const [x,z] = result.points[i-1], [u,w] = result.points[i]
-    const a = [x,beamY,z], b = [u,beamY,w]
-    rod(root,flat(0xff351e),a,b,.044)
-    rod(root,glass(0xff4a12,.22),a,b,.083)
-    ball(root,flat(0xffdf82),b,.088)
+function lightPath(c,result,adjusting) {
+  const {points,bounces} = result
+  const red = '#c53524'
+  const bounce = bounces.find(b=>b.index===adjusting)
+  if (bounce) {
+    const {normal:[nx,ny],point:[x,y],angle} = bounce
+    c.setLineDash([.12,.09])
+    line(c,[x-nx,y-ny],[x+nx,y+ny],ink,.035)
+    c.setLineDash([])
+    const start = Math.atan2(ny,nx)
+    for (const s of [-1,1]) {
+      c.beginPath()
+      c.arc(x,y,.54,start,start+s*angle*rad,s<0)
+      c.strokeStyle = '#217369'
+      c.lineWidth = .048
+      c.stroke()
+    }
   }
-  const bounce = result.bounces.find(b=>b.index === adjusting)
-  if (!bounce) return
-  const {normal:[nx,nz],point:[x,z],angle} = bounce
-  const normalPoint = r => [x+nx*r,beamY+.045,z+nz*r]
-  for (let n=-5; n<6; n++) rod(root,flat(0x155c62),normalPoint(n*.2),normalPoint(n*.2+.106),.022)
-  const start = Math.atan2(nz,nx)
-  if (angle>.1) for (const s of [-1,1]) {
-    tube(root,flat(0xfff7ca),sample(14,t=>{
-      const a = start+s*t*angle*rad
-      return [x+.62*Math.cos(a),beamY+.04,z+.62*Math.sin(a)]
-    }),.024)
+  for (let i=1; i<points.length; i++) {
+    const [x,y] = points[i-1], [u,v] = points[i]
+    line(c,[x,y],[u,v],red,.072)
+    if (Math.hypot(u-x,v-y)<1.45) continue
+    c.save()
+    c.translate((u+x)/2,(v+y)/2)
+    c.rotate(Math.atan2(v-y,u-x))
+    c.beginPath()
+    c.moveTo(.22,0)
+    c.lineTo(-.12,.145)
+    c.lineTo(-.12,-.145)
+    fill(c,red)
+    c.restore()
   }
+  for (const {point:[x,y]} of bounces) circle(c,x,y,.085,paper,red,.048)
 }
 
 function build(ui,state) {
-  const {t,element,studio,tools,reading,sync} = ui, {root} = studio
+  const {t,element,studio,tools,reading,sync} = ui
   const {level,moving} = state, plan = state.boards[level]
   const titles = t(['潜望镜绕墙','Z 字折返','三镜迷宫','自由摆镜'],['Periscope','Zigzag','Three mirrors','Free play'])
-  ui.title(titles[level],moving ? t('拖动圆盘，摆放镜子','Drag a dial to move it') : t('转动镜子，让光敲响铜铃','Turn a mirror to ring the bell'))
-  ui.choose(ui.section(ui.modes,t('选择关卡','Level')),'level',titles.map((name,i)=>[i,i+1]),level,i=>{
+  ui.title(titles[level],moving ? t('拖动圆盘，摆放镜子','Drag a dial to move it') : t('转动镜子，让光照到铜铃','Turn a mirror to ring the bell'))
+  ui.choose(ui.section(ui.modes,t('关卡','Level')),'level',titles.map((name,i)=>[i,i+1]),level,i=>{
     state.level = i
     state.moving = false
     ui.rebuild()
@@ -143,18 +180,8 @@ function build(ui,state) {
     state.moving = value
     ui.rebuild()
   })
-  bench(root,10.5,6.8)
-  emitter(root,plan.source)
-  const swing = bell(root,plan.bell,studio,level===2)
-  for (const [x,z,w,d] of plan.walls) {
-    box(root,walnut,[x,.6,z],[w,1.2,d],.065)
-    box(root,oak,[x,1.225,z],[w+.05,.09,d+.05])
-    for (const sign of [-1,1]) screw(root,[x+sign*(w/2-.18),1.28,z+sign*(d/2-.18)])
-  }
-  const rays = group(root)
-  let adjusting, hit = trace(plan).hit
+  let adjusting, result, swing = 0
   const dialControls = plan.mirrors.map((mirror,i)=>{
-    const {base,dial} = instrument(root,letters[i])
     const set = value => {
       mirror[2] = clamp(Math.round(value/5)*5,0,180)
       adjusting = i
@@ -173,23 +200,25 @@ function build(ui,state) {
       ui.label(button,name+(sign === -1 ? ' −5°' : ' +5°'))
       button.onclick = ()=>set((mirror[2]+sign*5+180)%180)
     }
-    let angle, origin
-    base.userData.drag = {
-      start(p) {
-        const {x,z} = p.onTable(0)
-        origin = [mirror[0]-x,mirror[1]-z]
+    let angle, offset, start
+    const bearing = ([x,y])=>Math.atan2(mirror[1]-y,x-mirror[0])/rad
+    const drag = {
+      start({point}) {
+        offset = [mirror[0]-point[0],mirror[1]-point[1]]
         angle = mirror[2]
+        start = Math.hypot(...offset)>.4 ? bearing(point) : null
         adjusting = i
         sync()
       },
-      move(p) {
+      move({point,dx,dy}) {
         if (!moving) {
-          const next = angle+(p.dx-p.dy)*studio.unit*39
-          set((next%180+180)%180)
+          // Follow the rim around its pivot. Near the centre, where the
+          // bearing is unstable, a short swipe acts like the slider.
+          const delta = start === null ? (dx-dy)*studio.unit*39 : bearing(point)-start
+          set(((angle+delta)%180+180)%180)
           return
         }
-        const spot = p.onTable(0)
-        const next = [spot.x+origin[0],spot.z+origin[1]]
+        const next = [point[0]+offset[0],point[1]+offset[1]]
         if (canPlace(plan,i,next)) {
           mirror.splice(0,2,...next)
           sync()
@@ -197,13 +226,11 @@ function build(ui,state) {
       },
       tap() { if (!moving) set((angle+5)%180) },
     }
-    return ()=>{
-      base.position.set(mirror[0],0,mirror[1])
-      dial.rotation.y = mirror[2]*rad
+    return {drag,update() {
       output.textContent = mirror[2]+'°'
       slider.value = mirror[2]
       slider.setAttribute('aria-valuetext',output.textContent)
-    }
+    }}
   })
   let assist
   if (level<3) {
@@ -217,23 +244,36 @@ function build(ui,state) {
     })
   }
   return {
-    view:()=>({width:11.42,height:7.38,center:[0,.48,0],pitch}),
+    view:()=>({width:10.8,height:7.3}),
+    pick([x,y]) {
+      const i = plan.mirrors.findIndex(([u,v])=>Math.hypot(x-u,y-v)<=1.06)
+      return dialControls[i]?.drag
+    },
+    draw(c) {
+      c.lineCap = 'round'
+      board(c,plan)
+      plan.mirrors.forEach((m,i)=>instrument(c,m,i===adjusting))
+      lightPath(c,result,adjusting)
+      bell(c,plan.bell,swing)
+      labels(c,plan,result)
+    },
     sync() {
-      dialControls.forEach(update=>update())
-      const result = trace(plan)
-      lightPath(rays,result,adjusting)
-      if (result.hit && !hit) {
-        swing(result.bounces.at(-1)?.outgoing ?? [1,0])
+      dialControls.forEach(control=>control.update())
+      const hit = result?.hit
+      result = trace(plan)
+      if (result.hit && hit===false) {
+        studio.animate('bell',1160,t=>{
+          swing = .69*Math.sin(t*22)*Math.exp(-t*3.3)*(1-t)
+        })
         ui.ring()
       }
-      hit = result.hit
-      reading.dataset.hit = hit
+      reading.dataset.hit = result.hit
       const bounce = result.bounces.find(b=>b.index===adjusting)
       const angle = bounce && Math.round(bounce.angle)+'°'
-      reading.textContent = hit ? t('叮！铜铃响啦！','Ding! You got it!') :
+      reading.textContent = result.hit ? t('叮！铜铃响啦！','Ding! You got it!') :
         angle ? t('入射 ','In ')+angle+t(' ＝ 反射 ',' = Out ')+angle :
         t('反射次数  ','Bounces  ')+result.bounces.length
-      if (assist) assist.disabled = hit
+      if (assist) assist.disabled = result.hit
     },
   }
 }

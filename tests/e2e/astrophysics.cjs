@@ -263,7 +263,7 @@ async function testLab(send,_,base,mobile) {
     for (const lang of ['zh','en']) {
       await navigate(base+'/astrophysics/index.html?lang='+lang+'#orbits');
       await wait('document.querySelector("#speed") && document.querySelector("canvas").labels?.length');
-      await text('h1',lang==='zh'?'天体物理实验室':'Astrophysics Lab');
+      await text('h1',lang==='zh'?'天体物理':'Astrophysics');
       const checkMode = async name => {
         await check(lang+' '+name);
         await explanations(lang,lang+' '+name);

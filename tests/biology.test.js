@@ -86,3 +86,35 @@ test('Immune defense only advances in sequence and resets at any point', () => {
   }
   assert.equal(step,4);
 });
+
+test('Scientific specimens are local, self-contained mobile GLBs with linked credits', () => {
+  const {readFileSync}=require('node:fs');
+  const {join}=require('node:path');
+  const root=join(__dirname,'../www/biology');
+  const html=readFileSync(join(root,'index.html'),'utf8');
+  const guide=html.slice(html.indexOf('<details id="guide">'),html.indexOf('</details>'));
+  assert.ok(guide.includes('https://creativecommons.org/licenses/by/4.0/'));
+  const sources={
+    cell:['maryk','839832a82ead4d9ea3a748f48fd5de88'],
+    dna:['S.Duce','e3f82ab0c50a490bbace8d5ccc4698b8'],
+    virus:['Jeff','6d90f835a3bb45b0b46e44ceafd07524'],
+  };
+  for (const [name,[artist,id]] of Object.entries(sources)) {
+    const bytes=readFileSync(join(root,'assets/models',name+'.glb'));
+    assert.ok(bytes.length < 5*1024*1024);
+    assert.equal(bytes.toString('ascii',0,4),'glTF');
+    assert.equal(bytes.readUInt32LE(4),2);
+    assert.equal(bytes.readUInt32LE(8),bytes.length);
+    assert.equal(bytes.toString('ascii',16,20),'JSON');
+    const json=JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)));
+    assert.ok(json.meshes.length>0);
+    assert.ok([...json.buffers,...(json.images||[])].every(part=>!part.uri));
+    assert.ok(guide.includes(artist));
+    assert.match(guide,new RegExp('href="https://sketchfab\\.com/3d-models/[^"]+-'+id+'"'));
+    if (name==='cell') {
+      const materials=json.materials.map(m=>m.name);
+      for (const part of ['Nucleus','Mitochondria','Ribosomes','CellMembrane'])
+        assert.ok(materials.includes(part),'Missing organelle selection '+part);
+    }
+  }
+});

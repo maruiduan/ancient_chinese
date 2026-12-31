@@ -104,7 +104,7 @@ function nameplate(root, gold, brown) {
 export function buildBench(scene) {
   const base = group(scene);
   const grain = woodGrain();
-  const walnut = wood(0x773612, grain), oak = wood(0xe59449, grain);
+  const walnut = wood(0x674231, grain), oak = wood(0xbc9366, grain);
   const gold = brass(), green = teal(), brown = bronze(), deep = material(0x144c45, .21);
   for (const s of [-1, 1]) {
     for (const z of [-1.2, 1.2]) {
@@ -176,7 +176,7 @@ export function buildBench(scene) {
     screw(bearing, gold, x, -.966, .484, .107);
     const cap = group(head, x, -.238, 0);
     cylinder(cap, gold, 0, 0, 0, .158, .129);
-    ball(cap, material(0xff6b33, .16, .24), 0, .111, 0, .134, .142, .134);
+    ball(cap, material(0xae563a, .16, .43), 0, .111, 0, .134, .142, .134);
   }
   cylinder(head, gold, 0, -.537, 0, 1.24, .23, .84);
   cylinder(head, walnut, 0, -.404, 0, 1.48, .182, 1.22);
@@ -193,7 +193,7 @@ export function buildBench(scene) {
   return {
     head, track, grain,
     configure(machine) {
-      housing.color.setHex({ 'bossy-r': 0xa73626, 'vowel-teams': 0x2876a2, 'tumbler': 0x954619, 'magic-e': 0x087569 }[machine]);
+      housing.color.setHex({ 'bossy-r': 0x8b4738, 'vowel-teams': 0x456579, 'tumbler': 0x86573b, 'magic-e': 0x345f58 }[machine]);
       track.visible = machine !== 'tumbler';
     },
     lift(y) {
@@ -207,7 +207,7 @@ export function buildBench(scene) {
       lamps.forEach(({ lamp, halo }, i) => {
         const lit = T.MathUtils.smoothstep(Math.abs(position), (4 - i) * .18, (5 - i) * .18);
         lamp.emissiveIntensity = .025 + lit * 1.6;
-        halo.material.opacity = lit * .69;
+        halo.material.opacity = lit * .23;
       });
     },
   };

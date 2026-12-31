@@ -30,8 +30,35 @@ export function studio(host, onLayout) {
     host.parentElement.addEventListener(name,invalidate,true);
   reduced.addEventListener('change',invalidate);
 
+  // A station is fully interactive before its optional GLB arrives. Never
+  // attach a late model to a new station or feed GLB meshes to paintCanvas.
+  let restore;
+  async function specimen(sketch,name,span,ready) {
+    if (!renderer) return;
+    const owner=root;
+    let model;
+    try {
+      const {loadSpecimen}=await import('./specimens.js');
+      if (root!==owner || !renderer) return;
+      model=await loadSpecimen(name,span);
+    } catch { return; }
+    if (root!==owner || !renderer) { dispose(model); return; }
+    sketch.parent.add(model);
+    sketch.visible=false;
+    canvas.dataset.model=name;
+    ready?.(model);
+    restore=()=>{
+      sketch.visible=true;
+      dispose(model);
+      ready?.(null);
+      delete canvas.dataset.model;
+    };
+    invalidate();
+  }
   function fallback() {
     if (ctx) return;
+    restore?.();
+    restore=null;
     const next=canvas.cloneNode(false);
     canvas.replaceWith(next);
     canvas=next;
@@ -57,7 +84,7 @@ export function studio(host, onLayout) {
       renderer.toneMappingExposure=1.08;
       canvas.dataset.renderer='webgl';
       canvas.addEventListener('webglcontextlost',fallback,{once:true});
-      if (gl.getExtension('EXT_color_buffer_float')) {
+      if (!software && gl.getExtension('EXT_color_buffer_float')) {
         fetch('../subjects/assets/env/studio_small_09_256.hdr').then(r=>r.arrayBuffer()).then(buffer=>{
           if (renderer) scene.environment=readRGBE(new Uint8Array(buffer));
           invalidate();
@@ -92,6 +119,22 @@ export function studio(host, onLayout) {
     }
   }
 
+  const line=host.querySelector('#locator path'), tip=host.querySelector('#locator circle');
+  function locatePart(point) {
+    if (!point) { line.removeAttribute('d'); return; }
+    const p=point.clone().applyQuaternion(root.quaternion);
+    const x=Math.round(width/2+unit*p.x), y=Math.round(height/2-unit*p.y);
+    // Keep the line clear of both the title and the model controls.
+    const left=width<680?18:36, top=width<680?80:114;
+    if (x<left+16 || (x<230&&y<top)) { line.removeAttribute('d'); return; }
+    const elbow=Math.max(left+8,x-Math.abs(y-top)*.74);
+    const path='M'+left+' '+top+'H'+elbow.toFixed(1)+'L'+x+' '+y;
+    if (line.getAttribute('d')===path) return;
+    line.setAttribute('d',path);
+    tip.setAttribute('cx',x);
+    tip.setAttribute('cy',y);
+  }
+
   const caster=new T.Raycaster();
   function locate(e) {
     const rect=canvas.getBoundingClientRect();
@@ -100,13 +143,12 @@ export function studio(host, onLayout) {
     return { x:x/unit, y:y/unit };
   }
   function pick() {
-    for (const hit of caster.intersectObject(root)) {
-      let visible=true, id;
+    const objects=[];
+    root.traverseVisible(o=>{ if (o.isMesh||o.isSprite) objects.push(o); });
+    for (const hit of caster.intersectObjects(objects,false)) {
       for (let o=hit.object;o;o=o.parent) {
-        if (!o.visible) { visible=false; break; }
-        id ??= o.userData.id;
+        if (o.userData.id) return o.userData.id;
       }
-      if (visible && id) return id;
     }
   }
   host.addEventListener('pointerdown',e=>{
@@ -155,6 +197,10 @@ export function studio(host, onLayout) {
   function frame(now) {
     requestAnimationFrame(frame);
     if (!current || document.hidden || !width || (reduced.matches && !dirty && !pointer)) return;
+    // Whole-cell specimens have no idle animation. Avoid redrawing a
+    // stationary model every frame on a child's phone.
+    if (!dirty && !pointer && current.idle &&
+        Math.abs(velocity)+Math.abs(yaw-target)+Math.abs(pitch-tilt)<.0001) return;
     const elapsed=(now-last)/1000;
     if (!dirty && elapsed<1/(software || ctx ? 32 : 65)) return;
     dirty=false;
@@ -182,10 +228,13 @@ export function studio(host, onLayout) {
   return {
     mount(build) {
       pointer=null;
+      restore=null;
+      locatePart(null);
+      delete canvas.dataset.model;
       if (root) dispose(root);
       yaw=pitch=target=tilt=velocity=0;
       root=group(scene);
-      current=build({ root,portrait,front });
+      current=build({ root,portrait,front,specimen,locatePart });
       host.toggleAttribute('data-fixed',!!current.fixed);
       resize();
       framePose();

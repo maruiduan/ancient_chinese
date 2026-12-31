@@ -127,4 +127,10 @@ After both sites pass verification, the publisher writes and verifies [version.j
 
 After a successful master audit, `deploy-oss.yml` starts the homepage and `guwen-lucca` jobs independently. Only the caller’s `site-${{ github.ref }}` group serializes the reader. Queue order can differ from commit order, so the audited reader’s `version.json` carries its source `sha` alongside the content-based `build`. The reader job skips upload and verification only when the live SHA is a strict descendant of the audited SHA. A first release, an older build-only stamp, or a retry of the same commit can deploy. Invalid versions and failed ancestry checks fail the job. Inspect each job separately before retrying. Do not expand bucket permissions automatically.
 
-`www/index.html` keeps the module links in HTML, so navigation does not depend on JavaScript. 拼音闯关 (`/pinyin/index.html`) and 拼音快读 (`/pinyin-fluency/index.html`) are separate games. The cross-origin statistics widget is a normal link, and the existing CSP and frame restrictions remain unchanged.
+### 学科目录与本地检查
+
+`www/index.html` 用八个学科分组，所有学习入口都是直接链接。中文和英文共用同一套地址，站内英文链接带 `?lang=en`，实验位置保留在 URL 的片段里。「汉字与拼音」的声调页可进入拼音闯关、拼音闪练和龙语群岛。「基础物理」和页脚的「实验目录」分别打开物理实验和原有的理化生目录。
+
+新增学科页时，同步更新首页、`www/sitemap.xml`、`scripts/publish_homepage.py` 里的资源清单和 `.github/workflows/publish-www.yml` 的触发路径。中文字体的重建步骤见 [字体说明](www/shared/fonts/README.md)。`python3 scripts/font_slices.py` 同时检查阅读器和各学科页面的字形。
+
+`node tests/e2e/directory.cjs` 通过 Chrome DevTools 检查桌面和手机布局。可加一个空目录参数保存截图。几何平面实验用 Canvas 直接绘制，立体与展开图按需加载 Three.js。生物和人体的六个模型存放在各自的 `assets/models/`，原作链接、作者、修改说明与 CC BY 4.0 许可见页面内折叠说明。加载失败时仍可操作示意模型。

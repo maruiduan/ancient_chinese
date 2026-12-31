@@ -1429,7 +1429,6 @@ html:lang(en) #labels :is(span,button) {
   html:lang(en) nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) }
 }
 @media (max-width: 600px) {
-  .brand h1 span:first-child { display: none }
   .brand .museum-links { margin-left: 0; gap: 6px }
   .brand a { display: grid; align-items: center; text-align: center; min-width: 44px; margin: 0; padding: 0 }
   .brand { padding-top: 4px }

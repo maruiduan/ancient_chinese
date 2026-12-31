@@ -287,7 +287,7 @@ function showBody(id) {
       }),
     );
     aside.querySelector('h2').after(
-      button(aside, tr('3D 观察台 →'), () => solarPage('detail'), true, 'detail'),
+      button(aside, tr('近看 →'), () => solarPage('detail'), true, 'detail'),
     );
   }
   revealScene();
@@ -383,7 +383,7 @@ function showBelt(id) {
     button(r, bodies[key].name, () => fly(key), false, 'follow-' + key);
     button(
       aside,
-      bodies[key].name + tr(' · 3D 观察台 →'),
+      bodies[key].name + tr(' · 近看 →'),
       () => visitBody(key),
       false,
       'detail-' + key,
@@ -407,7 +407,7 @@ function showSolar(page, fromBelt) {
       backTo(belts[fromBelt].name, () => beltPage(fromBelt), 'back-belt');
       button($('#trail'), tr('← 返回太阳系'), () => solarPage(), false, 'back');
     }
-    stamp(bodies[selected].name + tr(' · 3D 观察台'));
+    stamp(bodies[selected].name + tr(' · 近看'));
     const toggleDetail = modules.models.detail(selected, moonPage);
     transition?.();
     bodyCard(selected);
@@ -445,7 +445,7 @@ function showSolar(page, fromBelt) {
           clouds = !clouds;
           toggleDetail(clouds);
           toggle.textContent = clouds ? tr('穿过云层看地表') : tr('← 返回云顶');
-          stamp(clouds ? tr('金星 · 3D 观察台') : tr('金星 · 地表示意'));
+          stamp(clouds ? tr('金星 · 近看') : tr('金星 · 地表示意'));
         },
         false,
         'venus-surface',
@@ -457,7 +457,7 @@ function showSolar(page, fromBelt) {
   }
   for (const [key, title, svg] of [
     ['overview', tr('太阳系全景'), 'solar'],
-    ['compare', tr('3D 大小比一比'), 'size'],
+    ['compare', tr('大小比一比'), 'size'],
     ['ruler', tr('距日距离标尺'), 'ruler'],
   ])
     button(modes, icon(svg) + title, () => solarPage(key), page === key, key).classList.add('solar-mode');
@@ -725,7 +725,7 @@ function showFamous(mode, level) {
   const system = systems[mode];
   for (const [key, name] of [
     ...Object.entries(systems).map(([k, v]) => [k, v.name]),
-    ['constellations', tr('经典星座 3D 星空')],
+    ['constellations', tr('认识星座')],
     ['compare', tr('恒星大小比一比')],
   ])
     button(modes, name, () => famousPage(key), mode === key, 'famous-' + key);

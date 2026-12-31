@@ -4,8 +4,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-UlhC4R/EGW/Qgy9qJzKUhQ4pmF68aJidKuln03S/dyc='; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'" />
-    <title data-en="Lucca 3D Space Museum · Interactive Astronomy Atlas">Lucca 3D 天文馆 · 互动天文图集</title>
-    <meta name="description" data-en="Meet planets and moons in 3D. Try eclipses, follow a star’s life, explore black holes, constellations, galaxies, distant planets and nebulae, discover space missions and play the quiz." content="近看行星和卫星，模拟日食与月食，探索恒星一生、黑洞、星座纵深、银河与宇宙，漫游系外行星、星云和人类探索宇宙的历程，挑战天文闯关。" />
+    <title data-en="Astronomy · Lucca">星空天文 · Lucca</title>
+    <meta name="description" data-en="Meet planets and moons. Try eclipses, follow a star’s life, explore black holes, constellations, galaxies, distant planets and nebulae, discover space missions and play the quiz." content="近看行星和卫星，模拟日食与月食，探索恒星一生、黑洞、星座纵深、银河与宇宙，漫游系外行星、星云和人类探索宇宙的历程，挑战天文闯关。" />
     <link rel="icon" href="../favicon.ico" />
     <script type="importmap">
       { "imports": { "three": "/shared/three/three.module.js" } }
@@ -21,7 +21,7 @@
     <link rel="preload" href="./language.js" as="script" />
     <link rel="modulepreload" href="./i18n.js" />
     <script type="module" src="./boot.js"></script>
-    <link rel="stylesheet" href="/shared/print.css?v=4dca22df64df" />
+    <link rel="stylesheet" href="/shared/print.css?v=85679b1dbc9e" />
     <style>
       #loader {
         position: fixed;
@@ -140,7 +140,7 @@
           </g>
         </g>
       </svg>
-      <strong data-en="Lucca 3D Space Museum">Lucca 3D 天文馆</strong>
+      <strong data-en="Astronomy">星空天文</strong>
       <div class="loading-meter" role="progressbar" aria-label="加载太阳系" data-en="Loading the solar system">
         <div><i></i></div><span id="loader-pct">···</span>
       </div>
@@ -155,8 +155,8 @@
     <script src="./language.js"></script>
     <noscript>
       <style>#loader { display: none }</style>
-      <p>请启用 JavaScript 后刷新页面，以便查看三维天体模型。</p>
-      <p lang="en">Turn on JavaScript and refresh the page to see the 3D models.</p>
+      <p>请启用 JavaScript 后刷新页面，以便查看天体模型。</p>
+      <p lang="en">Turn on JavaScript and refresh the page to see the models.</p>
     </noscript>
     <link rel="stylesheet" href="./atlas.css" />
     <header>
@@ -169,17 +169,17 @@
               <path d="M9 22a26 7 0 1 0 32 0" stroke="currentColor" stroke-width="2" />
             </g>
           </svg>
-          <h1><span>Lucca 3D </span><span data-en="Space Museum">天文馆</span></h1>
+          <h1 data-en="Astronomy">星空天文</h1>
           <div class="language" role="group" aria-label="语言" data-en="Language">
             <button data-lang="zh" aria-label="切换到中文" data-en="Switch to Chinese">中</button>
             <button data-lang="en" aria-label="Switch to English">EN</button>
           </div>
           <div class="museum-links">
-            <a href="/history/index.html" data-en="River of Time">时间长河</a>
+            <a href="/history/index.html" data-en="River of Time">历史长河</a>
             <a href="/" data-en="Home">首页</a>
           </div>
         </div>
-        <nav aria-label="展馆" data-en="Museum halls"></nav>
+        <nav aria-label="天文主题" data-en="Astronomy topics"></nav>
       </div>
     </header>
     <main class="wrap">
@@ -189,7 +189,7 @@
         <aside class="panel"></aside>
         <section id="stage">
           <div id="frame">
-            <canvas id="sky" aria-label="三维天体模型" data-en="3D space models"></canvas>
+            <canvas id="sky" aria-label="天体模型" data-en="Celestial bodies"></canvas>
             <div id="labels"></div>
             <div id="stamp"></div>
             <div id="inset" hidden>
@@ -198,10 +198,10 @@
             <div id="zoom">
               <button aria-label="放大" data-en="Zoom in" data-testid="zoom-in">＋</button><button aria-label="缩小" data-en="Zoom out">−</button>
             </div>
-            <div id="hint" data-en="Drag to turn · Scroll or pinch to zoom · Right-drag or use two fingers to pan">拖动旋转 · 滚轮或双指缩放 · 右键或双指平移</div>
+            <div id="hint" data-en="Drag to turn · Pinch or scroll to zoom">拖动旋转，双指或滚轮缩放</div>
             <div id="scene-loader" data-en="Loading " role="status" hidden>正在加载 <span></span></div>
-            <div id="fallback" data-en="You need WebGL to see the 3D models. Try a browser that supports WebGL. You can still explore the facts and play the quiz." class="panel" hidden>
-              这里需要 WebGL 才能显示 3D 模型。请换用支持 WebGL 的浏览器。你还可以查看天体数据和闯关。
+            <div id="fallback" data-en="Models require WebGL. You can still explore the facts and play the quiz." class="panel" hidden>
+              模型需要 WebGL。你还可以查看天体数据和闯关。
             </div>
           </div>
           <div id="controls" class="panel"></div>
@@ -226,7 +226,7 @@
           冥王星南部未测绘的区域由相邻色彩和模拟地貌补全。阋神星、鸟神星、妊神星、灶神星、哈雷彗星和系外行星使用模拟地貌或着色。
           地形起伏经适度放大，部分天体的凹凸纹理由明暗推算。
         </p>
-        <p data-en="Phobos is a sculpted model. Some icy moons, nebulae and spacecraft are 3D illustrations. Moon orbits follow JPL data. Exoplanet data follow Agol and colleagues (2021).">火卫一为雕刻模型。部分冰卫星、星云和航天器为三维示意。卫星轨道参考 JPL，系外行星数据参考 Agol 等（2021）。</p>
+        <p data-en="Phobos is a sculpted model. Some icy moons, nebulae and spacecraft are illustrations. Moon orbits follow JPL data. Exoplanet data follow Agol and colleagues (2021).">火卫一为雕刻模型。部分冰卫星、星云和航天器为三维示意。卫星轨道参考 JPL，系外行星数据参考 Agol 等（2021）。</p>
         <p data-en="We used Blender / Cycles for modeling and baking. Real-time rendering uses ">模型与烘焙使用 Blender / Cycles，实时渲染使用 <a href="./vendor/LICENSE">Three.js · MIT</a>.</p>
       </details>
     </footer>

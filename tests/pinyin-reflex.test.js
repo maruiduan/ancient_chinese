@@ -242,7 +242,7 @@ test('易混音可配对',()=>{
 test('首页以天文替换闪练入口',()=>{
   const html=fs.readFileSync(path.join(__dirname,'../www/index.html'),'utf8');
   assert.deepEqual([...html.matchAll(/href=["'](\/pinyin[^"']*)["']/g)].map(m=>m[1]),[]);
-  assert.match(html,/天文.*3D 互动天文馆/);
+  assert.match(html,/星空天文/);
 });
 
 test('同音合并读卡，写卡独立；摸底八阶各读写一次，避免先读后抄',()=>{

@@ -81,19 +81,25 @@ function soundbox(root) {
   box(root, brass, 4.76, .051, 1.02, 2.066, 1.269, 2.024);
   const gauge = texture(1536, 334, (c, w, h) => {
     c.fillStyle = '#523014';
-    c.font = 'bold 82px Georgia,serif';
-    c.textAlign = 'center';
     notches.forEach((f, i) => {
       const x = (xAt(f) - 2.066) * w / 4.76 + w / 2;
       c.fillRect(x - 3, 0, 6, i % 2 ? 158 : 50);
-      const [n, d] = notes[scales.major[i]].ratio;
-      c.fillText(d + '/' + n, x, i % 2 ? 252 : 132);
     });
     for (let i = 0; i < 60; i++) c.fillRect((.315 + 4.1 * i / 60) * w / 4.76, h - 36, 3, 36);
   });
   decal(root, gauge, 4.76, 1.02, 2.066, 1.304, 2.024);
+  const labels = decal(root, texture(1536, 334, (c, w) => {
+    c.fillStyle = '#392719';
+    c.font = 'bold 95px Georgia,serif';
+    c.textAlign = 'center';
+    notches.forEach((f, i) => {
+      const x = (xAt(f) - 2.066) * w / 4.76 + w / 2;
+      const [n, d] = notes[scales.major[i]].ratio;
+      c.fillText(d + '/' + n, x, i % 2 ? 264 : 146);
+    });
+  }), 4.76, 1.02, 2.066, 1.305, 2.024);
   for (const z of [.42, 1.49]) box(root, bronze, 4.64, .112, .1, 2.048, 1.263, z);
-  return { peg, light };
+  return { peg, light, labels };
 }
 
 function bridgeFret(root) {
@@ -165,7 +171,6 @@ function waveTank(root) {
   const second = ribbon(root, turquoise, .031, traceSteps, 1, false, true);
   const sum = ribbon(root, 0x444a99, .052, traceSteps);
   const area = ribbon(root, 0x746dd8, .001, traceSteps, .18, true);
-  const halo = ribbon(root, 0x7c79ff, .115, traceSteps, .18);
   return (values, y, compare) => {
     board.position.y = y;
     board.scale.y = y > 4 ? 1.5 : 1;
@@ -173,13 +178,12 @@ function waveTank(root) {
     second(-4.73, y, -.325, 9.46, compare && values[1]);
     sum(-4.73, y, -.31, 9.46, compare && values[2]);
     area(-4.73, y, -.36, 9.46, compare && values[2]);
-    halo(-4.73, y, -.35, 9.46, compare && values[2]);
   };
 }
 
 export function monochord(change, pluck) {
   const root = new T.Group();
-  const { peg, light } = soundbox(root);
+  const { peg, light, labels } = soundbox(root);
   const { bridge, grip } = bridgeFret(root);
   const tank = waveTank(root);
   const wire = ribbon(root, 0xfffbcd, .023, stringSteps);
@@ -230,11 +234,15 @@ export function monochord(change, pluck) {
   }
   return {
     root, targets, drag: true,
-    view(aspect) {
+    view(aspect, width) {
       const compact = aspect < 1.35;
       scale = compact ? .93 : .59;
       traceY = compact ? 4.98 : 3.96;
-      return { w: 11.66, h: 7.06, tilt: compact ? .762 : .628, turn: -.061, y: compact ? 1.84 : 1.4 };
+      const view = { w: 11.66, h: 7.06, tilt: compact ? .762 : .628, y: compact ? 1.84 : 1.4 };
+      // Keep just the graduations on smaller instruments. The full set
+      // of fractions is also printed on the length buttons below.
+      labels.visible = Math.min(width / view.w, width / aspect / view.h) >= 54;
+      return view;
     },
     cursor(key) { return key === 'string' ? 'pointer' : key ? 'ew-resize' : ''; },
     priority(x, y, { bridge: [gx, gy], fret: [fx, fy] }, ray, fallback, project) {
@@ -340,8 +348,8 @@ export function monochord(change, pluck) {
       const [left, top] = project(-5.32, 1.1, -.86);
       const [right, bottom] = project(5.32, .42, 2.91);
       const unit = (right - left) / 10.64;
-      board(c, left, top, right - left, bottom - top, '#7d421e');
-      board(c, left + 2, top + 2, right - left - 4, bottom - top - 10, '#ffcf88');
+      board(c, left, top, right - left, bottom - top, '#684932');
+      board(c, left + 2, top + 2, right - left - 4, bottom - top - 10, '#e4cca4');
       for (const f of notches) {
         const [u] = project(xAt(f), 1.3, 2);
         c.fillStyle = '#7d421e';

@@ -41,7 +41,7 @@ const contours=[
 ];
 function tones({s,t,title,pick,actions,read}) {
   title('四声过山车','Ride the tones','推小球','Push the ball','小球走平路、爬上坡、先下再上、冲下坡，声音也跟着变，同一个音就能变出四个意思！');
-  s.view(7.68,7.41,2.16,.238,-.058);
+  s.flat(7.68,7.41,2.16);
   bench(s.root,6.844,2.76);
   let family=0,tone=2,side=0,unlocked=false,track,model,badge;
   let markTone;
@@ -164,8 +164,7 @@ function tones({s,t,title,pick,actions,read}) {
       button.setAttribute('aria-label',(i+1)+t(' 声 ',' tone ')+button.textContent);
     }
   }
-  actions(['launch',t('发射','Launch'),()=>launch(),true]);
-  const buttons=actions(['cube',t('转字块','Spin cube'),spin],['map','',unlock]);
-  actions(['reason',t('为什么要有拼音','Why pinyin?'),()=>speak('拼音是汉字的声音地图，有了它，你能读新书里的生字、查字典，还能在电脑上打字！')]);
+  const buttons=actions(['launch',t('发射','Launch'),()=>launch(),true],
+    ['cube',t('转字块','Spin cube'),spin],['map','',unlock]);
   map();updateTones();refresh();
 }

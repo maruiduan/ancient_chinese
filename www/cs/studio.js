@@ -1,13 +1,13 @@
 import * as T from '/shared/three/three.module.js';
 import { Bench, clamp, ease, clearFinishes } from './bench.js';
-import { lamps, pixels, gates } from './circuits.js';
+import { lamps, gates } from './circuits.js';
 import { abacus, card, turing } from './origins.js';
 import { search } from './cabinet.js';
 import { transistor, signal } from './silicon.js';
 import { chip } from './chip.js';
 import { boot, race } from './machine.js';
 
-const models = { lamps, pixels, gates, abacus, card, turing, search, transistor, signal, chip, boot, race };
+const models = { lamps, gates, abacus, card, turing, search, transistor, signal, chip, boot, race };
 
 // Two broad windows and three narrow strip lights reflected in the brass.
 // Keep the studio self-contained, with no panorama request on first paint.
@@ -37,7 +37,10 @@ export function openStudio(canvas, context, state, dispatch) {
   renderer.toneMappingExposure = .90;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
-  const scene = new T.Scene(), camera = new T.PerspectiveCamera(21, 1, .1, 90);
+  const scene = new T.Scene();
+  const perspective = new T.PerspectiveCamera(21, 1, .1, 90);
+  const overhead = new T.OrthographicCamera(-1, 1, 1, -1, .1, 90);
+  let camera;
   const key = new T.DirectionalLight(0xfff1df, 1.87);
   key.position.set(-4, 5, 10);
   key.castShadow = true;
@@ -58,6 +61,7 @@ export function openStudio(canvas, context, state, dispatch) {
   function aim(x, y) {
     const rect = canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return null;
+    if (camera === overhead && (x < rect.left || y < rect.top || x > rect.right || y > rect.bottom)) return null;
     pointer.set(2 * (x - rect.left) / rect.width - 1, 1 - 2 * (y - rect.top) / rect.height);
     raycaster.setFromCamera(pointer, camera);
     return raycaster;
@@ -104,8 +108,16 @@ export function openStudio(canvas, context, state, dispatch) {
   function aimCamera() {
     const slope = bench.pitch ?? (portrait() ? .22 : .39);
     camera.aspect = width / height;
-    const view = Math.max(bench.height * (portrait() ? 1.1 : 1.12), bench.width * 1.13 / camera.aspect);
-    const distance = view / (2 * Math.tan(camera.fov * Math.PI / 360));
+    // Leave breathing room around the lamp board on a narrow phone.
+    const margin = screen === 'lamps' && portrait() ? 1.16 : 1.13;
+    const view = Math.max(bench.height * (portrait() ? 1.1 : 1.12), bench.width * margin / camera.aspect);
+    if (camera === overhead) {
+      camera.right = view * camera.aspect / 2;
+      camera.left = -camera.right;
+      camera.top = view / 2;
+      camera.bottom = -camera.top;
+    }
+    const distance = view / (2 * Math.tan(perspective.fov * Math.PI / 360));
     const cy = -.07 * slope * bench.height;
     center.set(0, cy, 0);
     if (bench.focus) {
@@ -138,20 +150,24 @@ export function openStudio(canvas, context, state, dispatch) {
     return true;
   }
   function resize() {
-    if (!measure() || !screen) return;
+    if (!measure() || !screen || screen === 'pixels') return;
     if (bench?.portrait !== portrait()) build(screen);
     else reframe();
   }
   function build(next) {
     screen = next;
+    if (disposed) return;
     measure();
-    if (!width || !height || disposed) return;
     cancelGesture();
     canvas.style.cursor = '';
     bench?.dispose();
+    bench = null;
     renderer.renderLists.dispose();
+    if (next === 'pixels' || !width || !height) return;
     bench = new Bench(portrait(), state, dispatch);
     models[next](bench);
+    // A square-on view keeps the bead and punch targets aligned at every depth.
+    camera = bench.pitch === 0 ? overhead : perspective;
     scene.add(bench.root);
     reframe();
     drawNow();
@@ -176,39 +192,24 @@ export function openStudio(canvas, context, state, dispatch) {
     const local = bench.root.worldToLocal(point);
     return { dx, dy, local, moved: Math.hypot(dx, dy) > 5 };
   }
-  function paint(brush, event) {
-    // Interpolate fast swipes, including the final segment on pointerup.
-    const ax = brush.prev.clientX, ay = brush.prev.clientY;
-    const dx = event.clientX - ax, dy = event.clientY - ay;
-    const count = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 10));
-    for (let i = 1; i <= count; i++) {
-      const action = pick(aim(ax + i * dx / count, ay + i * dy / count))?.userData.action;
-      if (!action?.startsWith('draw:') || brush.last === action) continue;
-      brush.last = action;
-      dispatch(action, brush.ink);
-    }
-    brush.prev = event;
-  }
   function start(event) {
     if (!bench || held || event.button !== 0 || !event.isPrimary) return;
     const cast = aim(event.clientX, event.clientY);
     if (!cast) return;
     const mesh = pick(cast);
+    // Touchscreens implicitly capture even a tap between moving beads.
+    // Track it until release so changing stations can cancel it too.
     const normal = new T.Vector3(0, 0, 1).applyQuaternion(bench.root.quaternion);
     const origin = mesh ? mesh.getWorldPosition(new T.Vector3()) : bench.root.position;
     const plane = new T.Plane().setFromNormalAndCoplanarPoint(normal, origin);
-    const grip = { mesh, down: event, prev: event, plane };
+    const grip = { mesh, down: event, plane };
     const g = gesture(event, grip, cast);
     if (!g) return;
     // A touch can already have ended by the time a busy frame handles it.
     try { canvas.setPointerCapture(event.pointerId); } catch { return; }
     held = grip;
     canvas.style.cursor = 'grabbing';
-    if (mesh?.userData.action.startsWith('draw:')) {
-      const n = Number(mesh.userData.action.split(':')[1]);
-      held.ink = !(state.pixels[n >> 3] & (128 >> (n % 8)));
-      paint(held, event);
-    } else mesh?.userData.start?.(g);
+    mesh?.userData.start?.(g);
     if (!mesh) bench.motions.delete('view');
     else if (mesh.userData.start) wake();
   }
@@ -217,16 +218,15 @@ export function openStudio(canvas, context, state, dispatch) {
     if (!held) {
       if (!event.buttons && event.pointerType === 'mouse') {
         const hit = pick(aim(event.clientX, event.clientY));
-        canvas.style.cursor = hit ? hit.userData.cursor || 'pointer' : 'grab';
+        canvas.style.cursor = hit ? hit.userData.cursor || 'pointer' : camera === overhead ? 'default' : 'grab';
       }
       return;
     }
     if (event.pointerId !== held.down.pointerId) return;
     const g = gesture(event, held, aim(event.clientX, event.clientY));
     if (!g) return;
-    if (held.ink !== undefined) paint(held, event);
-    else if (held.mesh) held.mesh.userData.drag?.(g);
-    else {
+    if (held.mesh) held.mesh.userData.drag?.(g);
+    else if (camera !== overhead) {
       bench.root.rotation.x = clamp(g.dy / height, -.17, .17);
       bench.root.rotation.y = clamp(g.dx / width, -.24, .24);
     }
@@ -235,7 +235,7 @@ export function openStudio(canvas, context, state, dispatch) {
   function end(event) {
     if (!held || (event && event.pointerId !== held.down.pointerId)) return;
     const grip = held;
-    const { ink, mesh, down } = grip;
+    const { mesh, down } = grip;
     held = null;
     canvas.style.cursor = '';
     if (canvas.hasPointerCapture(down.pointerId)) canvas.releasePointerCapture(down.pointerId);
@@ -243,9 +243,7 @@ export function openStudio(canvas, context, state, dispatch) {
     // A missed release cancels the part and lets its spring settle.
     const cast = event?.type === 'pointerup' ? aim(event.clientX, event.clientY) : null;
     const g = cast && gesture(event, grip, cast);
-    if (ink !== undefined) {
-      if (g) paint(grip, event);
-    } else if (!mesh && (bench.root.rotation.x || bench.root.rotation.y)) {
+    if (!mesh && (bench.root.rotation.x || bench.root.rotation.y)) {
       const rot = bench.root.rotation, { x, y } = rot;
       bench.tween('view', .35, p => rot.set(x * (1 - ease(p)), y * (1 - ease(p)), 0));
     } else if (mesh) {

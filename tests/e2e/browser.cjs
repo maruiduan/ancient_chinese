@@ -25,7 +25,8 @@ import json, sys
 from oss_headers import WWW_BUCKET, persistent_pairs
 print(json.dumps({key: dict(persistent_pairs(WWW_BUCKET, key)) for key in sys.argv[1:]}))
 `, 'history/index.html', 'music/index.html', 'geometry/index.html', 'biology/index.html',
-  'civics/index.html', 'hanzi/index.html', 'engineering/index.html', 'body/index.html'],
+  'civics/index.html', 'hanzi/index.html', 'engineering/index.html', 'body/index.html',
+  'chemistry/index.html', 'earth/index.html', 'flight/index.html', 'optics/index.html', 'index.html'],
   { cwd: path.resolve(__dirname, '../../scripts'), encoding: 'utf8' }));
 for (const headers of Object.values(hallHeaders)) assert.ok(headers['content-security-policy']);
 
@@ -501,12 +502,12 @@ async function exercise(send, guwen, www, mobile) {
   await astroClick('body-3');
   assert.equal(await evaluate('document.querySelector("aside h2").textContent'), '地球');
   assert.equal(await evaluate('document.querySelectorAll("[data-testid=detail]").length'), 1);
-  assert.equal(await evaluate('document.querySelector("aside > h2 + button.active[data-testid=detail]")?.textContent'), '3D 观察台 →');
+  assert.equal(await evaluate('document.querySelector("aside > h2 + button.active[data-testid=detail]")?.textContent'), '近看 →');
   assert.ok(!await evaluate('document.querySelector("#trail").textContent.includes("观察台")'));
   await checkCard('aside [data-testid=detail]');
   await astroClick('detail');
   await readyScene();
-  assert.match(await evaluate('document.querySelector("#stamp").textContent'), /地球 · 3D 观察台/);
+  assert.match(await evaluate('document.querySelector("#stamp").textContent'), /地球 · 近看/);
   await checkCard('aside h2');
   await astroClick('back');
   await readyScene();
@@ -673,10 +674,10 @@ async function exercise(send, guwen, www, mobile) {
   assert.deepEqual(errors, []);
 }
 
-async function run(scenario = exercise, commandTimeout = 15000) {
+async function run(scenario = exercise, commandTimeout = 15000, extraFlags = []) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'reader-chrome-'));
   const child = spawn(chrome, ['--headless', '--touch-events=enabled', '--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--disable-dev-shm-usage', '--disable-background-networking',
-    '--no-first-run', '--remote-debugging-pipe', '--user-data-dir=' + profile],
+    '--no-first-run', '--remote-debugging-pipe', '--user-data-dir=' + profile, ...extraFlags],
   { detached: process.platform !== 'win32', stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'] });
   const closed = new Promise(resolve => child.once('close', resolve));
   let stderr = '';

@@ -72,7 +72,7 @@ function intake(parent, y, radius) {
 // Spreading out the highlights over the fast side makes them speed up there.
 function smoke(root, band, lane) {
   const ctx = sheet(256, 32)
-  const color = band > 0 ? '#009aaa' : '#e67b16'
+  const color = band > 0 ? '#217b81' : '#b35a21'
   const flow = ctx.createLinearGradient(0, 0, 0, 32)
   flow.addColorStop(0, color + '00')
   flow.addColorStop(.5, color)
@@ -204,7 +204,8 @@ export function wing(root, portrait) {
     return tube(root, paint('#007788', .87), path, .029)
   })
   return {
-    view:{ w:10.88, h:ceiling + (portrait ? 3.05 : 2.04), y:middle - .30, pitch:portrait ? .41 : .24, yaw:portrait ? -.51 : -.38 },
+    // Keep the flow horizontal so the angle of attack reads against the frame.
+    view:{ w:10.88, h:ceiling + 1.72, y:middle - .30, pitch:.04, yaw:-.24 },
     update(s, time, dt) {
       const f = airfoil(s)
       const shudder = f.stalled ? Math.sqrt(f.separation) : 0

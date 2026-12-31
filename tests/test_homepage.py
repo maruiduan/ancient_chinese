@@ -1,8 +1,10 @@
 from datetime import datetime, timezone
 import hashlib
 import io
+from itertools import product
 import json
 import os
+import re
 from pathlib import Path
 import sys
 from urllib.parse import unquote, urlsplit
@@ -19,60 +21,78 @@ from put_oss_object import request_headers
 
 @patch.dict(os.environ, GITHUB_SHA='a' * 40)
 class HomepageTests(unittest.TestCase):
+    def test_subjects_group_every_public_destination(self):
+        root = ROOT / 'www'
+        page = (root / 'index.html').read_text()
+        sections = re.findall(r'<section[^>]*>(.*?)</section>', page, re.S)
+        self.assertEqual(len(sections), 8)
+        groups = ['语文与人文', '英语', '数学', '物理与工程', '化学', '生命科学', '天文与地球', '计算机与社会']
+        for title, section in zip(groups, sections):
+            self.assertIn(f'>{title}</span></h2>', section)
+            self.assertIn('class="card live', section)
+        self.assertNotRegex(page, r'3D|工坊|馆')
+        # The three separate pinyin activities are children of 汉字与拼音.
+        hanzi = (root / 'hanzi/index.html').read_text()
+        local = {url.split('#')[0] for url in re.findall(r'href="(/[^"]*index.html[^"]*)"', page + hanzi)}
+        self.assertEqual(local, {'/' + path.relative_to(root).as_posix()
+                                 for path in root.glob('*/**/index.html')})
+
     def test_all_modules_are_real_links_without_javascript(self):
         root = ROOT / 'www'
-        astro = {p.relative_to(root).as_posix() for p in (root / 'astro').rglob('*') if p.is_file()}
-        astrophysics = {p.relative_to(root).as_posix() for p in (root / 'astrophysics').rglob('*') if p.is_file()}
-        history = {p.relative_to(root).as_posix() for p in (root / 'history').rglob('*') if p.is_file()}
-        subjects = {p.relative_to(root).as_posix() for p in (root / 'subjects').rglob('*') if p.is_file()}
-        cs = {p.relative_to(root).as_posix() for p in (root / 'cs').rglob('*') if p.is_file()}
-        phonics = {p.relative_to(root).as_posix() for p in (root / 'phonics').rglob('*') if p.is_file()}
-        math = {p.relative_to(root).as_posix() for p in (root / 'math').rglob('*') if p.is_file()}
-        music = {p.relative_to(root).as_posix() for p in (root / 'music').rglob('*') if p.is_file()}
-        geometry = {p.relative_to(root).as_posix() for p in (root / 'geometry').rglob('*') if p.is_file()}
-        biology = {p.relative_to(root).as_posix() for p in (root / 'biology').rglob('*') if p.is_file()}
-        civics = {p.relative_to(root).as_posix() for p in (root / 'civics').rglob('*') if p.is_file()}
-        engineering = {p.relative_to(root).as_posix() for p in (root / 'engineering').rglob('*') if p.is_file()}
-        hanzi = {p.relative_to(root).as_posix() for p in (root / 'hanzi').rglob('*') if p.is_file()}
-        body = {p.relative_to(root).as_posix() for p in (root / 'body').rglob('*') if p.is_file()}
+        modules = {
+            path.parent.name: {p.relative_to(root).as_posix() for p in path.parent.rglob('*') if p.is_file()}
+            for path in root.glob('*/index.html') if path.parent.name not in {'pinyin', 'pinyin-fluency'}
+        }
         bodies = home.validate(root)
-        self.assertEqual(set(bodies), set(home.FILES) | astro | astrophysics | history | subjects
-                         | cs | phonics | math | music | geometry | biology | civics | hanzi | engineering | body)
+        self.assertEqual(set(bodies), set(home.FILES).union(*modules.values()))
         self.assertTrue({'astrophysics/' + name for name in (
             'index.html', 'app.js', 'styles.css', 'physics-core.js', 'draw.js', 'i18n.js', 'ui.js',
             'labs/orbits.js', 'labs/stars.js', 'labs/black-hole.js', 'labs/eclipses-seasons.js',
-            'labs/cosmic-scale.js')} <= astrophysics)
-        self.assertTrue({'cs/index.html', 'cs/app.js', 'cs/cs-core.js', 'cs/data.js', 'cs/style.css'} <= cs)
-        self.assertTrue({'math/index.html', 'math/app.js', 'math/math-core.js', 'math/styles.css'} <= math)
+            'labs/cosmic-scale.js')} <= modules['astrophysics'])
+        self.assertTrue({'cs/index.html', 'cs/app.js', 'cs/cs-core.js', 'cs/data.js', 'cs/style.css'} <= modules['cs'])
+        self.assertTrue({'math/index.html', 'math/app.js', 'math/math-core.js', 'math/styles.css'} <= modules['math'])
         self.assertTrue({'music/index.html', 'music/app.js', 'music/music-core.js', 'music/styles.css',
-                         'music/audio.js', 'music/ui.js', 'music/xylophone.js', 'music/rhythm.js', 'music/waves.js'} <= music)
+                         'music/audio.js', 'music/ui.js', 'music/xylophone.js', 'music/rhythm.js', 'music/waves.js',
+                         'music/monochord.js', 'music/drum-wheel.js', 'music/stage3d.js', 'music/marimba.js'} <= modules['music'])
         self.assertTrue({'geometry/' + name for name in (
             'index.html', 'app.js', 'styles.css', 'geometry-core.js', 'draw.js', 'studio.js', 'ui.js',
             'labs/shapes.js', 'labs/area.js', 'labs/polyhedra.js', 'labs/tessellation.js',
-            'labs/circle-pi.js')} <= geometry)
+            'labs/circle-pi.js')} <= modules['geometry'])
         self.assertTrue({'biology/' + name for name in (
             'index.html', 'app.js', 'styles.css', 'biology-core.js', 'audio.js', 'studio.js',
             'shapes.js', 'canvas.js', 'sunlight.svg', 'grain.svg', 'labs/tree-of-life.js',
-            'labs/cell-factory.js', 'labs/dna-heredity.js', 'labs/virus-immune.js')} <= biology)
+            'labs/cell-factory.js', 'labs/dna-heredity.js', 'labs/virus-immune.js')} <= modules['biology'])
         self.assertTrue({'civics/' + name for name in (
             'index.html', 'app.js', 'styles.css', 'audio.js', 'civics-core.js', 'studio.js',
             'toys.js', 'canvas.js', 'stations/budget.js', 'stations/decision.js',
-            'stations/rules.js', 'stations/trade.js')} <= civics)
+            'stations/rules.js', 'stations/trade.js')} <= modules['civics'])
         self.assertTrue({'hanzi/' + name for name in (
             'index.html', 'styles.css', 'hills.svg', 'app.js', 'audio.js', 'studio.js', 'model.js',
             'canvas.js', 'props.js', 'glyphs.js', 'stations/origins.js', 'stations/evolution.js',
-            'stations/radicals.js', 'stations/pinyin.js', 'stations/printing-seal.js')} <= hanzi)
+            'stations/radicals.js', 'stations/pinyin.js', 'stations/printing-seal.js')} <= modules['hanzi'])
         self.assertTrue({'engineering/index.html', 'engineering/app.js', 'engineering/studio.js',
-                         'engineering/station-catapult.js'} <= engineering)
+                         'engineering/station-catapult.js'} <= modules['engineering'])
         self.assertTrue({'body/' + name for name in (
             'index.html', 'app.js', 'styles.css', 'body-core.js', 'audio.js', 'studio.js',
             'model.js', 'canvas.js', 'stations/heart.js', 'stations/lungs.js',
-            'stations/eye.js', 'stations/motion.js')} <= body)
+            'stations/eye.js', 'stations/motion.js')} <= modules['body'])
+        self.assertTrue({'chemistry/' + name for name in (
+            'index.html', 'app.js', 'styles.css', 'chemistry-core.js', 'audio.js', 'model.js',
+            'studio.js', 'canvas.js', 'apparatus.js', 'workbench.webp', 'stations/build.js',
+            'stations/thermal.js', 'stations/acid.js', 'stations/flame.js')} <= modules['chemistry'])
+        self.assertTrue({'earth/' + name for name in (
+            'index.html', 'styles.css', 'landscape.svg', 'app.js', 'studio.js', 'audio.js', 'craft.js',
+            'stations/volcano.js', 'stations/quake.js', 'stations/rain.js', 'stations/fossils.js')} <= modules['earth'])
+        self.assertTrue({'optics/' + name for name in (
+            'index.html', 'styles.css', 'app.js', 'audio.js', 'optics-core.js', 'studio.js',
+            'canvas.js', 'model.js', 'stations/lights.js', 'stations/mirrors.js', 'stations/sun.js',
+            'stations/illusions.js')} <= modules['optics'])
+        self.assertTrue({'flight/' + name for name in (
+            'index.html', 'app.js', 'styles.css', 'sky.svg', 'flight-core.js', 'audio.js', 'ui.js',
+            'model.js', 'studio.js', 'canvas.js', 'stations/wing.js', 'stations/boat.js',
+            'stations/sub.js', 'stations/balloon.js')} <= modules['flight'])
         order = list(bodies)
-        for module, files in [('astro', astro), ('astrophysics', astrophysics), ('history', history),
-                              ('subjects', subjects), ('cs', cs), ('phonics', phonics), ('math', math),
-                              ('music', music), ('geometry', geometry), ('biology', biology),
-                              ('civics', civics), ('hanzi', hanzi), ('engineering', engineering), ('body', body)]:
+        for module, files in modules.items():
             entry = module + '/index.html'
             self.assertIn('/' + entry, home.MODULE_URLS)
             self.assertEqual(bodies['sitemap.xml'].count(f'<loc>https://www.lucca.top/{entry}</loc>'.encode()), 1)
@@ -84,10 +104,7 @@ class HomepageTests(unittest.TestCase):
         root = ROOT / 'www'
         read = Path.read_bytes
         sitemap = root / 'sitemap.xml'
-        for module, copies in [('astrophysics', 0), ('astrophysics', 2), ('music', 2),
-                               ('geometry', 0), ('geometry', 2), ('biology', 0), ('biology', 2),
-                               ('civics', 0), ('civics', 2), ('hanzi', 0), ('hanzi', 2),
-                               ('engineering', 0), ('engineering', 2), ('body', 0), ('body', 2)]:
+        for module, copies in product(home.MODULE_ASSETS, (0, 2)):
             entry = f'<url><loc>https://www.lucca.top/{module}/index.html</loc></url>'.encode()
             invalid = read(sitemap).replace(entry, entry * copies)
             with self.subTest(module=module, copies=copies), patch.object(
@@ -106,6 +123,8 @@ class HomepageTests(unittest.TestCase):
     def test_empty_hall_dependencies_fail_before_upload(self):
         root = ROOT / 'www'
         read = Path.read_bytes
+        page = (root / 'index.html').read_text(encoding='utf-8')
+        title, = (p for p in (root / 'shared/fonts').glob('title-extra.*.woff2') if p.name in page)
         for asset in ('astrophysics/physics-core.js', 'astrophysics/labs/black-hole.js', 'astrophysics/index.html',
                       'cs/cs-core.js', 'phonics/audio.js', 'math/labs/derivative.js', 'math/studio.js',
                       'music/audio.js', 'music/music-core.js', 'music/index.html',
@@ -115,7 +134,17 @@ class HomepageTests(unittest.TestCase):
                       'engineering/station-gears.js', 'engineering/index.html',
                       'subjects/scenes/rgbe.js', 'subjects/assets/env/studio_small_09_256.hdr',
                       'hanzi/glyphs.js', 'hanzi/stations/origins.js', 'hanzi/index.html',
-                      'body/body-core.js', 'body/stations/eye.js', 'body/index.html'):
+                      'body/body-core.js', 'body/stations/eye.js', 'body/index.html',
+                      'earth/stations/volcano.js', 'earth/index.html',
+                      'optics/optics-core.js', 'optics/stations/illusions.js', 'optics/index.html',
+                      'flight/flight-core.js', 'flight/stations/wing.js', 'flight/index.html',
+                      'music/marimba.js', 'music/stage3d.js', 'music/monochord.js', 'music/drum-wheel.js',
+                      'biology/assets/models/cell.glb', 'body/assets/models/heart.glb',
+                      'chemistry/chemistry-core.js', 'chemistry/stations/acid.js', 'chemistry/index.html',
+                      'chemistry/workbench.webp', 'chemistry/stations/thermal.js', 'chemistry/stations/build.js',
+                      'chemistry/stations/flame.js', 'chemistry/studio.js', 'chemistry/canvas.js',
+                      'shared/three/three.module.js', 'shared/three/addons/controls/OrbitControls.js',
+                      'shared/print.css', title.relative_to(root), 'astro/language.js'):
             with self.subTest(asset=asset), patch.object(
                     Path, 'read_bytes', lambda path: b'' if path == root / asset else read(path)):
                 with self.assertRaisesRegex(ValueError, 'Missing .* asset'):
@@ -167,13 +196,15 @@ class HomepageTests(unittest.TestCase):
         self.assertLess(order.index('phonics/app.js'), order.index('phonics/index.html'))
         self.assertLess(order.index('phonics/index.html'), order.index('history/app.js'))
         self.assertLess(order.index('music/index.html'), order.index('history/app.js'))
-        for module in ('biology', 'civics', 'hanzi', 'engineering', 'body'):
+        for module in ('biology', 'civics', 'hanzi', 'engineering', 'body', 'chemistry', 'earth', 'optics', 'flight'):
             self.assertLess(order.index('geometry/index.html'), order.index(module + '/app.js'))
             self.assertLess(order.index(module + '/index.html'), order.index('history/app.js'))
         self.assertLess(order.index('biology/index.html'), order.index('civics/app.js'))
         self.assertLess(order.index('civics/index.html'), order.index('hanzi/app.js'))
         self.assertLess(order.index('hanzi/index.html'), order.index('engineering/app.js'))
-        self.assertLess(order.index('hanzi/index.html'), order.index('body/app.js'))
+        self.assertLess(order.index('engineering/index.html'), order.index('body/app.js'))
+        for module in ('earth', 'chemistry', 'optics', 'flight'):
+            self.assertLess(order.index('body/index.html'), order.index(module + '/app.js'))
         self.assertLess(order.index('subjects/index.html'), order.index('history/app.js'))
         self.assertLess(order.index('astro/index.html'), order.index('history/app.js'))
         self.assertLess(order.index('history/app.js'), order.index('history/index.html'))
@@ -223,6 +254,9 @@ class HomepageTests(unittest.TestCase):
                        'civics/app.js', 'civics/index.html', 'hanzi/app.js', 'hanzi/index.html',
                        'engineering/app.js', 'engineering/index.html',
                        'body/app.js', 'body/stations/heart.js', 'body/index.html',
+                       'chemistry/app.js', 'chemistry/index.html', 'optics/app.js', 'optics/index.html',
+                       'earth/app.js', 'earth/stations/volcano.js', 'earth/index.html',
+                       'flight/app.js', 'flight/index.html',
                        'history/app.js', 'history/index.html'):
             with self.subTest(failed=failed):
                 uploaded = []
@@ -254,6 +288,9 @@ class HomepageTests(unittest.TestCase):
                     self.assertNotIn('oss://lucca-www/hanzi/index.html', uploaded)
                 if failed in (three, 'body/app.js', 'body/stations/heart.js'):
                     self.assertNotIn('oss://lucca-www/body/index.html', uploaded)
+                for module in ('earth', 'chemistry', 'optics', 'flight'):
+                    if failed == three or (failed.startswith(module + '/') and not failed.endswith('index.html')):
+                        self.assertNotIn(f'oss://lucca-www/{module}/index.html', uploaded)
                 if failed in (three, 'geometry/app.js'):
                     self.assertNotIn('oss://lucca-www/geometry/index.html', uploaded)
                 if failed in (three, 'civics/app.js'):
@@ -276,10 +313,10 @@ class HomepageTests(unittest.TestCase):
     def test_all_workflows_use_fail_visible_publisher(self):
         publish = (ROOT / '.github/workflows/publish-www.yml').read_text()
         for module in ('astro', 'astrophysics', 'history', 'subjects', 'cs', 'phonics', 'math', 'music',
-                       'geometry', 'biology', 'civics', 'hanzi', 'engineering', 'body', 'shared', 'pinyin-fluency'):
+                       'geometry', 'biology', 'civics', 'hanzi', 'engineering', 'body', 'chemistry', 'earth', 'optics', 'flight', 'shared', 'pinyin-fluency'):
             self.assertEqual(publish.count(f'- www/{module}/**'), 1, module)
         audit = (ROOT / '.github/workflows/audit-content.yml').read_text()
-        for module in ('civics', 'hanzi', 'engineering', 'body'):
+        for module in ('civics', 'hanzi', 'engineering', 'body', 'chemistry', 'earth', 'optics', 'flight'):
             self.assertEqual(audit.count(f'run: node tests/e2e/{module}.cjs'), 1, module)
         for name in ['publish-www.yml', 'publish-pinyin.yml', 'deploy-oss.yml']:
             workflow = (ROOT / '.github/workflows' / name).read_text()

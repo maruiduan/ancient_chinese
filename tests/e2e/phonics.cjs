@@ -37,7 +37,7 @@ function sample() {
 function clearFacet() {
   const canvas = document.querySelector('canvas');
   const [x, y] = JSON.parse(canvas.parentElement.dataset.handles).drum;
-  const radius = Math.min(canvas.clientWidth / 8.72, canvas.clientHeight / 7.12);
+  const radius = Math.min(canvas.clientWidth / 8.72, canvas.clientHeight / 7.3);
   const scale = canvas.width / canvas.clientWidth;
   const temp = document.createElement('canvas');
   temp.width = 48;
@@ -90,7 +90,7 @@ function checkReplays() {
 }
 
 async function phonics(send, site, www, mobile) {
-  const width = mobile ? 390 : 1440, height = mobile ? 844 : 900;
+  const width = mobile ? 390 : 1280, height = mobile ? 844 : 800;
   // controls.wait also fails on CDP page exceptions, console and log errors,
   // HTTP errors, missing files, and unsuccessful resource requests.
   const { evaluate, wait, navigate, click } = controls(send);
@@ -166,7 +166,7 @@ async function phonics(send, site, www, mobile) {
     const [x, y] = (await handles())[part];
     const { left, top, bottom, unit } = await evaluate(`(() => {
       const r = ${stage}.getBoundingClientRect();
-      return { left: r.left, top: r.top, bottom: r.bottom, unit: Math.min(r.width/8.72, r.height/7.12) };
+      return { left: r.left, top: r.top, bottom: r.bottom, unit: Math.min(r.width/8.72, r.height/7.3) };
     })()`);
     if (outside) dy = (bottom + 15 - top - y) / unit;
     const point = fraction => ({ x: left + x + dx * unit * fraction, y: top + y + unit * (offset + dy * fraction) });
@@ -235,10 +235,13 @@ async function phonics(send, site, www, mobile) {
   assert.ok(await evaluate(`document.querySelector('canvas').getContext('webgl2') &&
     document.fonts.check('700 54px "Lucca Pinyin"', 'ag') && !document.querySelector('dialog').open`));
   await assertState('magic-e', 'cap', false);
+  assert.equal(await evaluate('document.querySelector("h1").textContent'), '自然拼读');
+  assert.equal(await evaluate('document.querySelector("#hint").textContent'), '向左推 e');
   await inspect('magic-e');
   const original = await pixels();
   await gesture('e', -1.06);
   await assertState('magic-e', 'cape', true);
+  assert.equal(await evaluate('document.querySelector("#hint").textContent'), '向右拉开 e');
   await settled();
   assert.notEqual((await pixels()).hash, original.hash);
   assert.ok(await evaluate('tones >= 7'));
@@ -397,6 +400,9 @@ async function phonics(send, site, www, mobile) {
   assert.deepEqual(await evaluate(labels), await evaluate('[...document.querySelectorAll("[data-en]")].map(el => el.dataset.en)'));
   assert.equal(await evaluate('document.querySelector("#read").ariaLabel'), 'Listen to bird');
   assert.equal(await evaluate('document.querySelector("#action span").textContent'), 'Join r');
+  assert.equal(await evaluate('document.querySelector(".brand a").getAttribute("href")'), '/?lang=en');
+  assert.equal(await evaluate('document.querySelector("#hint").textContent'), 'Slide r left');
+  assert.equal(await evaluate('document.querySelector("h1").textContent'), 'Phonics');
   assert.ok(await evaluate(named));
   await click('#language');
   assert.deepEqual(await evaluate(labels), zh);

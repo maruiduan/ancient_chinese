@@ -10,7 +10,7 @@ const top=4.106, bottom=.686, g=9.81
 function surfaces(group) {
   const wood=group.children[0], ice=wood.clone(), sandpaper=wood.clone()
   group.add(ice,sandpaper)
-  ice.material=new T.MeshPhysicalMaterial({color:0x78daff,roughness:.075,clearcoat:.9,metalness:.23})
+  ice.material=new T.MeshPhysicalMaterial({color:0xaacdd8,roughness:.18,clearcoat:.7,metalness:.08})
   const grit=new Uint8Array(256*256*4)
   for(let i=0;i<grit.length;i+=4) {
     const value=60+Math.random()*195
@@ -33,7 +33,7 @@ export function inclinedPlane(root,node,state,onChange) {
   const foot=node('SlidingFoot'), legs=node('Legs'), gauge=node('SpringScale')
   const spring=node('ScaleSpring'), index=node('ScaleIndex'), pin=node('ScalePin')
   const decks=surfaces(node('RampSurface')), rub=friction()
-  const focus={amount:0,view:[7.13,7.91,2.14,.22,.39]}
+  const focus={amount:0,view:[7.13,7.91,2.14,0,.12]}
   let speed=0, mode='ready', age=0, mu, acceleration, force
 
   function configure() {
@@ -93,7 +93,7 @@ export function inclinedPlane(root,node,state,onChange) {
       onEnd({dx,dy,cancelled}){if(!cancelled && Math.hypot(dx,dy)<9) action('release')}}]
   configure()
   return {hud,action,getGrabbables:()=>items,dispose:()=>rub(0),
-    focus,fov:28,view:[7.04,5.81,1.145,.22,.38],portrait:[7,5.81,1.145,.22,.49],
+    focus,fov:20,view:[6.73,5.81,1.45,0,.12],
     update(dt) {
       const pulling=mode==='pull'
       age+=dt
@@ -130,6 +130,6 @@ export function inclinedPlane(root,node,state,onChange) {
       const result=pulling?t('拉力 ','Pull ')+force.toFixed(2)+' N':
         stuck?t('静止','Stuck'):mode==='ready'?'a '+Math.max(0,acceleration).toFixed(2)+' m/s²':speed.toFixed(2)+' m/s'
       hud.text=state.angle+'° · μ '+mu.toFixed(2)+' · '+result
-      hud.hint=pulling?t('弹簧秤','Spring scale'):t('拖红把手','Drag red grip')
+      hud.hint=pulling?t('弹簧秤','Spring scale'):''
     }}
 }

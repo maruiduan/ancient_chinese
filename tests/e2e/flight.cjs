@@ -112,7 +112,7 @@ async function workshop(send, site, www, mobile) {
     await verify()
     if (id === 'boat') {
       // Upper edges of the three numbered faces, above their waterline.
-      const flags = mobile ? [[.566,.554], [.434,.439], [.617,.362]] : [[.548,.545], [.452,.443], [.585,.375]]
+      const flags = mobile ? [[.581,.529], [.419,.407], [.581,.287]] : [[.553,.529], [.447,.400], [.553,.274]]
       for (const [i, [x, y]] of flags.entries()) {
         await pointer('down', 'canvas', x, y)
         await pointer('up', 'canvas', x, y)

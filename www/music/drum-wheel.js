@@ -1,11 +1,11 @@
 import { point, polygon } from './music-core.js';
 import { reduced } from './ui.js';
-import { T, mesh, board, group, cylinder, ring, box, screw, ball, decal, shade, glow, texture, finish, ink,
+import { T, mesh, board, group, cylinder, ring, box, screw, ball, decal, shade, texture, finish, ink,
   walnut, oak, spruce, brass, bronze, enamel, release, seconds, spring, impact, tau, touchRadius, tapTolerance, wake } from './stage3d.js';
 
 export const tracks = ['drum', 'snare', 'block', 'chime'];
 export const largePegs = matchMedia('(any-pointer: coarse), (max-width: 620px)');
-const colors = { drum: '#df4d30', snare: '#ffad18', block: '#039983', chime: '#6661d1' };
+const colors = { drum: '#a84a34', snare: '#ae7323', block: '#2f7668', chime: '#576588' };
 const pegLift = .253;
 
 // Four little instruments sit just outside the disk, each with a pivoted beater.
@@ -58,16 +58,15 @@ function percussion(root, track, i, socket) {
   screw(hammer, 0, .035, 0, .138);
   cylinder(hammer, walnut, 0, 0, -toward * reach / 2, .063, reach, .08).rotation.x = Math.PI / 2;
   ball(hammer, paint, 0, 0, -toward * reach, headRadius);
-  const light = glow(part, 0xffc347, 0, 1.3, 0, 2.76);
+  const halo = ring(part, ink(0xfff1bb), 0, .18, 0, .838, .068);
   return {
     pulse: 0,
     pose(now, still) {
       const t = this.elapsed?.(now) ?? 10;
       const pulse = t < 0 ? 0 : still ? Number(t < .32) : Math.max(0, 1 - t / .44);
       this.pulse = pulse;
-      light.material.opacity = pulse;
-      light.visible = pulse > 0;
-      paint.emissive.setHex(0xff982d).multiplyScalar(pulse * .52);
+      halo.visible = pulse > 0;
+      paint.emissive.setHex(0xffbe64).multiplyScalar(pulse * .32);
       face.position.y = still ? 0 : -.12 * pulse * Math.sin(32 * t);
       hammer.rotation.x = toward * (still || !pulse ? .81 : contact + (.81 - contact) * spring(t, 15, 21));
       return pulse > 0;
@@ -112,7 +111,7 @@ function spindle(root) {
   box(arm, bronze, .167, .095, 4.08, 0, -.04, -1.55);
   box(arm, brass, .12, .077, 4.08, 0, .025, -1.55);
   ball(arm, brass, 0, .012, -3.61, .172, .08);
-  ball(arm, finish(0xde4327), 0, .083, -3.61, .111, .087);
+  ball(arm, finish(0x993623), 0, .083, -3.61, .111, .087);
   cylinder(arm, brass, 0, .07, 0, .38, .15, .43);
   cylinder(arm, enamel, 0, .16, 0, .327, .084);
   screw(arm, 0, .224, 0, .189);
@@ -146,7 +145,7 @@ function ambiguous(key, x, y, positions) {
 export function drumWheel(slices, paintStep, selected, selectTrack) {
   const root = new T.Group(), targets = {};
   const dial = chassis(root), arm = spindle(root);
-  const socket = finish(0x5e301c);
+  const socket = finish(0x523d2c);
   const instruments = tracks.map((track, i) => percussion(root, track, i, socket));
   // On a phone, bring the edited track to the large outside row. Leave
   // space for a 44 px contact there, even on the 12-step wheel.
@@ -159,7 +158,7 @@ export function drumWheel(slices, paintStep, selected, selectTrack) {
     const half = large ? .35 : roomy ? .268 : .319;
     const color = finish(colors[tracks[index]], { roughness: .33 });
     const band = mesh(face, new T.RingGeometry(r - half, r + half, 112),
-      finish(index % 2 ? 0xffd38c : 0xffebb7), 0, 1.241);
+      finish(index % 2 ? 0xdec9a6 : 0xf2e8cf), 0, 1.241);
     band.rotation.x = -Math.PI / 2;
     ring(face, brass, 0, 1.251, 0, r + half, .021);
     ring(face, color, 0, 1.251, 0, r, large ? .07 : .029);
@@ -210,15 +209,14 @@ export function drumWheel(slices, paintStep, selected, selectTrack) {
   return {
     root, targets, roomy, slices,
     view(aspect, width) {
-      // A steeper view keeps the short axis of the 12-step ring playable.
-      const view = width < 420 ? { w: 10.88, h: 8.66, tilt: 1.35, y: 1.02 }
-        : { w: 11.14, h: 8.7, tilt: aspect < 1.35 ? 1.174 : 1.064, y: 1.02 };
+      // Read the fractions on a true circle. Every peg stays under its
+      // original contact point as it rises, including in the Canvas view.
+      const view = { w: width < 420 ? 10.88 : 11.14, h: 8.9, tilt: Math.PI / 2, y: 1.02 };
       if (roomy) {
-        // Keep the outside contact clear of the next row's centre, even
-        // when a raised peg shifts towards it. Scale the inner rows as a
-        // unit, stopping before the innermost pegs touch the spindle.
+        // Keep the outside contact clear of the next row's centre. Scale
+        // the inner rows as a unit until they approach the spindle.
         const unit = Math.min(width / view.w, width / aspect / view.h);
-        const gap = ((1.5 * touchRadius + 1) / unit + pegLift * Math.cos(view.tilt)) / Math.sin(view.tilt);
+        const gap = (1.5 * touchRadius + 1) / unit;
         const scale = T.MathUtils.clamp((radii[0] - gap) / radii[1], .89, 1);
         for (const row of rows) if (!row.large) row.face.scale.set(scale, 1, scale);
       }
@@ -303,7 +301,7 @@ export function drumWheel(slices, paintStep, selected, selectTrack) {
         c.arc(x, y, radius * unit, 0, tau);
         c.fill();
       }
-      board(c, cx - 5.18 * unit, cy - 3.91 * unit, unit * 10.36, unit * 8.1, '#d59456', .36 * unit);
+      board(c, cx - 5.18 * unit, cy - 3.91 * unit, unit * 10.36, unit * 8.1, '#c8a577', .36 * unit);
       for (const [i, track] of tracks.entries()) {
         const u = cx + (i % 2 ? 4.1 : -4.1) * unit;
         const v = cy + (i < 2 ? -2.55 : 2.55) * unit;
@@ -319,14 +317,13 @@ export function drumWheel(slices, paintStep, selected, selectTrack) {
         disc(u, v, .32 + pulse * .16, pulse ? '#fffde8' : '#fff0be');
       }
       disc(cx, cy + .21 * unit, 4.09, '#8b4b24');
-      disc(cx, cy, 4.05, '#e9aa55');
-      disc(cx, cy, 3.85, '#ffe4b0');
+      disc(cx, cy, 4.05, '#c5a36c');
+      disc(cx, cy, 3.85, '#f2e8cf');
       for (const { face, r, track, large, pegs: row } of rows) {
         const scale = face.scale.x;
         c.beginPath();
         c.strokeStyle = colors[track];
-        const top = positions[track + 0][1];
-        c.ellipse(cx, cy, r * scale * unit, cy - top, 0, 0, tau);
+        c.arc(cx, cy, r * scale * unit, 0, tau);
         c.lineWidth = large ? 4 : 1;
         c.stroke();
         c.beginPath();

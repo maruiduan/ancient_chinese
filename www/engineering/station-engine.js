@@ -144,7 +144,7 @@ function cylinder(root, parts) {
   const valves = [];
   for (const s of [-1, 1]) {
     const x = s * .527;
-    const m = material(s < 0 ? 0x3a99d1 : 0xe45635, { metalness: .26, roughness: .28 });
+    const m = material(s < 0 ? 0x3982a8 : 0xa1432b, { metalness: .26, roughness: .28 });
     const valve = group(root, x, headY, 0);
     valves.push(valve);
     cyl(valve, m, .287, .094, 0, -.063, 0, 36, .202);
@@ -173,7 +173,7 @@ function cylinder(root, parts) {
   const spark = new T.PointLight(0xffbf47, 0, 3);
   spark.position.set(0, headY - .196, .42);
   root.add(spark);
-  const palette = [0x46bfff, 0xffad27, 0xff5b09, 0x846f65];
+  const palette = [0x69adcd, 0xe0a547, 0xe86427, 0x846f65];
   return (pose, ignition) => {
     const floor = shaftY + pose.piston + .526;
     charge.scale.y = headY - floor;

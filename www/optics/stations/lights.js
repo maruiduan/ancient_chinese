@@ -2,7 +2,7 @@ import { box, group, flat, glass, drum, brass, oak, walnut, maple, bronze, ring,
   plane, bench, screw, contact, texture, sample, tube, rod, halo } from '../model.js'
 import { clamp, rgb, shadowHull, trackZ, lampCenter, screenZ, mix, rad } from '../optics-core.js'
 
-const paint = [0xcb3824,0x148558,0x2858b4]
+const paint = [0xa64337,0x286c59,0x345e8b]
 const light = [0xff4432,0x50fa81,0x488bff]
 const slideColors = {red:0xe63124,green:0x15b467,blue:0x2876e9,yellow:0xffcf14}
 // End stops leave enough space for even the widest pair of lamp bases.
@@ -55,7 +55,7 @@ function screen(root,blocks) {
   // once even when several blocks occlude the same part of the screen.
   return (channels,positions) => {
     ctx.globalCompositeOperation = 'source-over'
-    ctx.fillStyle = '#262428'
+    ctx.fillStyle = '#403e40'
     ctx.fillRect(0,0,w,h)
     ctx.globalCompositeOperation = 'lighter'
     for (let i=0; i<3; i++) {
@@ -64,7 +64,7 @@ function screen(root,blocks) {
       c.globalCompositeOperation = 'source-over'
       c.clearRect(0,0,w,h)
       const glow = c.createRadialGradient(w*.5,h*.48,0,w*.5,h*.48,w*.58)
-      const tint = ['#da0000','#00db00','#0000d7'][i]
+      const tint = ['#bc0000','#00bd00','#0000ba'][i]
       glow.addColorStop(0,tint)
       glow.addColorStop(.6,tint+'f8')
       glow.addColorStop(1,tint+'c8')
@@ -133,10 +133,10 @@ function spotlight(root,i) {
 function build(ui,state) {
   const {t,studio,section,tools,element,reading,sync} = ui
   const {root} = studio
-  ui.title(t('三原色灯台','Color shadows'),t('拖动小灯，看看影子怎么跑','Drag a lamp to move its shadow'))
+  ui.title(t('三原色灯','Color shadows'),t('拖动灯，看看影子往哪走','Drag a lamp to move its shadow'))
   bench(root,10.42,7.4)
   const illuminate = screen(root,tower(root))
-  const lamps = section(tools,t('灯光开关与位置','Lights & positions'),'lamps')
+  const lamps = section(tools,t('灯光与位置','Lights & positions'),'lamps')
   const names = [t('红灯','Red'),t('绿灯','Green'),t('蓝灯','Blue')]
   const controls = names.map((name,i)=>{
     const [lo,hi] = limits[i]
@@ -181,7 +181,7 @@ function build(ui,state) {
   screw(slide,[1.54,1.57,.068],.071,true)
   slide.visible = state.filter !== 'none'
   const options = [['none',t('无','Off')],['red',t('红','Red')],['green',t('绿','Green')],['blue',t('蓝','Blue')],['yellow',t('黄','Yellow')]]
-  const filters = section(tools,t('透光滤色片','Color filter'),'filters')
+  const filters = section(tools,t('滤色片','Color filter'),'filters')
   const {buttons} = ui.choose(filters,'filter',options,state.filter,id=>{
     if (id === state.filter) return
     const out = id === 'none'

@@ -2,7 +2,7 @@ import { T, tau, lerp, clamp, smoothstep, random, group, rock, paint, fire, bras
   box, ball, drum, rod, path, disc, ring, carve, band, bake, particles, pine, hitBox } from '../craft.js';
 
 const ivory=paint(0xffebba,{roughness:.51}), fossil=paint(0xdcb274), dark=0x573322;
-const cols=[0xce8a4b,0xa85435,0x546067];
+const cols=[0xbb9163,0x945e46,0x546067];
 const findings=[['恐龙骨 · 较新','Dino bones · Youngest'],['菊石 · 中层','Ammonite · Middle'],['三叶虫 · 最老','Trilobite · Oldest']];
 const levels=[3.564,2.164,.763];
 // Only loose grains can be compacted. For solid samples the same button

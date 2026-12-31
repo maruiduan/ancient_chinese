@@ -138,10 +138,10 @@ function buoy(root, x, y, i) {
   ctx.font = 'bold 104px Georgia'
   ctx.textAlign = 'center'
   ctx.fillText(i + 1, 64, 98)
-  const face = mesh(mark, new T.CircleGeometry(.26, 32), new T.MeshBasicMaterial({ map:texture(ctx) }), 0, .69, 0)
-  face.rotation.x = -.75
-  ring(mark, 'gold', 0, .69, 0, .26, .035).rotation.x = -.75
-  const light = ring(mark, paint('#ffdb50'), 0, .09, 0, .52, .046)
+  const face = mesh(mark, new T.CircleGeometry(.34, 32), new T.MeshBasicMaterial({ map:texture(ctx) }), 0, .69, 0)
+  face.rotation.x = -1.27
+  ring(mark, 'gold', 0, .69, 0, .34, .035).rotation.x = -1.27
+  const light = ring(mark, paint('#ffcf36'), 0, .09, 0, .65, .062)
   light.rotation.x = Math.PI / 2
   function update(s, t) {
     mark.position.y = .042 * Math.sin(2.3 * t + i * 2)
@@ -153,11 +153,11 @@ function buoy(root, x, y, i) {
   return { mark, face, update }
 }
 
-export function boat(root, portrait) {
+export function boat(root) {
   const basin = group(root, 0, -1.12, 0)
   base(basin, 9.84, 8.45)
   const frame = group(root, 0, -.73, 0)
-  slab(frame, '#69bdba', 0, -.32, 0, 9.3, .09, 8.04)
+  slab(frame, '#699d9c', 0, -.32, 0, 9.3, .09, 8.04)
   for (const sign of [-1, 1]) {
     // Lower the near lip and leave a transparent inspection window for the keel.
     if (sign < 0) slab(frame, 'walnut', 0, .23, -4.03, 9.6, 1.26, .28)
@@ -201,7 +201,7 @@ export function boat(root, portrait) {
   const body = group(root)
   body.scale.setScalar(1.19)
   const rig = hull(body)
-  const sail = vector(root, '#da4f22'), keel = vector(root, '#225dba'), drive = vector(root, '#007448')
+  const sail = vector(root, '#af4925'), keel = vector(root, '#235d88'), drive = vector(root, '#116050')
   const wakes = Array.from({ length:7 }, () => {
     const wake = ring(root, paint('#fffef1', .75), 0, .04, 0, 1, .026)
     wake.rotation.x = Math.PI / 2
@@ -211,7 +211,9 @@ export function boat(root, portrait) {
   let next = 0, elapsed = 0
   return {
     body, marks,
-    view:{ w:12.52, h:portrait ? 11.7 : 10.23, y:.75, pitch:portrait ? .90 : .635, yaw:.18 },
+    // North is up. A steep overhead view keeps the sail visible without
+    // hiding the route behind the mast or skewing the heading controls.
+    view:{ w:12.28, h:11.15, y:.1, pitch:1.27, yaw:0 },
     update(s, t, dt) {
       ripples(t)
       const f = sailForces(s)

@@ -1,25 +1,17 @@
 :root {
   color-scheme: light;
-  --paper: #f8f3ea;
-  --ink: #392619;
-  --soft: #664933;
-  --rule: #d7b993;
-  --jade: #186558;
-  --seal: #a03e2a;
   --serif: Georgia, var(--song);
-  --drum: #b23f2c;
-  --snare: #895200;
-  --block: #126b62;
-  --chime: #525299;
-  --lift: inset 0 2px 1px #fff9, 0 3px 0 var(--lip,#d9ba90), 0 5px 9px #7d47131c;
+  --drum: #99432e;
+  --snare: #875517;
+  --block: #24665e;
+  --chime: #495674;
+  --lift: 0 2px var(--lip,#d9cdb8);
 }
 * { box-sizing: border-box }
 [hidden], .short { display: none !important }
 body {
   margin: 0;
-  background:
-    linear-gradient(122deg, transparent 29%, #fffef48c 31% 45%, transparent 47% 49%, #fffdf461 51% 66%, transparent 68%),
-    radial-gradient(ellipse at 33% 30%, #fffdf3, var(--paper) 55%, #efe6d6 100%);
+  background: var(--paper);
   min-height: 100vh;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   color: var(--ink);
@@ -39,7 +31,7 @@ svg, canvas { display: block }
   stroke-linejoin: round;
   stroke-width: 2;
 }
-.illustration { stroke: #55331d; stroke-width: 1.65; filter: drop-shadow(0 2px 1px #67320b24) }
+.illustration { stroke: #55331d; stroke-width: 1.65 }
 .brand, .links, .language, .row, .heading, .actions, .switch, .selectors,
 button, a, summary, .reading, .measure, .selectors label, .book-title, #labs {
   display: flex;
@@ -57,35 +49,33 @@ button, select, input, a, summary {
 button, a, summary { justify-content: center; text-decoration: none; user-select: none }
 button, select, a {
   padding: 5px 12px;
-  background: linear-gradient(#fffef7, #fff2da);
-  border: 1px solid #dcbd95;
-  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid #cfc2aa;
+  border-radius: 9px;
   box-shadow: var(--lift);
 }
 button { appearance: none }
 button[aria-pressed=true] {
-  --lip: #9c5227;
-  background: linear-gradient(#ffe9ad,#ffcb6b);
-  border-color: #c7873c;
+  --lip: #9c6e43;
+  background: #f5e6c9;
+  border-color: #ab7e4f;
 }
 button.primary, .switch [aria-pressed=true], #labs [aria-pressed=true] {
   --lip: #0d483f;
   color: #fffef5;
-  background: linear-gradient(#258778, #16675d);
-  border-color: #156355;
-  box-shadow: inset 0 2px 1px #ffffff4f, 0 3px var(--lip), 0 5px 9px #55301424;
+  background: var(--jade);
+  border-color: var(--jade);
 }
 :focus-visible { outline: 3px solid #143f9b; outline-offset: 3px; z-index: 2 }
 header {
   margin: auto;
-  padding: 20px clamp(16px,3.5vw,56px);
+  padding: 13px clamp(16px,3.5vw,56px);
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: 12px;
-  background: #fffcf39c;
-  border-bottom: 1px solid #dbc7a6;
-  box-shadow: 0 2px 5px #94551f08;
+  background: var(--surface);
+  border-bottom: 1px solid var(--rule);
 }
 .brand { gap: 16px }
 .museum .brand h1 { font-size: clamp(21px, 2vw, 29px); font-weight: 700 }
@@ -105,12 +95,12 @@ header {
 #stop { color: var(--seal); gap: 4px }
 #stop svg { width: 19px }
 #labs { gap: 13px }
-.museum #labs button { font-size: 18px; min-height: 58px; min-width: clamp(124px,10.8vw,166px); border-radius: 18px }
+.museum #labs button { font-size: 18px; min-height: 54px; min-width: clamp(124px,10.8vw,166px) }
 #labs .illustration { width: 44px }
-#labs [aria-pressed=true] path[stroke="#267464"] { stroke: #8af8da }
-#labs [aria-pressed=true] path[stroke="#b64f38"] { stroke: #ffcb78 }
+#labs [aria-pressed=true] path[stroke="#267464"] { stroke: #c4e2d8 }
+#labs [aria-pressed=true] path[stroke="#b64f38"] { stroke: #efc587 }
 
-main { margin: auto; max-width: 1472px; padding: clamp(22px,4vh,48px) clamp(24px,4vw,64px) 14px }
+main { margin: auto; max-width: 1472px; padding: clamp(18px,2.8vh,38px) clamp(24px,4vw,64px) 8px }
 article {
   display: grid;
   grid-template-columns: minmax(0,1fr) clamp(354px,30%,410px);
@@ -118,6 +108,8 @@ article {
   align-items: center;
 }
 .heading { grid-column: 1; padding: 0 10px; justify-content: space-between }
+.hint { color: var(--jade); font-size: 15px; text-align: center; white-space: nowrap }
+#free-hint:has(+ #guide:not([hidden])) { display: none }
 .museum .heading h2 { font: 700 clamp(24px,2.15vw,32px)/1.25 var(--serif); display: flex; gap: 15px; align-items: center }
 h2 b { display: flex; align-items: center; gap: 11px; color: var(--seal); font: 1.28rem/1 Georgia,serif }
 h2 b::after { content: ""; width: 22px; border-top: 1px solid currentColor }
@@ -165,14 +157,14 @@ figcaption { display: grid; gap: 16px; width: min(100%,820px); margin: auto }
   flex-direction: column;
   gap: 5px;
   border-color: color-mix(in srgb, var(--pigment), #532408 30%);
-  background: linear-gradient(#ffffff5c,#ffffff24), var(--pigment);
+  background: color-mix(in srgb, var(--pigment), var(--surface) 40%);
   --lip: color-mix(in srgb, var(--pigment), #613115 32%);
   font: bold 1.32rem/1.1 Georgia, serif;
 }
 .key small { font: 600 14px/1.3 var(--sans) }
 .key small:lang(en) { font-family: Georgia,serif; line-height: 1.3 }
-.key.cued, #rings .current { box-shadow: inset 0 0 0 3px #773617, inset 0 0 0 5px #fff4bc, var(--lift) }
-.key.cued { filter: saturate(1.28) }
+.key.cued, #rings .current { box-shadow: inset 0 0 0 2px var(--seal), inset 0 0 0 4px var(--surface), var(--lift) }
+.key.cued { color: #fff; background: var(--seal) }
 .panel {
   position: relative;
   grid-column: 2;
@@ -181,24 +173,11 @@ figcaption { display: grid; gap: 16px; width: min(100%,820px); margin: auto }
   flex-direction: column;
   gap: clamp(15px,2.65vh,28px);
   padding: 32px clamp(18px,2vw,32px) 30px;
-  background: linear-gradient(106deg, #fff8e8, #fffdf6 65%, #fff9eb);
-  border-radius: 7px 18px 16px 7px;
-  border: 1px solid #dbc399;
-  box-shadow: 0 3px #efe4cd, 0 4px #cdb993, 0 7px #fff5df, 0 8px #c9ab7c, 0 16px 26px #6838091f;
+  background: var(--surface);
+  border-radius: 8px;
+  border: 1px solid var(--rule);
+  box-shadow: 0 3px var(--surface), 0 4px var(--rule), 0 7px var(--surface), 0 8px var(--rule);
 }
-.panel::before, .panel::after {
-  content: "";
-  position: absolute;
-  top: -12px;
-  left: 12%;
-  width: 9px;
-  height: 25px;
-  background: linear-gradient(90deg,#b47c2f,#ffeb9a 38%,#e8aa4e 68%,#95591c);
-  border: 1px solid #96602e;
-  border-radius: 6px;
-  box-shadow: 0 2px 0 1px #623817aa, 2px 4px 4px #723b1342;
-}
-.panel::after { left: auto; right: 12% }
 .museum .book-title { font: 700 24px/1.25 var(--serif); gap: 14px; justify-content: center }
 .book-title::before, .book-title::after { content: ""; height: 3px; flex: 1; border-block: 1px solid #d8c7a7 }
 #songs, #grooves, #pairs, #modes { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px }
@@ -228,7 +207,7 @@ progress::-moz-progress-bar { background: var(--seal) }
   background: repeating-linear-gradient(#69533675 0 1px,transparent 1px 6px);
 }
 #score svg { height: 62px; margin: auto; position: relative; fill: currentColor }
-#score .next { color: var(--seal); border-radius: 7px; background-color: #ffe7b4 }
+#score .next { color: var(--seal); border-radius: 7px; background-color: #f5e6c9 }
 #score .past { color: #827a6e }
 .actions { gap: 14px }
 .actions button { flex: 1; min-height: 54px; padding: 4px; gap: 6px }
@@ -243,11 +222,11 @@ progress::-moz-progress-bar { background: var(--seal) }
 .legend button::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: currentColor }
 .legend b { font: bold 1.22rem Georgia,serif }
 #rings { flex-wrap: wrap; justify-content: center; gap: 8px }
-#rings button { font-size: 18px; min-height: 48px; min-width: 48px; border-radius: 50% / 18px }
+#rings button { font-size: 18px; min-height: 48px; min-width: 48px }
 .legend [aria-pressed=true], #rings [aria-pressed=true] {
   color: #fffdf5;
   border-color: var(--track);
-  background: linear-gradient(#ffffff14, transparent), var(--track);
+  background: var(--track);
   --lip: color-mix(in srgb, var(--track), black 22%);
 }
 #grooves svg { width: min(84%,120px); margin-bottom: 3px }
@@ -281,7 +260,7 @@ progress::-moz-progress-bar { background: var(--seal) }
 #pairs button { display: grid; grid-template-columns: 1fr auto; gap: 4px; padding: 9px 12px; font-size: 15px }
 #pairs svg { grid-column: 1/-1; width: 81px; margin: auto; fill: none; stroke: var(--jade); stroke-width: 2.8; stroke-linejoin: round }
 #pairs b { font: bold 1.22rem Georgia,serif }
-details { grid-column: 1/-1; margin-top: clamp(24px,4vh,50px); border-top: 1px solid #d9caae }
+details { grid-column: 1/-1; margin-top: clamp(16px,2.3vh,36px); border-top: 1px solid var(--rule) }
 summary { font-size: .96rem; color: var(--soft); min-height: 52px }
 summary::-webkit-details-marker { display: none }
 summary .illustration { width: 30px }
@@ -310,8 +289,8 @@ aside p { font-size: .99rem; font-weight: 400; line-height: 1.8; margin-top: 5px
   button:active, #home:active { transform: translateY(2px) }
 }
 @media (min-width: 971px) {
-  #marimba { height: clamp(390px,57svh,620px) }
-  #xylophone details { margin-top: clamp(24px,3vh,38px) }
+  #marimba { height: clamp(390px,55svh,620px) }
+  #plot { height: clamp(365px,51svh,580px) }
 }
 @media (max-width: 1170px) {
   .links, #labs { gap: 8px }
@@ -350,7 +329,7 @@ aside p { font-size: .99rem; font-weight: 400; line-height: 1.8; margin-top: 5px
     box-shadow: none;
     gap: 12px;
   }
-  .book-title, .panel::before, .panel::after { display: none }
+  .book-title { display: none }
   #songs, #grooves { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 8px }
   #songs button, #grooves button { padding: 6px 1px }
   #score { padding: 0 }
@@ -367,19 +346,21 @@ aside p { font-size: .99rem; font-weight: 400; line-height: 1.8; margin-top: 5px
   header { padding: 4px 12px 10px; gap: 8px }
   .brand, .links { gap: 6px }
   .museum .brand h1 { font-size: 18px; white-space: nowrap }
-  .brand h1 span:first-child, #stop span { display: none }
-  .brand .short { display: inline !important }
+  .brand h1:lang(en) span:first-child, #stop span { display: none }
+  .brand:lang(en) .short { display: inline !important }
   .language button { font-size: 14px }
   #stop { padding: 0; width: 44px; border-radius: 50% }
   #labs { gap: 6px }
-  .museum #labs button { min-width: 44px; min-height: 46px; padding: 2px 0; gap: 4px; border-radius: 13px; font-size: 15px }
+  .museum #labs button { min-width: 44px; min-height: 46px; padding: 2px 0; gap: 4px; font-size: 15px }
   #labs .illustration { width: 32px }
   main { padding: 10px 12px }
   .heading h2 { display: none !important }
+  .hint { font-size: 14px }
+  #slices span { display: none }
   .switch, .selectors { width: 100% }
   .switch button, .selectors label, .selectors select { flex: 1 }
   .switch button { padding: 4px 2px }
-  .selectors select { min-width: 44px }
+  .selectors select { min-width: 44px; padding-inline: 3px; font-size: 15px }
   .stage, #rhythm .stage { height: clamp(330px,39.5svh,394px); width: calc(100% + 20px); margin-inline: -10px }
   figcaption { gap: 9px }
   .reading { gap: 12px; font-size: 14px; min-height: 30px }
@@ -408,7 +389,7 @@ aside p { font-size: .99rem; font-weight: 400; line-height: 1.8; margin-top: 5px
   .legend button { flex-direction: column; min-height: 49px; gap: 0; font-size: 12px }
   .legend b { font-size: 18px }
   #rings { gap: 5px 0; margin-inline: -5px }
-  #rings button { min-height: 46px; min-width: 46px; font-size: 16px; border-radius: 13px }
+  #rings button { min-height: 46px; min-width: 46px; font-size: 16px }
   #rhythm .panel { gap: 6px; margin-top: 10px }
   #grooves small { font-size: 14px }
   #grooves svg { margin-bottom: 1px }
@@ -443,6 +424,11 @@ aside p { font-size: .99rem; font-weight: 400; line-height: 1.8; margin-top: 5px
 }
 
 @media (max-width: 374px) {
+  .brand h1 span:first-child { display: none }
+  .brand .short { display: inline !important }
+  .hint { font-size: 12px }
+  .selectors, .selectors label { gap: 4px }
+  .selectors select { padding-inline: 2px; font-size: 14px }
   #keys:has(:nth-child(7)) button { flex-basis: 23% }
   #marimba { min-height: 236px }
 }

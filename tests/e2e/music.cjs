@@ -534,6 +534,8 @@ async function music(send, site, www, mobile) {
   await navigate(www + '/music/index.html?lang=zh');
   await wait('document.querySelectorAll(".key").length === 8');
   await layout('landing');
+  assert.equal(await evaluate('document.querySelector("h1").innerText.trim()'), '音乐与节拍');
+  assert.equal((await handle(1)).y, (await handle(8)).y, 'one level swipe reaches every wooden bar');
   assert.equal(await evaluate('sound.contexts'), 0);
   assert.ok(await evaluate(`performance.getEntriesByType('resource').some(r =>
     new URL(r.name).pathname === '/shared/three/three.module.js' && new URL(r.name).origin === location.origin)`));
@@ -753,6 +755,8 @@ async function music(send, site, www, mobile) {
   await stop();
   await click('[data-lab=rhythm]');
   await layout('rhythm');
+  const [north, east, south, west] = await Promise.all([0, 2, 4, 6].map(i => handle('drum' + i)));
+  assert.ok(Math.abs(south.y - north.y - (east.x - west.x)) <= 1, 'equal steps form an undistorted circle');
   await learn('rhythm', 'en');
   assert.equal(await evaluate('document.querySelector("#wheel").getAttribute("role")'), 'group');
   assert.deepEqual(await polygons(), [3,8]);
@@ -1004,6 +1008,7 @@ async function music(send, site, www, mobile) {
   })()`);
   await frame();
   const sliding = await handle('bridge');
+  assert.equal(sliding.y, bridge.y, 'the bridge follows a horizontal drag');
   assert.ok(sliding.x > middle.x + 8 && sliding.x < bridge.x - 8, 'fret is still sliding');
   const beforeGrab = await evaluate('sound.starts');
   await gesture(sliding, { x: sliding.x + 4, y: sliding.y });

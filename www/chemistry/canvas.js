@@ -63,13 +63,11 @@ export function paint(c,root,w,h) {
       add(z,()=>{
         c.save();c.translate(x,y);c.scale(rx,ry);
         const g=c.createRadialGradient(-.37,-.52,.05,0,-.03,1.06);
-        g.addColorStop(0,light(.53));g.addColorStop(.24,tone(1.38));g.addColorStop(.5,color);
-        g.addColorStop(.86,tone(.42));g.addColorStop(1,light(.12));
+        g.addColorStop(0,light(.18));g.addColorStop(.32,tone(1.24));g.addColorStop(.5,color);
+        g.addColorStop(.86,tone(.53));g.addColorStop(1,light(.06));
         c.fillStyle=g;c.beginPath();c.arc(0,0,1,0,tau);c.fill();
         if (rx>6) {
-          c.fillStyle='#fff9db93';
-          c.beginPath();c.ellipse(-.4,-.55,.18,.095,-.65,0,tau);c.fill();
-          c.strokeStyle='#fff8dd77';c.lineWidth=.029;c.beginPath();c.arc(0,0,.915,4.85,5.81);c.stroke();
+          c.strokeStyle='#fff8dd38';c.lineWidth=.029;c.beginPath();c.arc(0,0,.915,4.85,5.81);c.stroke();
         }
         c.restore();
       });

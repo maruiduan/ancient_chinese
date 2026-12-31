@@ -11,10 +11,10 @@ import { balloon as sky } from './stations/balloon.js'
 const $ = selector => document.querySelector(selector)
 const audio = createAudio()
 const stations = {
-  wing: { name:['机翼升力台', 'Lift bench'], initial:windTunnel, build:wing, step:stepWing },
-  boat: { name:['逆风航行池', 'Sailing basin'], initial:sailboat, build:boat, step:stepBoat },
-  sub: { name:['透明压载舱', 'Ballast tanks'], initial:submarine, build:sub, step:(s, dt, v) => stepSub(s, v, dt) },
-  balloon: { name:['灯塔小岛', 'Lighthouse Island'], initial:balloon, build:sky, step:(s, dt, v) => stepBalloon(s, v, dt) },
+  wing: { name:['升力与阻力', 'Lift & drag'], initial:windTunnel, build:wing, step:stepWing },
+  boat: { name:['风力与航向', 'Wind & heading'], initial:sailboat, build:boat, step:stepBoat },
+  sub: { name:['重力与浮力', 'Weight & buoyancy'], initial:submarine, build:sub, step:(s, dt, v) => stepSub(s, v, dt) },
+  balloon: { name:['高度与风向', 'Height & wind'], initial:balloon, build:sky, step:(s, dt, v) => stepBalloon(s, v, dt) },
 }
 let language = new URL(location.href).searchParams.get('lang'), muted = false
 try {
@@ -93,9 +93,9 @@ function feedback() {
   if (id === 'wing') {
     const f = airfoil(s)
     if (f.stalled) return [t('失速', 'Stall'), 'warn', t('把翼头往下拉一点。', 'Drag the nose down a little.')]
-    if (f.airborne) return [t('起飞', 'Lift-off'), 'good', t('向上拖机翼，看看烟线怎么变。', 'Tilt up and watch the smoke.')]
-    if (s.speed >= 20) return [t('待起飞', 'Ready'), '', t('向上拖机翼，抬起翼头。', 'Drag up to raise the nose.')]
-    return [t('待起飞', 'Ready'), '', t('把风速推到 20，吹起机翼！', 'Slide the wind to 20 m/s!')]
+    if (f.airborne) return [t('起飞', 'Lift-off'), 'good', t('向上拖机翼，看看烟线。', 'Drag up and watch the smoke.')]
+    if (s.speed >= 20) return [t('待起飞', 'Ready'), '', t('向上拖机翼。', 'Drag up to raise the nose.')]
+    return [t('待起飞', 'Ready'), '', t('把风速调到 20 试试。', 'Set the wind to 20 m/s.')]
   }
   if (id === 'boat') {
     const f = sailForces(s)
@@ -104,7 +104,7 @@ function feedback() {
     if (s.blocked) return [count, 'warn', t('碰到池边啦，点水面转弯。', 'Tap the water to turn away from the edge.')]
     if (f.noGo) return [t('顶风', 'Headwind'), 'warn', t('点换舷，让船头偏一点。', 'Tack away from the wind.')]
     if (!f.drive) return [count, 'warn', t('把帆角调到 24° 试试。', 'Try a sail trim of 24°.')]
-    return [count, s.mark ? 'good' : '', t('点发光的浮标，向它航行！', 'Tap the glowing buoy to sail to it!')]
+    return [count, s.mark ? 'good' : '', t('点黄圈里的浮标。', 'Tap the buoy in the yellow ring.')]
   }
   if (id === 'sub') {
     const d = s.depth.toFixed(1) + ' m'

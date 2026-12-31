@@ -74,7 +74,7 @@ export function flame({root,state,t,controls,reading,el,target,place,screen,requ
     b.ariaLabel=t(name[0]+' '+key,name[1]+' '+key);
     return {key,dish,wire,b};
   });
-  el('strong',controls,t('发射光谱条','Emission spectrum'));
+  el('strong',controls,t('发射光谱','Spectrum'));
   const strip=el('canvas',controls);
   strip.id='strip';
   const wavelength=el('output',controls);

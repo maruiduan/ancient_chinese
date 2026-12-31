@@ -113,16 +113,16 @@ export class Bench {
     this.motions = new Map();
     const wood = this.own(grain(true)), brush = this.own(grain(false));
     const timber = { map: wood, bumpMap: wood, bumpScale: .003, roughness: .62 };
-    this.walnut = this.finish(0x9a4d29, timber);
-    this.cherry = this.finish(0xde8d4b, timber);
-    this.edge = this.finish(0x78391e, timber);
-    this.brass = this.finish(0xffc15c, { map: brush, metalness: .79, roughness: .27 });
-    this.gold = this.finish(0xffd577, { metalness: .74, roughness: .21 });
-    this.bronze = this.finish(0xb26c2c, { metalness: .77, roughness: .36 });
-    this.copper = this.finish(0xf37c39, { metalness: .68, roughness: .24 });
-    this.teal = this.finish(0x0d635f, { roughness: .31, metalness: .16 });
-    this.red = this.finish(0xeb4826, { roughness: .23, metalness: .13 });
-    this.ivory = this.finish(0xfff1cc, { roughness: .35 });
+    this.walnut = this.finish(0x835436, timber);
+    this.cherry = this.finish(0xc28c58, timber);
+    this.edge = this.finish(0x583928, timber);
+    this.brass = this.finish(0xd4ab64, { map: brush, metalness: .79, roughness: .27 });
+    this.gold = this.finish(0xefd091, { metalness: .74, roughness: .33 });
+    this.bronze = this.finish(0xa07444, { metalness: .77, roughness: .36 });
+    this.copper = this.finish(0xb97047, { metalness: .68, roughness: .24 });
+    this.teal = this.finish(0x305a56, { roughness: .31, metalness: .16 });
+    this.red = this.finish(0xad3828, { roughness: .39, metalness: .13 });
+    this.ivory = this.finish(0xf4ecd7, { roughness: .35 });
     this.ink = this.finish(0x38251e);
     this.hole = this.own(new T.MeshBasicMaterial({ visible: false }));
     this.glow = this.own(canvasMap(128, 128, ctx => {

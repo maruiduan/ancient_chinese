@@ -27,7 +27,7 @@ function muscle(g,color,bow) {
   surface(belly,{color,roughness:.52},rows,rows.map(row=>row[0]).concat(rows.map(row=>row[14]).reverse()));
   for (let i=0;i<20;i++) {
     const a=i*tau/20;
-    tube(belly,i%2?0xf3946f:0xa13528,sample(16,u=>point(.032+u*.944,a+.086*u,1.003)),.021);
+    tube(belly,i%2?0xd6977e:0xa13528,sample(16,u=>point(.032+u*.944,a+.086*u,1.003)),.021);
   }
   const top=rod(pivot,bone,[0,0,0],[0,1,0],.051,.125);
   const tip=rod(pivot,bone,[0,0,0],[0,1,0],.132,.061);
@@ -74,7 +74,7 @@ function indicator(g,x,y,z,up) {
 }
 function arm({root,s,t,$,caption,reading,watch,key}) {
   s.contraction ??= .48;
-  caption(t('手臂肌肉杠杆','Arm lever'),t('拖动手臂，举起砝码。','Drag the arm to lift the weight.'));
+  caption(t('手臂杠杆','Arm lever'),t('拖动手臂，举起砝码。','Drag the arm to lift the weight.'));
   key(['red',t('肱二头肌','Biceps')],['gold',t('支点','Pivot')]);
   const floor=-2.73, x=-.922, y=-.354;
   base(root,floor,7.38,2.64);
@@ -88,8 +88,8 @@ function arm({root,s,t,$,caption,reading,watch,key}) {
   ball(joint,bone,[0,.14,0],.395,.371,.33);
   longBone(forearm,[.156,.178,0],[2.72,.103,0],.139);
   longBone(forearm,[-.23,-.112,0],[2.72,-.111,0],.129);
-  const biceps=muscle(joint,0xc83226,-.92);
-  const triceps=muscle(joint,0xbf5836,1.24);
+  const biceps=muscle(joint,0xaa4340,-.92);
+  const triceps=muscle(joint,0xaf634c,1.24);
   // A triangular fulcrum and a protractor with effort and load arrows.
   const bracket=group(joint,[0,0,.307]);
   plate(bracket,brass,[[-.414,-.554],[.414,-.554],[0,.107]],.122);
@@ -208,7 +208,7 @@ function knee({root,t,$,caption,reading,watch,key,sound,reduced}) {
   bolt(root,[.493,.484,.382],.146);
   ball(root,bone,[.833,.461,.123],.202,.243,.235);
   const tendon=link(root,0xe8946b,.092);
-  const quad=muscle(root,0xcf4232,-.86);
+  const quad=muscle(root,0xaf4b3f,-.86);
   const flash=spine(root);
   const sensory=nerve(root,0xdf8c13,[[.178,.829,.473],[.62,1.29,.46],[.368,1.88,.27],
     [-.588,2.52,.19],[-1.355,2.57,.22],[-2.078,2.26,.325]]);

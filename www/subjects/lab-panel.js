@@ -53,16 +53,19 @@ export function renderLab(main,state) {
   toggle.setAttribute('aria-pressed',showMicro)
   if(showMicro) toggle.textContent=t('返回烧杯','Back to beaker')
   else toggle.textContent=t('放大看分子','Molecular view')
-  main.querySelector('.reaction').innerHTML=`
+  const reaction=main.querySelector('.reaction')
+  const expanded=reaction.querySelector('details')?.open
+  reaction.innerHTML=`
     <small>${t('已发现','Discovered')} ${discovered.length} / ${reactions.length} ${t('种反应','reactions')}</small>
     <h2>${result?pick(result.title):t('选两种物质','Choose two substances')}</h2>
     <p>${items.map(s=>pick(s.name)+' · '+(result?.vfx?.clears && s.id==='lemon'?t('维C','Vitamin C')+' C₆H₈O₆':!isEn()?s.formula:({cabbage:'Anthocyanins',soap:'Weak base',yeast:'Catalase'}[s.id]||s.formula))).join(' + ')}</p>
     ${result?.subtitle?`<b>pH · ${pick(result.subtitle)}</b>`:''}
     ${items.some(s=>s.labOnly)?`<strong class="warning">${t('仅限实验室。只在屏幕上尝试。','Laboratory only. Try this on screen only.')}</strong>`:''}
-    ${result?.wordEquation?`<b>${pick(result.wordEquation)}</b>`:''}
-    ${result?`<p>${pick(result.kidSummary)}</p>`:''}
-    ${result?.realLife?`
+    ${result?`<details ${expanded?'open':''}><summary>${t('发生了什么？','What happened?')}</summary>
+      ${result.wordEquation?`<b>${pick(result.wordEquation)}</b>`:''}
+      <p>${pick(result.kidSummary)}</p>
+      ${result.realLife?`
       <h3>${t('生活里在哪见过','Where you see it')}</h3>${pick(result.realLife)}
       <h3>${t('给家长的方程式','Equation for parents')}</h3>${result.chemEquation}
-      ${showMicro?`<p>${pick(result.molecules.caption)}</p>`:''}`:''}`
+      ${showMicro?`<p>${pick(result.molecules.caption)}</p>`:''}`:''}</details>`:''}`
 }

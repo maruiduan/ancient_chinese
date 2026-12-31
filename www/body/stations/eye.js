@@ -9,8 +9,8 @@ function target(g) {
   rod(tree,wood,[0,-1.09,0],[0,.59,0],.148,.085);
   for (const s of [-1,1]) rod(tree,wood,[0,-.47,0],[s*.48,.17,0],.063,.042);
   for (const [x,y,z,r,color] of [
-    [0,.59,0,.563,0x518f51],[-.45,.23,0,.468,0x82aa5a],[.395,.26,.035,.477,0x468457],
-    [0,.21,.31,.465,0x659e52],[-.17,.65,.19,.373,0x78a550],
+    [0,.59,0,.563,0x607d56],[-.45,.23,0,.468,0x859e69],[.395,.26,.035,.477,0x4f735c],
+    [0,.21,.31,.465,0x6e8e5e],[-.17,.65,.19,.373,0x87975f],
   ]) ball(tree,color,[x,y,z],r,r*1.1,r);
   for (const p of [[-.54,.27,.442],[.02,.54,.61],[.432,.101,.49]]) ball(tree,0xdc442a,p,.108);
   drum(tree,jade,[0,-1.04,0],.53,.095);
@@ -110,7 +110,7 @@ function eyeball(g) {
     tube(chamber,color,arc(r,.028).slice(1),w,true);
   }
   // Curved retinal wall and the bundle of optic nerve fibres behind it.
-  tube(chamber,0xf59552,sample(42,u=>edge((u-.5)*2.77,.918,.109)),.078);
+  tube(chamber,0xc18156,sample(42,u=>edge((u-.5)*2.77,.918,.109)),.078);
   for (let k=0;k<3;k++) {
     tube(chamber,k===1?0xf0bf6d:0xf5d193,[[3.22,-.38+k*.1,-.62],[3.63,-.49+k*.12,-.69],
       [3.96,-.79+k*.15,-.54],[4.3,-.91+k*.13,-.77]],.114);
@@ -140,7 +140,7 @@ function eyeball(g) {
   const muscles=[];
   for (const sign of [-1,1]) {
     const band=group(g,[0,sign*1.295,.08]);
-    const flesh=ball(band,0xc64737,[0,0,0],.411,.17,.56);
+    const flesh=ball(band,0xb25442,[0,0,0],.411,.17,.56);
     flesh.rotation.z=sign*.4;
     for (let i=-1;i<=1;i++) {
       tube(band,0xef825c,[[-.31,-sign*.09,i*.165],[0,-sign*.146,i*.21],[.29,sign*.089,i*.19]],.032);
@@ -199,8 +199,8 @@ function spectacle(g) {
 
 function light(g) {
   const rays=[-.48,0,.48].map(height=>({
-    height,lines:Array.from({length:5},()=>link(g,lit(0xffa907,.67),.023)),
-    sparks:Array.from({length:5},()=>ball(g,lit(0xffe05b,1.4),[0,0,0],.057)),
+    height,lines:Array.from({length:5},()=>link(g,lit(0xf4a420,.28),.023)),
+    sparks:Array.from({length:5},()=>ball(g,lit(0xffdd7f,.78),[0,0,0],.057)),
   }));
   const focus=group(g);
   ball(focus,lit(0xffb304,1.1),[0,0,0],.091);
@@ -221,12 +221,21 @@ function light(g) {
   };
 }
 
-export function eye({root,s,t,$,caption,watch,pressed,reading,reduced}) {
+export function eye({root,s,t,$,caption,watch,pressed,reading,reduced,specimen,turn}) {
+  if (specimen) {
+    caption(t('眼球切面','Inside the eye'),t('转一转，找找晶状体。','Turn to find the lens.'));
+    root.add(specimen);
+    const angles={front:Math.PI/2,section:.29,back:-Math.PI/2};
+    for (const button of $('#eye-angles').children) {
+      button.onclick=()=>turn(angles[button.dataset.angle]);
+    }
+    return {size:[6.5,5.2],pitch:.08,yaw:angles.section,update:()=>false};
+  }
   s.position ??= 0;
   s.curvature ??= 0;
   s.myopia ??= false;
   s.glass ??= 'none';
-  caption(t('晶状体对焦','Eye focus'),t('移动小树，调清倒像。','Move the tree and sharpen the image.'));
+  caption(t('晶状体对焦','Eye focus'),t('移动小树，调清倒像。','Bring the tree into focus.'));
   const axis=group(root,[.975,.375,0]);
   base(root,-2.235,10.22,2.47);
   post(axis,.91,-2.56,-.35,.89,.19);
@@ -272,7 +281,7 @@ export function eye({root,s,t,$,caption,watch,pressed,reading,reduced}) {
   });
   sync();
   return {
-    size:[11.45,5.95],pitch:.134,yaw:.15,
+    size:[11.45,5.95],pitch:.036,yaw:0,
     update(dt) {
       time+=dt;
       const goal=Number(s.glass!=='none');

@@ -1,11 +1,12 @@
 import { notes, barLength } from './music-core.js';
-import { T, box, board, roundedPath, group, cylinder, screw, ring, ball, shade, decal, glow, tau, wake,
+import { T, box, board, roundedPath, group, cylinder, screw, ring, ball, shade, decal, tau, wake,
   finish, ink, wood, oak, walnut, brass, bronze, texture, spring, impact } from './stage3d.js';
 import { reduced } from './ui.js';
 
+// The shorter, higher bars have progressively lighter wood stains.
 export const stains = {
-  '-5': '#42a088', '-6': '#548fb9', 1: '#eb6348', 2: '#f39537', 3: '#f4c73b',
-  4: '#8fbd58', 5: '#30b69c', 6: '#409ecd', 7: '#7773cb', 8: '#e6688d',
+  '-5': '#b78261', '-6': '#bc8864', 1: '#c38f68', 2: '#ca996e', 3: '#cea176',
+  4: '#d5aa7f', 5: '#dab388', 6: '#e0bc92', 7: '#e5c39e', 8: '#ebcda9',
 };
 // At phone scale this leaves a full 44 CSS pixels of wood per bar.
 const span = 9.6;
@@ -25,7 +26,7 @@ function mallet(root, side, split) {
       c.fillRect(Math.random() * w, Math.random() * h, 3, 1);
     }
   });
-  const felt = finish(side === 1 ? 0x0d7970 : 0xd34732, { map: yarn, roughness: .96 });
+  const felt = finish(side === 1 ? 0x295f59 : 0x983f30, { map: yarn, roughness: .96 });
   const head = ball(arm, felt, 0, 0, 0, headRadius);
   head.material.bumpMap = yarn;
   head.material.bumpScale = .018;
@@ -70,10 +71,10 @@ function ruler(root, degrees) {
     const cell = w / degrees.length;
     degrees.forEach((note, i) => {
       const cx = cell * (i + .5);
-      c.font = 'bold 57px Georgia, serif';
-      c.fillText(notes[note].ratio.join(':'), cx, 72);
-      c.font = 'bold 42px system-ui, sans-serif';
-      c.fillText(Math.round(100 * barLength(note)) + '%', cx, 125);
+      // Leave the percentage in the live reading. A single line stays
+      // legible even when the playing surface is only one phone wide.
+      c.font = 'bold 88px Georgia, serif';
+      c.fillText(notes[note].ratio.join(':'), cx, 111, cell * .84);
       for (let j = 0; j < 10; j++) {
         const x = (i + j / 10) * cell;
         const len = j % 5 === 0 ? 22 : 10;
@@ -145,7 +146,6 @@ export function marimba(degrees, strike, split = false) {
 
     const assembly = group(root, x, barY, z);
     const mat = wood(stains[note]);
-    mat.roughness = .38;
     const slat = box(assembly, mat, len, thickness, width - gap, 0, 0, 0, .105);
     slat.rotation.y = Math.PI / 2;
     targets[note] = slat;
@@ -158,7 +158,7 @@ export function marimba(degrees, strike, split = false) {
       c.font = 'bold 118px Georgia,serif';
       c.fillStyle = '#fffcdb86';
       c.fillText(notes[note].name, w / 2, h * .75 + 4);
-      c.fillStyle = '#472816';
+      c.fillStyle = '#2c1b10';
       c.fillText(notes[note].name, w / 2, h * .75);
     });
     decal(assembly, map, .88, split ? .56 : .81, 0, .166, split ? 0 : .14);
@@ -167,10 +167,9 @@ export function marimba(degrees, strike, split = false) {
     bright.depthWrite = false;
     const strikeZ = split ? z : .18;
     const pulse = ring(root, bright, x, 2.5, strikeZ, .5, .027);
-    const halo = glow(root, 0xffbb29, x, 2.56, strikeZ, 2.6);
-    return { note, assembly, mat, pulse, halo, len, x, z, strikeZ };
+    return { note, assembly, mat, pulse, len, x, z, strikeZ };
   });
-  const marker = ring(root, ink(0xfff6ac), 0, 2.473, 0, .192, .028);
+  const marker = ring(root, ink(0x993623), 0, 2.473, 0, .202, .055);
   let next = 0, cued;
   return {
     root, targets, split,
@@ -182,7 +181,7 @@ export function marimba(degrees, strike, split = false) {
       const compact = aspect < 1.45;
       // Tuck the supports under the end bars without narrowing the playing surface.
       frame.scale.x = compact ? .955 : 1;
-      return { w: compact ? 10.08 : 11.2, h: compact ? 7.52 : 7.65, tilt: compact ? .885 : .702, turn: compact ? 0 : -.1, y: 1.81, z: -.16 };
+      return { w: compact ? 10.08 : 11.2, h: compact ? 7.52 : 7.65, tilt: compact ? .945 : .885, y: 1.86, z: -.11 };
     },
     touch(key, finger) { strike(Number(key), finger); },
     pick2D(x, y) {
@@ -215,9 +214,8 @@ export function marimba(degrees, strike, split = false) {
         const strength = t < 0 ? 0 : still ? Number(t < .22) : Math.max(0, 1 - t / .54);
         bar.assembly.position.y = barY - .212 * dip;
         bar.assembly.rotation.x = .037 * dip;
-        bar.mat.emissive.setHex(0xff9417).multiplyScalar(strength * .62);
-        bar.halo.visible = bar.pulse.visible = strength > 0;
-        bar.halo.material.opacity = .68 * strength;
+        bar.mat.emissive.setHex(0xffbe64).multiplyScalar(strength * .32);
+        bar.pulse.visible = strength > 0;
         bar.pulse.position.y = 2.5 + (still ? 0 : t * 1.39);
         bar.pulse.scale.setScalar(still ? .75 : .33 + 2.45 * t);
         bar.pulse.material.opacity = strength;
@@ -235,15 +233,15 @@ export function marimba(degrees, strike, split = false) {
       }
       const frameWidth = 10 * unit * frame.scale.x;
       const frameLeft = left + (10 * unit - frameWidth) / 2;
-      board(c, frameLeft, points[1][1] - unit, frameWidth, base - points[1][1] + unit, '#925127');
-      board(c, frameLeft, base - .34 * unit, frameWidth, .62 * unit, '#ffd681');
+      board(c, frameLeft, points[1][1] - unit, frameWidth, base - points[1][1] + unit, '#705033');
+      board(c, frameLeft, base - .34 * unit, frameWidth, .62 * unit, '#dcbe8b');
       for (const [index, bar] of bars.entries()) {
         const { note, len, pulse } = bar;
         const [x, y] = points[note];
         const h = len * unit * (split ? .95 : .73), w = (width - gap) * unit;
         bar.rect = { x: x - w / 2, y: y - h / 2, w, h };
         const metal = c.createLinearGradient(x - unit * .27, y, x + unit * .27, y);
-        ['#b87a36','#ffe397','#db9738','#9c561f','#f1c163'].forEach((color, j) => metal.addColorStop(j / 4, color));
+        ['#996f42','#e2cd98','#bd945e','#885b35','#d0ac73'].forEach((color, j) => metal.addColorStop(j / 4, color));
         slab(x - unit * .27, y, unit * .54, base - .43 * unit - y, metal);
         slab(bar.rect.x, bar.rect.y + 5, w, h, '#6a351c');
         board(c, bar.rect.x, bar.rect.y, w, h, pulse.visible ? '#ffe696' : stains[note]);
@@ -278,7 +276,7 @@ export function marimba(degrees, strike, split = false) {
         c.moveTo(x, y);
         c.lineTo(...project(end.x, end.y, end.z));
         c.stroke();
-        c.fillStyle = i ? '#18796a' : '#b33f2a';
+        c.fillStyle = i ? '#295f59' : '#983f30';
         c.beginPath();
         c.arc(x, y, unit * .36, 0, tau);
         c.fill();

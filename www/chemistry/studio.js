@@ -12,7 +12,8 @@ export function studio(host) {
   sun.position.set(-4,7,5);
   const rim=new T.DirectionalLight(0xffefd5,1.85);
   rim.position.set(3,4,-5);
-  scene.add(sun,rim,new T.HemisphereLight(0xfffcf8,0xe5b99c,1.2));
+  const sky=new T.HemisphereLight(0xfffcf8,0xe5b99c,1.2);
+  scene.add(sun,rim,sky);
 
   let canvas=host.querySelector('canvas'),renderer,ctx,software=false;
   let width,height,root,current,pointer,frame,last=0,elapsed=0;
@@ -53,11 +54,19 @@ export function studio(host) {
       renderer.toneMappingExposure=.96;
       canvas.dataset.renderer='webgl';
       canvas.addEventListener('webglcontextlost',fallback,{once:true});
-      if (gl.getExtension('EXT_color_buffer_float')) {
+      // Prefiltering a floating-point environment on the CPU can stall the
+      // entire page. Software WebGL uses the direct studio lights instead.
+      if (!software && gl.getExtension('EXT_color_buffer_float')) {
         fetch('../subjects/assets/env/studio_small_09_256.hdr').then(r=>r.arrayBuffer()).then(buffer=>{
           if (renderer) scene.environment=readRGBE(new Uint8Array(buffer));
           request();
         }).catch(()=>{}); // Direct lighting also works offline without the HDR map.
+      } else {
+        sky.intensity=2.35;
+        sky.groundColor.setHex(0xffead8);
+        const fill=new T.DirectionalLight(0xfffaef,.68);
+        fill.position.set(4,-3,3);
+        scene.add(fill);
       }
     }
   } catch { fallback(); }

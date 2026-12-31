@@ -4,9 +4,9 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; connect-src 'self' blob:; script-src 'self' 'sha256-UlhC4R/EGW/Qgy9qJzKUhQ4pmF68aJidKuln03S/dyc=' 'sha256-5sWv8SAY4Y4i5vaLYPGSh7AaK3YbLmBNsb3VOCJU0Lg=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'" />
-    <title>Lucca 时间长河 · 从宇宙大爆炸到今天</title>
-    <meta name="description" content="从宇宙诞生到今天，沿六个时代发现同时代的世界，走进十二座 3D 展厅。" />
-    <link rel="stylesheet" href="/shared/print.css?v=4dca22df64df" />
+    <title>Lucca 历史长河 · 从宇宙大爆炸到今天</title>
+    <meta name="description" content="沿着六个时代，对照中国与世界的历史，近看文物和化石。" />
+    <link rel="stylesheet" href="/shared/print.css?v=85679b1dbc9e" />
     <link rel="icon" href="/favicon.ico" />
     <script type="importmap">
       { "imports": { "three": "/shared/three/three.module.js" } }
@@ -51,7 +51,7 @@
           <path class="flow" d="M5 61Q65 30 135 62T275 58" stroke-width="4" stroke-dasharray="65 12 25 10"/>
         </g>
       </svg>
-      <b data-en="Lucca's River of Time">Lucca 时间长河</b>
+      <b data-en="Lucca's River of Time">Lucca 历史长河</b>
       <small data-en="From the Big Bang to Today">从宇宙大爆炸到今天</small>
       <div role="progressbar" aria-label="载入进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
         <i id="boot-progress-bar"></i>
@@ -64,7 +64,7 @@
         <span data-en="When Julius Caesar was killed in Rome in 44 BCE, Emperor Yuan ruled Western Han China.">公元前 44 年，凯撒在罗马遇刺。此时中国正值西汉，汉元帝在位。</span>
         <span data-en="Fit the universe into one year and the last 5,000 years take just over 11 seconds on December 31!">把宇宙的 138 亿年压缩成一年，最近 5000 年只占 12 月 31 日的最后 11 秒多。</span>
       </div>
-      <noscript>请启用 JavaScript 来探索时间长河。</noscript>
+      <noscript>请启用 JavaScript 来探索历史长河。</noscript>
     </div>
     <script>
       (() => {
@@ -92,18 +92,18 @@
             </g>
             <path fill="currentColor" d="M16 12H31Q30 16 24 21Q18 17 16 12M15 43Q23 32 32 43Z"/>
           </svg>
-          <h1>Lucca 时间长河</h1>
+          <h1>历史长河</h1>
           <div class="search">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-            <input id="global-search" type="search" autocomplete="off" aria-label="搜索时间长河" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="search-results" placeholder="搜索人物、朝代或事件" />
+            <input id="global-search" type="search" autocomplete="off" aria-label="搜索历史长河" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="search-results" placeholder="搜索人物、朝代或事件" />
             <div id="search-results" role="listbox" hidden></div>
           </div>
           <button id="lang-toggle" type="button" aria-label="Switch to English" aria-pressed="false"><span lang="zh-CN">中文</span> / <span lang="en">EN</span></button>
-          <div class="links"><a href="/astro/index.html">天文馆</a><a href="/">首页</a></div>
+          <div class="links"><a href="/astro/index.html">星空天文</a><a href="/">首页</a></div>
         </div>
-        <nav aria-label="时间长河导航">
-          <a href="#river"><svg viewBox="0 0 24 24"><path d="M2 7Q7 3 12 7T22 7M2 12Q7 8 12 12T22 12M2 17Q7 13 12 17T22 17"/></svg>时间长河</a>
-          <a href="#halls"><svg viewBox="0 0 24 24"><path d="M2 9 12 3 22 9ZM5 12V18M10 12V18M14 12V18M19 12V18M2 21H22"/></svg>3D 展厅</a>
+        <nav aria-label="历史长河导航">
+          <a href="#river"><svg viewBox="0 0 24 24"><path d="M2 7Q7 3 12 7T22 7M2 12Q7 8 12 12T22 12M2 17Q7 13 12 17T22 17"/></svg>历史长河</a>
+          <a href="#halls"><svg viewBox="0 0 24 24"><path d="M2 9 12 3 22 9ZM5 12V18M10 12V18M14 12V18M19 12V18M2 21H22"/></svg>历史展品</a>
           <a href="#calendar"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10H21M8 3V7M16 3V7M8 14H9M14 14H15M8 17H9"/></svg>宇宙日历</a>
           <a href="#games"><svg viewBox="0 0 24 24"><path d="M8 6H16Q20 6 21 12L22 17Q21 22 16 16H8Q3 22 2 17L3 12Q4 6 8 6ZM6 11H10M8 9V13M16 12h.1M18 10h.1"/></svg>历史小游戏</a>
         </nav>
@@ -111,7 +111,7 @@
     </header>
     <main class="wrap"></main>
     <footer class="wrap">
-      <span id="reference-year">LUCCA　/　时间长河　·　年代以 2026 年为参照</span>
+      <span id="reference-year">LUCCA　/　历史长河　·　年代以 2026 年为参照</span>
       <button id="credits-open" aria-haspopup="dialog">模型致谢</button>
       <dialog id="credits" aria-labelledby="credits-title">
         <form method="dialog"><button aria-label="关闭致谢">×</button></form>
@@ -138,7 +138,7 @@
           <li><a href="https://sketchfab.com/3d-models/37128a12fc4d4c5e842a872f4085664d" target="_blank" rel="noopener">Shabti of Ramose</a> — by Fitzwilliam Museum — <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
         </ul>
         <h3>Blender 4.5 LTS</h3>
-        <p>本馆使用 Blender 优化扫描模型与火箭模型。</p>
+        <p>扫描模型与火箭模型使用 Blender 优化。</p>
         <a href="./assets/CREDITS.md" download>下载完整来源清单 ↓</a>
       </dialog>
       <details>

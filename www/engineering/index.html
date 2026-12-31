@@ -6,11 +6,11 @@
   <meta name="theme-color" content="#fbf8f0">
   <meta name="color-scheme" content="light">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:">
-  <title data-en="Engineering Workshop · lucca">3D 机械工程工坊 · lucca</title>
+  <title data-en="Machines &amp; Bridges · lucca">机械与桥梁 · lucca</title>
   <meta name="description" content="转动齿轮、给桥梁加重、看活塞运动，再试试投石机能打多远。" data-en="Mesh gears, test bridges, crank a piston engine and launch a catapult.">
   <link rel="canonical" href="https://www.lucca.top/engineering/index.html">
   <link rel="icon" href="../favicon.ico">
-  <link rel="stylesheet" href="../shared/print.css?v=4dca22df64df">
+  <link rel="stylesheet" href="../shared/print.css?v=85679b1dbc9e">
   <link rel="stylesheet" href="./styles.css">
   <link rel="modulepreload" href="../shared/three/three.module.js">
   <script type="module" src="./app.js"></script>
@@ -30,36 +30,36 @@
       <circle fill="#fff4cd" cx="16" cy="16" r="6"/>
     </symbol>
     <symbol id="gear-pair" viewBox="0 0 48 40">
-      <use href="#cog" x="0" y="7" width="31" height="31" fill="#ec8053"/>
-      <use href="#cog" x="25" y="0" width="22" height="22" fill="#70b5a9"/>
+      <use href="#cog" x="0" y="7" width="31" height="31" fill="#af614a"/>
+      <use href="#cog" x="25" y="0" width="22" height="22" fill="#648d82"/>
       <circle cx="15.5" cy="22.5" r="2.1" fill="#e3aa49"/>
     </symbol>
     <symbol id="span" viewBox="0 0 48 40">
-      <path fill="#e99a5a" d="M2 21h44v5H2zM5 26h6v8H5zm32 0h6v8h-6z"/>
-      <path fill="#ffe8ae" d="M4 21 14 7h20l10 14z"/>
+      <path fill="#bd885e" d="M2 21h44v5H2zM5 26h6v8H5zm32 0h6v8h-6z"/>
+      <path fill="#ead7ad" d="M4 21 14 7h20l10 14z"/>
       <path stroke="#a6452b" stroke-width="2.4" d="m4 21 10-14 10 14L34 7l10 14"/>
       <path stroke="#2f8d87" d="M1 35q5-3 10 0t10 0 10 0 10 0 6 0"/>
     </symbol>
     <symbol id="piston" viewBox="0 0 48 40">
-      <circle cx="30" cy="28" r="10" fill="#e47c4e"/><circle cx="30" cy="28" r="6.5" fill="#fff3d0"/>
-      <path fill="#f5c463" d="m12 12 5-4 16 19-5 4z"/>
+      <circle cx="30" cy="28" r="10" fill="#ad6549"/><circle cx="30" cy="28" r="6.5" fill="#fff3d0"/>
+      <path fill="#cfaa6f" d="m12 12 5-4 16 19-5 4z"/>
       <g transform="rotate(-23 16 12)">
         <rect x="6" y="3" width="20" height="16" rx="2" fill="#99c2c2"/>
         <path d="M6 7h20M6 10h20"/><circle cx="16" cy="14.5" r="2.5" fill="#fff3d0"/>
       </g><circle cx="30" cy="28" r="3" fill="#d4a34c"/>
     </symbol>
     <symbol id="sling" viewBox="0 0 48 40">
-      <path fill="#edb467" d="M9 31 19 14h5l11 17h-6L22 19l-7 12zM3 29h39v5H3z"/>
+      <path fill="#d7b282" d="M9 31 19 14h5l11 17h-6L22 19l-7 12zM3 29h39v5H3z"/>
       <path fill="#b87b4b" d="m6 8 2-4 29 18-2 4z"/>
-      <path fill="#ed865e" d="M1 5h14A7 7 0 0 1 1 5Z"/>
-      <circle cx="22" cy="16" r="3.5" fill="#ffc969"/>
-      <circle cx="10" cy="34" r="4.5" fill="#62ada0"/><circle cx="35" cy="34" r="4.5" fill="#62ada0"/>
-      <path stroke-dasharray="2 4" d="M20 5Q27-1 37 6"/><circle cx="41" cy="8" r="3" fill="#df6a46"/>
+      <path fill="#a95743" d="M1 5h14A7 7 0 0 1 1 5Z"/>
+      <circle cx="22" cy="16" r="3.5" fill="#d3ab71"/>
+      <circle cx="10" cy="34" r="4.5" fill="#517e75"/><circle cx="35" cy="34" r="4.5" fill="#517e75"/>
+      <path stroke-dasharray="2 4" d="M20 5Q27-1 37 6"/><circle cx="41" cy="8" r="3" fill="#a64d36"/>
     </symbol>
   </svg>
   <header>
     <a href="/" id="home" aria-label="返回首页" data-label="Home"><span class="seal">L</span><span>lucca</span></a>
-    <h1 data-en="Engineering Workshop">3D 机械工程工坊</h1>
+    <h1 data-en="Machines &amp; Bridges">机械与桥梁</h1>
     <div class="language" role="group" aria-label="语言" data-label="Language">
       <button data-lang="zh" lang="zh-CN">中文</button><button data-lang="en" lang="en">EN</button>
     </div>
@@ -67,14 +67,14 @@
   </header>
   <main>
     <nav aria-label="实验台" data-label="Stations">
-      <button data-station="gears" aria-pressed="true"><svg><use href="#gear-pair"/></svg><span data-en="Gear Train">齿轮变速箱</span></button>
+      <button data-station="gears" aria-pressed="true"><svg><use href="#gear-pair"/></svg><span data-en="Gear Train">齿轮传动</span></button>
       <button data-station="bridges"><svg><use href="#span"/></svg><span data-en="Bridges">桥梁承重</span></button>
       <button data-station="engine"><svg><use href="#piston"/></svg><span data-en="Engine">活塞引擎</span></button>
-      <button data-station="catapult"><svg><use href="#sling"/></svg><span data-en="Catapult">投石机靶场</span></button>
+      <button data-station="catapult"><svg><use href="#sling"/></svg><span data-en="Catapult">投石机</span></button>
     </nav>
     <article id="lab" data-active="gears">
       <div id="stage">
-        <canvas aria-label="齿轮变速箱"></canvas>
+        <canvas aria-label="齿轮传动"></canvas>
         <div id="instruments">
           <div class="hud" data-for="gears">
             <div class="gearing">
@@ -104,7 +104,7 @@
         </div>
         <div id="hint"><svg><use href="#touch"/></svg><span></span></div>
         <output id="badge" aria-live="polite" hidden></output>
-        <p id="unavailable" hidden data-en="Turn on WebGL to use the workshop.">请开启 WebGL，来工坊动手试一试。</p>
+        <p id="unavailable" hidden data-en="Enable WebGL to try this experiment.">请开启 WebGL 进行实验。</p>
       </div>
       <div id="controls">
         <section data-for="gears">
@@ -115,7 +115,7 @@
             <div class="options" id="driven"><button>8</button><button>12</button><button>16</button><button>24</button></div>
           </div>
           <div class="actions">
-            <button class="switch" id="idler"><span data-en="Idler gear">中间惰轮</span></button>
+            <button class="switch" id="idler"><span data-en="Idler gear">加惰轮</span></button>
             <button class="primary" id="motor"><svg><use href="#play"/></svg><span></span></button>
           </div>
         </section>
@@ -147,24 +147,24 @@
       </div>
     </article>
     <details id="guide">
-      <summary><svg viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg><span data-en="Parent Guide">家长共读</span></summary>
+      <summary><svg viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg><span data-en="Learn more">看一看原理</span></summary>
       <div>
-        <section>
+        <section data-guide="gears">
           <h2 data-en="Which gear can lift more?">谁能吊起更重的箱子？</h2>
           <p data-en="Turn a 12-tooth driver twice. The 24-tooth gear turns once. Swap them and count again. For the same input torque, a bigger driven gear lifts more weight at a lower speed. The crate shows a sample load, with friction left out.">让 12 齿的主动轮转两圈，24 齿的从动轮刚好转一圈。交换两个齿轮再数数。用同样的扭矩转动主动轮，从动轮越大，吊得越慢，能吊起的箱子越重。箱子标出的是忽略摩擦时的示例重量。</p>
           <p data-en="The ratio is driven teeth divided by driver teeth. Each pair reverses direction. Add an idler and follow the arrows. Does the ratio change?">传动比等于从动轮齿数除以主动轮齿数。齿轮每啮合一次就反向一次。加一个惰轮，看看箭头和传动比，哪个变了？</p>
         </section>
-        <section>
+        <section data-guide="bridges">
           <h2 data-en="Where does the load go?">卡车的重量传到哪里？</h2>
           <p data-en="Add trucks one at a time. A bending beam squeezes at the top and stretches underneath. The arch pushes down and out into the cliffs. In the triangular truss, look for the top chord in compression and the bottom chord in tension.">一辆一辆加卡车。平梁桥弯下来，上面挤紧，下面拉长。拱桥把压力向下、向两边传给桥台。找找三角桁架桥的上弦和下弦，哪个受压，哪个受拉？</p>
           <p data-en="The arrows show representative forces. These three models carry 2, 4 and 5 trucks. Real bridge capacity also depends on the span, materials, joints and where the trucks sit.">箭头表示典型的受力方向。这三座模型桥分别能承受 2、4、5 辆车。真实桥梁能承受多大的重量还取决于跨度、材料、连接方式和卡车的位置。</p>
         </section>
-        <section>
+        <section data-guide="engine">
           <h2 data-en="Two turns, four strokes">两圈，四个冲程</h2>
           <p data-en="Turn the flywheel slowly clockwise. The piston descends to draw in the mixture, then rises to compress it. A spark at 360° starts expansion and pushes it down. On the way back up it sweeps out exhaust gas. Watch which valve opens.">顺时针慢慢转飞轮。活塞向下吸入混合气，再向上压缩。转到 360° 时，火花点燃混合气，气体膨胀把活塞推下。活塞再向上排出废气。猜猜这时哪扇气门打开？</p>
           <p data-en="The rod links straight-line motion to rotation. One full cycle takes 720°. RPM counts crankshaft turns per minute. Our model runs slowly to make the motion easy to see.">连杆把直线运动和转动连起来。一个循环转过 720°。RPM 表示曲轴每分钟转几圈。模型特意转得很慢，方便观察。</p>
         </section>
-        <section>
+        <section data-guide="catapult">
           <h2 data-en="Can you hit all three castles?">能打中三座城堡吗？</h2>
           <p data-en="Pull the arm back until it clicks, then let go. Keep the angle fixed and add one brass block. Compare the dotted paths. A heavier counterweight gives the ball more energy for the same pull.">把长臂向后拉到底，听到咔嗒声就松手。角度不变，增加一块黄铜，再比比两条虚线。同样拉到底，配重越大，小球得到的能量就越多。</p>
           <p data-en="Gravity pulls the ball down while it travels forward. With no air resistance its path is a parabola. Try 30° and 60° with the same weights. The ball starts above the ground, so the ranges need not match.">小球向前飞的同时，重力把它往下拉。忽略空气阻力，轨迹就是抛物线。用相同的配重试试 30° 和 60°。小球从高处出发，落地时的射程不一定相同。</p>
