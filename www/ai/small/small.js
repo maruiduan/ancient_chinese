@@ -16,7 +16,7 @@ function segs(box,items,cur,cb){items.forEach(([k,n])=>{const b=el('button',k===
     if(mode==='hard'){bars($('#kd-bars'),C.map((c,i)=>({w:c[0],p:i?0:1,label:i?'0':'100%',hi:!i})));
       $('#kd-cap').textContent='标准答案（硬标签）只说「这是轿车」。垃圾车和胡萝卜都是 0，学生看不出哪个错得更离谱。';return;}
     const p=soft(T);bars($('#kd-bars'),C.map((c,i)=>({w:c[0],p:p[i],label:fmt(p[i]),hi:!i,scale:Math.max(p[i],.004)})));
-    $('#kd-cap').textContent=T<2?`T=1 时，「垃圾车」只有 ${fmt(p[2])}，「胡萝卜」只有 ${fmt(p[4])}：小概率几乎看不见，学生很难从中学到东西。往右拖温度。`:`T=${T.toFixed(1)} 时概率表变软了，但顺序不变：轿车 > 跑车 > 垃圾车 > 自行车 > 胡萝卜。「跑车、垃圾车也有点像，胡萝卜最不像」这层暗知识清楚地露了出来。`;}
+    $('#kd-cap').textContent=T<2?`T=1 时，「垃圾车」只有 ${fmt(p[2])}，「胡萝卜」只有 ${fmt(p[4])}：小概率几乎看不见，学生很难从中学到东西。点选更高的温度。`:`T=${T.toFixed(1)} 时概率表变软了，但顺序不变：轿车 > 跑车 > 垃圾车 > 自行车 > 胡萝卜。「跑车、垃圾车也有点像，胡萝卜最不像」这层暗知识清楚地露了出来。`;}
   segs($('#kd-mode'),[['hard','只给标准答案'],['soft','给老师的概率表']],mode,k=>{mode=k;render();});
   sl.addEventListener('input',render);render();
 })();

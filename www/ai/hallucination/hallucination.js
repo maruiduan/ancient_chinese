@@ -27,12 +27,15 @@ const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim
   let pen=3;const sl=$('#ex-t'),cv=$('#exam-cv'),c=cv.getContext('2d');
   [[1,'答错扣 1 分'],[3,'答错扣 3 分']].forEach(([k,n])=>{const b=el('button',k===pen?'on':'',n);b.onclick=()=>{pen=k;[...$('#ex-pen').children].forEach(x=>x.classList.toggle('on',x===b));render();};$('#ex-pen').append(b);});
   function stat(t){let a=0,e=0,s=0;C.forEach(p=>{if(p>t){a+=p;e+=1-p;}else s++;});return {a,e,s,s1:a,s2:a-pen*e};}
-  function plot(t){const W=cv.width,H=cv.height,L=44,R=14,T=14,B=30;c.clearRect(0,0,W,H);
+  const L=58,R=32;
+  function plot(t){const W=cv.width,H=cv.height,T=22,B=40;c.clearRect(0,0,W,H);
     const ts=[];for(let v=0;v<=95;v+=1)ts.push(v/100);const S=ts.map(stat);
     const lo=Math.min(-10,...S.map(s=>s.s2)),hi=80;const X=v=>L+v/.95*(W-L-R),Y=v=>T+(hi-v)/(hi-lo)*(H-T-B);
-    c.font='12px '+css('--sans');c.fillStyle=css('--sub');c.strokeStyle=css('--line');
-    [hi,40,0,lo].forEach(g=>{c.beginPath();c.moveTo(L,Y(g));c.lineTo(W-R,Y(g));c.stroke();c.fillText(Math.round(g),6,Y(g)+4);});
-    [0,.25,.5,.75,.95].forEach(v=>c.fillText(Math.round(v*100)+'%',X(v)-12,H-10));
+    c.font=AI.chartFont(cv);c.fillStyle=css('--sub');c.strokeStyle=css('--line');c.textAlign='right';
+    const ticks=[hi,40,0];if(Y(lo)-Y(0)>26)ticks.push(lo);
+    ticks.forEach(g=>{c.beginPath();c.moveTo(L,Y(g));c.lineTo(W-R,Y(g));c.stroke();c.fillText(Math.round(g),L-8,Y(g)+6);});
+    c.textAlign='center';
+    [0,.25,.5,.75,.95].forEach(v=>c.fillText(Math.round(v*100)+'%',X(v),H-10));
     [['s1','--blue'],['s2','--accent']].forEach(([k,col])=>{c.strokeStyle=css(col);c.lineWidth=3;c.beginPath();S.forEach((s,i)=>i?c.lineTo(X(ts[i]),Y(s[k])):c.moveTo(X(ts[i]),Y(s[k])));c.stroke();});
     c.strokeStyle=css('--ink');c.setLineDash([4,4]);c.lineWidth=1;c.beginPath();c.moveTo(X(t),T);c.lineTo(X(t),H-B);c.stroke();c.setLineDash([]);
     const s=stat(t);[['s1','--blue'],['s2','--accent']].forEach(([k,col])=>{c.fillStyle=css(col);c.beginPath();c.arc(X(t),Y(s[k]),7,0,7);c.fill();});}
@@ -42,7 +45,7 @@ const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim
     $('#ex-cap').textContent=t===0?`门槛为 0：每题都答。「只算答对」时这就是最高分，但也产生了约 ${s.e.toFixed(0)} 个错误回答。`:`门槛提高后，答错的少了，「只算答对」的分却只降不升，所以只看准确率的评测永远鼓励瞎猜。而在「答错扣 ${pen} 分」的规则下，门槛约 ${best}% 时得分最高。`;
     plot(t);}
   sl.addEventListener('input',render);
-  cv.addEventListener('click',e=>{const rc=cv.getBoundingClientRect();const x=(e.clientX-rc.left)/rc.width*cv.width;const v=Math.max(0,Math.min(95,Math.round(((x-44)/(cv.width-58)*.95*100)/5)*5));sl.value=v;render();});
+  cv.addEventListener('click',e=>{const rc=cv.getBoundingClientRect();const x=(e.clientX-rc.left)/rc.width*cv.width;const v=Math.max(0,Math.min(95,Math.round(((x-L)/(cv.width-L-R)*.95*100)/5)*5));sl.value=v;render();});
   render();
 })();
 

@@ -1,40 +1,16 @@
-name: Publish lucca homepage
+name: Publish audited lucca.top site
 
 on:
-  workflow_dispatch:
-  push:
-    branches: [master]
-    paths:
-      - www/index.html
-      - www/favicon.ico
-      - www/og.png
-      - www/robots.txt
-      - www/sitemap.xml
-      - www/shared/**
-      - www/astro/**
-      - www/astrophysics/**
-      - www/history/**
-      - www/subjects/**
-      - www/cs/**
-      - www/phonics/**
-      - www/math/**
-      - www/music/**
-      - www/geometry/**
-      - www/biology/**
-      - www/civics/**
-      - www/hanzi/**
-      - www/engineering/**
-      - www/body/**
-      - www/earth/**
-      - www/chemistry/**
-      - www/optics/**
-      - www/flight/**
-      - www/pinyin-fluency/**
-      - scripts/publish_shared.py
-      - scripts/oss_headers.py
-      - scripts/put_oss_object.py
-      - scripts/publish_homepage.py
-      - .github/workflows/publish-www.yml
+  workflow_call:
+    inputs:
+      artifact-id:
+        required: true
+        type: string
+    secrets:
+      OSS_ACCESS_KEY_ID:
+        required: true
+      OSS_ACCESS_KEY_SECRET:
+        required: true
 
 permissions:
   contents: read
@@ -42,26 +18,37 @@ permissions:
 jobs:
   publish:
     if: github.ref == 'refs/heads/master'
-    concurrency:
-      group: lucca-www-publish
-      cancel-in-progress: false
-      queue: max
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          fetch-depth: 0 # Compare the audited commit with the live release.
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12.16'
-      - name: Check out current master under the publish lock
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          artifact-ids: ${{ inputs.artifact-id }}
+          path: site
+          merge-multiple: true
+      - name: Check for a newer unified release
+        id: reader
+        run: python3 scripts/check_publish_freshness.py site/guwen/version.json
+      - name: Install ossutil 2.4.0
+        if: steps.reader.outputs.deploy == 'true'
         run: |
-          git fetch --depth 1 origin refs/heads/master
-          git checkout --detach FETCH_HEAD
-      - name: Publish homepage and pinyin to lucca-www
+          set -euo pipefail
+          curl -fsSL -o /tmp/ossutil.zip https://gosspublic.alicdn.com/ossutil/v2/2.4.0/ossutil-2.4.0-linux-amd64.zip
+          echo "85edf66b2fb7238f5c7e25cab820cf29312319fe4935b7c86a6b8485eb434f3c  /tmp/ossutil.zip" | sha256sum -c
+          unzip -q /tmp/ossutil.zip -d /tmp
+          sudo mv /tmp/ossutil-2.4.0-linux-amd64/ossutil /usr/local/bin/ossutil
+
+      - name: Publish and verify the audited tree in lucca-www
+        if: steps.reader.outputs.deploy == 'true'
         env:
           OSS_ACCESS_KEY_ID: ${{ secrets.OSS_ACCESS_KEY_ID }}
           OSS_ACCESS_KEY_SECRET: ${{ secrets.OSS_ACCESS_KEY_SECRET }}
           OSS_ENDPOINT: https://oss-cn-hongkong.aliyuncs.com
           OSS_REGION: cn-hongkong
-        run: python3 scripts/publish_homepage.py www
+        run: python3 scripts/publish_homepage.py site

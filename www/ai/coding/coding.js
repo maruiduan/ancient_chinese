@@ -42,10 +42,13 @@ function card(h,c,extra){const d=el('div','tc');d.innerHTML='<div class="h">'+es
   D.forEach((d,i)=>{const r=el('div','r');r.innerHTML='<span>'+d[0]+'</span><div class="t"><i></i></div><b></b>';if(i)r.querySelector('.t').style.opacity=.25;box.append(r);});
   const lab=v=>v==0?'不变':(v<0?'缩短 '+(-v)+'%':'增加 '+v+'%');
   function setBar(r,v){const i=r.querySelector('i');const w=Math.abs(v);i.className=v<0?'f':'s';i.style.left=(v<0?50-w:50)+'%';i.style.width=w+'%';r.querySelector('b').textContent=(v>0?'+':'')+v+'%';}
-  function run(){const g=+$('#rct-g').value;$('#rct-gv').textContent=lab(g);setBar(box.children[0],g);
+  const guesses=[-40,-20,0,20,40];
+  let g;
+  function run(){setBar(box.children[0],g);
     if(shown){D.forEach((d,i)=>{if(i){setBar(box.children[i],d[1]);box.children[i].querySelector('.t').style.opacity=1;}});
       const diff=g-19;$('#rct-cap').textContent='用时一栏：绿色是变快，红色是变慢。实测用 AI 的任务平均多花了 19% 的时间。你的猜测和实测差 '+Math.abs(diff)+' 个百分点。'+(g>0?'你猜对了方向，比大多数专家都准。':'别难过：开发者本人、经济学家、机器学习专家都猜错了方向。');}
-    else $('#rct-cap').textContent='拖动滑块给出你的猜测（左边是用时缩短，右边是用时增加），然后点「揭晓」。';}
-  $('#rct-g').oninput=run;$('#rct-go').onclick=()=>{shown=true;run();};run();
+    else $('#rct-cap').textContent='选一个你觉得最接近实测结果的答案，然后点「揭晓」。';}
+  AI.choices('#rct-g',guesses.map(lab),(_,i)=>{g=guesses[i];run();},1);
+  $('#rct-go').onclick=()=>{shown=true;run();};
 })();
 })();

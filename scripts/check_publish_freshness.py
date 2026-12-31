@@ -1,4 +1,4 @@
-"""Prevent a late audited reader deployment from rolling back guwen-lucca."""
+"""Prevent an older audited release from rolling back the unified site."""
 import json
 import os
 from pathlib import Path
@@ -11,7 +11,7 @@ import urllib.request
 
 from verify_live import fetch_with_retry
 
-VERSION = 'https://guwen-lucca.oss-cn-hongkong.aliyuncs.com/version.json'
+VERSION = 'https://lucca-www.oss-cn-hongkong.aliyuncs.com/guwen/version.json'
 
 
 def commit_sha(value):

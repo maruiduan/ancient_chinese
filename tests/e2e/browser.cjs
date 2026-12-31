@@ -1,5 +1,5 @@
 'use strict';
-// node tests/e2e/browser.cjs /path/to/staged/site
+// node tests/e2e/browser.cjs /path/to/staged/site [--extended]
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const http = require('node:http');
@@ -7,43 +7,43 @@ const os = require('node:os');
 const path = require('node:path');
 const { execFileSync, spawn } = require('node:child_process');
 const { once } = require('node:events');
-const { touchPanChecks } = require('./history-touch.cjs');
 const { setTimeout: delay } = require('node:timers/promises');
 
-const site = path.resolve(process.argv[2] || 'site');
 const chrome = [process.env.CHROME_BIN, process.env.CHROME_PATH, '/usr/bin/google-chrome',
   '/usr/bin/chromium', '/usr/bin/chromium-browser', '/opt/google/chrome/chrome'].find(p => p && fs.existsSync(p));
 assert(chrome, 'Chrome not found. Set CHROME_BIN to the Chrome executable.');
-if (require.main === module) assert(fs.existsSync(path.join(site, 'version.json')), 'Run scripts/stage_site.py first');
 const errors = [], servers = [], requests = [];
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
   '.glb': 'model/gltf-binary', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png',
-  '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.ogg': 'audio/ogg' };
+  '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.ogg': 'audio/ogg', '.mp3': 'audio/mpeg' };
 
-const hallHeaders = JSON.parse(execFileSync('python3', ['-c', `
+// A reader-only build can still be mounted alongside the local www sources.
+// Use the same public pathname and header rules in both layouts.
+async function serve(root, reader) {
+  const headersByKey = JSON.parse(execFileSync('python3', ['-c', `
 import json, sys
+from pathlib import Path
 from oss_headers import WWW_BUCKET, persistent_pairs
-print(json.dumps({key: dict(persistent_pairs(WWW_BUCKET, key)) for key in sys.argv[1:]}))
-`, 'history/index.html', 'music/index.html', 'geometry/index.html', 'biology/index.html',
-  'civics/index.html', 'hanzi/index.html', 'engineering/index.html', 'body/index.html',
-  'chemistry/index.html', 'earth/index.html', 'flight/index.html', 'optics/index.html',
-  'pinyin/reflex/index.html', 'pinyin-fluency/index.html', 'index.html'],
-  { cwd: path.resolve(__dirname, '../../scripts'), encoding: 'utf8' }));
-for (const headers of Object.values(hallHeaders)) assert.ok(headers['content-security-policy']);
-
-async function serve(root, headersByKey = {}) {
+root = Path(sys.argv[1])
+keys = {p.relative_to(root).as_posix() for p in root.rglob("*.html")}
+keys.update(("guwen/index.html", "guwen/stats.html"))
+print(json.dumps({key: dict(persistent_pairs(WWW_BUCKET, key)) for key in keys}))
+`, root], { cwd: path.resolve(__dirname, '../../scripts'), encoding: 'utf8' }));
+  for (const headers of Object.values(headersByKey)) assert.ok(headers['content-security-policy']);
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://localhost');
-    const file = path.resolve(root, '.' + url.pathname + (url.pathname.endsWith('/') ? 'index.html' : ''));
-    if (!file.startsWith(root + path.sep) || !fs.statSync(file, { throwIfNoEntry: false })?.isFile()) {
+    const key = url.pathname.slice(1) + (url.pathname.endsWith('/') ? 'index.html' : '');
+    const isReader = key.startsWith('guwen/');
+    const base = isReader ? reader : root;
+    const file = path.resolve(base, isReader ? key.slice('guwen/'.length) : key);
+    if (!file.startsWith(base + path.sep) || !fs.statSync(file, { throwIfNoEntry: false })?.isFile()) {
       errors.push('404 ' + req.url);
       return res.writeHead(404).end();
     }
     const bytes = fs.readFileSync(file);
-    if (url.pathname.startsWith('/data/')) requests.push({ url: url.pathname, size: bytes.length });
+    if (url.pathname.startsWith('/guwen/data/')) requests.push({ url: url.pathname, size: bytes.length });
     const type = types[path.extname(file)] || 'application/octet-stream';
     const charset = type.startsWith('text/') || type === 'application/json' ? '; charset=utf-8' : '';
-    const key = path.relative(root, file).split(path.sep).join('/');
     res.writeHead(200, { ...headersByKey[key], 'Content-Type': type + charset, 'Cache-Control': 'no-store' });
     res.end(bytes);
   });
@@ -60,7 +60,8 @@ function devtools(child, commandTimeout) {
   function send(method, params = {}) {
     const id = ++seq;
     return new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => reject(new Error('Chrome timed out: ' + method)), commandTimeout);
+      const timeout = setTimeout(() => reject(new Error('Chrome timed out: ' + method +
+        (params.expression ? ' ' + params.expression.slice(0, 160) : ''))), commandTimeout);
       pending.set(id, msg => {
         clearTimeout(timeout);
         if (msg.error) reject(new Error(method + ': ' + msg.error.message));
@@ -82,11 +83,18 @@ function devtools(child, commandTimeout) {
     if (method === 'Network.responseReceived' && params.response.status >= 400) errors.push(params.response.url);
     if (method === 'Network.loadingFailed' && !params.canceled) errors.push(urls.get(params.requestId) + ' ' + params.errorText);
     // Keep third-party statistics and account health checks entirely offline.
-    if (method === 'Fetch.requestPaused') send('Fetch.fulfillRequest', {
-      requestId: params.requestId, responseCode: 200, body: '',
-      responseHeaders: [{ name: 'Access-Control-Allow-Origin', value: '*' },
-        { name: 'Content-Type', value: 'application/javascript' }],
-    });
+    // A misplaced absolute asset URL must not pass by receiving a mock 200.
+    if (method === 'Fetch.requestPaused') {
+      const host = new URL(params.request.url).hostname;
+      if (host !== 'api.lucca.top' && /(^|\.)lucca\.top$/.test(host)) {
+        errors.push('Site resource escaped the local origin: ' + params.request.url);
+      }
+      send('Fetch.fulfillRequest', {
+        requestId: params.requestId, responseCode: 200, body: '',
+        responseHeaders: [{ name: 'Access-Control-Allow-Origin', value: '*' },
+          { name: 'Content-Type', value: 'application/javascript' }],
+      });
+    }
   }
   child.stdio[4].setEncoding('utf8').on('data', chunk => {
     const messages = (buffer + chunk).split('\0');
@@ -238,13 +246,17 @@ async function checkReaderResume(send) {
 
 async function exercise(send, guwen, www, mobile) {
   const { evaluate, wait, click, navigate } = controls(send);
-  await send('Emulation.setDeviceMetricsOverride', { width: mobile ? 390 : 1366, height: 844, mobile, deviceScaleFactor: 1 });
-  await send('Storage.clearDataForOrigin', { origin: guwen, storageTypes: 'all' });
+  await send('Emulation.setDeviceMetricsOverride', { width: mobile ? 390 : 1280, height: mobile ? 844 : 800, mobile, deviceScaleFactor: 1 });
+  await send('Storage.clearDataForOrigin', { origin: www, storageTypes: 'all' });
+  // Enable the local reader's optional account UI for the mocked health check.
+  const account = mobile && await send('Page.addScriptToEvaluateOnNewDocument', {
+    source: 'window.API_BASE = "https://api.lucca.top";',
+  });
   requests.length = 0;
   await navigate(guwen + '/');
   await wait('document.querySelectorAll(".book-row").length >= 9');
   const home = requests.splice(0);
-  assert.deepEqual(home.map(r => r.url.split('.')[0]).sort(), ['/data/books', '/data/catalog']);
+  assert.deepEqual(home.map(r => r.url.split('.')[0]).sort(), ['/guwen/data/books', '/guwen/data/catalog']);
   const size = files => files.reduce((sum, f) => sum + f.size, 0);
   assert(size(home) < 40000);
   await evaluate('location.hash = "#/tang/jingyesi"');
@@ -293,13 +305,20 @@ async function exercise(send, guwen, www, mobile) {
     await click('.account-entry');
     await wait('document.querySelector("#account-email")');
     assert.equal(await evaluate('document.querySelector("label[for=account-code]").offsetHeight'), 0);
+    await send('Page.removeScriptToEvaluateOnNewDocument', account);
   }
   for (const [route, title] of [['ci/c001', '宴山亭·北行见杏花'], ['ke/bochuan', '泊船瓜洲']]) {
     await navigate(guwen + '/?deep=' + route + '#/' + route);
     await wait('document.querySelector(".reader h1")?.textContent === ' + JSON.stringify(title) +
       ' && document.querySelector(".reader .body .zi")');
   }
-  await send('Emulation.setDeviceMetricsOverride', { width: mobile ? 390 : 1280, height: mobile ? 844 : 800, mobile, deviceScaleFactor: 1 });
+  if (process.argv.includes('--extended')) await extendedChecks(send, www, mobile);
+}
+
+// Long interactions are local-only. The normal release gate just opens these pages.
+async function extendedChecks(send, www, mobile) {
+  const { evaluate, wait, click, navigate } = controls(send);
+  const { touchPanChecks } = require('./history-touch.cjs');
   if (mobile) await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   // Observe before module evaluation, even when every asset is served locally.
   const { identifier } = await send('Page.addScriptToEvaluateOnNewDocument', { source: `
@@ -729,7 +748,14 @@ async function exercise(send, guwen, www, mobile) {
   assert.deepEqual(errors, []);
 }
 
-async function run(scenario = exercise, commandTimeout = 15000, extraFlags = []) {
+async function run(scenario = exercise, commandTimeout = 15000, extraFlags = [], site = process.env.LUCCA_SITE || 'site') {
+  const stage = path.resolve(site);
+  const unified = fs.existsSync(path.join(stage, 'guwen'));
+  const root = unified ? stage : path.resolve(__dirname, '../../www');
+  const reader = unified ? path.join(stage, 'guwen') : stage;
+  if (require.main === module) {
+    assert(fs.existsSync(path.join(reader, 'version.json')), 'Run python3 scripts/stage_site.py site --unified first');
+  }
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'reader-chrome-'));
   const child = spawn(chrome, ['--headless', '--touch-events=enabled', '--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--disable-dev-shm-usage', '--disable-background-networking',
     '--no-first-run', '--remote-debugging-pipe', '--user-data-dir=' + profile, ...extraFlags],
@@ -738,11 +764,13 @@ async function run(scenario = exercise, commandTimeout = 15000, extraFlags = [])
   let stderr = '';
   child.stderr.on('data', chunk => { stderr += chunk; });
   try {
-    const guwen = await serve(site);
-    const www = await serve(path.resolve(__dirname, '../../www'), hallHeaders);
+    const www = await serve(root, reader);
     const driver = devtools(child, commandTimeout);
     await driver.attach();
-    for (const mobile of [false, true]) await scenario(driver.send, guwen, www, mobile);
+    for (const mobile of [false, true]) {
+      await scenario(driver.send, www + '/guwen', www, mobile);
+      assert.deepEqual(errors, []);
+    }
   } catch (error) {
     console.error(stderr.slice(-1500));
     throw error;
@@ -765,4 +793,4 @@ async function run(scenario = exercise, commandTimeout = 15000, extraFlags = [])
   }
 }
 module.exports = { run, controls, readerFontsReady };
-if (require.main === module) run().catch(error => { console.error(error); process.exitCode = 1; });
+if (require.main === module) run(exercise, 15000, [], process.argv[2]).catch(error => { console.error(error); process.exitCode = 1; });

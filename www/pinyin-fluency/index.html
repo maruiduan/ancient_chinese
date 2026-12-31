@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN" class="print"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Dragonword Isles: a persistent Pinyin and Phonics reading adventure."><title>龙语群岛 · Dragonword Isles</title>
-<link rel="stylesheet" href="/shared/print.css?v=e2bfa61e3f5c">
+<link rel="stylesheet" href="/shared/print.css?v=0753312bce9f">
 <style>
 :root{color-scheme:light;font:1rem/1.5 var(--sans);font-synthesis:none}
 *{box-sizing:border-box}
@@ -282,7 +282,7 @@ th,td{text-align:left;padding:8px;border-bottom:1px solid var(--rule);vertical-a
  <button data-move="ArrowRight">→</button>
  <button data-move="ArrowDown">↓</button>
 </div><div id="overlays"><div id="modal"></div><div id="toast" role="status" aria-live="polite"><span></span></div></div>
-<div id="loading" class="loading"><div><div class="eyebrow">DRAGONWORD ISLES</div><div class="loader"></div><h2 id="loadingText">正在加载群岛 · Loading the islands</h2><p id="loadingSub">首次加载需要网络 · Internet required for first load</p><p><a href="https://www.lucca.top/">返回 lucca 首页</a></p><button id="retryLoad" style="display:none">重试 / Retry</button>
+<div id="loading" class="loading"><div><div class="eyebrow">DRAGONWORD ISLES</div><div class="loader"></div><h2 id="loadingText">正在加载群岛 · Loading the islands</h2><p id="loadingSub">首次加载需要网络 · Internet required for first load</p><p><a href="/">返回 lucca 首页</a></p><button id="retryLoad" style="display:none">重试 / Retry</button>
 <button id="loadingFluency" type="button" class="primary" data-act="fluency">拼音快读 / Pinyin Fluency</button></div></div>
 <input type="file" id="savefile" class="savefile" accept=".json,application/json"><input type="file" id="modelfile" class="modelfile" accept=".glb,model/gltf-binary">
 <noscript>请允许 JavaScript 以运行游戏。Enable JavaScript to run this game.</noscript>
@@ -591,7 +591,7 @@ function renderHUD(){
  for(const button of $('#movePad').querySelectorAll('[data-move]'))button.setAttribute('aria-label',directions[button.dataset.move]);
  $('#useNearby').textContent=flTxt('互动','Use');
  const r=REGION.get(S.region),completed=DB.regions.filter(r=>['py','en'].includes(r.track)&&S.completed[r.id]).length;
- $('#hud').innerHTML=`<div class="topbar"><div class="brand"><div class="brand-title">${esc(tr('title'))}</div></div><div class="toolbar"><a class="interactive small" href="https://www.lucca.top/">lucca</a><span class="count">${mcImg('diamond','')||esc(tr('stars'))} ${S.stars}</span>${flButton('拼音快读','Pinyin Fluency','fluency','primary small')}${btn('report','report','ghost small')}${btn('settings','settings','ghost small')}<button class="small ghost" data-act="language">${S.settings.lang==='zh'?'EN':'中文'}</button></div></div><div id="regionLabel"></div><div class="bottomBar"><nav class="hotbar" aria-label="${esc(tr('map'))}"><button data-act="map"><b>${mcImg('mapi','')}</b>${esc(tr('map'))}</button><button data-act="atlas"><b>${mcImg('gem','')}</b>${esc(tr('atlas'))}</button><button data-act="review"><b>${mcImg('crystal','')}</b>${esc(tr('review'))}${dueSkills().length?' · '+dueSkills().length:''}</button><button data-act="camp"><b>${mcImg('house','')}</b>${esc(tr('camp'))}</button></nav><div class="keyhint">${esc(tr('control'))}</div><button class="ghost" data-act="help">?</button></div>`;
+ $('#hud').innerHTML=`<div class="topbar"><div class="brand"><div class="brand-title">${esc(tr('title'))}</div></div><div class="toolbar"><a class="interactive small" href="/">lucca</a><span class="count">${mcImg('diamond','')||esc(tr('stars'))} ${S.stars}</span>${flButton('拼音快读','Pinyin Fluency','fluency','primary small')}${btn('report','report','ghost small')}${btn('settings','settings','ghost small')}<button class="small ghost" data-act="language">${S.settings.lang==='zh'?'EN':'中文'}</button></div></div><div id="regionLabel"></div><div class="bottomBar"><nav class="hotbar" aria-label="${esc(tr('map'))}"><button data-act="map"><b>${mcImg('mapi','')}</b>${esc(tr('map'))}</button><button data-act="atlas"><b>${mcImg('gem','')}</b>${esc(tr('atlas'))}</button><button data-act="review"><b>${mcImg('crystal','')}</b>${esc(tr('review'))}${dueSkills().length?' · '+dueSkills().length:''}</button><button data-act="camp"><b>${mcImg('house','')}</b>${esc(tr('camp'))}</button></nav><div class="keyhint">${esc(tr('control'))}</div><button class="ghost" data-act="help">?</button></div>`;
  $('#regionLabel').innerHTML=`<span class="pill"><span class="dot"></span>${esc(tr(r.track))}</span><h2>${esc(loc(r.name))}</h2><div class="coordinates">${esc(tr('regionIndex'))} ${String(DB.regions.indexOf(r)+1).padStart(2,'0')} / 22</div>`;
  const stage=S.repairs[r.id]||0;
  $('#questCard').innerHTML=`<div class="eyebrow">${esc(tr('journey'))}</div><h3>${esc(S.completed[r.id]?tr('complete'):loc(r.goal))}</h3><p>${esc(S.completed[r.id]?loc(r.change):r.id==='home'?(S.settings.lang==='zh'?'龙正在寻找探索者。点亮水晶，让她看见你的信号。':'The dragon seeks an explorer. Light the crystal so she can see your signal.'):loc(r.goal))}</p><div class="progress"><span style="width:${r.id==='home'?(S.homeCrystal?100:0):stage/3*100}%"></span></div><div class="questline"><span>${completed} / 18 ${esc(tr('beacons'))}</span></div><div class="row">${btn(S.active?'pausedQuest':r.id==='home'?'begin':S.completed[r.id]?'practice':'begin',S.active?'resume':'begin','primary small')}${btn('map','map','ghost small')}</div>`;
@@ -607,7 +607,7 @@ function renderWelcome(){
  const audioButton=action=>`<button data-act="${action}">${soundIcon} ${esc(tr(action))}</button>`;
  openPanel(`<div class="welcome">
    <div class="row spread welcome-top">
-    <a href="https://www.lucca.top/"><b aria-hidden="true">L</b>lucca</a>
+    <a href="/"><b aria-hidden="true">L</b>lucca</a>
     <button class="small ghost" data-act="language">${flTxt('English','中文')}</button>
    </div>
    <div><h1 class="welcome-title">${esc(tr('title'))}</h1><p>${esc(tr('welcomeCopy'))}</p></div>
@@ -1115,7 +1115,7 @@ function renderFluency(){
   flButton('开始快读练习','Start reading practice','flStart','primary','data-id="practice"')+'</div><div class="card"><h3>'+esc(flTxt('抽测 · 独立读','Check · read unaided'))+'</h3><p>'+esc(flTxt('8 个单音节 + 3 个词 + 1 条短句，优先抽未在本模式出现的词句。','8 syllables, 3 words, 1 short sentence. Prioritizes previously unseen transfer items.'))+'</p><p><label><input id="fl-observer" type="checkbox"> '+esc(flTxt('有家长 / 老师旁听，由他们判分','A teacher or parent is here to score'))+'</label></p>'+
   flButton('开始无提示抽测','Start unaided check','flStart','','data-id="test"')+'</div></div>'+
   '<p class="notice">'+esc(flTxt('发音从三个地方核对：声母、韵母、声调。词句允许自然变调，不要刻意逐字读本调。','Check the initial, final and tone. In connected speech, allow normal tone changes.'))+'</p>'+
-  '<p><a href="https://www.lucca.top/">'+esc(flTxt('返回 lucca 首页','Back to lucca'))+'</a></p>'+
+  '<p><a href="/">'+esc(flTxt('返回 lucca 首页','Back to lucca'))+'</a></p>'+
   '<details><summary>'+esc(flTxt('最近快读记录','Recent reading rounds'))+'</summary>'+fluency.results.slice(-5).reverse().map(r=>'<p>'+esc(new Date(r.date).toLocaleDateString())+' · '+esc(r.mode==='test'?flTxt('无提示抽测','Unaided check'):flTxt('练习','Practice'))+' · '+esc(r.coach?flTxt('旁听判分','Observer-scored'):flTxt('自评','Self-rated'))+' · '+r.items.filter(x=>x.result==='correct'||x.result==='hesitated').length+'/'+r.items.length+'</p>').join('')+'</details>'+
   '<p class="notice">'+esc(flTxt('从出题计时到点选为止。游戏不录音，也不会自动判分。','Timing ends when you tap. No recording or automatic pronunciation grading.'))+'</p>');
   return;

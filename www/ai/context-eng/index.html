@@ -9,6 +9,7 @@
 <title>上下文工程 · AI 是怎么回事 · lucca</title>
 <!--seo--><meta name="description" content="上下文工程：智能体的上下文为什么越长越糊涂，以及记笔记、按需取、压缩、拆子任务四种应对办法。"><link rel="canonical" href="https://lucca.top/ai/context-eng/index.html"><meta property="og:type" content="article"><meta property="og:site_name" content="AI 是怎么回事 · lucca"><meta property="og:title" content="上下文工程 · AI 是怎么回事 · lucca"><meta property="og:description" content="上下文工程：智能体的上下文为什么越长越糊涂，以及记笔记、按需取、压缩、拆子任务四种应对办法。"><meta property="og:url" content="https://lucca.top/ai/context-eng/index.html"><meta property="og:locale" content="zh_CN"><meta property="og:image" content="https://lucca.top/ai/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="AI 是怎么回事 · lucca"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://lucca.top/ai/og.png"><meta name="twitter:image:alt" content="AI 是怎么回事 · lucca"><!--/seo-->
 <link rel="icon" href="/ai/favicon.ico" sizes="any"><link rel="icon" href="/ai/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/shared/print.css?v=0753312bce9f">
 <link rel="stylesheet" href="../assets/ai.css">
 <style>@font-face{font-family:"Lucca Title";src:url(../assets/fonts/context-eng.woff2) format("woff2");font-weight:400;font-display:swap;ascent-override:108%;descent-override:21.5%}</style>
 <style>
@@ -43,7 +44,6 @@
 <p class="meta-line"><span>第二部分 · 智能体</span><span>第 3 篇</span><span>约 15 分钟</span><span>4 个小实验</span></p>
 <div class="lead"><small>一句话结论</small>模型每一步只能看到上下文里的那些字。智能体一转起来，工具结果、聊天记录越堆越多：<strong>又贵、又慢、还会让它变糊涂</strong>。上下文工程就是每一步都替它决定<strong>放什么、丢什么、压成什么样</strong>。Anthropic 的说法是：找到<strong>最少、但信息量最高</strong>的那一组 token。</div>
 <details class="toc" id="toc"><summary><b>目录</b><span class="toc-n">10 节 · 点开/收起</span></summary>
-<script>if(innerWidth>=560||location.hash==='#toc')document.currentScript.parentElement.open=true</script>
 <ol>
 <li><a href="#s1">从「写好提示词」到「管好上下文」</a></li>
 <li><a href="#s2">智能体的上下文是怎么被塞满的</a></li>
@@ -63,7 +63,7 @@
 <p>2025 年，业界开始用「<b>上下文工程</b>」（context engineering）来叫这件事。Anthropic 在《Effective context engineering for AI agents》里的定义是：在模型每一次推理时，<b>挑选并维护最合适的一组 token</b>。它包括系统提示，也包括工具说明、外部数据、历史消息……所有会进入窗口的东西。而且它不是写一次就完事，<b>每一步都要重新挑</b>。</p>
 
 <h2 id="s2"><span class="k">02</span>智能体的上下文是怎么被塞满的</h2>
-<p>拖动下面的滑块，看一个编程智能体干活时，上下文里各部分怎么增长。每一圈它都要把<b>整段</b>重新读一遍，所以读过的 token 总数（也就是你付的钱）比窗口本身涨得快得多：</p>
+<p>点选下方滑杆上的位置，看一个编程智能体干活时，上下文里各部分怎么增长。每一圈它都要把<b>整段</b>重新读一遍，所以读过的 token 总数（也就是你付的钱）比窗口本身涨得快得多：</p>
 <div class="demo" id="bud-demo">
  <div class="demo-h"><b>小实验 ①：上下文预算</b><span class="badge">示意数字</span></div>
  <div class="temp-wrap" style="border:0;padding-top:0;margin-top:0">
@@ -81,7 +81,7 @@
 
 <h2 id="s3"><span class="k">03</span>越长越糊涂</h2>
 <p>窗口越来越大，几十万甚至上百万 token，那全塞进去不就好了？问题是：<b>放得下，不等于看得清</b>。</p>
-<p>2023 年斯坦福等机构的论文《Lost in the Middle》做了一个干净的实验：给模型 20 篇文档，只有一篇含答案，然后把这篇挪到不同位置。结果是一条 <b>U 形曲线</b>：答案在开头或结尾时最准，在中间时最差。拖动看看论文里 GPT-3.5-Turbo 的实测数据：</p>
+<p>2023 年斯坦福等机构的论文《Lost in the Middle》做了一个干净的实验：给模型 20 篇文档，只有一篇含答案，然后把这篇挪到不同位置。结果是一条 <b>U 形曲线</b>：答案在开头或结尾时最准，在中间时最差。点选位置，看看论文里 GPT-3.5-Turbo 的实测数据：</p>
 <div class="demo" id="lim-demo">
  <div class="demo-h"><b>小实验 ②：答案藏在第几篇？</b><span class="badge">论文实测数据</span></div>
  <div class="temp-wrap" style="border:0;padding-top:0;margin-top:0">

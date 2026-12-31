@@ -9,6 +9,7 @@
 <title>智能体循环 · AI 是怎么回事 · lucca</title>
 <!--seo--><meta name="description" content="智能体循环：AI 智能体怎样想一步、做一步，遇到工具出错或结果不对时如何发现问题并改计划。"><link rel="canonical" href="https://lucca.top/ai/loop/index.html"><meta property="og:type" content="article"><meta property="og:site_name" content="AI 是怎么回事 · lucca"><meta property="og:title" content="智能体循环 · AI 是怎么回事 · lucca"><meta property="og:description" content="智能体循环：AI 智能体怎样想一步、做一步，遇到工具出错或结果不对时如何发现问题并改计划。"><meta property="og:url" content="https://lucca.top/ai/loop/index.html"><meta property="og:locale" content="zh_CN"><meta property="og:image" content="https://lucca.top/ai/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="AI 是怎么回事 · lucca"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://lucca.top/ai/og.png"><meta name="twitter:image:alt" content="AI 是怎么回事 · lucca"><!--/seo-->
 <link rel="icon" href="/ai/favicon.ico" sizes="any"><link rel="icon" href="/ai/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/shared/print.css?v=0753312bce9f">
 <link rel="stylesheet" href="../assets/ai.css">
 <style>@font-face{font-family:"Lucca Title";src:url(../assets/fonts/loop.woff2) format("woff2");font-weight:400;font-display:swap;ascent-override:108%;descent-override:21.5%}</style>
 <style>
@@ -50,7 +51,6 @@
 <p class="meta-line"><span>第二部分 · 智能体</span><span>第 2 篇</span><span>约 15 分钟</span><span>4 个小实验</span></p>
 <div class="lead"><small>一句话结论</small>上一篇的工具调用是「问一次、用一次工具、答一次」。把它放进一个<strong>循环</strong>：模型想下一步做什么 → 调用工具 → 看结果 → 再想，一直转到任务完成，它就成了<strong>智能体</strong>（agent）。难点不在循环本身，而在<strong>什么时候停</strong>、<strong>出错了怎么办</strong>，以及<strong>这件事到底需不需要智能体</strong>。</div>
 <details class="toc" id="toc"><summary><b>目录</b><span class="toc-n">9 节 · 点开/收起</span></summary>
-<script>if(innerWidth>=560||location.hash==='#toc')document.currentScript.parentElement.open=true</script>
 <ol>
 <li><a href="#s1">从一次调用到一个循环</a></li>
 <li><a href="#s2">循环长什么样</a></li>
@@ -147,7 +147,7 @@
 <li><b>卡住检测</b>：同样的调用、同样的错误反复出现，就该停下换方法或问人。</li>
 <li><b>人来把关</b>：付款、发消息、删除之类的动作，先停下等人确认。</li>
 </ol>
-<p>为什么长任务这么难？因为<b>错误会累积</b>。假设每一步有 95% 的把握做对，看起来很高，但一个任务要连着做对 20 步，全部做对的机会只有 0.95²⁰ ≈ 36%。拖动下面的滑块感受一下：</p>
+<p>为什么长任务这么难？因为<b>错误会累积</b>。假设每一步有 95% 的把握做对，看起来很高，但一个任务要连着做对 20 步，全部做对的机会只有 0.95²⁰ ≈ 36%。点选下方滑杆上的位置感受一下：</p>
 <div class="demo" id="cp-demo">
  <div class="demo-h"><b>小实验 ②：每步都靠谱，整件事呢？</b><span class="badge">简单的乘法</span></div>
  <div class="temp-wrap" style="border:0;padding-top:0;margin-top:0">

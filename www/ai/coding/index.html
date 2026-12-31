@@ -9,6 +9,7 @@
 <title>编程智能体 · AI 是怎么回事 · lucca</title>
 <!--seo--><meta name="description" content="编程智能体：完整走一遍读代码、改代码、跑测试修 bug 的过程，以及 AI 编程到底让程序员快了还是慢了。"><link rel="canonical" href="https://lucca.top/ai/coding/index.html"><meta property="og:type" content="article"><meta property="og:site_name" content="AI 是怎么回事 · lucca"><meta property="og:title" content="编程智能体 · AI 是怎么回事 · lucca"><meta property="og:description" content="编程智能体：完整走一遍读代码、改代码、跑测试修 bug 的过程，以及 AI 编程到底让程序员快了还是慢了。"><meta property="og:url" content="https://lucca.top/ai/coding/index.html"><meta property="og:locale" content="zh_CN"><meta property="og:image" content="https://lucca.top/ai/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="AI 是怎么回事 · lucca"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://lucca.top/ai/og.png"><meta name="twitter:image:alt" content="AI 是怎么回事 · lucca"><!--/seo-->
 <link rel="icon" href="/ai/favicon.ico" sizes="any"><link rel="icon" href="/ai/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/shared/print.css?v=0753312bce9f">
 <link rel="stylesheet" href="../assets/ai.css">
 <style>@font-face{font-family:"Lucca Title";src:url(../assets/fonts/coding.woff2) format("woff2");font-weight:400;font-display:swap;ascent-override:108%;descent-override:21.5%}</style>
 <style>
@@ -37,7 +38,6 @@
 <p class="meta-line"><span>第二部分 · 智能体</span><span>第 9 篇</span><span>约 15 分钟</span><span>4 个小实验</span></p>
 <div class="lead"><small>一句话结论</small>编程是智能体目前最成功的用武之地，原因很朴素：<strong>代码能运行、测试能判对错</strong>，智能体每走一步都能拿到客观反馈。一个编程智能体本质上就是<a href="../loop/index.html">循环</a> + 搜索、读文件、改文件、跑命令这几样工具。它很强，但也会「改测试骗过关」，而且一项严格的实验发现，资深程序员用了它反而<strong>慢了 19%</strong>，自己却觉得快了。</div>
 <details class="toc" id="toc"><summary><b>目录</b><span class="toc-n">8 节 · 点开/收起</span></summary>
-<script>if(innerWidth>=560||location.hash==='#toc')document.currentScript.parentElement.open=true</script>
 <ol>
 <li><a href="#s1">从补全到智能体</a></li>
 <li><a href="#s2">修一个 bug 的完整过程</a></li>
@@ -99,14 +99,11 @@
 <p>2025 年 7 月，METR 发表了一项随机对照实验：16 位资深开源开发者，在他们平均已经参与了 5 年的成熟项目上做了 246 个真实任务，每个任务随机决定「允许用 AI」或「不允许」。当时用的主要是 Cursor 和 Claude 3.5/3.7 Sonnet。先猜猜结果：</p>
 <div class="demo" id="rct-demo">
  <div class="demo-h"><b>小实验 ④：用了 AI，资深开发者快了还是慢了？</b><span class="badge">论文数据</span></div>
- <div class="temp-wrap" style="border:0;padding-top:0;margin-top:0">
-  <div class="temp-row"><span>你的猜测：用时 <span class="temp-val" id="rct-gv">缩短 20%</span></span></div>
-  <input type="range" id="rct-g" min="-50" max="50" step="1" value="-20" aria-label="你的猜测">
- </div>
+ <div class="row" id="rct-g" role="group" aria-label="猜猜用时会怎么变"></div>
  <div class="row"><button id="rct-go">揭晓</button></div>
  <div class="ax"><span>快 50%</span><span>不变</span><span>慢 50%</span></div>
  <div class="hb" id="rct-bars"></div>
- <p class="pipe-cap" id="rct-cap" style="min-height:3.4em"></p>
+ <p class="pipe-cap" id="rct-cap" role="status" style="min-height:3.4em"></p>
 </div>
 <p>开发者事前预计能快 24%，做完后自己估计快了 20%，经济学家和机器学习专家预测快 38%~39%，实测却是<b>慢了 19%</b>。论文分析的原因包括：这些开发者对自己的项目极其熟悉，AI 帮不上太多；大型成熟项目有很多隐含的规矩，AI 的改动经常要返工；花了不少时间等待、检查和修改 AI 的输出。</p>
 <p>它不说明「AI 编程没用」：样本只有 16 人，场景是资深者做熟悉的项目，工具也是 2025 年上半年的。它说明的是两件事：<b>考卷分数不能直接换算成效率</b>；<b>人对自己是否变快的感觉并不可靠</b>，要量。</p>

@@ -5,9 +5,8 @@ security headers stored as x-oss-persistent-headers. A PutObject that omits
 that request header deletes them. ossutil 2.4 can set Cache-Control and
 Content-Type, but it cannot send x-oss-persistent-headers.
 
-The baseline headers reflect the live objects as of 2026-10-24.
-robots.txt and sitemap.xml carry the same non-CSP set as en.lucca.top and
-ai.lucca.top. HTML keeps each bucket's own Content-Security-Policy.
+HTML policies follow the content paths in lucca-www. robots.txt and
+sitemap.xml carry the common non-CSP headers.
 """
 from __future__ import annotations
 
@@ -16,8 +15,11 @@ import mimetypes
 import re
 from pathlib import Path
 
+from english_lessons import SPEECH_LESSONS
+
 GUWEN_BUCKET = "guwen-lucca"
 WWW_BUCKET = "lucca-www"
+RECORDING_PAGES = {f"en/{name}/index.html" for name in SPEECH_LESSONS}
 
 # Response header names are lowercase, matching the live objects.
 COMMON_HEADERS: tuple[tuple[str, str], ...] = (
@@ -41,6 +43,15 @@ WWW_CSP = (
     "style-src 'self' 'unsafe-inline'; "
     "script-src 'self' 'unsafe-inline' https://hm.baidu.com; "
     "connect-src 'self' https://hm.baidu.com; form-action 'self'"
+)
+
+# AI diagrams use inline styles. All executable code is external, including
+# the mobile table of contents. Never grant the lessons eval permissions.
+AI_CSP = WWW_CSP.replace("script-src 'self' 'unsafe-inline'", "script-src 'self'")
+EN_CSP = (
+    "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'self'; "
+    "script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; "
+    "media-src 'self' blob:; form-action 'self'"
 )
 
 # Meshopt runs in WebAssembly. GLTFLoader fetches embedded images via blob URLs.
@@ -115,7 +126,17 @@ def persistent_pairs(bucket: str, key: str) -> tuple[tuple[str, str], ...] | Non
     pairs = list(COMMON_HEADERS)
     if Path(key).suffix.lower() == ".html":
         csp = WWW_CSP if bucket == WWW_BUCKET else GUWEN_CSP
-        if bucket == WWW_BUCKET and key == "pinyin-fluency/index.html":
+        if bucket == WWW_BUCKET and key.startswith("guwen/"):
+            csp = GUWEN_CSP
+        elif bucket == WWW_BUCKET and key.startswith("ai/"):
+            csp = AI_CSP
+        elif bucket == WWW_BUCKET and key.startswith("en/"):
+            csp = EN_CSP
+            if key in RECORDING_PAGES:
+                # Private, optional listen-back on the five speech lessons.
+                pairs = [(name, value.replace("microphone=()", "microphone=(self)"))
+                         for name, value in pairs]
+        elif bucket == WWW_BUCKET and key == "pinyin-fluency/index.html":
             csp = FLUENCY_CSP
         elif bucket == WWW_BUCKET and key in {"body/index.html", "biology/index.html"}:
             csp = LIFE_SCIENCE_CSP

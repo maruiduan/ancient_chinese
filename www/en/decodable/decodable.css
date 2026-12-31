@@ -2,14 +2,6 @@
   color-scheme: only light;
   --book-title: Georgia, "Times New Roman", var(--title);
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --paper:#fbf8f0; --surface:#fffdf8; --tint:#f1ecdd;
-    --ink:#24221e; --soft:#4b4942; --muted:#625c52;
-    --seal:#9b3325; --jade:#245e52; --ochre:#835118;
-    --rule:#ddd6c7; --edge:#8b8170;
-  }
-}
 
 .library { max-width:69rem; padding-block:14px 42px }
 .crumb { border-bottom:1px solid var(--rule); padding-bottom:9px; margin-bottom:0; font-size:.9375rem }

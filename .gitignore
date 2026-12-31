@@ -2,3 +2,6 @@ __pycache__/
 *.pyc
 .DS_Store
 sources/cache/
+/site/
+/.lucca-stage-*/
+/.previous-site/

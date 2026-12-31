@@ -84,11 +84,11 @@ async function english(send, guwen, www, mobile) {
   await wait('document.querySelector(".card.live .name")?.textContent === "Chinese Writing"');
   assert.equal(await evaluate('document.title'), 'lucca · Subject Guide');
   assert.deepEqual(await evaluate('[...document.querySelectorAll(".card.live .name")].map(el => el.textContent.trim())'),
-    ['Chinese Writing', 'Classical Chinese', 'River of Time', 'Phonics', 'English Reading',
+    ['Chinese Writing', 'Classical Chinese', 'River of Time', 'Phonics', 'Decodable Stories', 'English Reading',
       'Math Labs', 'Geometry', 'Music & Rhythm', 'Basic Physics', 'Machines & Bridges',
       'Light & Vision', 'Flight & Sailing', 'Molecules & Chemistry', 'Cells & Genetics',
       'Human Body & Senses', 'Astronomy', 'Astrophysics', 'Earth & Weather', 'Computing', 'Civics', 'AI']);
-  for (const subject of ['hanzi', 'history', 'phonics', 'math', 'geometry', 'music', 'subjects', 'engineering',
+  for (const subject of ['hanzi', 'guwen', 'history', 'phonics', 'en/decodable', 'en', 'ai', 'math', 'geometry', 'music', 'subjects', 'engineering',
     'optics', 'flight', 'chemistry', 'biology', 'body', 'astro', 'astrophysics', 'earth', 'cs', 'civics'])
     assert.ok(await evaluate(`document.querySelector('a.card.live[href="/${subject}/index.html?lang=en"]')`), subject);
   for (const station of ['chemistry', 'biology', 'tree'])

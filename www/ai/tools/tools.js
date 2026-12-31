@@ -92,29 +92,35 @@ const roles=['你','程序','模型','工具'];
 (function(){
   const SYN={'狗':'宠物','猫':'宠物','冷':'气温','热':'气温','度':'气温','温度':'气温','下雨':'天气','伞':'天气','借':'借阅','书':'借阅','多少钱':'计算 总价','一共':'总价 计算','乘':'计算','加':'计算','几点':'开放时间','开门':'开放时间'};
   const PRE={
-   '清楚':{get_weather:'查询城市当前天气：气温、晴雨、风力。用户问天气、温度、冷不冷、要不要带伞时使用。',calculator:'精确计算数学算式，加减乘除、百分比。用户要算钱、算总价、算数时使用。',search_docs:'检索图书馆资料库：开放时间、借阅规则、宠物规定、座位预约。问图书馆相关问题时使用。'},
-   '含糊':{get_weather:'获取数据。',calculator:'一个工具。',search_docs:'查询信息。'},
-   '写错':{get_weather:'检索图书馆资料库：开放时间、借阅规则、宠物规定。',calculator:'精确计算数学算式，加减乘除、算总价。',search_docs:'查询城市当前天气和气温。'}};
+   '写得清楚':{get_weather:'查询城市当前天气：气温、晴雨、风力。用户问天气、温度、冷不冷、要不要带伞时使用。',calculator:'精确计算数学算式，加减乘除、百分比。用户要算钱、算总价、算数时使用。',search_docs:'检索图书馆资料库：开放时间、借阅规则、宠物规定、座位预约。问图书馆相关问题时使用。'},
+   '写得含糊':{get_weather:'获取数据。',calculator:'一个工具。',search_docs:'查询信息。'},
+   '两条写反了':{get_weather:'检索图书馆资料库：开放时间、借阅规则、宠物规定。',calculator:'精确计算数学算式，加减乘除、算总价。',search_docs:'查询城市当前天气和气温。'}};
   const QS=['今天首尔冷不冷？','图书馆几点开门？','能带狗进图书馆吗？','3 杯咖啡每杯 28 元，一共多少钱？','你好呀'];
   const ANS={'今天首尔冷不冷？':'get_weather','图书馆几点开门？':'search_docs','能带狗进图书馆吗？':'search_docs','3 杯咖啡每杯 28 元，一共多少钱？':'calculator','你好呀':'（不用工具）'};
-  const names=Object.keys(PRE['清楚']);let pre='清楚',qi=0;const tas={};
-  Object.keys(PRE).forEach(k=>{const b=el('button',null,k==='清楚'?'写得清楚':k==='含糊'?'写得含糊':'两条写反了');b.dataset.k=k;b.onclick=()=>{pre=k;fill();};$('#sch-pre').append(b);});
-  names.forEach(n=>{const w=el('div','sch');w.innerHTML='<span class="nm">'+n+'</span>';const t=el('textarea');t.setAttribute('aria-label',n+' 的说明');t.oninput=()=>{pre=null;mark();run();};w.append(t);$('#sch-tools').append(w);tas[n]=t;});
-  QS.forEach((q,i)=>{const b=el('button',null,q);b.onclick=()=>{qi=i;run();};$('#sch-q').append(b);});
+  const names=Object.keys(PRE['写得清楚']);
+  let pre,q;
   const norm=s=>{let o=s;Object.keys(SYN).sort((a,b)=>b.length-a.length).forEach(k=>{if(o.includes(k))o+=' '+SYN[k];});return o;};
   const grams=s=>{const g=new Set();const c=s.replace(/[\s，。、：？！,.?:!（）()\d]/g,'');for(let i=0;i<c.length-1;i++)g.add(c.slice(i,i+2));return g;};
   function score(q,d){const a=grams(norm(q)),b=grams(norm(d));let n=0;a.forEach(x=>{if(b.has(x))n++;});return n;}
-  function mark(){[...$('#sch-pre').children].forEach(b=>b.classList.toggle('on',b.dataset.k===pre));}
-  function fill(){names.forEach(n=>tas[n].value=PRE[pre][n]);mark();run();}
-  function run(){[...$('#sch-q').children].forEach((b,i)=>b.classList.toggle('on',i===qi));
-    const q=QS[qi];const sc=names.map(n=>score(q,n+' '+tas[n].value));
+  function run(){
+    if(!q)return;
+    const sc=names.map(n=>score(q,n+' '+PRE[pre][n]));
     const all=names.map((n,i)=>({w:n,s:sc[i]})).concat([{w:'（不用工具）',s:1.2}]);
     const ex=all.map(a=>Math.exp(a.s*1.3)),Z=ex.reduce((x,y)=>x+y,0);
     all.forEach((a,i)=>a.p=ex[i]/Z);const best=all.reduce((a,b)=>b.p>a.p?b:a);best.hi=1;
     bars($('#sch-bars'),all.map(a=>({w:a.w,p:a.p,hi:a.hi})));
     const right=ANS[q];const ok=best.w===right;
-    $('#sch-cap').innerHTML=(ok?'选对了：':'选错了：')+'它选了 <b>'+esc(best.w)+'</b>'+(ok?'。':'，应该是 <b>'+esc(right)+'</b>。')+(ok?'':(pre==='含糊'?'说明太含糊，它分不清哪个工具管什么。':'它只能看到说明，说明写成什么，它就照着信。'));}
-  fill();
+    $('#sch-cap').innerHTML=(ok?'选对了：':'选错了：')+'它选了 <b>'+esc(best.w)+'</b>'+(ok?'。':'，应该是 <b>'+esc(right)+'</b>。')+(ok?'':(pre==='写得含糊'?'说明太含糊，它分不清哪个工具管什么。':'它只能看到说明，说明写成什么，它就照着信。'));}
+  AI.choices('#sch-pre',Object.keys(PRE),description=>{
+    pre=description;
+    $('#sch-tools').replaceChildren(...names.map(name=>{
+      const card=el('div','sch');
+      card.append(el('span','nm',name),PRE[pre][name]);
+      return card;
+    }));
+    run();
+  });
+  AI.choices('#sch-q',QS,question=>{q=question;run();});
 })();
 
 /* ④ 并行动画 */

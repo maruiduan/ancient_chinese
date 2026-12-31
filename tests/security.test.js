@@ -6,6 +6,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { reader, storage } = require('./reader-harness.cjs');
 const root = path.join(__dirname, '..');
+const readerEntry = '/guwen/index.html';
 const json = name => JSON.parse(fs.readFileSync(path.join(root, 'data', name + '.json'), 'utf8'));
 const walk = node => [node, ...(node.children || []).flatMap(walk)];
 
@@ -71,20 +72,20 @@ test('analytics resolves real catalog entries and canonicalizes volume and autho
   const t = reader(); catalogs(t);
   for (const name of ['catalog', 'renjian', 'zztj', 'shiji', 'daode', 'lunyu']) {
     for (const volume of t.app.state[name].volumes) {
-      for (const item of volume.articles) assert.equal(t.app.analyticsPath('#/read/' + item.id), '/#/read/' + item.id);
+      for (const item of volume.articles) assert.equal(t.app.analyticsPath('#/read/' + item.id), readerEntry + '#/read/' + item.id);
     }
   }
   for (const kind of ['tang', 'ci', 'ke']) {
     for (const piece of t.app.state.collections[kind].pieces) {
-      assert.equal(t.app.analyticsPath('#/' + kind + '/' + piece.id), '/#/' + kind + '/' + piece.id);
+      assert.equal(t.app.analyticsPath('#/' + kind + '/' + piece.id), readerEntry + '#/' + kind + '/' + piece.id);
       assert.equal(t.app.analyticsPath('#/' + kind + '/author/' + encodeURIComponent(piece.author.t)),
-        '/#/' + kind + '/author/' + encodeURIComponent(piece.author.s));
+        readerEntry + '#/' + kind + '/author/' + encodeURIComponent(piece.author.s));
     }
   }
-  assert.equal(t.app.analyticsPath('#/gwgz/01'), '/#/gwgz/1');
-  assert.equal(t.app.analyticsPath('#/zztj/01'), '/#/zztj/1');
+  assert.equal(t.app.analyticsPath('#/gwgz/01'), readerEntry + '#/gwgz/1');
+  assert.equal(t.app.analyticsPath('#/zztj/01'), readerEntry + '#/zztj/1');
   for (const hash of ['', '#/', '#/gwgz', '#/zztj', '#/shiji', '#/rjch', '#/daode', '#/lunyu', '#/tang', '#/ci', '#/ke']) {
-    assert.equal(t.app.analyticsPath(hash), '/' + (hash || '#/'));
+    assert.equal(t.app.analyticsPath(hash), readerEntry + (hash || '#/'));
   }
 });
 
@@ -105,7 +106,7 @@ test('analytics sends the first safe view once and deduplicates canonical aliase
   t.context.location.hash = '#access_token=must-not-leave';
   for (const hash of ['#/gwgz/01', '#/gwgz/1', '#/bad?secret=private', '#/read/v01-01']) t.app.trackPageview(hash);
   assert.deepEqual(JSON.parse(JSON.stringify(t.window._hmt)), [
-    ['_trackPageview', '/#/gwgz/1'], ['_trackPageview', '/#/read/v01-01'],
+    ['_trackPageview', readerEntry + '#/gwgz/1'], ['_trackPageview', readerEntry + '#/read/v01-01'],
   ]);
 });
 
@@ -115,21 +116,21 @@ test('logged-in pageviews set the Baidu user id and anonymous pageviews do not',
   catalogs(loggedOut);
   loggedOut.app.trackPageview('#/gwgz');
   assert.deepEqual(JSON.parse(JSON.stringify(loggedOut.window._hmt)), [
-    ['_trackPageview', '/#/gwgz'],
+    ['_trackPageview', readerEntry + '#/gwgz'],
   ]);
 
   const idOnly = reader(storage({ 'gwgz-user-v1': userId }));
   catalogs(idOnly);
   idOnly.app.trackPageview('#/gwgz');
   assert.deepEqual(JSON.parse(JSON.stringify(idOnly.window._hmt)), [
-    ['_trackPageview', '/#/gwgz'],
+    ['_trackPageview', readerEntry + '#/gwgz'],
   ]);
 
   const email = reader(storage({ 'gwgz-session-v1': 'tok', 'gwgz-user-v1': 'reader@example.com' }));
   catalogs(email);
   email.app.trackPageview('#/tang');
   assert.deepEqual(JSON.parse(JSON.stringify(email.window._hmt)), [
-    ['_trackPageview', '/#/tang'],
+    ['_trackPageview', readerEntry + '#/tang'],
   ]);
   assert.equal(JSON.stringify(email.window._hmt).includes('reader@example.com'), false);
 
@@ -139,8 +140,8 @@ test('logged-in pageviews set the Baidu user id and anonymous pageviews do not',
   loggedIn.app.trackPageview('#/gwgz');
   loggedIn.app.trackPageview('#/tang');
   assert.deepEqual(JSON.parse(JSON.stringify(loggedIn.window._hmt)), [
-    ['_setUserId', userId], ['_trackPageview', '/#/gwgz'],
-    ['_setUserId', userId], ['_trackPageview', '/#/tang'],
+    ['_setUserId', userId], ['_trackPageview', readerEntry + '#/gwgz'],
+    ['_setUserId', userId], ['_trackPageview', readerEntry + '#/tang'],
   ]);
 });
 
@@ -152,11 +153,11 @@ test('failed navigation never records a pageview', async () => {
   assert.equal(t.window._hmt, undefined);
 });
 
-test('Baidu automatic pageview is disabled before its script loads; statistics stay installed', () => {
+test('reader disables automatic pageviews before loading Baidu on production hosts only', () => {
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].find(m => m[1].includes('hm.baidu.com/hm.js'))[1];
   let inserted = 0;
-  const ctx = vm.createContext({ document: {
+  const ctx = vm.createContext({ location: { hostname: 'localhost' }, document: {
     createElement: () => ({}), getElementsByTagName: () => [], head: { appendChild(node) {
       assert.equal(ctx._hmt[0][0], '_setAutoPageview');
       assert.equal(ctx._hmt[0][1], false);
@@ -165,7 +166,12 @@ test('Baidu automatic pageview is disabled before its script loads; statistics s
     } },
   } });
   vm.runInContext(script, ctx);
-  assert.equal(inserted, 1);
+  assert.equal(inserted, 0);
+  for (const hostname of ['lucca.top', 'www.lucca.top']) {
+    ctx.location.hostname = hostname;
+    vm.runInContext(script, ctx);
+  }
+  assert.equal(inserted, 2);
   assert.match(html, /hm\.baidu\.com\/hm\.js/);
   assert.equal(html.includes('busuanzi'), false);
   assert.equal(html.includes('详细统计'), false);
@@ -176,7 +182,10 @@ test('the static homepage reports only its canonical path without reading visito
   const html = fs.readFileSync(path.join(root, 'www/index.html'), 'utf8');
   const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].find(m => m[1].includes('hm.baidu.com/hm.js'))[1];
   const ctx = vm.createContext({
-    location: new Proxy({}, { get() { throw new Error('Do not read visitor URL data'); } }),
+    location: new Proxy({}, { get(_, key) {
+      if (key === 'hostname') return 'lucca.top';
+      throw new Error('Do not read visitor URL data');
+    } }),
     document: { createElement: () => ({}), getElementsByTagName: () => [], head: { appendChild() {} } },
   });
   vm.runInContext(script, ctx);
@@ -198,7 +207,10 @@ test('guwen entry has viewport-fit, color-scheme, and share meta', () => {
   assert.match(html, /summary_large_image/);
   assert.match(html, /og:image/);
   assert.match(html, /favicon\.ico/);
-  assert.match(html, /https:\/\/www\.lucca\.top\//);
+  assert.match(html, /class="crumb-home" href="\/"/);
+  assert.ok(html.includes(`rel="canonical" href="https://lucca.top${readerEntry}"`));
+  assert.ok(html.includes(`property="og:url" content="https://lucca.top${readerEntry}"`));
+  assert.ok(html.includes('property="og:image" content="https://lucca.top/guwen/og.png"'));
   assert.match(html, /og:title/);
   assert.match(html, /canonical/);
   assert.equal(html.includes('已上线'), false);
@@ -219,14 +231,15 @@ test('guwen preloads only the first-screen CJK font slice', () => {
   assert.equal(html.includes('preconnect'), false);
 });
 
-test('guwen and www publish real robots and sitemap documents', () => {
-  for (const [dir, origin] of [['', 'https://guwen.lucca.top'], ['www', 'https://www.lucca.top']]) {
+test('reader and directory share a sitemap at the site root', () => {
+  for (const dir of ['', 'www']) {
     const robots = fs.readFileSync(path.join(root, dir, 'robots.txt'), 'utf8');
     const sitemap = fs.readFileSync(path.join(root, dir, 'sitemap.xml'), 'utf8');
-    assert.match(robots, new RegExp(`Sitemap: ${origin.replace(/\./g, '\\.')}/sitemap\\.xml`));
+    assert.ok(robots.split('\n').includes('Sitemap: https://lucca.top/sitemap.xml'));
     assert.equal(robots.includes('<html'), false);
     assert.equal(sitemap.includes('<html'), false);
-    assert.match(sitemap, new RegExp(`<loc>${origin.replace(/\./g, '\\.')}/</loc>`));
+    assert.ok(sitemap.includes(`<loc>https://lucca.top${readerEntry}</loc>`));
+    if (dir === 'www') assert.ok(sitemap.includes('<loc>https://lucca.top/</loc>'));
     assert.equal(sitemap.includes('#'), false);
     assert.equal(sitemap.includes('已上线'), false);
     assert.equal(sitemap.includes('可以读了'), false);
@@ -235,15 +248,13 @@ test('guwen and www publish real robots and sitemap documents', () => {
 
 test('lucca homepage lists live modules without 已上线 badges', () => {
   const html = fs.readFileSync(path.join(root, 'www/index.html'), 'utf8');
-  assert.match(html, /guwen\.lucca\.top/);
-  assert.match(html, /en\.lucca\.top/);
-  assert.match(html, /ai\.lucca\.top/);
+  assert.doesNotMatch(html, /(?:guwen|en|ai)\.lucca\.top/);
   assert.equal(html.includes('已上线'), false);
   assert.equal(html.includes('可以读了'), false);
   // All modules are live; primary navigation must work without script execution.
   const withoutScripts = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
-  for (const domain of ['guwen', 'en', 'ai']) {
-    assert.ok(withoutScripts.includes(`href="https://${domain}.lucca.top/"`));
+  for (const module of ['guwen', 'en', 'en/decodable', 'ai']) {
+    assert.ok(withoutScripts.includes(`href="/${module}/index.html"`));
   }
   for (const hall of ['civics', 'hanzi', 'engineering', 'body', 'earth', 'chemistry', 'optics', 'flight']) {
     assert.ok(withoutScripts.includes(`href="/${hall}/index.html"`));

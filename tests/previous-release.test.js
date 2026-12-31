@@ -15,7 +15,7 @@ function release(fonts) {
   const map = `window.ASSET_URLS = ${JSON.stringify({ [key + '.json']: asset })};\nwindow.SITE_BUILD = "abc123";\n`;
   const mapRef = `js/asset-urls.${hash(map)}.js`;
   const files = { 'version.json': '{"build":"abc123"}', [asset]: body, [mapRef]: map,
-    'index.html': `<html data-build="abc123"><script src="${mapRef}"></script></html>` };
+    'index.html': `<html data-build="abc123"><a href="/">Home</a><script src="${mapRef}"></script></html>` };
   const requests = [];
   const fetchImpl = async (url, options) => {
     assert.equal(options.credentials, 'omit'); assert.equal(options.headers, undefined);

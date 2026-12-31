@@ -7,7 +7,7 @@ const segOn=(box,i)=>[...box.children].forEach((x,j)=>x.classList.toggle('on',j=
   const box=$('#pk-bars');[['a','pass@k\n至少一次'],['c','单次'],['b','pass^k\n每次都对']].forEach(r=>{const d=el('div','r '+r[0]);d.innerHTML='<span>'+r[1].replace('\n','<br>')+'</span><div class="t"><i></i></div><b></b>';box.append(d);});
   function run(){const p=+$('#pk-p').value/100,k=+$('#pk-k').value;$('#pk-pv').textContent=Math.round(p*100)+'%';$('#pk-kv').textContent=k;
     const v=[1-Math.pow(1-p,k),p,Math.pow(p,k)];[...box.children].forEach((d,i)=>{d.querySelector('i').style.width=v[i]*100+'%';const x=v[i]*100;d.querySelector('b').textContent=(x>=99.95?'≈100':x<1?x.toFixed(1):Math.round(x))+'%';});
-    $('#pk-cap').textContent=k==1?'只跑一次时三者相同。把 k 往右拖。':'同一个智能体：试 '+k+' 次「总有一次对」的概率是 '+Math.round(v[0]*100)+'%，看起来很能干；但「'+k+' 次全对」只有 '+(v[2]*100<1?(v[2]*100).toFixed(1):Math.round(v[2]*100))+'%。如果它每天要处理同类任务上千次，后者才是你关心的。';}
+    $('#pk-cap').textContent=k==1?'只跑一次时三者相同。点选更大的 k 值。':'同一个智能体：试 '+k+' 次「总有一次对」的概率是 '+Math.round(v[0]*100)+'%，看起来很能干；但「'+k+' 次全对」只有 '+(v[2]*100<1?(v[2]*100).toFixed(1):Math.round(v[2]*100))+'%。如果它每天要处理同类任务上千次，后者才是你关心的。';}
   $('#pk-p').oninput=run;$('#pk-k').oninput=run;run();
 })();
 /* ② */

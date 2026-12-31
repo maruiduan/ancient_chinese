@@ -5,7 +5,6 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
-import textwrap
 import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError, URLError
@@ -41,35 +40,7 @@ class PublishFreshnessTests(unittest.TestCase):
 
         cls.pinyin = commit('www/pinyin/index.html')
         cls.subjects = commit('www/subjects/index.html')
-        cls.latest = commit('README.md')  # Neither path-filtered publisher runs again.
-
-    def test_each_queued_job_checks_out_both_changes_even_after_unrelated_push(self):
-        for name in ('publish-www.yml', 'publish-pinyin.yml', 'deploy-oss.yml'):
-            with self.subTest(workflow=name), tempfile.TemporaryDirectory() as tmp:
-                workflow = (WORKFLOWS / name).read_text()
-                job = workflow.split('\n  publish:\n')[1]
-                self.assertIn("    if: github.ref == 'refs/heads/master'", job.split('steps:')[0])
-                self.assertIn("""    concurrency:
-      group: lucca-www-publish
-      cancel-in-progress: false
-      queue: max""", job)
-                self.assertNotIn('needs:', job)
-                self.assertNotIn('freshness', job)
-                # Exercise the actual pre-upload shell step against a local origin.
-                checkout, upload = job.split('\n      - ')[-2:]
-                self.assertIn('run: python3 scripts/publish_homepage.py www', upload)
-                script = textwrap.dedent(checkout.split('run: |\n')[1])
-                if name != 'deploy-oss.yml':
-                    git(tmp, 'init', '-q')
-                    git(tmp, 'remote', 'add', 'origin', self.repo.as_uri())
-                    git(tmp, 'fetch', '-q', '--depth', '1', 'origin', self.pinyin)
-                    git(tmp, 'checkout', '-q', '--detach', 'FETCH_HEAD')
-                env = dict(os.environ, GITHUB_SERVER_URL=self.repo.parent.as_uri(),
-                           GITHUB_REPOSITORY='source', GITHUB_SHA=self.pinyin)
-                subprocess.run(['bash', '-e', '-c', script], cwd=tmp, env=env, check=True, capture_output=True)
-                self.assertEqual(git(tmp, 'rev-parse', 'HEAD'), self.latest)
-                for path in ('www/pinyin/index.html', 'www/subjects/index.html'):
-                    self.assertEqual((Path(tmp) / path).read_text(), path)
+        cls.latest = commit('README.md')
 
     def check_release(self, candidate, live, expected, *, artifact=None):
         with tempfile.TemporaryDirectory() as tmp:
@@ -126,20 +97,20 @@ class PublishWorkflowTests(unittest.TestCase):
         self.assertIn("""  oss:
     needs: audit
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
-    uses: ./.github/workflows/deploy-oss.yml""", audit)
+    uses: ./.github/workflows/publish-www.yml""", audit)
 
-    def test_reader_deploy_and_verification_are_outside_the_www_group(self):
-        deploy = (WORKFLOWS / 'deploy-oss.yml').read_text()
-        reader, www = deploy.split('\n  publish:\n')
-        self.assertIn('\n  guwen:\n', reader)
-        self.assertNotIn('lucca-www-publish', reader)
-        self.assertIn('fetch-depth: 0', reader)
-        self.assertNotIn('guwen-lucca', www)
-        guard, steps = reader.split('run: python3 scripts/check_publish_freshness.py site/version.json')
+    def test_newer_reader_stamp_protects_the_entire_site(self):
+        self.assertEqual(check.VERSION, 'https://lucca-www.oss-cn-hongkong.aliyuncs.com/guwen/version.json')
+        deploy = (WORKFLOWS / 'publish-www.yml').read_text()
+        self.assertIn('fetch-depth: 0', deploy)
+        self.assertNotIn('guwen-lucca', deploy)
+        guard, steps = deploy.split('run: python3 scripts/check_publish_freshness.py site/guwen/version.json')
         self.assertIn('id: reader', guard)
-        for command in ('deploy_oss.py site oss://guwen-lucca', 'verify_live.py site'):
-            step, = [step for step in steps.split('\n      - ') if command in step]
-            self.assertIn("if: steps.reader.outputs.deploy == 'true'", step)
+        upload, = [step for step in steps.split('\n      - ') if 'scripts/publish_homepage.py site' in step]
+        self.assertIn("if: steps.reader.outputs.deploy == 'true'", upload)
+        self.assertNotIn('git checkout', deploy)
+        self.assertNotIn('git fetch', deploy)
+        self.assertIn("if: github.ref == 'refs/heads/master'", deploy)
 
 
 if __name__ == '__main__':

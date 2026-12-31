@@ -1266,7 +1266,7 @@ function renderParent() {
     '<p>每个录音都用两套语音识别和声调曲线分析做了自动核对。以下音节没通过核对，暂时不出题：<span class="py" style="font-size:15px">' + Object.keys(ex).map(function (k) { return mark(k.slice(0, -1), +k.slice(-1)); }).join('　') + '</span>。轻声、ê、m、n、ng 等叹词音节也不在题库里。</p>' +
     '<p>拼音字体：基于 SIL 的 Andika 字体做了子集，改名为 Lucca Pinyin，许可 <a href="/shared/fonts/licenses/andika/OFL.txt" target="_blank" rel="noopener">SIL Open Font License 1.1</a>。界面像素字体：<a href="https://github.com/TakWolf/fusion-pixel-font" target="_blank" rel="noopener">Fusion Pixel Font</a>（TakWolf），做了子集并改名为 LuccaPixel，许可 <a href="fonts/OFL-fusion.txt" target="_blank" rel="noopener">SIL Open Font License 1.1</a>。像素图案和音效都由本页程序生成，与 Mojang 无关。</p></div>';
   body.appendChild(p7);
-  var back = el('a', 'site-link', '← 回到 lucca.top'); back.href = 'https://www.lucca.top/'; body.appendChild(back);
+  var back = el('a', 'site-link', '← 回到 lucca.top'); back.href = '/'; body.appendChild(back);
 }
 
 /* ========== 启动 ========== */

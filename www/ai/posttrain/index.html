@@ -9,6 +9,7 @@
 <title>后训练 · AI 是怎么回事 · lucca</title>
 <!--seo--><meta name="description" content="后训练是怎么回事：指令微调和人类反馈强化学习（RLHF）如何把只会接话的模型变成会回答问题的助手。"><link rel="canonical" href="https://lucca.top/ai/posttrain/index.html"><meta property="og:type" content="article"><meta property="og:site_name" content="AI 是怎么回事 · lucca"><meta property="og:title" content="后训练 · AI 是怎么回事 · lucca"><meta property="og:description" content="后训练是怎么回事：指令微调和人类反馈强化学习（RLHF）如何把只会接话的模型变成会回答问题的助手。"><meta property="og:url" content="https://lucca.top/ai/posttrain/index.html"><meta property="og:locale" content="zh_CN"><meta property="og:image" content="https://lucca.top/ai/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="AI 是怎么回事 · lucca"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://lucca.top/ai/og.png"><meta name="twitter:image:alt" content="AI 是怎么回事 · lucca"><!--/seo-->
 <link rel="icon" href="/ai/favicon.ico" sizes="any"><link rel="icon" href="/ai/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/shared/print.css?v=0753312bce9f">
 <link rel="stylesheet" href="../assets/ai.css">
 <style>@font-face{font-family:"Lucca Title";src:url(../assets/fonts/posttrain.woff2) format("woff2");font-weight:400;font-display:swap;ascent-override:108%;descent-override:21.5%}</style>
 </head>
@@ -23,7 +24,6 @@
 <p class="meta-line"><span>第一部分 · 大模型本身</span><span>第 3 篇</span><span>约 14 分钟</span><span>3 个小实验</span></p>
 <div class="lead"><small>一句话结论</small>后训练是在基础模型上<strong>再补一段课</strong>：先用人写的示范对话教它「答题的样子」（指令微调），再请人比较回答的好坏，用这些偏好把它推向更有用、更诚实、更安全的方向（人类反馈强化学习，RLHF）。它花的算力比预训练少得多，却决定了模型像不像一个好助手。</div>
 <details class="toc" id="toc"><summary><b>目录</b><span class="toc-n">7 节 · 点开/收起</span></summary>
-<script>if(innerWidth>=560||location.hash==='#toc')document.currentScript.parentElement.open=true</script>
 <ol>
 <li><a href="#s1">问题：基础模型只会续写</a></li>
 <li><a href="#s2">第一步：照着示范学（指令微调）</a></li>
@@ -81,7 +81,7 @@
 <p>这里有个大坑：奖励模型只是人类口味的<b>近似</b>，它有盲点。模型一旦被拼命优化，就会去钻这些盲点，比如发现「写得长、多夸用户几句」就能拿高分。这叫<strong>奖励投机</strong>（reward hacking）。所以训练时会加一根「缰绳」：惩罚模型离原来的 SFT 模型太远（用一个叫 KL 散度的数来量这个距离）。</p>
 <div class="demo" id="rl-demo">
  <div class="demo-h"><b>小实验 ③：拉紧还是放松缰绳</b><span class="badge">玩具 · 公式是真的</span></div>
- <p class="lbl">模型对同一个问题有 5 种「答法」，下面是它选每种答法的概率。拖动滑块放松缰绳，看强化学习把概率推向哪里。</p>
+ <p class="lbl">模型对同一个问题有 5 种「答法」，下面是它选每种答法的概率。点选滑杆上的位置来放松缰绳，看强化学习把概率推向哪里。</p>
  <div class="row"><button class="tgl" id="rl-bug">奖励模型的小毛病：偏爱长回答（关）</button></div>
  <div class="cands" id="rl-bars"></div>
  <div class="temp-wrap">

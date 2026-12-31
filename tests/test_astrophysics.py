@@ -28,7 +28,7 @@ class AstrophysicsEntry(unittest.TestCase):
 
     def test_canonical_lab_and_no_inline_code(self):
         html = (WWW / 'astrophysics/index.html').read_text(encoding='utf-8')
-        canonical = 'https://www.lucca.top/astrophysics/index.html'
+        canonical = 'https://lucca.top/astrophysics/index.html'
         self.assertIn(f'<link rel="canonical" href="{canonical}">', html)
         locations = ElementTree.parse(WWW / 'sitemap.xml').findall('.//{*}loc')
         self.assertEqual(sum(loc.text == canonical for loc in locations), 1)

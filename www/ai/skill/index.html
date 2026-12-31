@@ -9,6 +9,7 @@
 <title>Skill · AI 是怎么回事 · lucca</title>
 <!--seo--><meta name="description" content="Agent Skill 是什么：一个带说明文件的文件夹，内容分三层、用到才读，让智能体省上下文地掌握新本事。"><link rel="canonical" href="https://lucca.top/ai/skill/index.html"><meta property="og:type" content="article"><meta property="og:site_name" content="AI 是怎么回事 · lucca"><meta property="og:title" content="Skill · AI 是怎么回事 · lucca"><meta property="og:description" content="Agent Skill 是什么：一个带说明文件的文件夹，内容分三层、用到才读，让智能体省上下文地掌握新本事。"><meta property="og:url" content="https://lucca.top/ai/skill/index.html"><meta property="og:locale" content="zh_CN"><meta property="og:image" content="https://lucca.top/ai/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="AI 是怎么回事 · lucca"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://lucca.top/ai/og.png"><meta name="twitter:image:alt" content="AI 是怎么回事 · lucca"><!--/seo-->
 <link rel="icon" href="/ai/favicon.ico" sizes="any"><link rel="icon" href="/ai/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/shared/print.css?v=0753312bce9f">
 <link rel="stylesheet" href="../assets/ai.css">
 <style>@font-face{font-family:"Lucca Title";src:url(../assets/fonts/skill.woff2) format("woff2");font-weight:400;font-display:swap;ascent-override:108%;descent-override:21.5%}</style>
 <style>
@@ -20,8 +21,8 @@
 .ski code{font-weight:600;overflow-wrap:anywhere}.ski small{display:block;font-size:.875rem;color:var(--sub)}
 .ski.hit{border-color:var(--green);background:var(--blue-soft)}
 .ski.wrong{border-color:var(--accent);background:var(--soft)}
-.fld{display:block;font-size:.875rem;color:var(--sub);margin:8px 0 3px}
-.fld input,.fld textarea{display:block;width:100%;box-sizing:border-box;margin-top:3px;font:1rem/1.5 var(--mono)}
+#ed-name button{font:1rem/1.5 var(--mono)}
+#ed-desc button{font-weight:400;line-height:1.6;text-align:left}
 .rules{list-style:none;padding:0;margin:8px 0;font-size:var(--caption);line-height:1.7}
 .rules li.bad{color:var(--accent)}
 </style>
@@ -37,13 +38,12 @@
 <p class="meta-line"><span>第二部分 · 智能体</span><span>第 5 篇</span><span>约 14 分钟</span><span>4 个小实验</span></p>
 <div class="lead"><small>一句话结论</small>工具让智能体「能做」，但不告诉它「怎么做才对」：你们公司的报告格式、填某种表格的步骤、某个库的坑。<strong>Skill（技能）</strong>就是一个文件夹，里面放一份 <code>SKILL.md</code> 说明书，可以再带上脚本和参考资料。妙处在于<strong>平时只占一两行，用到时才整本翻开</strong>。</div>
 <details class="toc" id="toc"><summary><b>目录</b><span class="toc-n">7 节 · 点开/收起</span></summary>
-<script>if(innerWidth>=560||location.hash==='#toc')document.currentScript.parentElement.open=true</script>
 <ol>
 <li><a href="#s1">为什么需要 Skill</a></li>
 <li><a href="#s2">一个 Skill 长什么样</a></li>
 <li><a href="#s3">三层渐进披露：省下上下文的关键</a></li>
 <li><a href="#s4">智能体怎么知道该翻哪本</a></li>
-<li><a href="#s5">动手写一份</a></li>
+<li><a href="#s5">选出合格的封面</a></li>
 <li><a href="#s6">Skill、MCP、提示词、子智能体怎么选</a></li>
 <li><a href="#s7">记住这些就够了</a></li>
 </ol></details>
@@ -118,15 +118,16 @@ description: 按市场部格式撰写周报。用户提到"周报"、
 </div>
 <p>规范给的建议正是如此：description 要同时写「做什么」和「什么时候用」，并带上用户可能说的关键词。</p>
 
-<h2 id="s5"><span class="k">05</span>动手写一份</h2>
-<p>下面是一个按规范检查封面的小工具，改改看哪些写法不合格：</p>
+<h2 id="s5"><span class="k">05</span>选出合格的封面</h2>
+<p>给写周报的 Skill 选一个名字，再选一条能让智能体知道何时使用它的说明。看看下面的检查结果，试着让每一项都打勾。</p>
 <div class="demo" id="ed-demo">
  <div class="demo-h"><b>小实验 ③：检查 SKILL.md 的封面</b><span class="badge">按规范校验</span></div>
- <label class="fld">name<input type="text" id="ed-name" value="Weekly_Report" autocomplete="off" spellcheck="false"></label>
- <label class="fld">description<textarea id="ed-desc" rows="3">写周报</textarea></label>
- <div class="seg" id="ed-pre"><button>试试合格的</button><button>连字符开头</button><button>两个连字符</button></div>
+ <b id="name-label">名字 name</b>
+ <div class="row" id="ed-name" role="group" aria-labelledby="name-label"></div>
+ <b id="desc-label">说明 description</b>
+ <div class="row" id="ed-desc" role="group" aria-labelledby="desc-label"></div>
  <ul class="rules" role="list" id="ed-rules"></ul>
- <div class="verdict" id="ed-r"></div>
+ <div class="verdict" id="ed-r" role="status"></div>
 </div>
 <p>规范还要求 name 和文件夹名一致。写正文时的经验：只写模型<b>不知道</b>的东西（你们的规矩、具体步骤、容易出错的地方），别教它「什么是周报」；长的参考资料拆到单独文件里，正文里写清楚「什么情况下去读哪个文件」。</p>
 <p class="lbl limit"><b>注意：</b>Skill 里可以放脚本，装一个来路不明的 Skill 等于让智能体运行别人的代码、听别人的指令。和 MCP 服务器一样，只装可信来源的。</p>

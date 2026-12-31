@@ -74,7 +74,7 @@ test('历史中的学科与共享目录一致，十三条学习路径保留语�
     assert.equal(links.length, DISCIPLINES.length);
     for (const [i, [, href]] of links.entries()) {
       const { futureAvailable, futureUrl, id } = DISCIPLINES[i];
-      const url = new URL(href, 'https://www.lucca.top/');
+      const url = new URL(href, 'https://lucca.top/');
       assert.ok(futureAvailable, id);
       assert.equal(url.pathname + url.hash, futureUrl, id);
       assert.equal(url.searchParams.get('lang'), lang, id);
@@ -257,7 +257,7 @@ test('history assets stay within the page and model budgets', () => {
 
 test('首页发布包含历史长河', () => {
   assert.match(read(path.resolve(root, '../../scripts/publish_homepage.py')), /'history': \(/);
-  assert.match(read(path.resolve(root, '../../.github/workflows/publish-www.yml')), /www\/history\/\*\*/);
+  assert.doesNotMatch(read(path.resolve(root, '../../.github/workflows/audit-content.yml')), /^\s*paths(?:-ignore)?:/m);
 });
 
 test('museum credits, language support and 3D timeline are present', () => {

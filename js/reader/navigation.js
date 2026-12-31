@@ -85,7 +85,8 @@
     syncReadTools(onArticle && state.article ? "article" : (onPiece ? "piece" : ""));
     const tabbar = document.getElementById("tabbar");
     const dock = document.getElementById("dock");
-    tabbar.hidden = reading;
+    // The hub already shows all nine book links at full size.
+    tabbar.hidden = reading || state.view === "hub";
     dock.hidden = true;
     document.body.classList.toggle("is-reading", reading);
     document.body.classList.toggle("is-piece", onPiece);
@@ -95,7 +96,6 @@
       a.classList.toggle("on", active);
       if (active) {
         a.setAttribute("aria-current", "page");
-        if (!reading && tabbar.clientWidth) tabbar.scrollLeft = a.offsetLeft - (tabbar.clientWidth - a.offsetWidth) / 2;
       } else a.removeAttribute("aria-current");
     });
     const onRenjian = tab === "rjch";

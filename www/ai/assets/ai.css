@@ -2,9 +2,9 @@
  --bg:#fbf8f0;--card:#fffdf8;--soft:#f1ecdd;--ink:#24221e;--text:#4b4942;--sub:#625c52;
  --line:#ddd6c7;--edge:#8b8170;--accent:#9b3325;--on-fill:var(--bg);--green:#245e52;
  --blue:#2f6073;--blue-soft:#e3eef2;--gold:#835118;--gold-soft:#f4ead3;
- --serif:"Songti SC","Noto Serif CJK SC","Noto Serif SC","Source Han Serif SC","STSong",serif;
- --sans:"PingFang SC","Noto Sans CJK SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;
- --mono:ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+ --serif:"Songti SC","Noto Serif CJK SC","Noto Serif SC","Source Han Serif SC","STSong","Lucca Han",serif;
+ --sans:"PingFang SC","Noto Sans CJK SC","Noto Sans SC","Microsoft YaHei","Lucca Han",system-ui,sans-serif;
+ --mono:"SFMono-Regular",Menlo,Consolas,"Lucca Han",ui-monospace,monospace;
  --caption:1rem;--prose:1.125rem;--code:.9375rem;
 }
 @media (prefers-color-scheme:dark){
@@ -25,7 +25,7 @@ html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 html,body{background:var(--bg);color:var(--ink)}
 body{font-family:var(--serif);min-height:100vh;-webkit-font-smoothing:antialiased;
  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-.ui,button,input,textarea,select,.badge,.crumb,.note,.demo,.limit,.toc,figcaption,.refs{font-family:var(--sans);letter-spacing:normal}
+.ui,button,input,select,.badge,.crumb,.note,.demo,.limit,.toc,figcaption,.refs{font-family:var(--sans);letter-spacing:normal}
 a{color:var(--accent);text-underline-offset:.2em}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .wrap{max-width:42rem;margin:0 auto;padding:16px 16px 48px}
@@ -98,7 +98,7 @@ article h2,article h3{font:600 1.3125rem/1.5 var(--sans);letter-spacing:0;margin
 article h2 .k{color:var(--accent);font:600 .875rem/1.5 var(--sans);display:block;font-variant-numeric:tabular-nums;margin-bottom:4px}
 article #refs{font-size:1.125rem}
 article h3{font-size:1.1875rem;margin:32px 0 4px}
-article :is([id],a,button,input,select,textarea){scroll-margin-top:calc(72px + env(safe-area-inset-top))}
+article :is([id],a,button,input,select){scroll-margin-top:calc(72px + env(safe-area-inset-top))}
 article ul,article ol{padding-left:1.4em;margin:12px 0}
 article li{margin:6px 0}
 article strong{color:var(--accent);font-weight:600}
@@ -135,16 +135,13 @@ code,.mono{font-family:var(--mono);font-size:var(--code);letter-spacing:normal}
 .demo-h b{font-size:var(--caption)}
 .demo-h .badge{color:var(--gold)}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0}
-button,select,input[type=text],textarea{border:1px solid var(--edge);background:var(--bg);color:var(--ink);font-size:1rem;line-height:1.4;min-height:44px;padding:10px 12px;border-radius:4px}
+button,select{border:1px solid var(--edge);background:var(--bg);color:var(--ink);font-size:1rem;line-height:1.4;min-height:44px;padding:10px 12px;border-radius:4px}
 button{appearance:none;min-width:44px;font-weight:600;cursor:pointer;transition:border-color .14s,background-color .14s;touch-action:manipulation}
 @media (hover:hover) and (pointer:fine){button:hover{border-color:var(--accent)}}
 button:active{background:var(--soft)}
 button.pri{background:var(--accent);border-color:var(--accent);color:var(--on-fill)}
 button.on{border-color:var(--accent);color:var(--accent);background:var(--soft);text-decoration:underline;text-underline-offset:.25em}
-input[type=text],textarea,select{width:100%;min-width:0}
-textarea{resize:vertical}
-input::placeholder,textarea::placeholder{color:var(--sub);opacity:1}
-/* 原生滑杆在键盘、触摸和示例重置时都会同步显示当前位置。 */
+select{width:100%;min-width:0}
 input[type=range]{width:100%;height:44px;accent-color:var(--accent);touch-action:pan-y;cursor:pointer;display:block}
 .lbl{font-size:.875rem;line-height:1.65;color:var(--sub)}
 .demo p.lbl,.limit{font-size:var(--caption)}
@@ -171,7 +168,6 @@ input[type=range]{width:100%;height:44px;accent-color:var(--accent);touch-action
 .ctx .tk.win{background:var(--gold-soft);border-bottom-color:var(--gold)}
 .ctx .tk.new{animation:flash .18s ease}
 @keyframes flash{0%{background:var(--accent);color:var(--on-fill)}100%{}}
-.ctx .caret{display:inline-block;width:2px;height:1.1em;background:var(--accent);vertical-align:-3px;margin-left:2px}
 .cands{display:grid;gap:6px;margin-top:12px}
 .cand{display:grid;grid-template-columns:var(--word-width,5.5rem) 1fr 4rem;gap:10px;align-items:center;min-height:46px;padding:6px 8px;border-radius:4px;cursor:pointer;border:1px solid transparent;background:none;text-align:left;width:100%;font-size:.9375rem}
 @media (hover:hover){.cand:hover{border-color:var(--line);background:var(--bg)}}
@@ -241,7 +237,7 @@ footer{margin-top:48px;color:var(--sub);font:.875rem var(--sans)}
 @media (max-width:480px){.hs-hint{display:block}}
 .sbar{position:fixed;left:0;right:0;top:0;z-index:10;display:flex;align-items:center;gap:6px;padding:6px max(10px,env(safe-area-inset-right),50% - 23rem) 6px max(10px,env(safe-area-inset-left),50% - 23rem);padding-top:calc(6px + env(safe-area-inset-top));background:var(--bg);border-bottom:1px solid var(--line);transform:translateY(-110%);transition:transform .18s ease-out;font-size:.875rem}
 .sbar.show{transform:none}
-.sbar #sb-cur{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--sub);font-size:.875rem}
+.sbar #sb-cur{flex:1;min-width:0;line-height:1.35;overflow-wrap:anywhere;text-wrap:balance;color:var(--sub);font-size:.875rem}
 .sbar button{padding:6px 10px;font-size:1rem;background:var(--card)}
 .sheet{position:fixed;inset:0;z-index:20}
 .sheet-bg{position:absolute;inset:0;background:rgba(0,0,0,.35);opacity:0;transition:opacity .18s}
@@ -290,7 +286,8 @@ div.cand{cursor:default}
 .doc .tags span{font-size:.875rem;padding:1px 7px;border-radius:4px;border:1px solid var(--line);color:var(--sub)}
 .doc.out{color:var(--sub);text-decoration:line-through;text-decoration-color:var(--accent)}
 .doc.out .tags span.why{color:var(--accent);border-color:var(--accent);text-decoration:none}
-.rawbox{font:var(--code)/1.6 var(--mono);white-space:break-spaces;overflow-wrap:anywhere;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:12px 8px;margin:10px 0;max-height:340px;overflow:auto}
+.rawbox{font:var(--code)/1.6 var(--mono);white-space:break-spaces;overflow-wrap:anywhere;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:12px 8px;margin:10px 0}
+.demo .rawbox{max-height:340px;overflow:auto}
 .rawbox .sp{color:var(--accent);font-weight:600}
 .rawbox .sys{color:var(--blue)}
 .rawbox .dim{color:var(--sub)}

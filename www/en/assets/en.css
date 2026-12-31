@@ -1,6 +1,6 @@
-/* The stamper resolves these URLs relative to this stylesheet. */
+/* Separate from the shared directory title face. */
 @font-face {
- font-family:"Lucca Title";
+ font-family:"Lucca English Title";
  src:url(fonts/title.woff2) format("woff2");
  font-weight:400;
  font-display:swap;
@@ -31,12 +31,8 @@
  font-display:swap;
 }
 :root {
- --paper:#fbf8f0; --surface:#fffdf8; --tint:#f1ecdd;
- --ink:#24221e; --soft:#4b4942; --muted:#625c52;
- --seal:#9b3325; --jade:#245e52; --ochre:#835118;
- --rule:#ddd6c7; --edge:#8b8170;
- --ui:"PingFang SC","Noto Sans CJK SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;
- --title:"Lucca Title","Songti SC","Noto Serif CJK SC","Noto Serif SC","Source Han Serif SC","STSong",serif;
+ --ui:var(--sans);
+ --title:"Lucca English Title",var(--song);
  --english:"Lucca English","Lucca Latin Fallback","Lucca Roboto Fallback","Segoe UI",Arial,"Noto Sans",sans-serif;
  --small:.875rem;
  --copy:1rem;
@@ -44,14 +40,6 @@
  --sentence:1.25rem;
  --ipa:1.0625rem;
  --gutter:16px;
-}
-@media (prefers-color-scheme:dark) {
- :root {
-  --paper:#20201d; --surface:#272822; --tint:#34352f;
-  --ink:#ffefe5; --soft:#e2dbcc; --muted:#cac2b3;
-  --seal:#ff9f88; --jade:#a4d9c7; --ochre:#edc185;
-  --rule:#44453d; --edge:#989381;
- }
 }
 @media (min-width:900px) {
  :root { --copy:1.0625rem; --byline:1.125rem; --sentence:1.4375rem; --ipa:1.125rem; --gutter:32px }
@@ -70,7 +58,7 @@ button:disabled { opacity:.55; cursor:default }
 svg { width:24px; height:24px; fill:none; stroke:currentColor; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round; flex:none }
 :focus-visible { outline:2px solid var(--seal); outline-offset:3px }
 h1,.item h3 { font:400 1.875rem/1.35 var(--title); letter-spacing:.04em; font-synthesis:none }
-.en,.t-en,.word-big,.wd,.ipa,.ex,.ctx [lang=en],.cur-big,.chip,.wlist button,.dict textarea,.dict .res,.dict .extra {
+.en,.t-en,.word-big,.wd,.ipa,.ex,.ctx [lang=en],.cur-big,.chip,.wlist button,#listenChoices button {
  font-family:var(--english); font-weight:400; font-synthesis:none; letter-spacing:0;
 }
 .en { font-size:var(--byline); line-height:1.5; color:var(--soft) }
@@ -115,7 +103,12 @@ h1,.item h3 { font:400 1.875rem/1.35 var(--title); letter-spacing:.04em; font-sy
 .progress { grid-area:progress; font-size:var(--small); text-align:right }
 .bar { display:flex; gap:2px; margin-top:4px; height:4px }
 .bar i { flex:1; background:var(--rule) }
-.bar span { display:block; background:var(--jade); height:100% }
+.bar i::before { content:""; display:block; background:var(--jade); height:100%; width:0 }
+.bar [data-steps="1"]::before { width:20% }
+.bar [data-steps="2"]::before { width:40% }
+.bar [data-steps="3"]::before { width:60% }
+.bar [data-steps="4"]::before { width:80% }
+.bar [data-steps="5"]::before { width:100% }
 .item:active,.storybook-link:active { background:var(--tint) }
 .storybook-link {
  display:flex; align-items:center; gap:14px; margin-top:24px; padding:16px;
@@ -126,6 +119,11 @@ h1,.item h3 { font:400 1.875rem/1.35 var(--title); letter-spacing:.04em; font-sy
 .storybook-link svg:last-child { margin-left:auto; width:20px }
 .storybook-link span { display:inline-block; font:1rem/1.4 var(--english); color:var(--seal) }
 .storybook-link p { margin-top:4px; font:var(--small)/1.6 var(--ui); color:var(--muted) }
+@media (max-width:30rem) {
+ .storybook-link i { display:none }
+ .storybook-link span { display:block }
+ .storybook-link p,.tag { text-wrap:balance }
+}
 @media (hover:hover) and (pointer:fine) {
  .storybook-link:hover { border-color:var(--seal) }
  .item:hover h3,.crumb a:hover { color:var(--seal); text-decoration:underline; text-underline-offset:.2em }
@@ -224,7 +222,7 @@ h1,.item h3 { font:400 1.875rem/1.35 var(--title); letter-spacing:.04em; font-sy
 .panel { container-type:inline-size; background:var(--paper); padding:20px 0 }
 .panel h2,.row,.chips,.rec,.wh,.sh-row { display:flex; align-items:center; flex-wrap:wrap; gap:8px }
 .panel h2 { font-size:1.125rem; font-weight:600 }
-.panel .pos,.counter,.hint,.qpos,.qpos small,.sh-note { font-size:var(--small); font-weight:400; color:var(--muted) }
+.panel .pos,.counter,.qpos,.qpos small,.sh-note { font-size:var(--small); font-weight:400; color:var(--muted) }
 .panel .pos,.counter { margin-left:auto }
 .panel .how,.reveal { color:var(--soft); font-size:var(--copy); line-height:1.65; margin-top:8px }
 .panel .question { margin-top:20px; font-weight:600; font-size:var(--copy) }
@@ -236,7 +234,7 @@ h1,.item h3 { font:400 1.875rem/1.35 var(--title); letter-spacing:.04em; font-sy
 }
 .btn { font-weight:600 }
 .btn svg { width:18px; height:18px; fill:currentColor; stroke:none }
-.btn.pri,.rec-big { background:var(--seal); color:var(--paper); border-color:var(--seal) }
+.btn.pri { background:var(--seal); color:var(--paper); border-color:var(--seal) }
 .btn.ok { background:var(--jade); color:var(--paper); border-color:var(--jade) }
 .nextbar { margin-top:20px }
 .nextbar .btn { width:100%; min-height:48px }
@@ -254,25 +252,22 @@ h1,.item h3 { font:400 1.875rem/1.35 var(--title); letter-spacing:.04em; font-sy
 span.chip { min-width:0; min-height:0; border:0; padding:0 12px 0 0 }
 .qpos { flex:1 0 5.5rem; text-align:center; color:var(--ink) }
 .qpos small { display:block }
-.dict textarea {
- display:block; width:100%; min-height:6rem; padding:8px 12px; margin-top:12px;
- border-radius:4px; border:1px solid var(--edge); background:var(--surface); color:var(--ink); resize:vertical;
-}
-.dict textarea::placeholder { font:1rem/1.6 var(--ui); color:var(--muted) }
-.dict .res,.cur-big,.wave { margin-top:12px }
-.dict .res .ok { color:var(--jade) }
-.dict .res .miss { color:var(--seal); background:var(--tint); text-decoration:underline; text-underline-offset:.2em }
-.dict .extra { text-decoration:line-through; color:var(--seal); font-size:var(--byline) }
-.dict .score { font:1rem/1.7 var(--ui); margin-top:8px; color:var(--soft) }
+.cur-big,.wave { margin-top:12px }
+#listenChoices button { line-height:1.55; font-size:var(--byline) }
+.quiz button:disabled { opacity:1 }
+.quiz button.wrong { color:var(--seal) }
+.quiz button.right { color:var(--jade) }
+.quiz button.right::before,.quiz button.wrong::before { font-family:var(--ui) }
+#choiceFeedback:not(:empty) { margin-block:12px; line-height:1.65 }
 .rec-big { flex:1; min-width:7rem }
 @container (max-width:26rem) {
- .dict-nav,.rec { gap:4px }
- .dict-nav .btn,.rec .btn { padding-inline:6px; gap:4px }
- .dict-nav .qpos { flex-basis:5rem }
+ .listen-nav,.rec { gap:4px }
+ .listen-nav .btn,.rec .btn { padding-inline:6px; gap:4px }
+ .listen-nav .qpos { flex-basis:5rem }
  .rec-big { min-width:5.5rem }
 }
 @container (max-width:21rem) {
- .dict-nav { display:grid; grid-template-columns:auto 1fr auto; gap:8px }
+ .listen-nav { display:grid; grid-template-columns:auto 1fr auto; gap:8px }
  #dPlay { grid-column:1/-1 }
  .rec { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px }
  #rRec { grid-column:1/-1; grid-row:1 }
@@ -307,7 +302,7 @@ span.chip { min-width:0; min-height:0; border:0; padding:0 12px 0 0 }
 .sent .wl { min-width:44px; min-height:44px; font-size:var(--small); color:var(--jade); font-weight:600 }
 .t-en,.t-zh { grid-column:2 }
 .t-en,.t-zh,.cur-big,.ex { text-wrap:pretty }
-.t-en,.cur-big,.dict textarea,.dict .res { font-size:var(--sentence); line-height:1.65 }
+.t-en,.cur-big { font-size:var(--sentence); line-height:1.65 }
 .t-zh,.cur-big small,.ex small,.ctx { display:block; font:var(--copy)/1.7 var(--ui); color:var(--soft); margin-top:4px }
 .mode-en .t-zh,.mode-zh .t-en,.mode-hide .t-zh,.mode-hide .sent:not(.peek) .t-en { display:none }
 .mode-zh .t-zh { color:var(--ink); margin-top:0 }
@@ -405,6 +400,12 @@ body[data-step="0"] #bAB,body[data-step="1"] #bAB,body[data-step="4"] #bAB { dis
 .stats span,.grade small,.due { color:var(--muted); font-size:var(--small) }
 .card-rv { padding:16px 0; display:flex; flex-direction:column; align-items:center }
 .card-rv .mean { font-weight:600 }
+.card-rv .mean + .note { margin-top:6px }
+.card-rv .term { margin-top:14px }
+.card-rv .ipa { margin-top:4px }
+#back { align-self:stretch; margin-top:12px }
+#back .lookup { margin-top:10px }
+#flip { margin-top:18px }
 .card-rv .word-big { vertical-align:middle }
 .grade button { display:flex; flex-direction:column; padding:8px 4px; gap:4px; font-weight:600 }
 .grade small { font-weight:400 }

@@ -31,7 +31,30 @@ function bars(box,items,opt){
   });
 }
 function onVisible(node,cb,th){if(!('IntersectionObserver' in window)){cb(true);return;}new IntersectionObserver(es=>es.forEach(e=>cb(e.isIntersecting)),{threshold:th||.3}).observe(node);}
-window.AI={$,el,reduce,rng,bars,onVisible};
+// 每次换例子都同步更新选中状态和实验结果。
+function choices(selector,labels,onPick,initial=0){
+  const box=$(selector);
+  const buttons=labels.map((label,i)=>{
+    const button=el('button',null,label);
+    button.onclick=()=>pick(i);
+    box.append(button);
+    return button;
+  });
+  function pick(index){
+    buttons.forEach((button,i)=>{
+      button.classList.toggle('on',i===index);
+      button.setAttribute('aria-pressed',String(i===index));
+    });
+    onPick(labels[index],index);
+  }
+  pick(initial);
+}
+// 画布在手机上会缩小到原宽的一半左右，坐标轴文字尽量保持 13px。
+function chartFont(canvas){
+  const size=Math.max(14,Math.min(24,Math.round(13*canvas.width/canvas.clientWidth)));
+  return size+'px '+getComputedStyle(document.documentElement).getPropertyValue('--sans');
+}
+window.AI={$,el,reduce,rng,bars,onVisible,choices,chartFont};
 
 const prog=$('#progress');
 if(prog){let pt=false;addEventListener('scroll',()=>{if(pt)return;pt=true;requestAnimationFrame(()=>{pt=false;const h=document.documentElement;prog.style.transform='scaleX('+(h.scrollTop/Math.max(1,h.scrollHeight-h.clientHeight))+')';});},{passive:true});}
@@ -58,6 +81,7 @@ if(art){
 (function(){
   const toc=$('#toc'),bar=$('#sbar'),cur=$('#sb-cur'),sheet=$('#sheet'),list=$('#sheet-list');
   if(!toc||!bar)return;
+  if(innerWidth>=560||location.hash==='#toc')toc.open=true;
   toc.querySelectorAll('a').forEach(a=>{const li=el('li');const b=a.cloneNode(true);b.onclick=()=>close();li.append(b);list.append(li);});
   let hideTimer=null,showFrame=null,isOpen=false,previousOverflow='',previousFocus=null;
   const wrap=$('.wrap'),first=$('#sheet-x'),last=list.querySelector('li:last-child a')||first;

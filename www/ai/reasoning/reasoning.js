@@ -52,21 +52,23 @@ function segs(box,items,cur,cb){items.forEach(([k,n])=>{const b=el('button',k===
   const lc=[1];function C(n,k){let r=1;for(let i=1;i<=k;i++)r=r*(n-k+i)/i;return r;}
   function maj(p,N){let s=0;for(let j=Math.floor(N/2)+1;j<=N;j++)s+=C(N,j)*Math.pow(p,j)*Math.pow(1-p,N-j);return s;}
   const Ns=[];for(let k=0;k<=12;k++)Ns.push(2*k+1);
-  function plot(p,N){const W=cv.width,H=cv.height,L=46,R=14,T=14,B=30;c.clearRect(0,0,W,H);
+  const L=76,R=40;
+  function plot(p,N){const W=cv.width,H=cv.height,T=22,B=40;c.clearRect(0,0,W,H);
     const X=n=>L+(n-1)/24*(W-L-R),Y=v=>T+(1-v)*(H-T-B);
-    c.font='12px '+css('--sans');c.fillStyle=css('--sub');c.strokeStyle=css('--line');c.lineWidth=1;
-    [0,.25,.5,.75,1].forEach(g=>{c.beginPath();c.moveTo(L,Y(g));c.lineTo(W-R,Y(g));c.stroke();c.fillText(Math.round(g*100)+'%',6,Y(g)+4);});
-    [1,5,9,13,17,21,25].forEach(n=>c.fillText('N='+n,X(n)-14,H-10));
+    c.font=AI.chartFont(cv);c.fillStyle=css('--sub');c.strokeStyle=css('--line');c.lineWidth=1;c.textAlign='right';
+    [0,.25,.5,.75,1].forEach(g=>{c.beginPath();c.moveTo(L,Y(g));c.lineTo(W-R,Y(g));c.stroke();c.fillText(Math.round(g*100)+'%',L-10,Y(g)+6);});
+    c.textAlign='center';
+    [1,5,9,13,17,21,25].forEach(n=>c.fillText('N='+n,X(n),H-10));
     c.strokeStyle=css('--sub');c.setLineDash([5,5]);c.beginPath();c.moveTo(L,Y(p));c.lineTo(W-R,Y(p));c.stroke();c.setLineDash([]);
     c.strokeStyle=css('--accent');c.lineWidth=3;c.beginPath();Ns.forEach((n,i)=>i?c.lineTo(X(n),Y(maj(p,n))):c.moveTo(X(n),Y(maj(p,n))));c.stroke();
     c.fillStyle=css('--accent');Ns.forEach(n=>{c.beginPath();c.arc(X(n),Y(maj(p,n)),n===N?8:3,0,7);c.fill();});}
   function render(){const p=sp.value/100,N=2*sn.value+1;const m=maj(p,N);
     $('#sc-pv').textContent=Math.round(p*100)+'%';$('#sc-nv').textContent=N+' 遍';
     $('#sc-k1').textContent=(p*100).toFixed(0)+'%';$('#sc-k2').textContent=(m*100).toFixed(1)+'%';$('#sc-k3').textContent=N+' 倍';
-    $('#sc-cap').textContent=N===1?'只写 1 遍时，投票等于没投。把 N 往右拖。':p>.5?`写 ${N} 遍取多数，准确率从 ${(p*100).toFixed(0)}% 升到 ${(m*100).toFixed(1)}%，代价是 ${N} 倍的计算。注意曲线越往右越平：多投的票，收益递减。`:p<.5?`p 低于 50% 时，错的票总是更多，投得越多越确定地选错：准确率从 ${(p*100).toFixed(0)}% 降到 ${(m*100).toFixed(1)}%。`:'p 正好 50%：投票既不帮忙也不添乱。';
+    $('#sc-cap').textContent=N===1?'只写 1 遍时，投票等于没投。点选更大的 N 值。':p>.5?`写 ${N} 遍取多数，准确率从 ${(p*100).toFixed(0)}% 升到 ${(m*100).toFixed(1)}%，代价是 ${N} 倍的计算。注意曲线越往右越平：多投的票，收益递减。`:p<.5?`p 低于 50% 时，错的票总是更多，投得越多越确定地选错：准确率从 ${(p*100).toFixed(0)}% 降到 ${(m*100).toFixed(1)}%。`:'p 正好 50%：投票既不帮忙也不添乱。';
     $('#sc-vote').innerHTML='';plot(p,N);}
   sp.addEventListener('input',render);sn.addEventListener('input',render);
-  cv.addEventListener('click',e=>{const r=cv.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*cv.width;const n=1+(x-46)/(cv.width-60)*24;sn.value=Math.max(0,Math.min(12,Math.round((n-1)/2)));render();});
+  cv.addEventListener('click',e=>{const r=cv.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*cv.width;const n=1+(x-L)/(cv.width-L-R)*24;sn.value=Math.max(0,Math.min(12,Math.round((n-1)/2)));render();});
   $('#sc-run').onclick=()=>{const p=sp.value/100,N=2*sn.value+1;const v=$('#sc-vote');v.innerHTML='';let k=0;
     for(let i=0;i<N;i++){const ok=Math.random()<p;k+=ok;const s=el('span',ok?'ok':'no',ok?'✓':'✗');v.append(s);}
     const win=k>N/2;$('#sc-cap').textContent=`这次 ${N} 票里 ${k} 票对、${N-k} 票错，多数投票的结果：${win?'答对 ✓':'答错 ✗'}。多点几次，答对的比例会接近上面的 ${(maj(p,N)*100).toFixed(1)}%。`;};
@@ -90,11 +92,12 @@ function segs(box,items,cur,cb){items.forEach(([k,n])=>{const b=el('button',k===
     const v=$('#rl-vote');v.innerHTML='';picks.forEach((a,g)=>{const s=el('span',rw[g]?'ok':'no',String(a+1));s.title=S[a].n;v.append(s);});
     const ok=rw.reduce((a,b)=>a+b,0);
     render(`第 ${hist.length-1} 轮：8 遍里答对 ${ok} 遍（方块里的数字是用了第几种习惯）。${mean===0||mean===1?'这 8 遍全对或全错，没有可比的，这一轮不更新。':'答对的那几遍所用的习惯被加强了。'}`);}
-  function plot(){const W=cv.width,H=cv.height,L=40,R2=40,T=12,B=26;c.clearRect(0,0,W,H);
+  function plot(){const W=cv.width,H=cv.height,L=76,R2=58,T=22,B=40;c.clearRect(0,0,W,H);
     const X=i=>L+i/MAXR*(W-L-R2),YA=v=>T+(1-v)*(H-T-B),YL=v=>T+(1-v/450)*(H-T-B);
-    c.font='12px '+css('--sans');c.strokeStyle=css('--line');c.lineWidth=1;c.fillStyle=css('--sub');
-    [0,.5,1].forEach(g=>{c.beginPath();c.moveTo(L,YA(g));c.lineTo(W-R2,YA(g));c.stroke();c.fillText(Math.round(g*100)+'%',4,YA(g)+4);});
-    c.fillText('0',W-R2+6,YL(0)+4);c.fillText('450',W-R2+4,YL(450)+10);c.fillText('第 '+MAXR+' 轮',W-R2-44,H-8);c.fillText('第 0 轮',L,H-8);
+    c.font=AI.chartFont(cv);c.strokeStyle=css('--line');c.lineWidth=1;c.fillStyle=css('--sub');c.textAlign='right';
+    [0,.5,1].forEach(g=>{c.beginPath();c.moveTo(L,YA(g));c.lineTo(W-R2,YA(g));c.stroke();c.fillText(Math.round(g*100)+'%',L-10,YA(g)+6);});
+    c.fillText('第 '+MAXR+' 轮',W-R2,H-8);c.textAlign='left';
+    c.fillText('0',W-R2+8,YL(0)+6);c.fillText('450',W-R2+8,YL(450)+6);c.fillText('第 0 轮',L,H-8);
     [['acc','--green',YA],['len','--blue',YL]].forEach(([k,col,Y])=>{c.strokeStyle=css(col);c.lineWidth=3;c.beginPath();hist.forEach((h,i)=>i?c.lineTo(X(i),Y(h[k])):c.moveTo(X(i),Y(h[k])));c.stroke();});}
   function render(cap){const p=pi(),s=stat(p);
     bars($('#rl-bars'),S.map((x,i)=>({w:'①②③④'[i]+x.n,p:p[i],label:(p[i]*100).toFixed(0)+'%'})));
@@ -107,6 +110,6 @@ function segs(box,items,cur,cb){items.forEach(([k,n])=>{const b=el('button',k===
   $('#rl-auto').onclick=()=>{if(auto)return;auto=setInterval(()=>{if(hist.length-1>=MAXR){clearInterval(auto);auto=null;return;}step();},reduce?0:120);};
   $('#rl-reset').onclick=reset;
   const lbl=el('p','lbl','4 种习惯的设定：①直接答：答对率 30%、约 20 token；②写两步：55%、约 90；③分步算：80%、约 240；④分步算完再验算：95%、约 420。');$('#rl-bars').before(lbl);
-  reset();
+  reset();document.fonts.ready.then(plot);
 })();
 })();

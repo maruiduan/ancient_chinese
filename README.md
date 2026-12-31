@@ -1,8 +1,20 @@
-# 典籍
+# lucca.top 学科目录与古文阅读器
+
+主站按八个学科组织，所有页面使用同一个域名。
+
+| 入口 | 仓库源码 |
+| --- | --- |
+| [学科目录](https://lucca.top/) | `www/index.html` |
+| [古文](https://lucca.top/guwen/index.html) | 根目录的阅读器，构建到 `site/guwen/` |
+| [英语跟读与生词本](https://lucca.top/en/index.html) | `www/en/`，含五篇演讲的原声与逐句数据 |
+| [拼读绘本](https://lucca.top/en/decodable/index.html) | `www/en/decodable/`，含十本绘本 |
+| [AI 专题](https://lucca.top/ai/index.html) | `www/ai/`，含十九篇文章和互动演示 |
+
+## 古文阅读器
 
 按原书次序读经典。先读《古文观止》：十二卷、二百二十二篇，从卷一《郑伯克段于鄢》开始。点开字，看带声调的拼音、《说文解字》本义和本句意思；卷一十八篇另有系统讲解。接着是唐诗三十六首、宋词二十三首，从《静夜思》和《水调歌头》读起。学习进度记在浏览器本地。
 
-发布后是纯静态网站。首页按书目选书，阅读时点署名可以展开作者介绍，底部可以查注释、赏析、背景和作者。
+古文首页按书目选书，阅读时点署名可以展开作者介绍，底部可以查注释、赏析、背景和作者。
 
 ## 本地运行
 
@@ -10,11 +22,11 @@
 
 ```bash
 python3 -m pip install -r scripts/requirements-fonts.txt
-python3 scripts/stage_site.py /tmp/dianji-preview
+python3 scripts/stage_site.py /tmp/dianji-preview --unified
 python3 -m http.server 8765 --directory /tmp/dianji-preview
 ```
 
-打开 <http://127.0.0.1:8765/> 。电脑上读《古文观止》的某一卷时，这一卷的篇目在左侧。
+打开 <http://127.0.0.1:8765/> 进入学科目录，或直接访问 <http://127.0.0.1:8765/guwen/index.html>。电脑上读《古文观止》的某一卷时，这一卷的篇目在左侧。
 
 ## 阅读字体
 
@@ -42,33 +54,27 @@ node tests/e2e/reader-fonts.cjs /tmp/dianji-preview
 
 ## 验证和发布
 
-正式站点只发布到阿里云 OSS（`guwen.lucca.top`）；GitHub Pages 已停用，不再作为发布目标。
-`Audit and release` 在 `master` 上先执行 Python、Node 回归和三项内容审计，再生成并校验同一份打过戳的站点产物。读取上一版公开 OSS（`https://guwen.lucca.top/`）时，如果下载过程中站点被换掉，会等到这一版稳定后再继续，然后才发布。只有审计成功才把同一份产物上传到 OSS，并与公开字节逐一核对。`codex/reader-fixes-*` 分支仅运行检查和打包，不发布；PR 同样只检查。工作流不再修改或回推源码。
+工作流 `audit-content.yml` 生成一份可直接在本地预览的静态站点。PR 只做检查。`master` 通过检查后调用 `publish-www.yml`，由 `scripts/publish_homepage.py site` 发布同一份产物到阿里云 OSS 的 `lucca-www` 桶。发布任务按提交检查版本，新版已经发布时跳过旧任务。各栏目没有独立的推送触发器。
 
 ```bash
 python3 -m pip install -r requirements-dev.txt
 python3 -m unittest discover -s tests -p 'test_*.py' -v
 node --test tests/*.test.js
+node --test server/test/*.test.js
 python3 scripts/audit_content.py
 python3 scripts/verify_sources.py
 python3 scripts/verify_glosses.py
-python3 scripts/stage_site.py /tmp/site-new
-node tests/e2e/browser.cjs /tmp/site-new
+python3 scripts/stage_site.py site --unified
+node tests/e2e/browser.cjs site
+node tests/e2e/directory.cjs
 ```
 
-Python 依赖版本锁定在 `requirements-dev.txt`；CI 使用 Python 3.12 和 Node 22。前端单元测试按入口顺序组装全部阅读器源码，以最小 DOM/存储/网络桩验证竞态、跨标签页、断网、存储失败和音频反馈。浏览器测试使用本机 Chrome（可设置 `CHROME_BIN`），通过临时本地服务器检查桌面和手机视口的阅读流程和拼音闪练。CI 明确检查 `tests/app.test.js` 存在，避免通配符未匹配时误报零测试通过。
+构建需要新的输出目录。CI 使用 Python 3.12 和 Node 22。两项 Chrome 检查分别覆盖核心阅读流程和手机、桌面页面打开情况。可用 `CHROME_BIN` 指定 Chrome，或用 `LUCCA_SITE` 指定目录检查要使用的站点路径。各学科的深入交互测试仅供本地按需运行，历史和天文的扩展操作可在本地加 `node tests/e2e/browser.cjs site --extended`。
 
-`stage_site.py` 只写新的输出目录。它按 `js/app.js` 的 include 顺序将 `js/reader/` 模块合并到同一个私有作用域，由 `scripts/split_reader_data.py` 从完整 JSON 生成唐诗、宋词、课文的目录、逐篇正文、注释和共享作者资料，再统一打戳。生成文件无需提交。构建时校验拆分内容及其资源映射，同时校验哈希、入口引用、文章目录和音频 manifest 中的真实录音。OSS 先完成全部资源上传，再依次上传首页和 `version.json`；任何资源失败都不会切换入口，旧远端哈希不删除。音频缺失时显示“暂无录音”，不生成虚构音频。
-
-发布产物保留**上一版成功发布的活动哈希资源**，不递归积累更早版本。发布前从公开 OSS 入口读取当前版本、资源映射及真实资源，逐文件验证 SHA-256，并再次检查版本以防下载期间发生切换；不读取或扩展任何凭据权限。第一次迁移若没有公开版本文件，则使用 checkout 的活动哈希。仅在哈希一致时，才能从真实 canonical 文件恢复 checkout 中缺失的哈希副本。`compatibility.json` 记录兼容版本和文件列表，审核产物保留 90 天供追溯。
-
-本地复现两版兼容：
-
-```bash
-python3 scripts/stage_site.py /tmp/site-next --previous-site /tmp/site-previous
-```
-
-兼容窗口为前一版，连续发布两次后更早的标签页可能需要刷新。若上一版公开资源不可用或摘要不符，CI 明确失败；确认可以结束旧版兼容后，可手动运行工作流并选择 `reset-compatibility`，会使用 checkout 中仍可验证的哈希。默认不重置。源码与已审计产物是回滚依据：撤销问题提交后重新运行相同审计发布流程，不直接覆盖生产资源。
+- `--unified` 将 `www/` 放到站点根目录。英语的逐词时间戳保留在源码，发布时只去掉播放器不用的逐词数组，保留句子时间、词汇和原声。五篇演讲可以自选录音回听，完成练习只需点选。AI 页面通过外部脚本运行互动。安全响应头按路径设置，见 `scripts/oss_headers.py`。
+- `scripts/stage_site.py` 在 `guwen/` 下组装阅读器。它按 `js/app.js` 的顺序合并 `js/reader/`，拆分逐篇正文与注释，生成字体和资源哈希，校验目录、正文、资源映射和录音清单。`annotations/` 是生成文章数据的 Python 源码。阅读器数据和音频在 Git 中只保留一份。省略 `--unified` 可单独构建阅读器。
+- OSS 先上传并核验阅读器，再发布共享文件、拼音及其他学科的资源和页面。学科目录最后上线，根目录 `version.json` 记录已核验的提交和 UTC 发布时间。`guwen/version.json` 保留独立的阅读器内容版本。发布不会删除旧哈希文件。
+- 阅读器从公开的 `guwen/` 前缀读取上一版活动哈希并校验，首次发布使用仓库中可验证的资源。`guwen/compatibility.json` 记录兼容清单。若上一版公开资源无法恢复，手动发布时可选 `reset-compatibility`。本地可用 `python3 scripts/stage_site.py /tmp/next --unified --previous-site site` 检查相邻两版。浏览器本地进度按来源隔离，旧子域名的访客记录不会自动转移到主站。
 
 ## 数据从哪里来
 
@@ -115,24 +121,12 @@ python3 scripts/stage_site.py /tmp/site-next --previous-site /tmp/site-previous
 
 这个仓库原来是一套古代汉语词典爬虫。它和现在的学习站点不是同一件事，所以整目录移到了 `legacy/`，没有在它上面继续改。词典改用 Apache-2.0 的《说文》开源数据。
 
-发布后 CI 会从公开 OSS 逐一读取入口、版本、哈希资源（含兼容窗口内旧资源）及录音样本，与通过审计的产物逐字节摘要比较。此检查不发送凭据，也不替代真实浏览器的视觉和交互验收。每次审计另产出 `repair-patches-*` 下载包，包含固定基准补丁、应用检查和 SHA256SUMS。
-
-### Homepage, pinyin and reader publication
-
-`Publish lucca homepage`, `Publish pinyin game` and the homepage job in `deploy-oss.yml` share the `lucca-www-publish` lock. All three run only on `master` and use [`queue: max`](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency) so a new job leaves the audit’s pending publish in the queue. GitHub allows up to 100 waiting jobs and cancels new arrivals when the queue is full. Each job fetches `origin/master` after acquiring the lock and publishes both the homepage and pinyin, even if an older commit triggered the run.
-
-`python3 scripts/publish_homepage.py www` validates both sets of inputs, publishes and verifies shared files once, then uploads changed pinyin assets before the pinyin entry and verifies all pinyin ETags. It checks the public bytes of the remaining pages and their dependencies, with the homepage last. A failed upload or verification stops the job before the release stamp.
-
-After both sites pass verification, the publisher writes and verifies [version.json](https://lucca.top/version.json) with the checkout’s `sha` and UTC `published_at`. If `master` advances during upload, the next job picks up the newer changes.
-
-After a successful master audit, `deploy-oss.yml` starts the homepage and `guwen-lucca` jobs independently. Only the caller’s `site-${{ github.ref }}` group serializes the reader. Queue order can differ from commit order, so the audited reader’s `version.json` carries its source `sha` alongside the content-based `build`. The reader job skips upload and verification only when the live SHA is a strict descendant of the audited SHA. A first release, an older build-only stamp, or a retry of the same commit can deploy. Invalid versions and failed ancestry checks fail the job. Inspect each job separately before retrying. Do not expand bucket permissions automatically.
-
-### 学科目录与本地检查
+## 学科目录与本地检查
 
 `www/index.html` 用八个学科分组，所有学习入口都是直接链接。中文和英文共用同一套地址，站内英文链接带 `?lang=en`，实验位置保留在 URL 的片段里。「汉字与拼音」的声调页可进入拼音闯关、拼音闪练和龙语群岛。「基础物理」和页脚的「实验目录」分别打开物理实验和原有的理化生目录。
 
 儿童练习只需辨认并点选答案。导入新题时，把打字、屏幕键盘和逐字拼写题改成完整选项，保留原题要区分的声调、标调位置、字母组合或音节顺序。拼音闪练按点选用时和准确度安排复习。龙语群岛会把旧存档中未完成的拼写题转成选择题。`node tests/e2e/recognition.cjs` 在手机和桌面视口下用触摸事件验证答题与进度记录。
 
-新增学科页时，同步更新首页、`www/sitemap.xml`、`scripts/publish_homepage.py` 里的资源清单和 `.github/workflows/publish-www.yml` 的触发路径。中文字体的重建步骤见 [字体说明](www/shared/fonts/README.md)。`python3 scripts/font_slices.py` 同时检查阅读器和各学科页面的字形。
+新增学科页时，同步更新首页、`www/sitemap.xml` 和 `scripts/publish_homepage.py` 里的资源清单。中文字体的重建步骤见 [字体说明](www/shared/fonts/README.md)。`python3 scripts/font_slices.py` 同时检查阅读器和各学科页面的字形。
 
-`node tests/e2e/directory.cjs` 通过 Chrome DevTools 检查桌面和手机布局。可加一个空目录参数保存截图。几何平面实验用 Canvas 直接绘制，立体与展开图按需加载 Three.js。生物和人体的六个模型存放在各自的 `assets/models/`，原作链接、作者、修改说明与 CC BY 4.0 许可见页面内折叠说明。加载失败时仍可操作示意模型。
+`node tests/e2e/directory.cjs` 通过 Chrome DevTools 检查桌面和手机布局。可加一个空目录参数保存截图。英语和 AI 的标题字体工具分别在 `tools/en/` 和 `tools/ai/`。几何平面实验用 Canvas 直接绘制，立体与展开图按需加载 Three.js。生物和人体的六个模型存放在各自的 `assets/models/`，原作链接、作者、修改说明与 CC BY 4.0 许可见页面内折叠说明。加载失败时仍可操作示意模型。

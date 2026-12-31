@@ -1,6 +1,6 @@
 (function(){
 "use strict";
-const {$,el,reduce}=window.AI;
+const {$,el,reduce,choices}=window.AI;
 
 /* ---------- 玩具语料（已分好词，空格分隔） ---------- */
 const CORPUS=`今天 天气 很 好 ， 我们 去 公园 散步 吧 。
@@ -117,16 +117,14 @@ function tokenize(text){
   }
   return out;
 }
-const tokIn=$('#tok-in'),tokOut=$('#tok-out'),tokStat=$('#tok-stat');
-function renderTok(){
-  const toks=tokenize(tokIn.value);tokOut.innerHTML='';
+const tokOut=$('#tok-out'),tokStat=$('#tok-stat');
+function renderTok(sentence){
+  const toks=tokenize(sentence);tokOut.innerHTML='';
   toks.forEach((t,k)=>{const c=el('span','chip c'+(k%5));c.append(t.show);const i=el('i',null,t.id===null?'单字':t.id==='数'?'数字':'#'+t.id);c.append(i);tokOut.append(c);});
-  const chars=[...tokIn.value.replace(/\s/g,'')].length;
+  const chars=[...sentence.replace(/\s/g,'')].length;
   tokStat.innerHTML=`<span><b>${chars}</b>个字符</span><span><b>${toks.length}</b>个 token</span><span>平均每个 token <b>${toks.length?(chars/toks.length).toFixed(1):0}</b>个字符</span>`;
 }
-['今天天气很好，我们去公园散步吧。','人工智能正在改变世界。','The cat sat on the mat.','unbelievable tokenization','我爱吃螺蛳粉'].forEach(p=>{const b=el('button',null,p.length>12?p.slice(0,12)+'…':p);b.onclick=()=>{tokIn.value=p;renderTok();};$('#tok-presets').append(b);});
-let tokT;tokIn.addEventListener('input',()=>{clearTimeout(tokT);tokT=setTimeout(renderTok,120);});
-renderTok();
+choices('#tok-presets',['今天天气很好，我们去公园散步吧。','人工智能正在改变世界。','The cat sat on the mat.','unbelievable tokenization','我爱吃螺蛳粉','一年有 365 天。'],renderTok);
 
 /* ---------- 全景动画（宽屏横排 / 手机竖排） ---------- */
 (function(){
@@ -305,8 +303,8 @@ renderTok();
 
 /* ---------- 下一个词：玩具模型 ---------- */
 (function(){
-  let toks=[];let T=1;let auto=null,pendingSample=null;
-  const ctx=$('#nt-ctx'),info=$('#nt-info'),cands=$('#nt-cands'),inp=$('#nt-in'),sm=$('#sm-table');
+  let toks=[],startLength=0;let T=1;let auto=null,pendingSample=null;
+  const ctx=$('#nt-ctx'),info=$('#nt-info'),cands=$('#nt-cands'),sm=$('#sm-table');
   function state(){
     let a=S,b=S;const n=toks.length;
     // 句末之后从句首开始
@@ -329,7 +327,7 @@ renderTok();
     const st=state();const d=dist(st.m);
     ctx.innerHTML='';
     toks.forEach((t,i)=>{const s=el('span','tk',t);if(i>=toks.length-st.win)s.classList.add('win');if(i===newIdx)s.classList.add('new');ctx.append(s);});
-    ctx.append(el('span','caret'));
+    $('#nt-undo').disabled=toks.length<=startLength;
     const total=d.reduce((s,a)=>s+a.c,0);
     info.textContent=st.lvl===2?`模型看了最后 2 个词（黄色），在语料里见过这个组合 ${total} 次，后面跟过 ${d.length} 种词：`:
       st.lvl===1?`没见过最后两个词连在一起，只好只看最后 1 个词（黄色）来猜，共有 ${d.length} 种候选：`:
@@ -351,10 +349,7 @@ renderTok();
     sm.innerHTML=h;
     return d;
   }
-  function append(w,quiet){
-    toks.push(w);inp.value=toks.join('');render(toks.length-1);
-    if(!quiet)cands.querySelectorAll('.cand').forEach(c=>{});
-  }
+  function append(w){toks.push(w);render(toks.length-1);}
   function sample(){
     const d=dist(state().m);let r=Math.random(),acc=0,pick=d[d.length-1];
     for(const a of d){acc+=a.p;if(r<=acc){pick=a;break;}}
@@ -368,21 +363,21 @@ renderTok();
     if(auto){stopAuto();return;}
     stopAuto();
     $('#nt-auto').textContent='停';let n=0;
-    if(toks.length&&END.has(toks[toks.length-1])){}
     const tick=()=>{const w=sample();n++;if(END.has(w)||n>=30){stopAuto(false);return;}auto=setTimeout(tick,reduce?50:650);};
     tick();
   };
-  $('#nt-undo').onclick=()=>{stopAuto();toks.pop();inp.value=toks.join('');render();};
-  const presets=['今天天气','我想','小猫喜欢','床前明月','人工智能','春天来了'];
-  presets.forEach(p=>{const b=el('button',null,p+'…');b.onclick=()=>{stopAuto();toks=tokenize(p).map(t=>t.t);inp.value=p;render();};$('#nt-presets').append(b);});
-  // Keep model state in sync immediately: generation may be clicked before a debounce fires.
-  inp.addEventListener('input',()=>{stopAuto();toks=tokenize(inp.value).map(t=>t.t);render();});
+  $('#nt-undo').onclick=()=>{stopAuto();if(toks.length>startLength)toks.pop();render();};
   const tr=$('#nt-t'),tv=$('#nt-tv'),td=$('#nt-tdesc');
   const setT=()=>{stopAuto();T=+tr.value;tv.textContent=T.toFixed(1);td.textContent=T<.5?'保守：几乎总选第一名':T<=1.2?'正常':'大胆：冷门词机会变大';document.querySelectorAll('#nt-tq button').forEach(b=>b.classList.toggle('on',Math.abs(+b.dataset.t-T)<.01));render();};
   tr.addEventListener('input',setT);document.querySelectorAll('#nt-tq button').forEach(b=>b.onclick=()=>{tr.value=b.dataset.t;setT();});
   // 从首页图示进入时，沿用图中的开头、温度和候选词。
-  inp.value=location.hash==='#nt-demo'?'我想吃':'今天天气';
-  toks=tokenize(inp.value).map(t=>t.t);render();
+  const presets=['今天天气','我想吃','我想','小猫喜欢','床前明月','人工智能','春天来了','海底有座城'];
+  choices('#nt-presets',presets,p=>{
+    stopAuto();
+    toks=tokenize(p).map(t=>t.t);
+    startLength=toks.length;
+    render();
+  },location.hash==='#nt-demo'?presets.indexOf('我想吃'):0);
 })();
 
 /* ---------- 模型文件大小 ---------- */

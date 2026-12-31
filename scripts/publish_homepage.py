@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Publish and verify the homepage, shared assets and pinyin from one checkout."""
+"""Publish one audited lucca.top tree, with the directory and release stamp last."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urljoin, urlsplit
 import hashlib
 import json
 import re
@@ -15,9 +15,12 @@ import tempfile
 import urllib.request
 import xml.etree.ElementTree as ET
 
+import deploy_oss
+import english_lessons
 import publish_pinyin
 from publish_shared import REQUIRED as SHARED_ASSETS, publish_shared
 from put_oss_object import put_object
+import verify_live
 
 FLUENCY_PAGE = 'pinyin-fluency/index.html'
 FILES = ('robots.txt', 'sitemap.xml', 'favicon.ico', 'og.png', FLUENCY_PAGE, 'index.html')  # Homepage last.
@@ -26,6 +29,13 @@ ORIGIN = 'https://lucca-www.oss-cn-hongkong.aliyuncs.com/'
 # before its index. Check key dependencies before the first upload so a missing
 # source file cannot leave a partially published module.
 MODULE_ASSETS = {
+    'en': (
+        'assets/en.css', 'assets/core.js', 'assets/catalog.js', 'assets/lesson.js',
+        'assets/player.js', 'assets/vocab.js', 'vocab/index.html', 'decodable/index.html',
+        'decodable/reader.js', 'decodable/books.js', 'decodable/art.js', 'decodable/decodable.css',
+        *(f'{slug}/{name}' for slug in english_lessons.SPEECH_LESSONS for name in ('data.js', 'index.html')),
+    ),
+    'ai': ('assets/ai.css', 'assets/common.js'),
     'astro': ('app.js', 'language.js', 'atlas.css'),
     'astrophysics': (
         'app.js', 'styles.css', 'physics-core.js', 'draw.js', 'i18n.js', 'ui.js', 'audio.js', 'space.js',
@@ -89,36 +99,72 @@ MODULE_ASSETS = {
     ),
     'history': ('app.js', 'style.css'),
 }
-MODULE_URLS = {'https://guwen.lucca.top/', 'https://en.lucca.top/', 'https://ai.lucca.top/'}
+MODULE_URLS = {'/guwen/index.html', '/en/decodable/index.html'}
 MODULE_URLS.update(f'/{module}/index.html' for module in MODULE_ASSETS)
 
 
 class Links(HTMLParser):
-    def __init__(self):
+    def __init__(self, *, homepage=False):
         super().__init__()
+        self.homepage = homepage
         self.modules = []
         self.hrefs = []
+        self.resources = []
         self.canonical = None
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
         if tag == 'a':
             href = attrs.get('href') or ''
-            if href.startswith('./'):
+            if self.homepage and href.startswith('./'):
                 href = href[1:]  # At the site root, ./flight/ resolves to /flight/.
             self.hrefs.append(href)
             if 'card' in attrs.get('class', '').split():
                 self.modules.append(href)
         if tag == 'link' and attrs.get('rel') == 'canonical':
             self.canonical = attrs.get('href')
+        if tag in ('script', 'img', 'audio', 'source') and attrs.get('src'):
+            self.resources.append(attrs['src'])
+        if tag == 'link' and attrs.get('rel') in ('stylesheet', 'icon', 'preload'):
+            self.resources.append(attrs['href'])
+
+
+def validate_lessons(bodies):
+    """Check the imported pages, including nested scripts and speech recordings."""
+    for name, body in bodies.items():
+        if not name.startswith(('ai/', 'en/')):
+            continue
+        refs = []
+        if name.endswith('.html'):
+            links = Links()
+            links.feed(body.decode('utf-8'))
+            if links.canonical != 'https://lucca.top/' + name:
+                raise ValueError('Incorrect lesson canonical: ' + name)
+            refs.extend(links.resources)
+            refs.extend(links.hrefs)
+        elif name.endswith('/data.js'):
+            lesson = english_lessons.parse(body)
+            refs.append(lesson['audio'])
+        if name.endswith(('.html', '.css')):
+            refs.extend(re.findall(r"""url\(['"]?([^)'"]+\.woff2)['"]?\)""", body.decode('utf-8')))
+        for ref in refs:
+            url = urlsplit(urljoin('/' + name, ref))
+            if url.hostname in ('guwen.lucca.top', 'en.lucca.top', 'ai.lucca.top'):
+                raise ValueError(f'Obsolete lesson URL: {name} -> {ref}')
+            if url.scheme or url.netloc or url.path == '/' or url.path[1:] in SHARED_ASSETS:
+                continue
+            if not bodies.get(url.path.lstrip('/')):
+                raise ValueError(f'Missing lesson asset: {name} -> {ref}')
 
 
 def validate(root: Path):
     order = list(FILES[:-1])
     for module in MODULE_ASSETS:
         entry = root / module / 'index.html'
-        order.extend(sorted(p.relative_to(root).as_posix() for p in entry.parent.rglob('*')
-                            if p.is_file() and p != entry))
+        assets = (p.relative_to(root).as_posix() for p in entry.parent.rglob('*')
+                  if p.is_file() and p != entry)
+        # All nested lessons need their scripts, fonts and recordings first.
+        order.extend(sorted(assets, key=lambda name: (name.endswith('.html'), name)))
         order.append(entry.relative_to(root).as_posix())
     order.append('index.html')
     bodies = {name: (root / name).read_bytes() for name in order}
@@ -126,22 +172,24 @@ def validate(root: Path):
         for name in ('index.html', *assets):
             if not bodies.get(f'{module}/{name}'):
                 raise ValueError(f'Missing {module} asset: {name}')
+    validate_lessons(bodies)
     page = bodies['index.html'].decode('utf-8')
-    links = Links()
+    links = Links(homepage=True)
     links.feed(page)
     if len(links.modules) != len(MODULE_URLS) or set(links.modules) != MODULE_URLS:
         raise ValueError('Homepage must contain real navigation links for all live modules')
     if any(links.hrefs.count(url) != 1 for url in MODULE_URLS) or any(
             (href or '').startswith('/pinyin') for href in links.hrefs):
         raise ValueError('Homepage must link to each module once and omit pinyin')
-    if links.canonical != 'https://www.lucca.top/':
+    if links.canonical != 'https://lucca.top/':
         raise ValueError('Homepage canonical URL is incorrect')
-    if 'Sitemap: https://www.lucca.top/sitemap.xml' not in bodies['robots.txt'].decode('utf-8').splitlines():
+    if 'Sitemap: https://lucca.top/sitemap.xml' not in bodies['robots.txt'].decode('utf-8').splitlines():
         raise ValueError('Homepage robots.txt must declare its sitemap')
     sitemap = ET.fromstring(bodies['sitemap.xml'])
     locations = [el.text for el in sitemap.iter('{http://www.sitemaps.org/schemas/sitemap/0.9}loc')]
-    for path in sorted(MODULE_URLS | {'/'}):
-        if path.startswith('/') and locations.count('https://www.lucca.top' + path) != 1:
+    pages = {'/' + name for name in bodies if name.endswith('/index.html')}
+    for path in sorted(MODULE_URLS | pages | {'/'}):
+        if locations.count('https://lucca.top' + path) != 1:
             raise ValueError('Homepage sitemap must list each local page exactly once: ' + path)
 
     # Shared assets upload separately, before these pages.
@@ -161,12 +209,22 @@ def validate(root: Path):
     return bodies
 
 
+def publish_reader(reader: Path, sha: str):
+    # Use the audited reader as-is, including the active compatibility hashes.
+    version = json.loads((reader / 'version.json').read_bytes())
+    if version.get('sha') != sha:
+        raise ValueError('The staged reader must match the audited checkout')
+    deploy_oss.publish(reader, 'oss://lucca-www/guwen')
+    verify_live.verify(reader, ORIGIN + 'guwen/')
+
+
 def publish(root: Path, uploader=put_object, opener=urllib.request.urlopen):
     bodies = validate(root)  # Validate all files before making any changes.
     pinyin = root / 'pinyin'
     paths = publish_pinyin.validate(pinyin)
-    sha = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip()
+    sha = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=Path(__file__).resolve().parents[1], text=True).strip()
     print(f'Publishing lucca-www from {sha}')
+    publish_reader(root / 'guwen', sha)
     publish_shared(root, uploader=uploader, opener=opener)
     publish_pinyin.publish_files(pinyin, paths, uploader,
                                  lambda key: publish_pinyin.public_etag(key, opener=opener))
@@ -196,7 +254,7 @@ def publish(root: Path, uploader=put_object, opener=urllib.request.urlopen):
 
 def main():
     try:
-        publish(Path(sys.argv[1]) if len(sys.argv) > 1 else Path('www'))
+        publish(Path(sys.argv[1]) if len(sys.argv) > 1 else Path('site'))
     except (OSError, ValueError, RuntimeError, ET.ParseError, subprocess.CalledProcessError) as exc:
         print('Homepage publication failed: ' + str(exc), file=sys.stderr)
         return 1

@@ -40,8 +40,8 @@ def validate(root: Path) -> list[Path]:
             continue
         if ref not in names:
             raise ValueError('index.html references a missing file: ' + ref)
-    if 'https://www.lucca.top/' not in page:
-        raise ValueError('pinyin page must link back to www.lucca.top')
+    if 'href="/"' not in page:
+        raise ValueError('pinyin page must link back to the site directory')
     if '/shared/mc-sprites.js' in page and not (root.parent / 'shared/mc-sprites.js').is_file():
         raise ValueError('www/shared/mc-sprites.js is missing')
     return paths

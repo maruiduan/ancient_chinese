@@ -136,7 +136,7 @@ async function chemistry(send,site,www,mobile) {
       await navigate(www+'/?lang=zh');
       const card='a.card.live[href="/chemistry/index.html"]';
       await wait('document.querySelector('+JSON.stringify(card)+') && document.readyState==="complete" && document.fonts.status==="loaded"');
-      assert.ok(await evaluate(`document.querySelector('script[src^="https://hm.baidu.com/hm.js?"]') &&
+      assert.ok(await evaluate(`!document.querySelector('script[src^="https://hm.baidu.com/hm.js?"]') &&
         _hmt.some(([key,path])=>key==="_trackPageview" && path==="/")`));
       await evaluate('document.querySelector('+JSON.stringify(card)+').scrollIntoView({block:"center"})');
       await frame();

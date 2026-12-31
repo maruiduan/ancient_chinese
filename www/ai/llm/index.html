@@ -9,6 +9,7 @@
 <title>什么是 LLM · AI 是怎么回事 · lucca</title>
 <!--seo--><meta name="description" content="什么是大语言模型（LLM）？用互动小实验讲清楚它为什么本质上是一台很会「猜下一个字」的机器。"><link rel="canonical" href="https://lucca.top/ai/llm/index.html"><meta property="og:type" content="article"><meta property="og:site_name" content="AI 是怎么回事 · lucca"><meta property="og:title" content="什么是 LLM · AI 是怎么回事 · lucca"><meta property="og:description" content="什么是大语言模型（LLM）？用互动小实验讲清楚它为什么本质上是一台很会「猜下一个字」的机器。"><meta property="og:url" content="https://lucca.top/ai/llm/index.html"><meta property="og:locale" content="zh_CN"><meta property="og:image" content="https://lucca.top/ai/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="AI 是怎么回事 · lucca"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://lucca.top/ai/og.png"><meta name="twitter:image:alt" content="AI 是怎么回事 · lucca"><!--/seo-->
 <link rel="icon" href="/ai/favicon.ico" sizes="any"><link rel="icon" href="/ai/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/shared/print.css?v=0753312bce9f">
 <link rel="stylesheet" href="../assets/ai.css">
 <style>@font-face{font-family:"Lucca Title";src:url(../assets/fonts/llm.woff2) format("woff2");font-weight:400;font-display:swap;ascent-override:108%;descent-override:21.5%}</style>
 </head>
@@ -26,7 +27,6 @@
 <div class="lead"><small>一句话结论</small>大语言模型（LLM）只做一件事：<strong>看着前面的文字，算出下一个字（token）各有多大可能，挑一个写上，再接着猜。</strong>你看到的长篇回答，就是这样一个字一个字「猜」出来的。</div>
 
 <details class="toc" id="toc"><summary><b>目录</b><span class="toc-n">11 节 · 点开/收起</span></summary>
-<script>if(innerWidth>=560||location.hash==='#toc')document.currentScript.parentElement.open=true</script>
 <ol>
 <li><a href="#s1">先打个比方：手机输入法</a></li>
 <li><a href="#s2">LLM 这三个字母是什么意思</a></li>
@@ -89,10 +89,10 @@
 <p>为什么不按字或按词切？按字母切太碎，句子会变得特别长；按整词切，词表又会无穷大，碰到新词就傻眼。所以真实模型用一种叫 <b>BPE</b> 的方法，从大量文字里统计出最常一起出现的片段作为 token：常见的词整块保留，罕见的词拆成几块。比如 3Blue1Brown 的例子里，英文 cleverest 被切成了 cle / ve / rest 三块。</p>
 <div class="demo" id="tok-demo">
  <div class="demo-h"><b>小实验 ①：看看一句话被切成几块</b><span class="badge">玩具切分器</span></div>
- <textarea aria-label="要切分的句子" id="tok-in" rows="2">今天天气很好，我们去公园散步吧。</textarea>
- <div class="row" id="tok-presets"></div>
+ <p class="lbl">点选一句话，看看哪些字会分到同一块。再试试英文和数字。</p>
+ <div class="row" id="tok-presets" role="group" aria-label="要切分的句子"></div>
  <div class="chips" id="tok-out"></div>
- <div class="stat" id="tok-stat"></div>
+ <div class="stat" id="tok-stat" aria-live="polite"></div>
  <p class="lbl" style="margin-top:8px">这是一个只有几百个词的玩具切分器，用「从左往右找最长的已知词」来切；没见过的字会单独成块（标「单字」）。真实模型的词表有几万到几十万个 token，切法也不一样，可以去 OpenAI 的 Tokenizer 页面试真的。</p>
 </div>
 <p>有两点值得记住：</p>
@@ -146,9 +146,8 @@
 
 <div class="demo" id="nt-demo">
  <div class="demo-h"><b>小实验 ④：亲手当一回大模型</b><span class="badge">玩具模型</span></div>
- <p class="lbl" style="margin-bottom:8px">选一个开头，或者自己输入。下面会列出候选的下一个词和概率，<b>点一个就接上去</b>，接着再猜。</p>
- <div class="row" id="nt-presets"></div>
- <input type="text" id="nt-in" aria-label="句子开头" placeholder="自己输入半句话，比如：我想吃" autocomplete="off">
+ <p class="lbl" style="margin-bottom:8px">选一个开头，猜猜下一个词。<b>点选候选词</b>，看看接下来的概率怎么变。</p>
+ <div class="row" id="nt-presets" role="group" aria-label="句子开头"></div>
  <div class="ctx" id="nt-ctx" aria-live="polite"></div>
  <div class="lbl" id="nt-info" style="margin-top:6px"></div>
  <div class="cands" id="nt-cands"></div>
@@ -165,7 +164,7 @@
 <ul>
 <li>开头是「床前明月」时，几乎只有一个答案，因为它「背」过这句诗；</li>
 <li>温度调到 0.1，每次都写出同一句；调到 2.0，会出现「今天天气很冷，记得带伞」之类拼接出来的新句子；</li>
-<li>输入它没见过的词，它只能退回去看更少的字，甚至瞎猜。真实的大模型看得远、见得多，所以猜得准得多，但它<b>仍然是在猜</b>，这也是它有时会一本正经地编造事实的根源。</li>
+<li>选「海底有座城」，模型没见过这样的开头，只好从句首重新猜。真实的大模型看得远、见得多，所以猜得准得多，但它<b>仍然是在猜</b>，这也是它有时会一本正经地编造事实的根源。</li>
 </ul>
 
 <h2 id="s10"><span class="k">10</span>背后要用到哪些技术和算力</h2>

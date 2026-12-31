@@ -29,7 +29,7 @@ async function verify(send, origin, www, mobile) {
   const { wait, navigate, click, evaluate } = controls(send);
   await send('Emulation.setDeviceMetricsOverride',
     { width: mobile ? 390 : 1440, height: mobile ? 844 : 900, mobile, deviceScaleFactor: 1 });
-  await send('Storage.clearDataForOrigin', { origin, storageTypes: 'all' });
+  await send('Storage.clearDataForOrigin', { origin: www, storageTypes: 'all' });
   await send('DOM.enable');
   await send('CSS.enable');
   // Check the actual outlines selected by Chrome, including fallback, instead
@@ -170,4 +170,4 @@ async function verify(send, origin, www, mobile) {
   console.log(mobile ? 'Mobile' : 'Desktop', 'reader font checks passed');
 }
 
-run(verify).catch(error => { console.error(error); process.exitCode = 1; });
+run(verify, 15000, [], process.argv[2]).catch(error => { console.error(error); process.exitCode = 1; });

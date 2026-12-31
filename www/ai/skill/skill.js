@@ -38,8 +38,9 @@ const segOn=(box,i)=>[...box.children].forEach((x,j)=>x.classList.toggle('on',j=
 })();
 /* ③ */
 (function(){
-  const P=[['weekly-report','按市场部格式撰写周报（四节结构、固定措辞）。用户提到“周报”“本周总结”或需要汇报每周数据时使用。'],['-weekly','写周报'],['weekly--report','按市场部格式撰写周报。用户提到周报时使用。']];
-  function run(){const n=$('#ed-name').value,d=$('#ed-desc').value;
+  let n,d;
+  function run(){
+    if(!n||!d)return;
     const R=[[n.length>=1&&n.length<=64,'name 长度 1–64 个字符（现在 '+n.length+'）'],
       [/^[a-z0-9-]*$/.test(n)&&n.length>0,'name 只用小写字母、数字、连字符'],
       [!/^-|-$/.test(n),'name 不以连字符开头或结尾'],
@@ -49,8 +50,12 @@ const segOn=(box,i)=>[...box.children].forEach((x,j)=>x.classList.toggle('on',j=
     $('#ed-rules').innerHTML=R.map(r=>'<li class="'+(r[0]?'':'bad')+'">'+(r[0]?'✓ ':'✗ ')+esc(r[1])+'</li>').join('');
     const hard=R.slice(0,5).every(r=>r[0]),all=R.every(r=>r[0]);const v=$('#ed-r');
     v.className='verdict '+(all?'ok':'bad');v.textContent=all?'✓ 合格，而且描述写清了触发时机。':hard?'格式合格，但描述没说什么时候用，智能体可能想不起来用它。':'✗ 不合格：照规范，这个 Skill 可能无法被加载。';}
-  [...$('#ed-pre').children].forEach((b,i)=>b.onclick=()=>{$('#ed-name').value=P[i][0];$('#ed-desc').value=P[i][1];run();});
-  $('#ed-name').oninput=run;$('#ed-desc').oninput=run;run();
+  AI.choices('#ed-name',['Weekly_Report','-weekly','weekly-report','weekly--report'],name=>{n=name;run();});
+  AI.choices('#ed-desc',[
+    '写周报',
+    '按市场部格式撰写周报。用户提到周报、本周总结或每周数据时使用。',
+    '按市场部的四节结构撰写周报，使用固定措辞。'
+  ],description=>{d=description;run();});
 })();
 /* ④ */
 (function(){

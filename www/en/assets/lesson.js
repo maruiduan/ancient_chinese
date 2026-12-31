@@ -3,12 +3,12 @@
 const L=window.LESSON,S=L.sentences,SEG=L.segments,{LS,Vocab,speak,toast,SPK,esc}=window.EN;
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const PK='en.'+L.slug+'.p';
-const P=Object.assign({seg:0,step:0,done:{},dict:{},draft:{},sub:'bi',listens:{},rate:1,t:{}},LS.get(PK,{}));
-['draft','t','done','dict','listens'].forEach(k=>{if(!P[k]||typeof P[k]!=='object'||Array.isArray(P[k]))P[k]={}});
+const P=Object.assign({seg:0,step:0,done:{},dict:{},sub:'bi',listens:{},rate:1,t:{}},LS.get(PK,{}));
+['t','done','dict','listens'].forEach(k=>{if(!P[k]||typeof P[k]!=='object'||Array.isArray(P[k]))P[k]={}});
 function saveP(){const warned=LS.temporary(PK),ok=LS.set(PK,P);
   if(!ok&&!warned)setTimeout(()=>{if(LS.temporary(PK))toast('进度保存失败，仅在当前页面暂存',4000)},0);
   return ok}
-const STEPS=[['盲听','01'],['听写','02'],['精读','03'],['跟读','04'],['复述','05']];
+const STEPS=[['盲听','01'],['听辨','02'],['精读','03'],['跟读','04'],['复述','05']];
 const HIDE_STEPS=[0,1,4];           /* transcript covered in these steps */
 const RATES=[1,0.75,0.5];
 const playIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16l14-8z"/></svg>';
@@ -119,7 +119,7 @@ $('#bPlay').onclick=()=>{if(!M)return;M.paused()?play():pause()};
 $('#bPrev').onclick=()=>{if(!M)return;const c=inSeg(st.cur);playFrom(inSeg(M.time()-S[c].s>1.2?c:c-1),false)};
 $('#bNext').onclick=()=>playFrom(inSeg(st.cur+1),false);
 function step13Sync(i){
-  if(st.step===1&&st.dictId!==i){const editing=document.activeElement===$('#dIn');st.dictId=i;renderPanel();if(editing)$('#dIn').focus({preventScroll:true})}
+  if(st.step===1&&st.dictId!==i){st.dictId=i;renderPanel()}
   if(st.step===3&&st.shId!==i){st.shId=i;updShadowBig()}}
 $('#bRep').onclick=()=>{if(!M)return;cancelPlayback();st.repeat=!st.repeat;const base=st.step===3?st.shId:st.step===1?st.dictId:st.cur;st.loopId=st.repeat?Math.min(seg().to,Math.max(seg().from,base==null?st.cur:base)):null;
   if(st.repeat){st.a=st.b=null;updAB()}$('#bRep').classList.toggle('on',st.repeat);updLoopChip();if(st.repeat&&M.paused())playFrom(st.loopId,false)};
@@ -164,7 +164,13 @@ function renderSegs(){$('#segs').innerHTML=SEG.map((g,k)=>{const d=doneArr(g.n),
   $('#segNo').textContent='第 '+(st.seg+1)+'/'+SEG.length+' 段';$('#tbSeg').textContent=seg().zh;$('#tEnd').textContent=fmt(seg().e-seg().s);
   // Sentence boundaries give the scrubber the same scale as the recording.
   const g=seg();
-  $('#timebar .tr').innerHTML=segIds(g).slice(1).map(i=>'<i class="tk" style="left:'+((S[i].s-g.s)*100/(g.e-g.s))+'%"></i>').join('')}
+  $('#timebar .tr').replaceChildren(...segIds(g).slice(1).map(i=>{
+    const tick=document.createElement('i');
+    tick.className='tk';
+    tick.style.left=((S[i].s-g.s)*100/(g.e-g.s))+'%';
+    return tick;
+  }));
+}
 function renderTabs(){
   const d=doneArr(seg().n);
   $('#tabs').innerHTML=STEPS.map(([label,num],k)=>
@@ -229,7 +235,7 @@ function renderCover(){
   $('#trTitle').textContent=hide?'点序号，从这句开始听':st.step===2||st.step===3?'点时间播放，点单词查词':'点句子播放';
   c.hidden=!hide;$('#subMode').hidden=hide||!(st.step===2||st.step===3);
   if(!hide)return;
-  const msg=st.step===0?'盲听时先听大意。':st.step===1?'核对后显示原句。':'先用自己的话复述。';
+  const msg=st.step===0?'盲听时先听大意。':st.step===1?'选对后显示原句。':'先选出这段的大意。';
   c.innerHTML='<b>'+msg+'</b><button class="btn" id="peekAll">显示全部字幕</button>';
   $('#peekAll').onclick=()=>{st.peekAll=true;setSub(P.sub||'bi');toast('已显示字幕，切换步骤后会重新遮住')}}
 $('#sents').addEventListener('click',e=>{
@@ -313,18 +319,39 @@ function renderPanel(){const g=seg(),k=st.step,el=$('#panel');
     $('#pSeg').onclick=()=>playSeg();
     $$('#quiz button').forEach(b=>b.onclick=()=>{const j=+b.dataset.j;$$('#quiz button').forEach(x=>x.classList.remove('right','wrong'));b.classList.add(j===g.gist.ans?'right':'wrong');
       if(j===g.gist.ans){$('#gsum').innerHTML='<div class="reveal">大意：'+esc(g.gist.sum)+'</div>';markDone(0)}else toast('再听一遍试试')})}
-  else if(k===1){const ids=segIds(g);if(st.dictId==null||st.dictId<g.from||st.dictId>g.to)st.dictId=ids.find(i=>P.dict[i]==null)??g.from;const i=st.dictId,pos=i-g.from+1,dn=ids.filter(x=>P.dict[x]!=null).length;
-    el.innerHTML=head('逐句听写','写下听到的英文。可以重听，或点「语速」放慢。核对时会标出错漏，标点和大小写不计分。')+
-     '<div class="row dict-nav"><button class="btn pri" id="dPlay">'+playIcon+'播放这句</button><button class="btn" id="dPrev">‹ 上一句</button><span class="qpos">第 '+pos+' / '+ids.length+' 句<small>已完成 '+dn+'</small></span><button class="btn" id="dNext">下一句 ›</button></div>'+
-     '<div class="dict"><textarea id="dIn" aria-label="听写英文" enterkeyhint="done" placeholder="在这里写下你听到的英文…" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea><div class="row"><button class="btn ok" id="dChk">核对</button><button class="btn" id="dShow">直接看答案</button><span class="hint">回车核对 · 再按回车下一句</span></div><div class="res" lang="en" id="dRes"></div></div>'+nextBar(1);
-    const go=j=>playFrom(j,true);
+  else if(k===1){
+    const ids=segIds(g);
+    if(!ids.includes(st.dictId))st.dictId=ids.find(i=>P.dict[i]==null)??g.from;
+    const i=st.dictId,done=()=>ids.filter(j=>P.dict[j]!=null).length;
+    el.innerHTML=head('逐句听辨','听一遍原声，点选听到的句子。可以重听，或点「语速」放慢。')+
+      '<div class="row listen-nav"><button class="btn pri" id="dPlay">'+playIcon+'播放这句</button>'+
+      '<button class="btn" id="dPrev">‹ 上一句</button><span class="qpos">第 '+(i-g.from+1)+' / '+ids.length+' 句'+
+      '<small id="listened">已完成 '+done()+'</small></span><button class="btn" id="dNext">下一句 ›</button></div>'+
+      '<div class="quiz" id="listenChoices" lang="en"></div><div id="choiceFeedback" role="status"></div>'+
+      '<button class="btn" id="continueListening" hidden>继续听辨 →</button>'+nextBar(k);
+    const go=j=>{playFrom(j,true);scrollToCard()};
     $('#dPlay').onclick=()=>playFrom(i,true);
-    $('#dPrev').onclick=()=>{if(i>g.from)go(i-1)};$('#dNext').onclick=()=>{if(i<g.to)go(i+1);else toast('已经是最后一句')};
-    const ta=$('#dIn');ta.value=P.draft[i]||'';ta.oninput=()=>{P.draft[i]=ta.value;saveP();checked=false;$('#dChk').textContent='核对';$('#dRes').textContent=''};
-    let checked=false;const chk=give=>{checkDict(i,ta.value,give);checked=true};
-    $('#dChk').onclick=()=>checked?$('#dNext').click():chk();$('#dShow').onclick=()=>chk(true);
-    ta.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();checked?(i<g.to?go(i+1):toast('已经是最后一句')):chk()}};
-    $$('.sent').forEach(e=>e.classList.toggle('peek',P.dict[+e.dataset.i]!=null))}
+    $('#dPrev').disabled=i===g.from;
+    $('#dNext').disabled=i===g.to;
+    $('#dPrev').onclick=()=>go(i-1);
+    $('#dNext').onclick=()=>go(i+1);
+    $('#nextStep').hidden=done()<ids.length;
+    renderChoices('#listenChoices',ids.map(j=>S[j].en),S[i].en,()=>{
+      P.dict[i]=100;
+      saveP();
+      $('#s'+i).classList.add('peek');
+      $('#listened').textContent='已完成 '+done();
+      $('#choiceFeedback').textContent='选对了！'+S[i].zh;
+      const next=ids.find(j=>j>i&&P.dict[j]==null)??ids.find(j=>P.dict[j]==null);
+      if(next==null){
+        markDone(1,'本段听辨完成 ✓');
+        $('#nextStep').hidden=false;
+      }else{
+        $('#continueListening').hidden=false;
+        $('#continueListening').onclick=()=>go(next);
+      }
+    });
+  }
   else if(k===2){el.innerHTML=head('对照原文和译文','虚线标出本段重点词。点单词或左侧的「查词」，查看发音和释义。')+
      '<div class="chips" lang="en" id="vchips">'+g.vocab.map(v=>'<button class="chip" data-v="'+esc(v.w)+'">'+esc(v.w)+'</button>').join('')+'</div><div class="row"><button class="btn" id="addAll">＋ 重点词全部加入生词本</button></div>'+nextBar(2);
     $$('#vchips .chip').forEach(c=>c.onclick=()=>{const v=VMAP[c.dataset.v.toLowerCase()];openWord(v.w,v.w,vocabSentence(v,g))});
@@ -335,9 +362,9 @@ function renderPanel(){const g=seg(),k=st.step,el=$('#panel');
       }));
       if(Vocab.temporary())toast(vocabWarning,4000);else toast(n?'加入了 '+n+' 个词':'都已在生词本');updVCount();renderSents()}}
   else if(k===3){if(st.shId==null||st.shId<g.from||st.shId>g.to)st.shId=g.from;
-    el.innerHTML=head('跟读并录音','用「单句循环」听重音、连读和停顿。录完先放原声，再放你的声音。录音只保存在本机。')+
+    el.innerHTML=head('听原声，跟着读','点「原声」听重音、连读和停顿。也可以录音对比，录音只保存在本机。')+
      '<div class="cur-big" lang="en" id="shBig"></div>'+
-     '<div class="rec"><button class="btn" id="sOrig">'+playIcon+'原声</button><button class="btn rec-big" id="sRec">● 录音</button><button class="btn" id="sMine" disabled>'+playIcon+'我的</button><button class="btn" id="sCmp" disabled>⇄ 对比</button></div>'+
+     '<div class="rec"><button class="btn pri" id="sOrig">'+playIcon+'原声</button><button class="btn rec-big" id="sRec">● 录音</button><button class="btn" id="sMine" disabled>'+playIcon+'我的</button><button class="btn" id="sCmp" disabled>⇄ 对比</button></div>'+
      '<canvas class="wave" id="wave" hidden></canvas><div class="row"><button class="btn" id="sPrev">‹ 上一句</button><span class="qpos" id="sCnt"></span><button class="btn" id="sNext">下一句 ›</button></div>'+nextBar(3);
     updShadowBig();
     $('#sOrig').onclick=()=>playFrom(st.shId,true);
@@ -347,10 +374,16 @@ function renderPanel(){const g=seg(),k=st.step,el=$('#panel');
     $('#sPrev').onclick=()=>{if(st.shId>g.from)playFrom(st.shId-1,true)};
     $('#sNext').onclick=()=>{if(st.shId<g.to)playFrom(st.shId+1,true);else toast('已经是最后一句')}}
   else{const kw=g.vocab.slice(0,6).map(v=>v.w);const key='retell'+g.n;
-    el.innerHTML=head('看关键词复述','先听一遍原声，再用自己的话讲一遍。')+
+    el.innerHTML=head('看关键词选大意','哪句话概括了这段演讲？选好后，也可以录下自己的复述。')+
      '<div class="chips" lang="en">'+kw.map(w=>'<span class="chip">'+esc(w)+'</span>').join('')+'</div>'+
-     '<div class="rec"><button class="btn" id="rSeg">'+playIcon+'再听一遍</button><button class="btn rec-big" id="rRec">● 录下我的复述</button><button class="btn" id="rMine" disabled>'+playIcon+'回放</button></div><canvas class="wave" id="wave" hidden></canvas>'+
+     '<div class="quiz" id="summaryChoices"></div><div id="choiceFeedback" role="status"></div>'+
+     '<div class="rec"><button class="btn pri" id="rSeg">'+playIcon+'再听一遍</button><button class="btn rec-big" id="rRec">● 录下我的复述</button><button class="btn" id="rMine" disabled>'+playIcon+'回放</button></div><canvas class="wave" id="wave" hidden></canvas>'+
      '<div class="row"><button class="btn" id="rPeek">'+(st.peekAll?'遮住原文':'对照原文')+'</button></div>'+nextBar(4);
+    $('#nextStep').hidden=true;
+    renderChoices('#summaryChoices',SEG.map(segment=>segment.gist.sum),g.gist.sum,()=>{
+      $('#choiceFeedback').textContent='选对了！';
+      $('#nextStep').hidden=false;
+    });
     $('#rSeg').onclick=()=>playSeg();$('#rRec').onclick=()=>toggleRec(key);$('#rMine').onclick=()=>playMine(key);
     updRecordingControls();
     $('#rPeek').onclick=()=>{st.peekAll=!st.peekAll;setSub(stepSub());$('#rPeek').textContent=st.peekAll?'遮住原文':'对照原文';if(st.peekAll&&!wide())$('#sents').scrollIntoView({behavior:scrollBehavior()})}}
@@ -371,28 +404,36 @@ function updRecordingControls(){
   }
   $('#wave').hidden=!rec;if(rec)drawWave(rec)}
 
-/* dictation diff (word-level edit distance) */
-const NUMW={'18':'eighteen','17':'seventeen','20':'twenty','30':'thirty','33':'thirty-three','35':'thirty-five'};
-const canonical=w=>{for(const k in NUMW)if(w===NUMW[k])return k;return w};
-const norm=s=>s.toLowerCase().replace(/[’‘]/g,"'").replace(/—/g,' ').split(/\s+/).map(w=>w.replace(/^[^a-z0-9$']+|[^a-z0-9']+$/g,'')).filter(Boolean);
-function checkDict(i,typed,giveup){const ref=S[i].en.replace(/—/g,' — ').split(/\s+/).filter(Boolean),R=norm(S[i].en.replace(/—/g,' ')).map(canonical),T=norm(typed).map(canonical);
-  const n=R.length,m=T.length,D=Array.from({length:n+1},()=>new Array(m+1).fill(0));
-  for(let a=0;a<=n;a++)D[a][m]=n-a;
-  for(let b=0;b<=m;b++)D[n][b]=m-b;
-  for(let a=n-1;a>=0;a--)for(let b=m-1;b>=0;b--)D[a][b]=R[a]===T[b]?D[a+1][b+1]:1+Math.min(D[a+1][b],D[a][b+1],D[a+1][b+1]);
-  const okR=new Set(),extra=[];let a=0,b=0;
-  while(a<n&&b<m){
-    if(R[a]===T[b]){okR.add(a++);b++}
-    else if(D[a][b]===1+D[a+1][b])a++;
-    else if(D[a][b]===1+D[a][b+1])extra.push(T[b++]);
-    else{a++;extra.push(T[b++])}}
-  while(b<m)extra.push(T[b++]);
-  let ri=0;const html=ref.map(tok=>{if(!norm(tok).length)return esc(tok);const cls=okR.has(ri++)?'ok':'miss';return '<span class="'+cls+'">'+esc(tok)+'</span>'}).join(' ');
-  const sc=!n?0:D[0][0]===0&&!extra.length?100:Math.min(99,Math.round((1-D[0][0]/Math.max(n,m))*100));P.dict[i]=Math.max(P.dict[i]||0,sc);saveP();
-  $('#dRes').innerHTML=html+(extra.length?'<div class="score" lang="zh-CN">多写/写错：<span class="extra" lang="en">'+extra.map(esc).join(' ')+'</span></div>':'')+'<div class="score" lang="zh-CN">'+(giveup&&!typed.trim()?'已显示答案':'正确率 '+sc+'%'+(sc===100?' · 完美！':sc>=80?' · 很好':' · 再听几遍'))+'<br>'+esc(S[i].zh)+'</div>';
-  const e=$('#s'+i);e&&e.classList.add('peek');
-  const g=seg();if(segIds(g).every(x=>P.dict[x]!=null))markDone(1,'本段听写完成 ✓');
-  $('#dChk').textContent=i<g.to?'下一句 ›':'最后一句了';}
+/* Offer whole sentences from the same passage, avoiding repeated lines. */
+function renderChoices(selector,lines,correct,onCorrect){
+  const key=line=>line.toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+  const seen=new Set([key(correct)]);
+  const alternatives=lines.filter(line=>{
+    const k=key(line);
+    if(!k||seen.has(k))return false;
+    seen.add(k);
+    return true;
+  });
+  const gap=line=>Math.abs(line.trim().length-correct.trim().length);
+  const choices=alternatives.sort((a,b)=>gap(a)-gap(b)).slice(0,2);
+  choices.splice(Math.floor(Math.random()*(choices.length+1)),0,correct);
+  const group=$(selector);
+  for(const line of choices){
+    const button=document.createElement('button');
+    button.textContent=line.trim();
+    button.onclick=()=>{
+      if(line!==correct){
+        button.classList.add('wrong');
+        $('#choiceFeedback').textContent='再听一遍，试试另一句。';
+        return;
+      }
+      button.classList.add('right');
+      for(const option of group.children)option.disabled=true;
+      onCorrect();
+    };
+    group.append(button);
+  }
+}
 
 /* ---------- recording (local only: memory + IndexedDB on this device) ---------- */
 const REC=new Map();let capture=null,recRequest=0,recPending=false,compareTimer=null,mine=null;
@@ -432,7 +473,6 @@ async function toggleRec(key){
     if(st.seg!==originSeg||st.step!==originStep)return;
     if(typeof key==='number'){
       updShadowBig();
-      if(segIds(seg()).filter(i=>REC.get(i)).length>=Math.ceil((seg().to-seg().from+1)/2))markDone(3,'跟读过半，本段「跟读」完成 ✓');
       if(session.preview&&!document.hidden&&st.shId===key)compare(key);
     }else{const m=$('#rMine');m&&(m.disabled=false);drawWave(REC.get(key))}
   };
@@ -475,12 +515,6 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)saveOnHide(
   else if(M){st.playing=!M.paused();if(st.playing)setCur(idxAt(M.time()),true);updPlay()}});
 addEventListener('pagehide',saveOnHide);
 
-/* keyboard (desktop) */
-addEventListener('keydown',e=>{
-  if(st.sheet||e.defaultPrevented||e.isComposing||e.ctrlKey||e.altKey||e.metaKey||e.target.isContentEditable||
-     e.target.closest?.('input,textarea,select,audio[controls],video[controls],[role="slider"]'))return;
-  if(e.code==='Space'&&e.target.closest?.('button,a[href],summary,[role="button"],[role="link"]'))return;
-  if(e.code==='Space'){e.preventDefault();$('#bPlay').click()}else if(e.key==='ArrowLeft')$('#bPrev').click();else if(e.key==='ArrowRight')$('#bNext').click();else if(e.key==='r')$('#bRep').click()});
 // Follow the active line after a font swap, rotation or a change in player height.
 const layoutObserver=new ResizeObserver(followCurrent);
 layoutObserver.observe($('.lgrid'));

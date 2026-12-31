@@ -9,6 +9,7 @@
 <title>推理模型 · AI 是怎么回事 · lucca</title>
 <!--seo--><meta name="description" content="推理模型是什么：为什么让模型「先想一想再回答」能明显提高数学和编程题的正确率，代价又是什么。"><link rel="canonical" href="https://lucca.top/ai/reasoning/index.html"><meta property="og:type" content="article"><meta property="og:site_name" content="AI 是怎么回事 · lucca"><meta property="og:title" content="推理模型 · AI 是怎么回事 · lucca"><meta property="og:description" content="推理模型是什么：为什么让模型「先想一想再回答」能明显提高数学和编程题的正确率，代价又是什么。"><meta property="og:url" content="https://lucca.top/ai/reasoning/index.html"><meta property="og:locale" content="zh_CN"><meta property="og:image" content="https://lucca.top/ai/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="AI 是怎么回事 · lucca"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://lucca.top/ai/og.png"><meta name="twitter:image:alt" content="AI 是怎么回事 · lucca"><!--/seo-->
 <link rel="icon" href="/ai/favicon.ico" sizes="any"><link rel="icon" href="/ai/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/shared/print.css?v=0753312bce9f">
 <link rel="stylesheet" href="../assets/ai.css">
 <style>@font-face{font-family:"Lucca Title";src:url(../assets/fonts/reasoning.woff2) format("woff2");font-weight:400;font-display:swap;ascent-override:108%;descent-override:21.5%}</style>
 </head>
@@ -23,7 +24,6 @@
 <p class="meta-line"><span>第一部分 · 大模型本身</span><span>第 7 篇</span><span>约 14 分钟</span><span>3 个小实验</span></p>
 <div class="lead"><small>一句话结论</small>推理模型会在回答前先写一大段<strong>草稿</strong>（思维链），把难题拆成小步、一步步算、回头检查。道理很朴素：模型每写一个 token 只能做固定量的计算，<strong>多写草稿就等于多给它思考时间</strong>。2024 年起，人们开始用强化学习，专门把这种「先想再答」的习惯练出来。</div>
 <details class="toc" id="toc"><summary><b>目录</b><span class="toc-n">6 节 · 点开/收起</span></summary>
-<script>if(innerWidth>=560||location.hash==='#toc')document.currentScript.parentElement.open=true</script>
 <ol>
 <li><a href="#s1">为什么多写几个字，就能变聪明</a></li>
 <li><a href="#s2">思维链：从一句提示开始</a></li>
@@ -83,7 +83,7 @@
  <p class="lbl" id="sc-cap"></p>
  <p class="lbl">按二项分布精确计算，取最不利的假设：所有错误答案都一样，所以只有答对的票数过半才算赢。真实中错误答案往往五花八门、互相分票，投票的效果通常更好。</p>
 </div>
-<p>把 p 拖到 50% 以下试试：<b>投票反而让结果更差</b>。投票只能放大模型「本来就更倾向」的那个答案，把一个大多时候会错的模型变不成对的。这也是为什么提高单次思考的质量（下一节）才是根本。</p>
+<p>选一个低于 50% 的 p 值试试：<b>投票反而让结果更差</b>。投票只能放大模型「本来就更倾向」的那个答案，把一个大多时候会错的模型变不成对的。这也是为什么提高单次思考的质量（下一节）才是根本。</p>
 
 <h2 id="s4"><span class="k">04</span>推理模型：用强化学习练出「会想」</h2>
 <p>思维链提示是「请它先想」，推理模型则是在后训练里<b>专门训练它想</b>。DeepSeek-R1 的论文把做法讲得很清楚，核心出奇简单：</p>
