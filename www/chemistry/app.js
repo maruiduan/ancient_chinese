@@ -4,6 +4,7 @@ import { build } from './stations/build.js';
 import { thermal } from './stations/thermal.js';
 import { acid } from './stations/acid.js';
 import { flame } from './stations/flame.js';
+import { menu, loadExperiment } from './menu.js';
 
 const $=selector=>document.querySelector(selector);
 const mount=studio($('#stage')), stations={build,thermal,acid,flame};
@@ -31,7 +32,7 @@ function button(parent,text,action,icon) {
     svg.append(use);btn.append(svg);
   }
   if (text) el('span',btn,text);
-  btn.addEventListener('click',action);
+  if (action) btn.addEventListener('click',action);
   return btn;
 }
 // Native buttons provide keyboard and screen reader access to the 3D props.
@@ -52,19 +53,35 @@ function reading(title,value,hint) {
   $('#value').textContent=value;
   $('#hint span').textContent=hint;
 }
-function show() {
-  const hash=location.hash.slice(1),id=Object.hasOwn(stations,hash)?hash:'build';
-  for (const b of document.querySelectorAll('[data-station]')) b.setAttribute('aria-pressed',b.dataset.station===id);
+const select=menu($('nav'),button);
+const guide=$('#guide'), basics=guide.querySelector('aside'), note=el('aside',guide);
+let revision=0;
+async function show() {
+  const hash=location.hash.slice(1),ticket=++revision;
+  const module=await loadExperiment(hash);
+  if (ticket!==revision) return;
+  const id=(module || Object.hasOwn(stations,hash))?hash:'build';
+  const label=select(id);
+  if ($('#lab').dataset.active!==id) guide.open=false;
+  basics.hidden=!!module;
+  note.hidden=!module;
+  note.replaceChildren();
+  if (module) {
+    const [question,detail]=module.guide(t);
+    const card=el('section',note);
+    el('h2',card,question);
+    el('p',card,detail);
+  }
   $('#lab').dataset.active=id;
   targets.replaceChildren();controls.replaceChildren();
   assemble.onclick=null;
   assemble.hidden=id!=='build';
   if (!states.has(id)) states.set(id,{});
   mount(view=>{
-    const station=stations[id]({...view,state:states.get(id),t,controls,el,button,target,reading,assemble});
+    const station=(module??stations)[id]({...view,state:states.get(id),t,controls,el,button,target,reading,assemble});
     $('#reset').onclick=()=>{sound();station.reset();view.request()};
     return station;
-  },$('nav [aria-pressed=true]').innerText);
+  },label);
 }
 function language(next) {
   lang=next==='en'?'en':'zh';

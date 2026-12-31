@@ -1,0 +1,59 @@
+nav {
+  gap:3px;
+  margin:5px auto 7px;
+}
+nav button,#experiments [data-choice] {
+  flex:1;
+  flex-direction:column;
+  font-size:clamp(14px,1.2vw,16px);
+  gap:3px;
+  min-height:66px;
+  border-radius:10px;
+  padding:5px 0;
+  color:var(--soft);
+  white-space:nowrap;
+}
+nav svg,#experiments [data-choice] svg {
+  width:34px; height:32px; stroke-width:1.6; stroke:#64452c;
+}
+#all { display:none; color:var(--jade) }
+#all svg { stroke:currentColor; width:28px }
+#experiments {
+  width:min(96%,440px);
+  border:1px solid var(--rule);
+  background:var(--paper);
+  color:var(--ink);
+  padding:0;
+  border-radius:18px;
+}
+#experiments::backdrop { background:#261e165c }
+#experiments > div {
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  align-items:center;
+  gap:9px 3px;
+  padding:12px;
+}
+#experiments h2 {
+  grid-column:1/4;
+  font:600 22px/1.3 Georgia,var(--song);
+  padding-left:8px;
+}
+#experiments button:first-of-type { justify-self:end }
+#experiments [aria-pressed=true] { color:var(--jade); background:#e3ece5; box-shadow:inset 0 -3px var(--jade) }
+#guide aside:has(> section:only-child) { display:block; max-width:780px; margin-inline:auto }
+@media (max-width:1140px) {
+  #all { display:flex; order:1; background:var(--tint) }
+  nav [data-station]:not([data-near]) { display:none }
+  nav { gap:6px; margin:9px auto 12px }
+  nav button { font-size:16px; min-height:69px; max-width:170px }
+}
+@media (max-width:560px) {
+  nav { gap:3px }
+  nav button { font-size:clamp(12px,3.7vw,15px) }
+  nav button:lang(en) { font-size:clamp(11px,3.45vw,14px) }
+  #controls:lang(en) button { line-height:1.55 }
+}
+@media (max-width:360px) {
+  #experiments [data-choice] { font-size:12px }
+}

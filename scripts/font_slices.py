@@ -125,9 +125,15 @@ def check_www():
         coverage[family].update(actual)
     for role, family in (("title", "Lucca Title"), ("title-extra", "Lucca Title Extra")):
         require(set(map(ord, build_www_fonts.characters(role))), coverage[family], family)
-    needed = set(map(ord, build_www_fonts.www_han()))
+    # Count a local fallback only in the directory where it is linked.
+    # Verify every declared codepoint and every outline just as for the reader.
+    local = build_www_fonts.local_han()
+    for directory, chars in local.items():
+        css = (directory / "han.css").read_text(encoding="utf-8")
+        require(set(map(ord, chars)), css_coverage(css, directory)["Lucca Han"], directory)
+    needed = set(map(ord, build_www_fonts.www_han(local)))
     require(needed, coverage["Lucca Han"], "www")
-    return len(needed)
+    return len(build_www_fonts.www_han())
 
 
 def readings():

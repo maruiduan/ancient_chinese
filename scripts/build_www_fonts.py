@@ -52,20 +52,43 @@ def characters(role):
     return pinyin + unicodedata.normalize("NFD", pinyin)
 
 
-def www_han():
+def local_han():
+    """Some terms need glyphs outside the shared Noto Serif SC source."""
+    from fontTools.ttLib import TTFont
+    local = {}
+    for css in WWW.glob("*/han.css"):
+        page = (css.parent / "index.html").read_text(encoding="utf-8")
+        if 'rel="stylesheet" href="./han.css"' not in page:
+            raise ValueError(f"Unlinked fallback: {css}")
+        faces = re.findall(r"url\((fonts/[\w-]+\.([a-f0-9]{12})\.woff2)\)", css.read_text(encoding="utf-8"))
+        if len(faces) != 1:
+            raise ValueError(f"Expected one hashed local fallback: {css}")
+        name, stamp = faces[0]
+        path = css.parent / name
+        if digest(path)[:12] != stamp:
+            raise ValueError(f"Stale local font hash: {path}")
+        with TTFont(path) as font:
+            local[css.parent] = set(map(chr, font.getBestCmap()))
+    return local
+
+
+def www_han(local=None):
     # Include dynamically constructed labels and canvas explanations.
     han = re.compile(r"[\u2e80-\u303f\u31c0-\u31ef\u3400-\u9fff\uf900-\ufaff\uff01-\uff60\U00020000-\U000323af]")
     chars = set()
     for path in WWW.rglob("*"):
         if path.suffix in (".html", ".js", ".json", ".svg"):
-            chars.update(han.findall(path.read_text(encoding="utf-8")))
+            used = set(han.findall(path.read_text(encoding="utf-8")))
+            if local:
+                used.difference_update(local.get(WWW / path.relative_to(WWW).parts[0], ()))
+            chars.update(used)
     return chars
 
 
 def build_han(path):
     # Stable Unicode buckets limit how many slices change with new lessons.
     groups = defaultdict(set)
-    for char in www_han():
+    for char in www_han(local_han()):
         # The few characters outside the basic CJK block fit in one slice.
         group = ord(char) // 2048 if 0x4E00 <= ord(char) <= 0x9FFF else 0
         groups[group].add(char)
