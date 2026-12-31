@@ -477,6 +477,27 @@ test('resume waits for a late font index and keeps a new position on immediate n
   assert.equal(t.localStorage.getItem(key), '3200');
 });
 
+test('leaving before the scroll event saves only movement in the open article', async ({ mock }) => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  const id = 'z01-01', key = 'gwgz-history-v1:y:' + id;
+  for (const [start, end, expected] of [[0, 3200, '3200'], [3200, 0, null], [0, 0, '720'], [3200, 3200, '720']]) {
+    const t = catalogReader();
+    Object.assign(t.app.state, { view: 'article', article: { id } });
+    t.app.beginReading();
+    if (start) {
+      t.window.scrollY = start;
+      t.window.listeners.scroll();
+      mock.timers.tick(400);
+      assert.equal(t.localStorage.getItem(key), String(start));
+    }
+    t.localStorage.setItem(key, '720'); // Another tab made progress.
+    t.window.scrollY = end; // hashchange runs before Chrome delivers this scroll.
+    t.context.location.hash = '#/';
+    await t.app.route();
+    assert.equal(t.localStorage.getItem(key), expected, start + ' to ' + end);
+  }
+});
+
 test('a late font load cannot override manual scrolling or navigation', async () => {
   for (const action of ['scroll', 'navigate', 'next']) {
     const t = catalogReader();

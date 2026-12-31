@@ -316,8 +316,10 @@ class HomepageTests(unittest.TestCase):
                        'geometry', 'biology', 'civics', 'hanzi', 'engineering', 'body', 'chemistry', 'earth', 'optics', 'flight', 'shared', 'pinyin-fluency'):
             self.assertEqual(publish.count(f'- www/{module}/**'), 1, module)
         audit = (ROOT / '.github/workflows/audit-content.yml').read_text()
-        for module in ('civics', 'hanzi', 'engineering', 'body', 'chemistry', 'earth', 'optics', 'flight'):
-            self.assertEqual(audit.count(f'run: node tests/e2e/{module}.cjs'), 1, module)
+        self.assertCountEqual(re.findall(r'node tests/e2e/.*', audit), [
+            'node tests/e2e/browser.cjs site',
+            'node tests/e2e/directory.cjs',
+        ])
         for name in ['publish-www.yml', 'publish-pinyin.yml', 'deploy-oss.yml']:
             workflow = (ROOT / '.github/workflows' / name).read_text()
             self.assertIn('run: python3 scripts/publish_homepage.py www', workflow)

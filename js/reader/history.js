@@ -21,6 +21,7 @@
   let pageReader = historyUser;
   let readTimer = 0;
   let scrollTimer = 0;
+  let lastLocalY = 0;
   let historyState = { recent: [], read: {} };
 
   function historyHref(id) {
@@ -233,9 +234,10 @@
   }
 
   function stopReading() {
-    // A font swap can delay the scroll event until just before navigation.
-    // Flush the pending local offset while this article is still on screen.
-    if (scrollTimer && readingId === currentReadingId() && !HISTORY_SCOPE.test(readingId)) {
+    // A hash change can beat both the debounced save and the scroll event
+    // itself. Compare with this tab's position before replacing the article.
+    if (readingId && readingId === currentReadingId() && !HISTORY_SCOPE.test(readingId) &&
+        (scrollTimer || Math.floor(window.scrollY) !== lastLocalY)) {
       saveLocalY(readingId);
     }
     clearTimeout(readTimer);
@@ -285,6 +287,7 @@
       if (pendingResume !== restore) return;
       pendingResume = null;
       restoreReadingY(y);
+      if (!HISTORY_SCOPE.test(id)) lastLocalY = Math.floor(window.scrollY);
     }
     pendingResume = restore;
     // Let the new text trigger font loads, then wait for fitVerse/scheduleBalance.
@@ -309,7 +312,10 @@
     if (!id) return;
     readingId = id;
     // Books outside the sync scope keep only a per-reader local offset.
-    if (!HISTORY_SCOPE.test(id)) return takeResume(id);
+    if (!HISTORY_SCOPE.test(id)) {
+      lastLocalY = Math.floor(window.scrollY);
+      return takeResume(id);
+    }
     noteReading(id, readingTitle());
     takeResume(id);
     readTimer = setTimeout(function () {
@@ -327,6 +333,7 @@
     try {
       if (y) localStorage.setItem(key, String(y));
       else localStorage.removeItem(key);
+      lastLocalY = y;
     } catch (_) {}
   }
 

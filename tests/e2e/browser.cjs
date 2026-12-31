@@ -178,6 +178,64 @@ async function checkMobileReader(send) {
   await evaluate('scrollTo(0, 0)');
 }
 
+async function checkReaderResume(send) {
+  const { evaluate, wait, click } = controls(send);
+  // Some ruby is in the article itself. The first character (初) gets its
+  // reading from the dictionary, whose arrival can still change line breaks.
+  const ready = `document.querySelector(".reader .source-line") && ${readerFontsReady} &&
+    document.querySelector(".reader .body .zi")?.dataset.py === "chū"`;
+  const saved = 'localStorage.getItem("gwgz-history-v1:y:z01-01")';
+  const link = `document.querySelector(".resume[href='#/read/z01-01']")`;
+  const resumed = `document.readyState === "complete" && history.scrollRestoration === "auto" &&
+    ${ready} && scrollY === 3200 && ${saved} === "3200"`;
+  async function reloadAndResume(options) {
+    await evaluate('window.beforeReload = true');
+    await send('Page.reload', options);
+    await wait(`!window.beforeReload && ${link}?.innerText.includes("0 / 690")`);
+    await click('.resume');
+  }
+
+  await wait(ready);
+  await evaluate('scrollTo(0, 3200)');
+  await wait(`scrollY === 3200 && ${saved} === "3200"`);
+  await evaluate('location.hash = "#/"');
+  await wait(link);
+  await reloadAndResume();
+  await wait(resumed);
+
+  // Leave in the same frame as the last scroll, before its event can fire.
+  await evaluate('scrollTo(0, 1600)');
+  await wait(`scrollY === 1600 && ${saved} === "1600"`);
+  await evaluate('requestAnimationFrame(() => { scrollTo(0, 3200); location.hash = "#/"; })');
+  await wait(link);
+  assert.equal(await evaluate(saved), '3200', 'Leaving must save the final article offset');
+  await evaluate('scrollTo(0, document.documentElement.scrollHeight)');
+  assert.ok(await evaluate('scrollY > 0 && scrollY < 3200'), 'Catalog must have a distinct scroll position');
+
+  // Hold the catalog's load event until the article has already resumed.
+  // Chrome can replay the catalog offset after the load handler returns.
+  await reloadAndResume({ scriptToEvaluateOnLoad: `
+    if (window === top) document.addEventListener('DOMContentLoaded', () => {
+      const frame = document.createElement('iframe');
+      frame.hidden = true;
+      document.body.append(frame);
+      frame.contentDocument.open();
+      window.finishCatalogLoad = () => {
+        frame.contentDocument.close();
+        frame.remove();
+      };
+      addEventListener('load', () => requestAnimationFrame(() => requestAnimationFrame(() => {
+        window.afterCatalogLoad = true;
+      })), { once: true });
+    }, { once: true });
+  ` });
+  await wait(`${ready} && scrollY === 3200`);
+  assert.equal(await evaluate('document.readyState'), 'interactive');
+  await evaluate('finishCatalogLoad()');
+  await wait('window.afterCatalogLoad');
+  await wait(resumed);
+}
+
 async function exercise(send, guwen, www, mobile) {
   const { evaluate, wait, click, navigate } = controls(send);
   await send('Emulation.setDeviceMetricsOverride', { width: mobile ? 390 : 1366, height: 844, mobile, deviceScaleFactor: 1 });
@@ -228,18 +286,7 @@ async function exercise(send, guwen, www, mobile) {
   await wait('document.querySelector("main a[href^=\'#/read/z\']")');
   await click('main a[href="#/read/z01-01"]');
   await wait('document.querySelector(".reader .kicker")?.innerText.includes("1 / 690")');
-  // A font swap preserves the visible character and can change its pixel offset.
-  await wait('document.querySelector(".reader .source-line") && ' + readerFontsReady);
-  await evaluate('scrollTo(0, 3200)');
-  await wait('scrollY === 3200 && localStorage.getItem("gwgz-history-v1:y:z01-01") === "3200"');
-  await evaluate('location.hash = "#/"');
-  await wait('document.querySelector(".resume[href=\'#/read/z01-01\']")');
-  await evaluate('window.beforeReload = true');
-  await send('Page.reload');
-  await wait('!window.beforeReload && document.querySelector(".resume[href=\'#/read/z01-01\']")?.innerText.includes("0 / 690")');
-  await click('.resume');
-  await wait(`document.readyState === "complete" && history.scrollRestoration === "auto" &&
-    document.querySelector(".reader .source-line") && ${readerFontsReady} && scrollY === 3200`);
+  await checkReaderResume(send);
   if (mobile) {
     await click('.brand');
     await wait('document.querySelector(".book-row") && document.querySelector(".account-entry")');
