@@ -31,9 +31,9 @@ function renderHeader() {
 function tree() {
   const [physics, chemistry, biology] = active
   main.innerHTML = `<section class="intro">
+    <img src="./assets/tree.svg" width="440" height="430" alt="">
     <h1>${t('实验目录','Experiments')}</h1></section>
     <div class="garden">
-    <img src="./assets/tree.svg" width="440" height="430" alt="">
     <a class="hall-card" data-hall="physics" href="#physics">
       <svg viewBox="-50 -50 100 100" aria-hidden="true">
       ${[0,60,120].map(a => `<ellipse rx="44" ry="17" transform="rotate(${a})"/>`).join('')}
@@ -56,10 +56,13 @@ function tree() {
       <h2>${pick(biology)}</h2>
       <strong>${counter(idsOf(biology))}</strong><p>${t('种子怎样发芽','How seeds sprout')}</p>
       <b aria-hidden="true">→</b></a></div>
-    <nav class="branches">${BRANCHES.map(b => `<a href="${url(b.id+'/')}">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${b.icon}"/></svg>${pick(b)}</a>`).join('')}
-      <a href="${url('astro/')}">${t('星空天文','Astronomy')}</a>
-      <a href="${url('history/')}">${t('历史长河','History')}</a></nav>`
+    <nav class="branches" aria-label="${t('学科目录','Subject Guide')}">
+      ${BRANCHES.map((branch,i) => `<section>
+        <h2><small aria-hidden="true">${number(i)}</small>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${branch.icon}"/></svg>${pick(branch)}</h2>
+        <div>${branch.links.map(link => `<a href="${url(link.id+'/')}">${pick(link)}</a>`).join('')}</div>
+      </section>`).join('')}
+    </nav>`
 }
 
 function preview(id) {

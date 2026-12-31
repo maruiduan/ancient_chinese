@@ -29,16 +29,19 @@ class HomepageTests(unittest.TestCase):
         root = ROOT / 'www'
         page = (root / 'index.html').read_text()
         sections = re.findall(r'<section[^>]*>(.*?)</section>', page, re.S)
-        self.assertEqual(len(sections), 8)
-        groups = ['语文与人文', '英语', '数学', '物理与工程', '化学', '生命科学', '天文与地球', '计算机与社会']
-        for title, section in zip(groups, sections):
+        groups = ['天文与航天', '物理与工程', '数学', '计算机科学', '化学',
+                  '生命科学', '地球科学', '历史与社会', '语文与人文', '英语']
+        self.assertEqual(len(sections), len(groups))
+        for number, (title, section) in enumerate(zip(groups, sections), 1):
+            self.assertIn(f'>{number:02d}</small>', section)
             self.assertIn(f'>{title}</span></h2>', section)
             self.assertIn('class="card live', section)
         self.assertNotRegex(page, r'3D|工坊|馆')
-        self.assertIn('href="/writing/index.html"', sections[0])
-        self.assertIn('href="/drill/index.html"', sections[0])
-        self.assertIn('href="/phonics-rules/index.html"', sections[1])
-        self.assertIn('href="/astrophysics/index.html#falcon"', sections[6])
+        self.assertIn('href="/astrophysics/index.html#falcon"', sections[0])
+        self.assertIn('href="/guwen/index.html"', sections[8])
+        self.assertIn('href="/writing/index.html"', sections[8])
+        self.assertIn('href="/drill/index.html"', sections[8])
+        self.assertIn('href="/phonics-rules/index.html"', sections[9])
         # Older pinyin activities remain accessible from the Hanzi page.
         hanzi = (root / 'hanzi/index.html').read_text()
         local = {url.split('#')[0] for url in re.findall(r'href="(/[^"]*index.html[^"]*)"', page + hanzi)}

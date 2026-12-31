@@ -74,23 +74,22 @@ async function english(send, guwen, www, mobile) {
   // Check the directory on the narrowest phone and a compact desktop.
   await send('Emulation.setDeviceMetricsOverride', { ...viewport, width: mobile ? 320 : 1040 });
   await navigate(www + '/');
-  await wait('document.querySelector("[data-lang=zh]")?.ariaPressed === "true" && document.querySelector(".card.live .name")?.textContent === "汉字探源"');
+  await wait('document.querySelector("[data-lang=zh]")?.ariaPressed === "true" && document.querySelector(".card.live .name")?.textContent === "星空天文"');
   await wait('document.readyState === "complete" && document.fonts.status === "loaded"');
   assert.deepEqual(await evaluate(`[...document.querySelectorAll(".card .name")].filter(el =>
     el.offsetHeight > Math.ceil(parseFloat(getComputedStyle(el).lineHeight)) || el.scrollWidth > el.clientWidth
   ).map(el => el.innerText)`), [], 'Chinese titles should fit on one line');
   await send('Emulation.setDeviceMetricsOverride', viewport);
   await click('[data-lang=en]');
-  await wait('document.querySelector(".card.live .name")?.textContent === "Chinese Characters"');
+  await wait('document.querySelector(".card.live .name")?.textContent === "Astronomy"');
   assert.equal(await evaluate('document.title'), 'lucca · Subject Guide');
   assert.deepEqual(await evaluate('[...document.querySelectorAll(".card.live .name")].map(el => el.textContent.trim())'),
-    ['Chinese Characters', 'Stroke Order', 'Pinyin Mine', 'Classical Chinese', 'River of Time',
-      'Phonics', 'Phonics Rules', 'Decodable Stories', 'English Reading',
-      'Math Labs', 'Geometry', 'Music & Rhythm', 'Basic Physics', 'Machines & Bridges',
-      'Light & Vision', 'Flight & Sailing', 'Molecules & Chemistry', 'Biology',
-      'Human Body & Senses', 'Astronomy', 'Astrophysics', 'Earth & Weather', 'Computing', 'Civics', 'AI']);
-  for (const subject of ['hanzi', 'writing', 'drill', 'guwen', 'history', 'phonics', 'phonics-rules', 'en/decodable', 'en', 'ai', 'math', 'geometry', 'music', 'subjects', 'engineering',
-    'optics', 'flight', 'chemistry', 'biology', 'body', 'astro', 'astrophysics', 'earth', 'cs', 'civics'])
+    ['Astronomy', 'Astrophysics', 'Basic Physics', 'Machines & Bridges', 'Light & Vision', 'Flight & Sailing',
+      'Math Labs', 'Geometry', 'Music & Rhythm', 'Computing', 'AI', 'Molecules & Chemistry', 'Biology',
+      'Human Body & Senses', 'Earth & Weather', 'River of Time', 'Civics', 'Classical Chinese',
+      'Chinese Characters', 'Stroke Order', 'Pinyin Mine', 'Phonics', 'Phonics Rules', 'Decodable Stories', 'English Reading']);
+  for (const subject of ['astro', 'astrophysics', 'subjects', 'engineering', 'optics', 'flight', 'math', 'geometry', 'music', 'cs', 'ai',
+    'chemistry', 'biology', 'body', 'earth', 'history', 'civics', 'guwen', 'hanzi', 'writing', 'drill', 'phonics', 'phonics-rules', 'en/decodable', 'en'])
     assert.ok(await evaluate(`document.querySelector('a.card.live[href="/${subject}/index.html?lang=en"]')`), subject);
   for (const station of ['chemistry', 'biology', 'tree'])
     assert.ok(await evaluate(`document.querySelector('a[href="/subjects/index.html?lang=en#${station}"]')`), station);
@@ -121,7 +120,7 @@ async function english(send, guwen, www, mobile) {
   console.log(width, 'English quiz, home and solar cards passed');
   if (process.env.ASTRO_CRAWL) await crawl(scene);
   await navigate(www + '/?lang=zh');
-  await wait('document.querySelector("[data-lang=zh]")?.ariaPressed === "true" && document.querySelector(".card.live .name")?.textContent === "汉字探源"');
+  await wait('document.querySelector("[data-lang=zh]")?.ariaPressed === "true" && document.querySelector(".card.live .name")?.textContent === "星空天文"');
   assert.equal(await evaluate('localStorage.getItem("lucca-lang")'), 'zh');
 }
 
