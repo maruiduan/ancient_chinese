@@ -1,9 +1,9 @@
 import * as T from '../shared/three/three.module.js';
 import { ball, box, brass, cut, cylinder, disc, glow, group, material, mesh, pipe, ring, rod, star } from './parts.js';
 
-const red = 0xe73821, rose = 0xff8376, yellow = 0xffb31a, orange = 0xff781f, mint = 0x1eac92;
-const leaf = 0x7db833, cream = 0xfff5d8, blue = 0x2477c5, sky = 0x80d8ea, navy = 0x23384c;
-const brown = 0x904420, tan = 0xefaa54, black = 0x301b18, white = 0xfffcf4;
+const red = 0xac3a2b, rose = 0xd48b7b, yellow = 0xd5a048, orange = 0xd66c31, mint = 0x458676;
+const leaf = 0x708d49, cream = 0xefe6cc, blue = 0x446b92, sky = 0x89b8bf, navy = 0x23384c;
+const brown = 0x75482e, tan = 0xd2a365, black = 0x301b18, white = 0xfffcf4;
 const { sin, cos, PI } = Math;
 const both = [-1, 1];
 
@@ -22,7 +22,7 @@ function cap(p) {
   const hat = group(p);
   hat.rotation.set(.044, -.72, .024);
   hat.scale.set(1.167, 1.177, 1);
-  const cloth = material(0xe01a11, .02, .59), piping = material(0x9e1008);
+  const cloth = material(red, .02, .72), piping = material(0x722921);
   const crown = mesh(hat, new T.SphereGeometry(1, 48, 24, 0, PI*2, 0, PI/2), cloth);
   crown.scale.set(1, .955, 1.056);
   cylinder(hat, piping, 0, -.036, 0, 1, .081, .983, 64).scale.z = 1.055;

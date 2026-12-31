@@ -23,7 +23,7 @@ window.CSReading = (() => {
       story: ['每来一只羊，就拨一颗珠子。羊跑远了，珠子还记得它来过。', 'Slide a bead for every sheep that trots by. Long after the flock is gone, the beads remember.'],
       notes: [
         ['约公元前 2500 年，两河流域的人已经用泥板记账。这个年代标记的是早期记数。带框的算盘和安第斯地区的结绳记事，出现在不同的地方和年代。', 'By about 2500 BCE, people in Mesopotamia kept accounts on clay tablets. This date marks early record keeping. Framed abacuses and knotted records from the Andes belong to different places and periods.'],
-        ['在十进制算盘上，同一颗下珠移到相邻的高一档，代表的量就变成十倍。绳结的位置也能表示数位。把“东西放在哪里”当作信息，灯泡工坊也用了这一招，往左一格就翻倍。', 'On a decimal abacus, a lower bead counts ten times as much one column to the left. The position of a knot can also mark a place value. Try moving one lit lamp to the left. Here, position doubles its value.'],
+        ['在十进制算盘上，同一颗下珠移到相邻的高一档，代表的量就变成十倍。绳结的位置也能表示数位。把“东西放在哪里”当作信息，开关灯板也用了这一招，往左一格就翻倍。', 'On a decimal abacus, a lower bead counts ten times as much one column to the left. The position of a knot can also mark a place value. Try moving one lit lamp to the left. Here, position doubles its value.'],
       ],
       source: ['The Met', 'https://www.metmuseum.org/art/collection/search/322447'],
     },
@@ -258,7 +258,7 @@ window.CSReading = (() => {
         {
           title: ['CS Unplugged · 免费二进制纸牌活动', 'CS Unplugged · Free binary card activities'],
           url: 'https://www.csunplugged.org/en/topics/binary-numbers/',
-          body: ['在五张纸上分别画 1、2、4、8、16 个点。翻面藏起一些，和灯泡工坊对照。', 'Draw 1, 2, 4, 8 and 16 dots on five cards. Turn some face down and compare them with the lamps.'],
+          body: ['在五张纸上分别画 1、2、4、8、16 个点。翻面藏起一些，和开关灯板对照。', 'Draw 1, 2, 4, 8 and 16 dots on five cards. Turn some face down and compare them with the lamps.'],
         },
         {
           title: ['Linda Liukas《Hello Ruby》', 'Linda Liukas · Hello Ruby'],

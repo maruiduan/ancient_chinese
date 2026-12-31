@@ -26,11 +26,13 @@ export function circle({ stage, state, controls, read, hint, insight }) {
     stage.invalidate();
   }, 'primary action');
   function refresh() {
-    model = circlePieces(slices[state.index]);
-    const n = model.pieces.length;
-    read(span(t(n + ' 片', n + ' slices'), 'green'), '· A = πr²');
-    hint(target < .5 ? t('点圆展开', 'Tap to unroll') :
-      t('点一下拼回去', 'Tap to roll back'), 'split');
+    const n = slices[state.index];
+    if (model?.pieces.length !== n) {
+      model = circlePieces(n);
+      read(span(t(n + ' 片', n + ' slices'), 'green'), '· A = πr²');
+    }
+    hint(target < .5 ? t('向右拖，展开圆形', 'Drag right to unroll') :
+      t('向左拖，拼回圆形', 'Drag left to roll back'), 'drag');
     action.replaceChildren(icon(target < .5 ? 'play' : 'back'), target < .5 ?
       t('展开拼一拼', 'Unroll') : t('拼回圆形', 'Roll it back'));
     stage.invalidate();
@@ -45,8 +47,23 @@ export function circle({ stage, state, controls, read, hint, insight }) {
     const percent = Math.round(p * 100);
     setRange(slider, percent, percent + '%');
   }
-  stage.canvas.classList.add('tap');
-  stage.canvas.addEventListener('click', () => action.click());
+  // A tap toggles the whole dissection. A drag pauses at any intermediate
+  // arrangement, with the same progress as the keyboard-accessible slider.
+  let start, moved;
+  stage.drag(x => {
+    start = { x, progress: state.progress };
+    moved = false;
+  }, x => {
+    const distance = x - start.x;
+    if (!moved && Math.abs(distance) < 5) return;
+    moved = true;
+    const wasOpen = target >= .5;
+    target = clamp(start.progress + distance / (stage.width * .64), 0, 1);
+    scrub(target);
+    if (wasOpen !== (target >= .5)) refresh();
+  }, cancelled => {
+    if (!moved && !cancelled) action.click();
+  });
   controls.append(
     range('slices', t('切成几片', 'Slices'), 0, slices.length - 1, state.index, i => {
       if (state.index === i) return;
@@ -63,18 +80,12 @@ export function circle({ stage, state, controls, read, hint, insight }) {
       if (target === state.progress) sound.wood();
     }
     cut = Math.min(1,cut+dt*3.6);
-    const { height,width } = model;
+    const { height } = model;
     const p = state.progress, t0 = ease(p);
-    const radius = m => mix(Math.min(w*.405,h*.397),Math.min((w-80)/(m.width+Math.sin(m.half)),h*.43),t0);
-    const r = cut < 1 ? mix(radius(previous),radius(model),ease(cut)) : radius(model);
+    // Keep the same radius throughout the rearrangement. The final row
+    // has two half-chords protruding past the theoretical rectangle.
+    const r = Math.min((w-54) / (Math.PI + Math.sin(Math.PI/slices[0])), h*.397);
     const cx = w/2-12*t0, cy = h/2+7*t0;
-    if (p > .7) {
-      ctx.globalAlpha = (p-.7)/.3;
-      ctx.setLineDash([5,5]);
-      rect(ctx,cx-Math.PI*r/2,cy-r/2,Math.PI*r,r,0,null,red,1.5);
-      ctx.setLineDash([]);
-      ctx.globalAlpha = 1;
-    }
     // All counts are powers of two. During a cut, represent both layouts
     // with the finer sectors, nesting them inside the old wedges at first.
     const fine = cut<1 && previous.half<model.half ? previous : model;
@@ -100,18 +111,19 @@ export function circle({ stage, state, controls, read, hint, insight }) {
         x:mix(a.x,b.x,q)+Math.cos(piece.from)*gap,
         y:mix(a.y,b.y,q)+Math.sin(piece.from)*gap };
     });
-    const varnish = [['#66b7a3','#226555'],['#ffd78a','#c58231']].map(colors => {
-      const g = ctx.createLinearGradient(cx-r,cy-r,cx+r,cy+r);
-      g.addColorStop(0,colors[0]);
-      g.addColorStop(1,colors[1]);
-      return g;
-    });
-    for (const depth of [8,0]) for (const { x,y,angle,k } of sectors) {
+    for (const { x,y,angle,k } of sectors) {
       ctx.beginPath();
-      ctx.moveTo(x,y+depth);
-      ctx.arc(x,y+depth,r,angle-half,angle+half);
+      ctx.moveTo(x,y);
+      ctx.arc(x,y,r,angle-half,angle+half);
       ctx.closePath();
-      paint(ctx,depth ? (k%2 ? gold : jade) : varnish[k%2],depth ? null : paper,Math.min(2,48/pieces.length));
+      paint(ctx,k%2 ? '#d3ae74' : '#518477',paper,Math.min(2,48/pieces.length));
+    }
+    if (p > .7) {
+      ctx.globalAlpha = (p-.7)/.3;
+      ctx.setLineDash([5,5]);
+      rect(ctx,cx-Math.PI*r/2,cy-r/2,Math.PI*r,r,0,null,red,1.5);
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
     }
     if (p < .06) {
       line(ctx, cx, cy, cx, cy - r, ink, 2);
@@ -119,8 +131,8 @@ export function circle({ stage, state, controls, read, hint, insight }) {
       label(ctx, t('半径 r', 'Radius r'), cx, Math.max(12, cy - r - 18), ink, 15);
     } else if (p > .96) {
       const top = cy - r * (1 - height/2);
-      measure(ctx, cx - width*r/2, top - 16, width*r, 'πr');
-      measure(ctx, cx + (width + Math.sin(half))*r/2 + 13, cy - r*height/2, r*height, 'r', true);
+      measure(ctx, cx - Math.PI*r/2, top - 16, Math.PI*r, 'πr');
+      measure(ctx, cx + (model.width + Math.sin(half))*r/2 + 13, cy - r/2, r, 'r', true);
       label(ctx, 'πr × r = πr²', cx, cy + r * (1 - height/2) + 30, red, 20);
     }
     return state.progress !== target || cut < 1;
@@ -182,12 +194,7 @@ export function hill({ stage, state, controls, read, hint, insight }) {
     });
     bars.forEach((v,i) => {
       const x = left + dx*i, y = bottom - dy*v;
-      const g = ctx.createLinearGradient(x,0,x+dx,0);
-      g.addColorStop(0,'#ffe0a5df');
-      g.addColorStop(.73,i%2 ? '#e4af55d1' : '#f6cc81d6');
-      g.addColorStop(1,'#c380399c');
-      rect(ctx,x,y,dx,dy*v,Math.min(3,dx*.16),g,gold,dx<10?.62:1.35);
-      if (dx>11) line(ctx,x+2,y+2,x+dx-2,y+2,'#fff6ca',2.5);
+      rect(ctx,x,y,dx,dy*v,0,i%2 ? '#d6b171cb' : '#e5cb95cb',gold,dx<10?.62:1.35);
     });
     curve();
     paint(ctx,null,jade,4);

@@ -23,9 +23,10 @@ const loans=[
 ];
 
 export const radicals=[
-  ['meaning','会意','Ideas',ideograms],
-  ['phonetic','形声','Sound',phonetic],
-  ['loan','音译','Loans',loan],
+  ['meaning','会意','Ideas',ideograms,meanings.map(([a,b,c])=>a+b+c).join('')],
+  ['phonetic','形声','Sound',phonetic,Object.entries(phonetics).map(([key,rows])=>
+    key+rows.map(([radical,result])=>radical+result).join('')).join('')],
+  ['loan','音译','Loans',loan,loans.map(([,word])=>word).join('')],
 ];
 
 function horn(parent) {
@@ -61,7 +62,7 @@ function block(parent,char,x,w,tint,highlight) {
 // The split syllable tags slide independently of the source characters.
 export function workbench({s,t,read},spec) {
   s.clear();
-  s.view(7.25,6.71,1.931,.23,-.065);
+  s.flat(7.25,6.71,1.931);
   const {pieces,result,py,loan,phonetic,sounds,stack,highlight}=spec;
   const base=bench(s.root,6.63,2.21);
   box(base,'dark',0,.055,0,5.952,.102,.792);

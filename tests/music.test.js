@@ -110,3 +110,127 @@ test('wave intervals reduce to the first shared period, including unison, revers
   close(harmony(2, 1).beatHz, DO / 8);
   assert.equal(harmony(1, 0).beatHz, 0);
 });
+
+async function previewClock(t, initialState) {
+  let now = 0, started = 0, context;
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  t.mock.method(performance, 'now', () => now);
+  const advance = ms => {
+    for (let i = 0; i < ms; i++) {
+      now++;
+      t.mock.timers.tick(1);
+    }
+  };
+  // Supply the output bus and a controllable audio clock. Observe the calls
+  // that would create each voice, independently of the host's audio device.
+  class AudioContext extends EventTarget {
+    constructor() { super(); context = this; }
+    state = initialState;
+    get currentTime() { return this.state === 'running' ? (now - started) / 1000 : 0; }
+    resume() { return new Promise(() => {}); }
+    createGain() { return { gain: {}, connect: node => node }; }
+    createDynamicsCompressor() {
+      return { threshold: {}, knee: {}, ratio: {}, attack: {}, release: {}, connect() {} };
+    }
+    createBuffer() { return { getChannelData: () => new Float32Array(1) }; }
+    createPeriodicWave() { return {}; }
+  }
+  globalThis.window = Object.assign(new EventTarget(), { AudioContext });
+  globalThis.AudioContext = AudioContext;
+  globalThis.cancelAnimationFrame = () => {};
+  t.after(() => {
+    delete globalThis.window;
+    delete globalThis.AudioContext;
+    delete globalThis.cancelAnimationFrame;
+  });
+  // Each test needs its own lazy context and window listeners.
+  const { sweep, silence } = await import('../www/music/audio.js?' + encodeURIComponent(t.name));
+  function release(pointerId) {
+    window.dispatchEvent(Object.assign(new Event('pointerup'), { pointerId }));
+    started = now;
+    context.state = 'running';
+    context.dispatchEvent(new Event('statechange'));
+  }
+  return { sweep, silence, advance, release, now: () => now };
+}
+
+test('a held silent sweep sounds its last pitch and repeats feedback without advancing twice', async t => {
+  const { sweep, advance, release } = await previewClock(t, 'suspended');
+  const finger = { pointerId: 7 };
+  const heard = [], flashes = [], steps = [];
+  for (const note of scales.major) {
+    sweep(finger, .014, time => heard.push([frequency(note), time]),
+      onset => flashes.push([note, onset]), () => steps.push(note));
+  }
+  advance(480);
+  assert.deepEqual(heard, []);
+  assert.deepEqual(flashes.map(([note]) => note), scales.major);
+  release(finger.pointerId);
+  assert.deepEqual(heard, [[frequency(8), 0]]);
+  assert.equal(flashes.length, 9);
+  assert.deepEqual(flashes.at(-1), [8, .48]);
+  assert.deepEqual(steps, scales.major);
+});
+
+test('unlock before a queued flash preserves its onset and never replays earlier bars', async t => {
+  const { sweep, advance, release } = await previewClock(t, 'suspended');
+  const finger = { pointerId: 4 };
+  const heard = [], flashes = [];
+  for (const note of scales.major) {
+    sweep(finger, .014, time => heard.push([note, time]), onset => flashes.push([note, onset]));
+  }
+  advance(40);
+  release(finger.pointerId);
+  assert.equal(heard.length, 1);
+  assert.equal(heard[0][0], 8);
+  close(heard[0][1], .098 - .04);
+  advance(57);
+  assert.equal(flashes.at(-1)[0], 7);
+  advance(10);
+  assert.deepEqual(flashes.map(([note]) => note), scales.major);
+  close(flashes.at(-1)[1], .098);
+});
+
+test('fast strokes bound queued sounds and draw only the retained hits at their deadlines', async t => {
+  const { sweep, silence, advance, now } = await previewClock(t, 'running');
+  const heard = [], seen = [];
+  const hit = (stroke, note, gap) => sweep(stroke, gap,
+    time => heard.push({ note, time }), onset => {
+      assert.ok(now() / 1000 >= onset - 1e-8, 'no feedback before its sound');
+      assert.ok(now() / 1000 - onset <= .0011, 'feedback on the first due tick');
+      seen.push({ note, time: onset });
+    });
+  const pads = {};
+  hit(pads, 1, .024);
+  advance(60);
+  for (let i = 2; i <= 8; i++) hit(pads, i, .024);
+  assert.equal(heard.length, 8);
+  assert.deepEqual(seen.map(hit => hit.note), [1,2], 'later hammers have not fired');
+  assert.ok(heard.every(({ time }, i) => !i || time - heard[i-1].time >= .0239));
+  advance(170);
+
+  const finger = {};
+  hit(finger, 1, .014);
+  for (let pass = 0; pass < 20; pass++) {
+    advance(75);
+    for (let i = 1; i < 8; i++) hit(finger, pass % 2 ? 8 - i : 1 + i, .014);
+    assert.ok(heard.at(-1).time - now() / 1000 <= .171, 'audio allocation stays within the horizon');
+    assert.ok(heard.length - seen.length <= 13, 'the backlog stays bounded');
+  }
+  const released = now();
+  hit({}, 5, .014);
+  assert.equal(seen.at(-1).note, 5, 'a second finger plays immediately');
+  advance(190);
+  assert.equal(seen.at(-1).note, 1, 'the last crossed bar survives coalescing');
+  assert.ok(heard.at(-1).time - released / 1000 <= .185);
+  const byTime = (a, b) => a.time - b.time;
+  heard.sort(byTime);
+  assert.deepEqual(seen.map(hit => hit.note), heard.map(hit => hit.note));
+  seen.forEach(({ time }, i) => close(time, heard[i].time));
+
+  for (let i = 0; i < 50; i++) hit(finger, i, .014);
+  silence();
+  const stopped = [heard.length, seen.length];
+  advance(250);
+  assert.deepEqual([heard.length, seen.length], stopped, 'Stop cancels the deferred sound and pending flashes');
+});

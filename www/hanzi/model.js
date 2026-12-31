@@ -43,12 +43,12 @@ function finish(kind) {
 }
 const surfaces={
   // base colour, roughness, metalness, grain
-  oak:['#eaa663',.48,0,'wood'], walnut:['#905132',.46,0,'wood'], dark:['#603322',.55,0,'wood'],
-  bamboo:['#ffd38a',.44,0,'wood'], gold:['#ecac4b',.29,.72], brass:['#cf8a36',.29,.77],
-  bronze:['#38766a',.43,.59,'stone'], jade:['#4eae91',.24,.1,'stone'], ivory:['#f4eadb',.21,.04],
-  paper:['#eddfc7',.95,0,'paper'], silk:['#ffe5ba',.4,.13,'silk'], shell:['#ffdead',.65,0,'stone'],
-  clay:['#c8683e',.88,0,'clay'], cord:['#ffce83',.88,0,'hemp'], red:['#be3b25',.33,.09],
-  ink:['#27201c',.63,0], seal:['#d96139',.3,.06,'stone'], pond:['#50b7ce',.21,.11],
+  oak:['#c29971',.58,0,'wood'], walnut:['#754c35',.54,0,'wood'], dark:['#50342a',.58,0,'wood'],
+  bamboo:['#dbc18a',.51,0,'wood'], gold:['#c9a36a',.41,.72], brass:['#b78c55',.43,.77],
+  bronze:['#46645b',.49,.59,'stone'], jade:['#527d70',.39,.1,'stone'], ivory:['#f4eadb',.53,.04],
+  paper:['#f5efdd',.95,0,'paper'], silk:['#ebd9bc',.49,.13,'silk'], shell:['#dfc9a8',.65,0,'stone'],
+  clay:['#b06448',.88,0,'clay'], cord:['#e5c698',.88,0,'hemp'], red:['#a0382c',.41,.09],
+  ink:['#27201c',.63,0], seal:['#ac5139',.39,.06,'stone'], pond:['#6b9eac',.36,.11],
 };
 const mats=new Map(), grains=new Map();
 export function material(key) {
@@ -168,7 +168,7 @@ export function relief(panel,depth,side) {
   solid(panel,new T.MeshStandardMaterial({color:side,side:T.DoubleSide}),0,0,0,geo);
   return panel;
 }
-export const font='"Songti SC","Noto Serif CJK SC","STSong",serif';
+export const font='"Songti SC","Noto Serif CJK SC","STSong","Lucca Han",serif';
 export function label(parent,text,x,y,z,w,h,color='#381b12',mirror=false) {
   const c=sheet(Math.round(256*w/h),256);
   c.translate(c.canvas.width/2,128);

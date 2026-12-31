@@ -157,6 +157,6 @@ export function opticalPrism(root,node,state,onChange) {
         draw()
       }
       hud.text=t('入射 ','In ')+state.angle+'° · '+(insertion===1?t('聚焦','Focused'):'Δθ '+spread.toFixed(1)+'°')
-      hud.hint=t('拖棱镜或灯','Drag prism or lamp')
+      hud.hint=t('灯 ','Lamp ')+state.lamp+'%'
     }}
 }

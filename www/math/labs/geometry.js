@@ -4,7 +4,7 @@ import { path, line, rect, label, dot, paint, jade, gold, red, wheat, mint, cora
 import { THREE, studio, wood, bevel } from '../studio.js';
 import { sound } from '../sound.js';
 
-const finishes = [['#a55d36','#482417'], ['#3f9984','#144538'], ['#efb872','#aa6721']];
+const finishes = [['#885d42','#422a20'], ['#d8b98c','#795337'], ['#736555','#423a2f']];
 const views = [[.64,.55], [0,.006], [0,Math.PI/2-.001]];
 
 function woodenLayers(room) {
@@ -69,7 +69,7 @@ function drawLayers(ctx,w,h,{ a,b,sx,sz,r,up,width,height,extent,seats }) {
       path(ctx,[[p||1,1,q||1],[p||-1,1,q||-1],[p||-1,-1,q||-1],[p||1,-1,q||1]]
         .map(v => project(...v)),shade,paper,1);
     }
-    path(ctx,[project(-1,1,-1),project(1,1,-1),project(1,1,1),project(-1,1,1)],['#da9964','#75bba3','#ffd095'][i%3],paper,1);
+    path(ctx,[project(-1,1,-1),project(1,1,-1),project(1,1,1),project(-1,1,1)],['#b78b68','#f2dfbb','#a4927f'][i%3],paper,1);
   }
 }
 
@@ -94,16 +94,16 @@ export function blocks({ stage, state, controls, read, hint, insight }) {
     sliders();
     update();
   });
-  const split = button('layers', t('分层','Spread layers'), () => {
+  const split = button('layers', t('分层','Spread'), () => {
     state.split = !state.split;
     update();
   }, 'action', 'layers');
   const layerCount = n => n + ' / ' + state.dims[2];
-  const slice = range('layer-slice',t('切层','Layer slice'),1,state.dims[2],state.shown,n => {
+  const slice = range('layer-slice',t('切层','Layer'),1,state.dims[2],state.shown,n => {
     state.shown = n;
     update();
   }, layerCount);
-  const view = choices('view',[t('立体','3D'), t('正面','Front'), t('俯视','Top')],state.view,i => {
+  const view = choices('view',[t('立体','Orbit'), t('正面','Front'), t('俯视','Top')],state.view,i => {
     const [y,e] = views[i];
     state.view = i;
     state.yaw = yaw + Math.atan2(Math.sin(y-yaw), Math.cos(y-yaw));
@@ -246,17 +246,7 @@ export function pythagoras({ stage, state, controls, read, hint, insight }) {
     const scale = Math.min((w - 32) / (a + 2*b), (h - 24) / (2*a + b));
     const ox = (w - a*scale)/2, oy = (h - b*scale)/2;
     const xy = ([x,y]) => [ox + x * scale, oy + y * scale];
-    const glaze = (top, bottom, light, base, shade) => {
-      const gradient = ctx.createLinearGradient(0, top, 0, bottom);
-      gradient.addColorStop(0, light);
-      gradient.addColorStop(.5, base);
-      gradient.addColorStop(1, shade);
-      return gradient;
-    };
-    const fill = [
-      glaze(oy-a*scale, oy, '#b0ddc5', '#8bc2ac', '#61a38a'),
-      glaze(oy, oy+b*scale, '#ffdb96', '#e8b76b', '#d79740'),
-    ], edge = [jade, gold];
+    const fill = ['#adccbf', '#e6c792'], edge = [jade, gold];
     for (const square of squares) path(ctx, square.map(xy), '#faf6ec', rule, 1.5);
     path(ctx, target.map(xy), '#fff4ec', red, 2.4);
     path(ctx, [[0,0], [a,0], [0,b]].map(xy), paper, ink, 2);
@@ -268,11 +258,7 @@ export function pythagoras({ stage, state, controls, read, hint, insight }) {
       const t = ease(clamp((p - i * .032) / (1 - (pieces.length-1)*.032), 0, 1));
       ctx.save();
       ctx.translate(dx*scale*t, dy*scale*t - 14*Math.sin(t*Math.PI));
-      ctx.shadowColor = '#54341650';
-      ctx.shadowOffsetY = 5;
-      ctx.shadowBlur = 6;
       path(ctx, poly.map(xy), fill[side], edge[side], 1.6);
-      ctx.shadowColor = 'transparent';
       ctx.clip();
       const limit = side ? b : a;
       for (let j = -limit; j <= limit; j++) {

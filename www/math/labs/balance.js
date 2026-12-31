@@ -163,7 +163,7 @@ export function balance({ stage, controls, state, read, hint, insight }) {
         if (!b.disabled && primary) { b.classList.add('primary'); primary = false; }
         actions.append(b);
       }
-      hint(t('点盘同减 · 拖砝码自由摆放', 'Tap to solve · Drag to play'), 'drag');
+      hint(t('点托盘，让两边一起变轻', 'Tap a pan to lighten both sides'));
     }
     if (focused && (!focused.isConnected || focused.disabled)) {
       const same = actions.querySelector('#' + focused.id + ':enabled');

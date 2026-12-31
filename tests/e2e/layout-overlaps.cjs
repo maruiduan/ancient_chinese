@@ -15,6 +15,9 @@ function inspectText(panned) {
   for (let node; (node = walker.nextNode());) {
     const el = node.parentElement;
     if (!node.data.trim() || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+    // Chrome still reports line boxes for 1px screen-reader labels, such
+    // as the accessible name of the icon-only reset button on narrow screens.
+    if (el.offsetWidth === 1 && el.offsetHeight === 1 && getComputedStyle(el).clipPath === 'inset(50%)') continue;
     // A closed details element can still report ranges for its direct text.
     if (el.closest('details:not([open])') && !el.closest('summary')) continue;
     const name = (el.id || el.className || el.localName) + ' “' + node.data.trim().slice(0, 32) + '”';

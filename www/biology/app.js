@@ -90,7 +90,7 @@ function hear(cue) {
 function mount() {
   silence();
   const hash=location.hash.slice(1);
-  const id=Object.hasOwn(labs,hash)?hash:'tree';
+  const id=Object.hasOwn(labs,hash)?hash:'cell';
   for (const tab of document.querySelectorAll('[data-lab]')) tab.setAttribute('aria-pressed',tab.dataset.lab===id);
   lab.dataset.active=id;
   lab.dataset.mode='';

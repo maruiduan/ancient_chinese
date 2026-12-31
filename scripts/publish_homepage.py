@@ -8,6 +8,7 @@ from pathlib import Path
 from urllib.parse import quote
 import hashlib
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -15,17 +16,81 @@ import urllib.request
 import xml.etree.ElementTree as ET
 
 import publish_pinyin
-from publish_shared import publish_shared
+from publish_shared import REQUIRED as SHARED_ASSETS, publish_shared
 from put_oss_object import put_object
 
 FLUENCY_PAGE = 'pinyin-fluency/index.html'
 FILES = ('robots.txt', 'sitemap.xml', 'favicon.ico', 'og.png', FLUENCY_PAGE, 'index.html')  # Homepage last.
 ORIGIN = 'https://lucca-www.oss-cn-hongkong.aliyuncs.com/'
-MODULE_URLS = {'https://guwen.lucca.top/', 'https://en.lucca.top/', 'https://ai.lucca.top/',
-               '/astro/index.html', '/astrophysics/index.html', '/history/index.html', '/subjects/index.html',
-               '/cs/index.html', '/phonics/index.html', '/math/index.html', '/music/index.html',
-               '/geometry/index.html', '/biology/index.html', '/civics/index.html', '/hanzi/index.html',
-               '/engineering/index.html', '/body/index.html'}
+# In upload order. Every module publishes its full tree, including nested GLBs,
+# before its index. Check key dependencies before the first upload so a missing
+# source file cannot leave a partially published module.
+MODULE_ASSETS = {
+    'astro': ('app.js', 'language.js', 'atlas.css'),
+    'astrophysics': (
+        'app.js', 'styles.css', 'physics-core.js', 'draw.js', 'i18n.js', 'ui.js', 'audio.js', 'space.js',
+        'labs/orbits.js', 'labs/stars.js', 'labs/black-hole.js', 'labs/eclipses-seasons.js', 'labs/cosmic-scale.js',
+    ),
+    'subjects': ('app.js', 'style.css', 'data/physics.js', 'scenes/rgbe.js', 'assets/env/studio_small_09_256.hdr'),
+    'cs': ('app.js', 'style.css', 'cs-core.js', 'data.js'),
+    'phonics': ('app.js', 'style.css', 'audio.js', 'data.js', 'stage3d.js'),
+    'math': (
+        'app.js', 'styles.css', 'math-core.js', 'ui.js', 'draw.js', 'number-blocks.js', 'studio.js',
+        'labs/balance.js', 'labs/number-theory.js', 'labs/number-line.js', 'labs/integral.js',
+        'labs/derivative.js', 'labs/geometry.js', 'labs/galton.js',
+    ),
+    'music': (
+        'app.js', 'styles.css', 'music-core.js', 'audio.js', 'ui.js', 'xylophone.js', 'rhythm.js', 'waves.js',
+        'stage3d.js', 'marimba.js', 'monochord.js', 'drum-wheel.js',
+    ),
+    'geometry': (
+        'app.js', 'styles.css', 'geometry-core.js', 'ui.js', 'draw.js', 'studio.js', 'audio.js', 'paper.js', 'solids.js',
+        'labs/shapes.js', 'labs/area.js', 'labs/polyhedra.js', 'labs/tessellation.js', 'labs/circle-pi.js',
+    ),
+    'biology': (
+        'app.js', 'styles.css', 'biology-core.js', 'audio.js', 'studio.js', 'shapes.js', 'canvas.js', 'specimens.js',
+        'sunlight.svg', 'grain.svg', 'labs/tree-of-life.js', 'labs/cell-factory.js', 'labs/dna-heredity.js',
+        'labs/virus-immune.js', 'assets/models/cell.glb', 'assets/models/dna.glb', 'assets/models/virus.glb',
+    ),
+    'civics': (
+        'app.js', 'styles.css', 'audio.js', 'civics-core.js', 'studio.js', 'toys.js', 'canvas.js',
+        'stations/budget.js', 'stations/decision.js', 'stations/rules.js', 'stations/trade.js',
+    ),
+    'hanzi': (
+        'styles.css', 'hills.svg', 'app.js', 'audio.js', 'studio.js', 'model.js', 'canvas.js', 'props.js',
+        'glyphs.js', 'stations/origins.js', 'stations/evolution.js', 'stations/radicals.js',
+        'stations/pinyin.js', 'stations/printing-seal.js',
+    ),
+    'engineering': (
+        'app.js', 'styles.css', 'studio.js', 'models.js', 'audio.js', 'i18n.js', 'workshop.svg',
+        'station-gears.js', 'station-bridges.js', 'station-engine.js', 'station-catapult.js',
+    ),
+    'body': (
+        'app.js', 'styles.css', 'body-core.js', 'audio.js', 'studio.js', 'model.js', 'canvas.js', 'anatomy.js',
+        'stations/heart.js', 'stations/lungs.js', 'stations/eye.js', 'stations/motion.js',
+        'assets/models/heart.glb', 'assets/models/eye.glb', 'assets/models/lungs.glb',
+    ),
+    'earth': (
+        'styles.css', 'landscape.svg', 'app.js', 'studio.js', 'audio.js', 'craft.js',
+        'stations/volcano.js', 'stations/quake.js', 'stations/rain.js', 'stations/fossils.js',
+    ),
+    'chemistry': (
+        'app.js', 'styles.css', 'chemistry-core.js', 'audio.js', 'model.js', 'studio.js', 'canvas.js',
+        'apparatus.js', 'workbench.webp', 'stations/build.js', 'stations/thermal.js', 'stations/acid.js',
+        'stations/flame.js',
+    ),
+    'optics': (
+        'styles.css', 'app.js', 'audio.js', 'optics-core.js', 'studio.js', 'canvas.js', 'model.js',
+        'stations/lights.js', 'stations/mirrors.js', 'stations/sun.js', 'stations/illusions.js',
+    ),
+    'flight': (
+        'app.js', 'styles.css', 'sky.svg', 'flight-core.js', 'audio.js', 'ui.js', 'model.js', 'studio.js',
+        'canvas.js', 'stations/wing.js', 'stations/boat.js', 'stations/sub.js', 'stations/balloon.js',
+    ),
+    'history': ('app.js', 'style.css'),
+}
+MODULE_URLS = {'https://guwen.lucca.top/', 'https://en.lucca.top/', 'https://ai.lucca.top/'}
+MODULE_URLS.update(f'/{module}/index.html' for module in MODULE_ASSETS)
 
 
 class Links(HTMLParser):
@@ -38,54 +103,32 @@ class Links(HTMLParser):
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
         if tag == 'a':
-            self.hrefs.append(attrs.get('href'))
-        if tag == 'a' and 'card' in attrs.get('class', '').split():
-            self.modules.append(attrs.get('href'))
+            href = attrs.get('href') or ''
+            if href.startswith('./'):
+                href = href[1:]  # At the site root, ./flight/ resolves to /flight/.
+            self.hrefs.append(href)
+            if 'card' in attrs.get('class', '').split():
+                self.modules.append(href)
         if tag == 'link' and attrs.get('rel') == 'canonical':
             self.canonical = attrs.get('href')
 
 
 def validate(root: Path):
-    astro_assets = sorted(p.relative_to(root).as_posix() for p in (root / 'astro').rglob('*')
-                          if p.is_file() and p != root / 'astro/index.html')
-    astrophysics_assets = sorted(p.relative_to(root).as_posix() for p in (root / 'astrophysics').rglob('*')
-                                 if p.is_file() and p != root / 'astrophysics/index.html')
-    history_assets = sorted(p.relative_to(root).as_posix() for p in (root / 'history').rglob('*')
-                            if p.is_file() and p != root / 'history/index.html')
-    subject_assets = sorted(p.relative_to(root).as_posix() for p in (root / 'subjects').rglob('*')
-                            if p.is_file() and p != root / 'subjects/index.html')
-    cs_assets = sorted(p.relative_to(root).as_posix() for p in (root / 'cs').rglob('*')
-                       if p.is_file() and p != root / 'cs/index.html')
-    phonics_assets = sorted(p.relative_to(root).as_posix() for p in (root / 'phonics').rglob('*')
-                            if p.is_file() and p != root / 'phonics/index.html')
-    math_assets = sorted(p.relative_to(root).as_posix() for p in (root / 'math').rglob('*')
-                         if p.is_file() and p != root / 'math/index.html')
-    music_assets = sorted(p.relative_to(root).as_posix() for p in (root / 'music').rglob('*')
-                          if p.is_file() and p != root / 'music/index.html')
-    geometry_assets = sorted(p.relative_to(root).as_posix() for p in (root / 'geometry').rglob('*')
-                             if p.is_file() and p != root / 'geometry/index.html')
-    biology_assets = sorted(p.relative_to(root).as_posix() for p in (root / 'biology').rglob('*')
-                            if p.is_file() and p != root / 'biology/index.html')
-    civics_assets = sorted(p.relative_to(root).as_posix() for p in (root / 'civics').rglob('*')
-                           if p.is_file() and p != root / 'civics/index.html')
-    hanzi_assets = sorted(p.relative_to(root).as_posix() for p in (root / 'hanzi').rglob('*')
-                          if p.is_file() and p != root / 'hanzi/index.html')
-    engineering_assets = sorted(p.relative_to(root).as_posix() for p in (root / 'engineering').rglob('*')
-                                if p.is_file() and p != root / 'engineering/index.html')
-    body_assets = sorted(p.relative_to(root).as_posix() for p in (root / 'body').rglob('*')
-                         if p.is_file() and p != root / 'body/index.html')
-    order = (*FILES[:-1], *astro_assets, 'astro/index.html', *astrophysics_assets, 'astrophysics/index.html',
-             *subject_assets, 'subjects/index.html',
-             *cs_assets, 'cs/index.html', *phonics_assets, 'phonics/index.html',
-             *math_assets, 'math/index.html', *music_assets, 'music/index.html',
-             *geometry_assets, 'geometry/index.html', *biology_assets, 'biology/index.html',
-             *civics_assets, 'civics/index.html', *hanzi_assets, 'hanzi/index.html',
-             *engineering_assets, 'engineering/index.html',
-             *body_assets, 'body/index.html',
-             *history_assets, 'history/index.html', 'index.html')
+    order = list(FILES[:-1])
+    for module in MODULE_ASSETS:
+        entry = root / module / 'index.html'
+        order.extend(sorted(p.relative_to(root).as_posix() for p in entry.parent.rglob('*')
+                            if p.is_file() and p != entry))
+        order.append(entry.relative_to(root).as_posix())
+    order.append('index.html')
     bodies = {name: (root / name).read_bytes() for name in order}
+    for module, assets in MODULE_ASSETS.items():
+        for name in ('index.html', *assets):
+            if not bodies.get(f'{module}/{name}'):
+                raise ValueError(f'Missing {module} asset: {name}')
+    page = bodies['index.html'].decode('utf-8')
     links = Links()
-    links.feed(bodies['index.html'].decode('utf-8'))
+    links.feed(page)
     if len(links.modules) != len(MODULE_URLS) or set(links.modules) != MODULE_URLS:
         raise ValueError('Homepage must contain real navigation links for all live modules')
     if any(links.hrefs.count(url) != 1 for url in MODULE_URLS) or any(
@@ -100,58 +143,16 @@ def validate(root: Path):
     for path in sorted(MODULE_URLS | {'/'}):
         if path.startswith('/') and locations.count('https://www.lucca.top' + path) != 1:
             raise ValueError('Homepage sitemap must list each local page exactly once: ' + path)
-    for name in ('index.html', 'app.js', 'styles.css', 'physics-core.js', 'draw.js', 'i18n.js', 'ui.js',
-                 'labs/orbits.js', 'labs/stars.js', 'labs/black-hole.js', 'labs/eclipses-seasons.js',
-                 'labs/cosmic-scale.js'):
-        if not bodies.get('astrophysics/' + name):
-            raise ValueError('Missing Astrophysics Lab asset: ' + name)
-    for name in ('app.js', 'style.css', 'cs-core.js', 'data.js'):
-        if not bodies.get('cs/' + name):
-            raise ValueError('Missing Computing Hall asset: ' + name)
-    for name in ('app.js', 'style.css', 'audio.js', 'data.js', 'stage3d.js'):
-        if not bodies.get('phonics/' + name):
-            raise ValueError('Missing Phonics asset: ' + name)
-    for name in ('app.js', 'styles.css', 'math-core.js', 'ui.js', 'draw.js', 'number-blocks.js', 'studio.js',
-                 'labs/balance.js', 'labs/number-theory.js', 'labs/number-line.js', 'labs/integral.js',
-                 'labs/derivative.js', 'labs/geometry.js', 'labs/galton.js'):
-        if not bodies.get('math/' + name):
-            raise ValueError('Missing Math asset: ' + name)
-    for name in ('index.html', 'app.js', 'styles.css', 'music-core.js', 'audio.js', 'ui.js',
-                 'xylophone.js', 'rhythm.js', 'waves.js'):
-        if not bodies.get('music/' + name):
-            raise ValueError('Missing Music asset: ' + name)
-    for name in ('index.html', 'app.js', 'styles.css', 'geometry-core.js', 'ui.js', 'draw.js', 'studio.js',
-                 'labs/shapes.js', 'labs/area.js', 'labs/polyhedra.js', 'labs/tessellation.js', 'labs/circle-pi.js'):
-        if not bodies.get('geometry/' + name):
-            raise ValueError('Missing Geometry Hall asset: ' + name)
-    for name in ('index.html', 'app.js', 'styles.css', 'biology-core.js', 'audio.js', 'studio.js',
-                 'shapes.js', 'canvas.js', 'sunlight.svg', 'grain.svg', 'labs/tree-of-life.js',
-                 'labs/cell-factory.js', 'labs/dna-heredity.js', 'labs/virus-immune.js'):
-        if not bodies.get('biology/' + name):
-            raise ValueError('Missing Biology asset: ' + name)
-    for name in ('index.html', 'app.js', 'styles.css', 'studio.js', 'models.js', 'audio.js', 'i18n.js',
-                 'workshop.svg', 'station-gears.js', 'station-bridges.js', 'station-engine.js', 'station-catapult.js'):
-        if not bodies.get('engineering/' + name):
-            raise ValueError('Missing Engineering asset: ' + name)
-    for name in ('subjects/scenes/rgbe.js', 'subjects/assets/env/studio_small_09_256.hdr'):
-        if not bodies.get(name):
-            raise ValueError('Missing Biology studio asset: ' + name)
-    for name in ('index.html', 'app.js', 'styles.css', 'audio.js', 'civics-core.js', 'studio.js',
-                 'toys.js', 'canvas.js', 'stations/budget.js', 'stations/decision.js',
-                 'stations/rules.js', 'stations/trade.js'):
-        if not bodies.get('civics/' + name):
-            raise ValueError('Missing Civics Sandbox asset: ' + name)
-    for name in ('index.html', 'styles.css', 'hills.svg', 'app.js', 'audio.js', 'studio.js', 'model.js',
-                 'canvas.js', 'props.js', 'glyphs.js', 'stations/origins.js', 'stations/evolution.js',
-                 'stations/radicals.js', 'stations/pinyin.js', 'stations/printing-seal.js'):
-        if not bodies.get('hanzi/' + name):
-            raise ValueError('Missing Hanzi Workshop asset: ' + name)
-    for name in ('index.html', 'app.js', 'styles.css', 'body-core.js', 'audio.js', 'studio.js',
-                 'model.js', 'canvas.js', 'stations/heart.js', 'stations/lungs.js',
-                 'stations/eye.js', 'stations/motion.js'):
-        if not bodies.get('body/' + name):
-            raise ValueError('Missing Body Workshop asset: ' + name)
-    page = bodies['index.html'].decode('utf-8')
+
+    # Shared assets upload separately, before these pages.
+    for name in SHARED_ASSETS:
+        if not (root / name).is_file() or not (root / name).read_bytes():
+            raise ValueError('Missing shared asset: ' + name)
+    css = (root / 'shared/print.css').read_text(encoding='utf-8')
+    for name in re.findall(r'url\((?:/shared/)?(fonts/[\w.-]+\.woff2)\)', page + css):
+        path = root / 'shared' / name
+        if not path.is_file() or not path.read_bytes():
+            raise ValueError('Missing shared font asset: ' + name)
     for banned in ('busuanzi', '详细统计', '古文访问量', '首页 · 访问量', 'tongji.baidu.com/web5', '电影跟读'):
         if banned in page:
             raise ValueError('Homepage must not publish removed counter or copy: ' + banned)

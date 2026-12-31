@@ -9,7 +9,7 @@ export function studio(host) {
   const scene=new T.Scene(), camera=new T.OrthographicCamera(-1,1,1,-1,.1,80);
   camera.position.z=30;
   camera.updateMatrixWorld();
-  const key=new T.DirectionalLight(0xffefd9,2.1), rim=new T.DirectionalLight(0xfff2db,1.55);
+  const key=new T.DirectionalLight(0xfff6ed,2.05), rim=new T.DirectionalLight(0xfffaf0,1.4);
   key.position.set(-5,8,6);
   rim.position.set(4,4,-5);
   key.castShadow=true;
@@ -18,7 +18,7 @@ export function studio(host) {
   key.shadow.normalBias=.015;
   Object.assign(key.shadow.camera,{left:-7,right:7,bottom:-6,top:6,near:.1,far:26});
   key.shadow.camera.updateProjectionMatrix();
-  scene.add(key,rim,new T.HemisphereLight(0xfffaf1,0xdcbca5,1.27));
+  scene.add(key,rim,new T.HemisphereLight(0xfffbf5,0xd3c7b6,1.21));
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const ray=new T.Raycaster(), targets=new Map();
   let canvas=host.querySelector('canvas'), renderer, ctx, software;
@@ -38,7 +38,7 @@ export function studio(host) {
     renderer=null;
     scene.environment?.dispose();
     scene.environment=null;
-    if (current) resize();
+    if (current) mount(build);
   }
   try {
     const gl=new URLSearchParams(location.search).get('renderer')==='2d' ? null :
@@ -72,7 +72,8 @@ export function studio(host) {
     // On a phone keep both the caption and meter entirely outside the model.
     const stacked=width<930 || width/height<2;
     const top=stacked ? host.querySelector('.caption').offsetTop+host.querySelector('.caption').offsetHeight+4 : 0;
-    const bottom=stacked ? height-host.querySelector('.instruments').offsetTop+2 : 0;
+    const meter=host.querySelector('.instruments');
+    const bottom=stacked && !meter.hidden ? height-meter.offsetTop+2 : 0;
     unit=Math.min(width/w,(height-top-bottom)/h);
     const mid=(top-bottom)/2;
     Object.assign(camera,{left:-width/(2*unit),right:width/(2*unit),
@@ -96,7 +97,8 @@ export function studio(host) {
     build=factory;
     root=group(scene);
     narrow=host.clientWidth<710;
-    current=build({root,narrow,reduced:reduced.matches,request,
+    current=build({root,narrow,reduced:reduced.matches,request,webgl:!!renderer,
+      turn(y,x=0) { yaw=y; pitch=x; root.rotation.set(pitch,yaw,0,'YXZ'); request(); },
       watch:(part,handlers)=>targets.set(part,handlers)});
     // Avoid environment prefiltering and the PBR shader on CPU-only WebGL.
     if (software && renderer) root.traverse(part=>{
@@ -105,7 +107,7 @@ export function studio(host) {
       part.material=new T.MeshPhongMaterial({
         color:m.color, map:m.map, emissive:m.emissive, emissiveIntensity:m.emissiveIntensity,
         side:m.side, transparent:m.transparent, opacity:m.opacity, depthWrite:m.depthWrite,
-        specular:m.metalness>.4?0xffdf94:0x404040, shininess:24/m.roughness,
+        specular:m.metalness>.4?0xc8b590:0x303030, shininess:15/m.roughness,
       });
       m.dispose();
     });

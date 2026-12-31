@@ -69,8 +69,9 @@ export function gears(root,node,state,onChange) {
       }
       previous=next
     }}
-  return {darkStage:true,fov:29,view:[7.03,4.59,.105,.015,1.43,0,.26],portrait:[6.62,5.32,.17,0,2.26,0,.04],
-    polarRange:[.24,1.24],hud,action,getGrabbables:()=>[handle],
+  // Start directly above the gear plane so a circular gesture stays circular.
+  return {darkStage:true,fov:24,view:[6.95,4.85,.21,0,1],overhead:true,
+    polarRange:[0,1.24],hud,action,getGrabbables:()=>[handle],
     update(dt) {
       if(state.auto && dt>0) {
         direction||=-1

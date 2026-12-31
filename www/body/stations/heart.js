@@ -18,8 +18,8 @@ function cutaway(g) {
   const outside=[[-.12,1.4],[-.9,1.57],[-1.53,1.41],[-1.91,.8],[-1.85,.03],[-1.43,-.83],
     [-.6,-1.53],[.36,-1.97],[1.17,-2.06],[1.69,-1.45],[1.99,-.22],[1.86,.86],[1.36,1.43],[.56,1.53]];
   cup(g,outside,[0,0],[
-    [0xb73532,[1,.17],[1.01,-.08],[.92,-.47],[.68,-.82],[.38,-1.01],[0,-1.1]],
-    [0xf58262,[1,.17],[.99,.26],[.96,.32],[.86,.35],[0,.35]],
+    [0x984342,[1,.17],[1.01,-.08],[.92,-.47],[.68,-.82],[.38,-1.01],[0,-1.1]],
+    [0xce7f68,[1,.17],[.99,.26],[.96,.32],[.86,.35],[0,.35]],
   ]);
   const chambers=[
     [[-1.16,.9],[[-1.53,.51],[-1.65,1.07],[-1.27,1.36],[-.63,1.26],[-.58,.73],[-.71,.42],[-1.22,.37]]],
@@ -30,21 +30,21 @@ function cutaway(g) {
   chambers.forEach(([center,outline],i)=>{
     const left=i%2;
     cup(g,outline,center,[
-      [left?0xfba38a:0xffb098,[1.12,.38],[1.07,.47],[1,.5],[.94,.49]],
-      [left?0xc94140:0x497894,[.94,.49],[.89,.45],[.76,.402],[.48,.374],[0,.36]],
+      [left?0xe0a589:0xe8b4a1,[1.12,.38],[1.07,.47],[1,.5],[.94,.49]],
+      [left?0xaf4844:0x497894,[.94,.49],[.89,.45],[.76,.402],[.48,.374],[0,.36]],
     ]);
   });
-  tube(g,0xfba88a,[[.02,1.33,.39],[0,.76,.49],[0,.03,.51],[.15,-.68,.48],[.41,-1.38,.47],[.86,-1.91,.36]],.115);
+  tube(g,0xe4a58d,[[.02,1.33,.39],[0,.76,.49],[0,.03,.51],[.15,-.68,.48],[.41,-1.38,.47],[.86,-1.91,.36]],.115);
   for (const s of [-1,1]) {
     for (let k=0;k<3;k++) {
       const bottom=s<0?-.98:-1.47;
-      tube(g,s<0?0x7097aa:0xe16557,[[s*(1.46-.13*k),-.04,.48],[s*(1.29-.15*k),-.53,.46],
+      tube(g,s<0?0x7097aa:0xd47067,[[s*(1.46-.13*k),-.04,.48],[s*(1.29-.15*k),-.53,.46],
         [s*(.72-.12*k),bottom+.075*k,.45]],.044);
     }
     for (let k=-1;k<=1;k++) {
       rod(g,bone,[s*(1.1+k*.18),.18,.635],[s*(1.08+k*.08),-.52,.58],.012);
     }
-    tube(g,0x9d3235,[[s*1.85,.41,.13],[s*1.54,-.62,-.39],[s*.94,-1.36,-.4],[.42,-1.74,-.13]],.067);
+    tube(g,0x973e3d,[[s*1.85,.41,.13],[s*1.54,-.62,-.39],[s*.94,-1.36,-.4],[.42,-1.74,-.13]],.067);
   }
 }
 
@@ -73,7 +73,7 @@ function exchange(g,side,x,r,floor) {
   for (const s of [-1,1]) {
     bolt(badge,[s*.9,0,.19],.044);
     if (side<0) {
-      const lung=ball(badge,0xf08373,[s*.325,-.026,.255],.272,.516,.2);
+      const lung=ball(badge,0xcb8174,[s*.325,-.026,.255],.272,.516,.2);
       lung.rotation.z=s*.23;
       tube(badge,bone,[[0,.58,.34],[0,.19,.39],[s*.28,-.04,.469],[s*.38,-.28,.45]],.052);
       rod(badge,bone,[s*.25,-.01,.47],[s*.46,.05,.43],.035);
@@ -136,7 +136,7 @@ function route(root,model,side,x,r) {
   }
   const transit=Math.round(curves[0].getLength()/1.05);
   const total=transit+1+Math.round(curves[4].getLength()/1.05);
-  const drops=Array.from({length:total*2},()=>ball(root,lit(side?0xc61229:0x154e93,.18),[0,0,0],.107));
+  const drops=Array.from({length:total*2},()=>ball(root,lit(side?0xa82c36:0x224d82,.12),[0,0,0],.107));
   ball(model,sign>0?0x912535:0x284e70,[outlet,.56,.51],.243,.283,.077);
   const first=flap(model,inlet,.285,.328,-1), second=flap(model,outlet,.54,.225,1);
   return beat=>{
@@ -151,26 +151,37 @@ function route(root,model,side,x,r) {
   };
 }
 
-export function heart({root,narrow,reduced,s,t,$,watch,pressed,caption,key,reading,sound,request}) {
+export function heart({root,narrow,reduced,s,t,$,watch,pressed,caption,key,reading,sound,request,specimen}) {
   s.activity ??= 1;
   s.beats ??= .66;
   s.paused ??= reduced;
-  caption(t('心脏与循环','Heart pump'),t('换个速度，看血珠跑。','Change pace and follow a bead.'));
-  key(['red',t('含氧多','More O₂')],['blue',t('含氧少','Less O₂')]);
-  const x=narrow?3.28:4.25, r=narrow?.71:.91, floor=-2.62;
-  base(root,floor,2*x+.64,2.54);
-  post(root,0,floor,-.35,1.75,.19);
   const model=group(root);
-  cutaway(model);
-  for (const side of [-1,1]) exchange(root,side,x,r,floor);
-  const routes=circulation.map((_,side)=>route(root,model,side,x,r));
+  let pump;
+  if (specimen) {
+    caption(t('心脏','Heart'),t('换个速度，看心脏怎么跳。','Watch the beat change.'));
+    model.add(specimen);
+    pump=beat=>{ specimen.children[0].morphTargetInfluences[0]=beat.squeeze; };
+  } else {
+    caption(t('心脏与循环','Heart pump'),t('跟着小球看血液往哪走。','Follow a bead.'));
+    key(['red',t('含氧多','More O₂')],['blue',t('含氧少','Less O₂')]);
+    const x=narrow?3.28:4.25, r=narrow?.71:.91, floor=-2.62;
+    base(root,floor,2*x+.64,2.54);
+    post(root,0,floor,-.35,1.75,.19);
+    cutaway(model);
+    for (const side of [-1,1]) exchange(root,side,x,r,floor);
+    const routes=circulation.map((_,side)=>route(root,model,side,x,r));
+    pump=beat=>{
+      model.scale.set(1-.055*beat.squeeze,1-.076*beat.squeeze,1-.06*beat.squeeze);
+      for (const update of routes) update(beat);
+    };
+  }
   const selector=$('#activity'), pause=$('#pause-heart');
   const trace=$('#trace path'), marker=$('#trace circle'), length=trace.getTotalLength();
   selector.replaceChildren();
-  let stopAt=0;
+  s.stopAt ??= 0;
   function show() {
     const bpm=activities[s.activity].bpm;
-    reading(bpm,'BPM');
+    reading(bpm,t('次/分','BPM'));
     [...selector.children].forEach((b,i)=>pressed(b,s.activity===i));
     pause.setAttribute('aria-label',s.paused?t('继续跳动','Play'):t('暂停','Pause'));
     pause.querySelector('use').setAttribute('href',s.paused?'#play':'#pause');
@@ -203,22 +214,22 @@ export function heart({root,narrow,reduced,s,t,$,watch,pressed,caption,key,readi
   selector.onpointerup=e=>{ if (selector.hasPointerCapture(e.pointerId)) slide(e); };
   function pulse() {
     s.beats=0;
-    stopAt=1;
+    s.stopAt=1;
     sound('lub');
   }
-  pause.onclick=()=>{ s.paused=!s.paused; stopAt=0; show(); };
+  pause.onclick=()=>{ s.paused=!s.paused; s.stopAt=0; show(); };
   $('#pulse').onclick=pulse;
   watch(model,{tap:pulse});
   show();
   return {
-    size:[narrow?8.33:10.85,6.86],pitch:.117,yaw:-.045,
+    size:specimen?[6.4,6.4]:[narrow?8.33:10.85,6.86],pitch:specimen?0:.067,yaw:0,
     update(dt) {
-      if (!s.paused || stopAt) {
+      if (!s.paused || s.stopAt) {
         const last=s.beats;
         s.beats+=dt*activities[s.activity].bpm/60;
-        if (s.beats>=stopAt && stopAt) {
-          if (s.paused) s.beats=stopAt;
-          stopAt=0;
+        if (s.beats>=s.stopAt && s.stopAt) {
+          if (s.paused) s.beats=s.stopAt;
+          s.stopAt=0;
         }
         if (Math.floor(last)<Math.floor(s.beats) && !s.paused) sound('lub');
         if (Math.floor(last-.365)<Math.floor(s.beats-.365)) sound('dub');
@@ -227,9 +238,8 @@ export function heart({root,narrow,reduced,s,t,$,watch,pressed,caption,key,readi
       const point=trace.getPointAtLength(length*((beat.phase+.36)%1));
       marker.setAttribute('cx',point.x);
       marker.setAttribute('cy',point.y);
-      model.scale.set(1-.055*beat.squeeze,1-.076*beat.squeeze,1-.06*beat.squeeze);
-      for (const update of routes) update(beat);
-      return !s.paused || !!stopAt;
+      pump(beat);
+      return !s.paused || !!s.stopAt;
     },
   };
 }

@@ -6,7 +6,7 @@ import { t } from './i18n.js';
 const g = 9.81, pivot = -5.65, height = 1.77, armLength = 1.92, radius = .204;
 const tick = 1 / 120;
 const distances = [-.35, 2.9, 6.15];
-const flags = [0xc73b21, 0x008975, 0xf5a013];
+const flags = [0xa74630, 0x366c60, 0xc18835];
 
 function tip(angle) {
   return new T.Vector3(pivot + armLength * Math.cos(angle), height + armLength * Math.sin(angle), 0);
@@ -26,16 +26,16 @@ export function trajectory(degrees, mass, draw = 1) {
 function courtyard(root, parts) {
   const { box, mesh, cyl, shadow, material, maple, walnut } = parts;
   const pine = landscape(root, parts, 1.28);
-  const grass = material(0x91b864, { roughness: .95 });
-  box(root, grass, 60, .32, 46, 0, -.166, 14, 0);
-  const stone = [0xe2b88a, 0xd6ae83, 0xe6c398, 0xf1d5a5];
+  const grass = material(0x90a47b, { roughness: .95 });
+  box(root, grass, 60, .32, 94, 0, -.166, 38, 0);
+  const stone = [0xc0a488, 0xb79578, 0xc6aa8b, 0xd7c0a4];
   for (let i = -9; i <= 9; i++) {
     const x = i * 1.79;
     for (let j = 0; j < 3; j++) {
       box(root, stone[(i * i + j) % 4], 1.78, .44, .62, x + .895 * (j % 2), j * .452 + .21, -3.73, .042);
     }
-    box(root, 0xf0d4a9, 1.78, .17, .76, x, 1.426, -3.73);
-    box(root, 0xe3bc8b, .88, .48, .61, x, 1.742, -3.73, .04);
+    box(root, 0xd6baa0, 1.78, .17, .76, x, 1.426, -3.73);
+    box(root, 0xc9ab8e, .88, .48, .61, x, 1.742, -3.73, .04);
     if (i % 3) pine(root, x, 0, -4.85, 1.56 + .62 * Math.sin(i * 3.8));
   }
   const leaves = new T.IcosahedronGeometry(1, 1);
@@ -44,7 +44,7 @@ function courtyard(root, parts) {
       const x = side * (8.16 + i * 1.58), z = -2.66 + i * .78;
       const h = 1.8 + (i % 2) * 1.12;
       cyl(root, walnut, .18, h, x, h / 2, z, 10, .105);
-      const bush = mesh(root, leaves, i % 2 ? 0x76a552 : 0x548545, x, h, z);
+      const bush = mesh(root, leaves, i % 2 ? 0x768e64 : 0x516e4a, x, h, z);
       bush.scale.set(.89, 1.06, .92);
       shadow(root, 3, 1.6, x, .01, z);
     }
@@ -52,8 +52,8 @@ function courtyard(root, parts) {
   for (let i = 0; i < 28; i++) {
     const x = (i * 8.95 % 19) - 9;
     const z = i % 3 ? -2.8 + Math.cos(i) * .39 : 3.9 + Math.cos(i) * .53;
-    mesh(root, leaves, i % 2 ? 0x63994a : 0xb4c553, x, .036, z).scale.set(.36, .19, .27);
-    if (i % 2) cyl(root, 0xffd33e, .094, .11, x, .23, z, 6);
+    mesh(root, leaves, i % 2 ? 0x658357 : 0xa1ad78, x, .036, z).scale.set(.36, .19, .27);
+    if (i % 2) cyl(root, 0xc19633, .094, .11, x, .23, z, 6);
   }
   // Inlaid half-metre divisions along the firing lane.
   for (let i = 0; i <= 30; i++) {
@@ -233,7 +233,7 @@ function castles(root, parts, hits) {
 
 function trail(root, parts, faint) {
   const material = parts.own(new T.MeshBasicMaterial({
-    color: faint ? 0x72634e : 0xc44b25, transparent: faint, opacity: faint ? .39 : 1, toneMapped: false
+    color: faint ? 0x72634e : 0xa33d23, transparent: faint, opacity: faint ? .39 : 1, toneMapped: false
   }));
   const dots = new T.InstancedMesh(new T.SphereGeometry(faint ? .055 : .069, 12, 8), material, 51);
   dots.count = 0;
@@ -264,9 +264,8 @@ export function catapult({ $, pressed, badge }) {
     const trace = trail(root, parts, false), previous = trail(root, parts, true);
     if (prior) previous(prior.shot, prior.elapsed);
     if (shot) trace(shot, elapsed);
-    const ball = parts.ball(root, parts.material(0xc94621, { emissive: 0x842702, roughness: .26 }), radius);
+    const ball = parts.ball(root, parts.material(0x9f3520, { emissive: 0x501e0a, roughness: .26 }), radius);
     ball.name = 'Projectile';
-    parts.glow(ball, 0xff7919, 1.14, 0, 0, 0).material.opacity = .58;
     const ring = parts.ring(ball, parts.gold, radius, .018, 0, 0, 0);
     ring.rotation.y = .91;
     const endAngle = () => radians(90 + angle);
@@ -370,8 +369,8 @@ export function catapult({ $, pressed, badge }) {
     }
     return {
       responsiveView(compact) {
-        return { w: compact ? 14.47 : 16.86, h: compact ? 8.73 : 9.3, y: 3.08, x: -.22,
-          yaw: compact ? -.65 : -.078, pitch: compact ? .455 : .215,
+        // Use a level side elevation for both the range marks and the trajectory.
+        return { w: 16.86, h: 9.3, y: 3.08, x: -.22, yaw: 0, pitch: .19,
           top: compact ? 62 : 0, bottom: compact ? 46 : 0 };
       },
       refresh,

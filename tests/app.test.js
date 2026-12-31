@@ -400,6 +400,55 @@ test('late lesson fonts balance prose and anchor the character reached after the
   assert.equal(t.window.scrollY, 418);
 });
 
+function readerWithResume(readyState, mode, requested) {
+  const t = catalogReader();
+  t.context.document.readyState = readyState;
+  t.window.history = { scrollRestoration: mode };
+  t.window.scrollTo = (x, y) => { t.window.scrollY = y; };
+  t.localStorage.setItem('gwgz-history-v1:y:z01-01', '3200');
+  t.context.sessionStorage.setItem('gwgz-resume', requested);
+  t.context.location.hash = '#/read/z01-01';
+  t.context.fetch = async () => ({ ok: true, json: async () => ({ id: 'z01-01', volume: 1 }) });
+  return t;
+}
+
+test('resume suppresses catalog scrolling whether load fires before or after the article arrives', async () => {
+  for (const loadFirst of [true, false]) {
+    const t = readerWithResume('interactive', 'auto', 'z01-01'), frames = [];
+    t.context.requestAnimationFrame = fn => frames.push(fn);
+    const opening = t.app.route();
+    assert.equal(t.app.state.article, null);
+    assert.equal(t.context.sessionStorage.getItem('gwgz-resume'), 'z01-01');
+    function finishLoad() {
+      assert.equal(t.window.history.scrollRestoration, 'manual');
+      t.context.document.readyState = 'complete';
+      t.window.listeners.load();
+      // Chrome can replay the previous page's scroll after the load handler returns.
+      assert.equal(t.window.history.scrollRestoration, 'manual');
+    }
+    if (loadFirst) finishLoad();
+    await opening;
+    t.app.beginReading();
+    if (!loadFirst) finishLoad();
+    while (frames.length) frames.shift()();
+    assert.equal(t.window.scrollY, 3200);
+    assert.equal(t.window.history.scrollRestoration, 'auto');
+  }
+});
+
+test('resume leaves completed loads, manual restoration and unrelated routes alone', async () => {
+  for (const [readyState, mode, requested] of [
+    ['complete', 'auto', 'z01-01'], ['interactive', 'manual', 'z01-01'], ['interactive', 'auto', 'z01-02'],
+  ]) {
+    const t = readerWithResume(readyState, mode, requested);
+    await t.app.route();
+    t.app.beginReading();
+    assert.equal(t.window.scrollY, requested === 'z01-01' ? 3200 : 0);
+    assert.equal(t.window.listeners.load, undefined);
+    assert.equal(t.window.history.scrollRestoration, mode);
+  }
+});
+
 test('resume waits for a late font index and keeps a new position on immediate navigation', async () => {
   const t = catalogReader(), scrolls = [];
   const id = 'z01-01', key = 'gwgz-history-v1:y:' + id;
@@ -426,6 +475,27 @@ test('resume waits for a late font index and keeps a new position on immediate n
   t.context.location.hash = '#/';
   await t.app.route();
   assert.equal(t.localStorage.getItem(key), '3200');
+});
+
+test('leaving before the scroll event saves only movement in the open article', async ({ mock }) => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  const id = 'z01-01', key = 'gwgz-history-v1:y:' + id;
+  for (const [start, end, expected] of [[0, 3200, '3200'], [3200, 0, null], [0, 0, '720'], [3200, 3200, '720']]) {
+    const t = catalogReader();
+    Object.assign(t.app.state, { view: 'article', article: { id } });
+    t.app.beginReading();
+    if (start) {
+      t.window.scrollY = start;
+      t.window.listeners.scroll();
+      mock.timers.tick(400);
+      assert.equal(t.localStorage.getItem(key), String(start));
+    }
+    t.localStorage.setItem(key, '720'); // Another tab made progress.
+    t.window.scrollY = end; // hashchange runs before Chrome delivers this scroll.
+    t.context.location.hash = '#/';
+    await t.app.route();
+    assert.equal(t.localStorage.getItem(key), expected, start + ' to ' + end);
+  }
 });
 
 test('a late font load cannot override manual scrolling or navigation', async () => {

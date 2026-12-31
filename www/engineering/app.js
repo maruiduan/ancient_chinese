@@ -43,6 +43,7 @@ function mount() {
   $('#lab').dataset.active = id;
   for (const b of document.querySelectorAll('[data-station]')) pressed(b, b.dataset.station === id);
   for (const panel of document.querySelectorAll('[data-for]')) panel.hidden = !stage || panel.dataset.for !== id;
+  for (const guide of document.querySelectorAll('[data-guide]')) guide.hidden = guide.dataset.guide !== id;
   badge();
   labels();
   if (!stage) {

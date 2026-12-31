@@ -27,6 +27,14 @@ function inspect() {
     const box = node.getBoundingClientRect();
     if (box.left < 0 || box.right > innerWidth+1) problems.push('clipped '+node.innerText);
   }
+  const boxes=Array.from(document.querySelectorAll('.caption, .tools button, #badges span, #hint'))
+    .filter(node=>node.checkVisibility()).map(node=>[node,node.getBoundingClientRect()]);
+  for (const [i,[node,a]] of boxes.entries()) {
+    for (const [other,b] of boxes.slice(i+1)) {
+      if (a.left<b.right-1 && b.left<a.right-1 && a.top<b.bottom-1 && b.top<a.bottom-1)
+        problems.push('overlap '+(node.id||node.innerText)+' and '+(other.id||other.innerText));
+    }
+  }
   if (document.documentElement.lang === 'en' && /[一-鿿]/.test(document.body.innerText.replace('中文','')))
     problems.push('untranslated text');
   if (canvas.dataset.renderer === 'webgl') {
@@ -36,8 +44,13 @@ function inspect() {
     const c = canvas.getContext('2d');
     const rgba = c.getImageData(0,0,canvas.width,canvas.height).data;
     let painted = 0;
-    for (let i=0; i<rgba.length; i+=100) if (rgba[i+3]>30 && Math.abs(rgba[i]-rgba[i+2])>25) painted++;
-    if (painted < 100) problems.push('empty fallback');
+    // Violet chromosome strands have similar red and blue values. Measure
+    // contrast across all three channels to include the green difference.
+    for (let i=0; i<rgba.length; i+=100) {
+      const r=rgba[i], g=rgba[i+1], b=rgba[i+2];
+      if (rgba[i+3]>30 && Math.max(r,g,b)-Math.min(r,g,b)>25) painted++;
+    }
+    if (painted < 100) problems.push('empty fallback ('+painted+' colored samples)');
   }
   return problems;
 }
@@ -95,7 +108,29 @@ async function biology(send, site, www, mobile) {
         };`});
     }
     await navigate(www+'/biology/index.html?lang=zh&screen='+width+'&pass='+renderer);
-    await wait('document.querySelector("#title")?.innerText==="金鱼" && document.fonts.status==="loaded"',400);
+    await wait('document.querySelector("#title")?.innerText==="细胞核" && document.fonts.status==="loaded"',400);
+    const checkModel=async name=>{
+      if (fallback) assert.equal(await evaluate('document.querySelector("canvas").hasAttribute("data-model")'),false);
+      else await wait('document.querySelector("canvas").dataset.model==='+JSON.stringify(name),400);
+    };
+    await checkModel('cell');
+    await paint('Default animal cell');
+    if (!fallback) {
+      const pointer=()=>evaluate('document.querySelector("#locator path").getAttribute("d")');
+      const nucleus=await pointer();
+      assert.ok(nucleus);
+      const nucleusPoint=await evaluate(`(() => {
+        const dot=document.querySelector('#locator circle'), canvas=document.querySelector('canvas');
+        return [dot.cx.baseVal.value/canvas.clientWidth,dot.cy.baseVal.value/canvas.clientHeight];
+      })()`);
+      await item('mitochondria');
+      await paint('Highlighted mitochondria');
+      assert.notEqual(await pointer(),nucleus);
+      await gesture(nucleusPoint);
+      assert.equal(await title(),'细胞核','the nucleus marker points at the exposed nucleus');
+      await click('#reset');
+    }
+    await lab('tree');
     assert.equal(await evaluate('document.querySelector("canvas").dataset.renderer'),renderer);
     assert.equal(await evaluate('document.querySelector("details").open'),false);
     assert.equal(await evaluate('document.querySelectorAll("[data-item]").length'),6);
@@ -108,6 +143,7 @@ async function biology(send, site, www, mobile) {
     await click('#scale');
     assert.match(await read('#eyebrow'),/1.5 m/);
     await item('virus');
+    await checkModel('virus');
     assert.equal(await title(),'生命边缘');
     assert.match(await read('#eyebrow'),/100 nm/);
     await paint('Virus ruler');
@@ -122,6 +158,11 @@ async function biology(send, site, www, mobile) {
       assert.equal(await evaluate('narration.at(-1)[0]'),'zh-CN');
 
     await lab('cell');
+    await checkModel('cell');
+    if (!fallback) {
+      await click('#section');
+      assert.equal(await read('#section'),'看全貌');
+    }
     await paint('Animal cell');
     assert.equal(await evaluate('document.querySelectorAll("[data-item]").length'),4);
     await gesture(mobile?[.655,.418]:[.579,.389]);
@@ -147,6 +188,7 @@ async function biology(send, site, www, mobile) {
     for (const [value,expected] of [[0,'细胞核'],[50,'染色体'],[100,'DNA 双螺旋']]) {
       await evaluate('(()=>{const z=document.querySelector("#zoom");z.value='+value+';z.dispatchEvent(new Event("input"))})()');
       assert.equal(await title(),expected);
+      if (value===100) await checkModel('dna');
       await paint(expected);
     }
     await mode('pairs');
@@ -179,6 +221,7 @@ async function biology(send, site, www, mobile) {
     await lab('immune');
     const ready=step=>wait('document.querySelector("#defend[data-step='+step+']:enabled")',400);
     await ready('dock');
+    await checkModel('virus');
     await paint('Receptor');
     await gesture(mobile?[.263,.32]:[.33,.31],[.5,.44]);
     for (const step of ['invade','antibody','macrophage']) {
@@ -193,10 +236,11 @@ async function biology(send, site, www, mobile) {
     await ready('dock');
     await click('summary');
     assert.ok(await evaluate('document.querySelector("details").open && document.querySelectorAll("#guide section").length===4'));
-    assert.equal(await read('summary'),'Parent Guide');
-    await paint('Parent Guide');
+    assert.equal(await read('summary'),'Read together');
+    assert.equal(await evaluate('document.querySelectorAll("#credits li a").length'),3);
+    await paint('Read together');
     await click('[data-lang=zh]');
-    assert.equal(await read('summary'),'爸爸共读资料');
+    assert.equal(await read('summary'),'一起读一读');
     await paint('共读');
     if (!fallback && !mobile) {
       const lost=await evaluate(`(()=>{

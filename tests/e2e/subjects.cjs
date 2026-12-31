@@ -23,7 +23,8 @@ function layoutIssues(width, height, lang) {
     if (rect.left < -1 || rect.right > innerWidth + 1) issues.add(name + ' outside viewport');
     for (let parent = text ? el : el.parentElement; parent; parent = parent.parentElement) {
       const style = getComputedStyle(parent);
-      if (style.display === 'inline') continue;
+      // A display:contents wrapper has no CSS box to clip its children.
+      if (style.display === 'inline' || style.display === 'contents') continue;
       const bounds = parent.getBoundingClientRect();
       const constrain = parent.matches('button,a,label,.frame,.pill,.hint,.pager,.bar,section,details');
       if (((constrain || style.overflowX !== 'visible') &&
@@ -122,12 +123,12 @@ async function watchStage() {
   const size=new T.Vector2(), direction=new T.Vector3();
   T.Scene.prototype.onBeforeRender=function(renderer,scene,camera,...rest) {
     previous.call(this,renderer,scene,camera,...rest);
-    if(!camera.isPerspectiveCamera || !scene.background?.isCanvasTexture) return;
+    if(!camera.isPerspectiveCamera || !scene.background?.isColor) return;
     window.stageSized=()=>{
       const {x,y}=renderer.getSize(size);
       return x===renderer.domElement.clientWidth && y===renderer.domElement.clientHeight;
     };
-    window.stageIsWarm=scene.background.image.getContext('2d').getImageData(0,0,1,1).data[0]>200;
+    window.stageIsWarm=scene.background.r>.6 && scene.background.r>scene.background.b;
     window.viewDirection=camera.getWorldDirection(direction);
     window.part=name=>scene.getObjectByName(name);
     window.projected=(...names)=>{
@@ -177,7 +178,9 @@ async function subjects(send, guwen, www, mobile) {
   await resize(...original);
   await send('Storage.clearDataForOrigin', { origin: www, storageTypes: 'all' });
   await navigate(www + '/subjects/index.html?lang=' + (mobile ? 'en' : 'zh'));
-  await wait('document.querySelector("[data-hall]")');
+  await wait('document.querySelector(".menu-title a")');
+  assert.equal(await evaluate('document.querySelector("h1").textContent'),local('基础物理','Basic Physics'));
+  assert.equal(await evaluate('document.querySelectorAll(".card").length'),14);
   await evaluate(`window.addEventListener('securitypolicyviolation', e =>
     console.error('CSP', e.effectiveDirective, e.blockedURI))`);
   await send('Emulation.setEmulatedMedia', {features:[{name:'prefers-reduced-motion',value:'reduce'}]});
@@ -198,9 +201,9 @@ async function subjects(send, guwen, www, mobile) {
     ['physics','chemistry','biology']);
   assert(await evaluate(`[...document.querySelectorAll(".hall-card")].every(a=>
     a.getBoundingClientRect().bottom<=innerHeight && a.querySelector('svg'))`));
-  assert.match(await evaluate('document.querySelector("[data-hall=biology] h2").textContent'), /生物馆|Biology Hall/);
+  assert.equal(await evaluate('document.querySelector("[data-hall=biology] h2").textContent'), local('植物生长','Plant Growth'));
   if (mobile) {
-    assert.equal(await evaluate('document.querySelector("[data-hall=biology] p").textContent'), '1 interactive exhibit');
+    assert.equal(await evaluate('document.querySelector("[data-hall=biology] p").textContent'), 'How seeds sprout');
     assert(await evaluate(`[...document.querySelectorAll(".hall-card")].every(card=>{
       const style=getComputedStyle(card);
       return style.borderTopColor===style.borderRightColor && style.borderLeftColor===style.color;
@@ -262,6 +265,7 @@ async function subjects(send, guwen, www, mobile) {
       // The two phone sizes have nearly identical aspect ratios. Wait for
       // ResizeObserver to restore both logical dimensions before picking.
       await wait('window.projected && stageSized()');
+      if (/gear_train|magnet_field/.test(hash)) assert.ok(await evaluate('viewDirection.y < -.9999'), hash+' opens directly overhead');
       const center=name=>evaluate('projected('+JSON.stringify(name)+').center');
       const beakerHeight=hash.endsWith('chem_lab') && await evaluate('projected("BeakerGlass").height');
       const wave4=/pulley_system|sound_waves|seed_sprout/.test(hash);
@@ -820,10 +824,12 @@ async function subjects(send, guwen, www, mobile) {
       assert(await evaluate('savedCanvas === document.querySelector("canvas")'), hash);
       assert.deepEqual(await evaluate(`Array.from(document.querySelectorAll('fieldset input, select'),
         el => [el.value, el.checked])`), values, hash);
+      assert.ok(await evaluate('!document.querySelector(".why").open && !document.querySelector(".lab").checkVisibility()'));
+      await click('.why summary');
       await click('#reveal');
       assert.equal(await evaluate('document.querySelector(".score").textContent'), '★ ' + (++stars) + ' / ' + totalExhibits);
       await click('#lang');
-      await click('summary');
+      assert.ok(await evaluate('document.querySelector(".why").open && document.querySelector(".lab").checkVisibility()'));
       await audit(hash + ' expanded');
       await click('#reset');
       const fits = 'document.documentElement.scrollWidth <= innerWidth && document.querySelector(".viewport").offsetHeight >= ';

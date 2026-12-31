@@ -51,7 +51,7 @@ function presets(action, names, current) {
 function header() {
   const names = {
     binary: t('开关灯板', 'Bulbs'), gates: t('逻辑门', 'Logic'),
-    origins: t('起源机', 'Origins'), search: t('翻门柜', 'Cabinet'),
+    origins: t('计算史', 'Origins'), search: t('找宝藏', 'Search'),
     silicon: t('晶体管', 'Silicon'), chip: t('芯片', 'Chip'), machine: t('整机', 'PC'),
   };
   $('#labs').ariaLabel = t('实验台', 'Machines');
@@ -62,6 +62,7 @@ function header() {
   sound.innerHTML = icon(audible() ? 'sound' : 'muted');
   sound.ariaLabel = t('声音', 'Sound');
   sound.ariaPressed = String(audible());
+  $('#home').href = t('/', '/?lang=en');
   $('#home').ariaLabel = t('返回首页', 'Home');
   for (const group of document.querySelectorAll('.languages')) group.ariaLabel = t('语言', 'Language');
   for (const el of document.querySelectorAll('[data-lang]')) el.ariaPressed = String(el.dataset.lang === lang);
@@ -76,12 +77,12 @@ function translate(language) {
   const progress = reading && (edge - reading.getBoundingClientRect().top) / reading.offsetHeight;
   lang = language;
   document.documentElement.lang = t('zh-CN', 'en');
-  $('h1').textContent = t('计算机工坊', 'Computing Workshop');
+  $('h1').textContent = t('计算机原理', 'Computing');
   document.title = $('h1').textContent + ' · lucca';
   try { localStorage.setItem('lucca-lang', lang); } catch {}
   header();
   const title = t('爸爸共读资料', 'Parent Guide');
-  $('#guide').innerHTML = icon('book') + title + icon('up');
+  $('#guide').innerHTML = icon('book') + t('共读', 'Guide') + icon('up');
   $('#reading-title').textContent = title;
   $('#close').innerHTML = icon('close');
   $('#close').ariaLabel = t('关闭', 'Close');
@@ -102,7 +103,9 @@ function translate(language) {
   }
 }
 
-// The same controls become the visible instrument if WebGL is unavailable.
+// The pixel editor always uses native controls so swipes, focus and the
+// binary readout refer to the same square grid, with or without WebGL.
+// The other controls become the visible instrument if WebGL is unavailable.
 // In 3D, keyboard focus is projected onto the picked parts. Controls already
 // present in the dock only need a visible proxy in the fallback.
 function control(action, text, title, pressed, disabled = false, duplicate = false) {
@@ -141,6 +144,7 @@ function controls(action) {
   // Drawing may cross several pegs in one pointer event. Keep the grid and
   // keyboard focus in place while updating just the row under the brush.
   if (action === 'draw') {
+    highlightRow();
     for (let col = 0; col < 8; col++) {
       const el = access.children[8 * s.row + col];
       const on = !!(s.pixels[s.row] & (128 >> col));
@@ -151,6 +155,7 @@ function controls(action) {
     }
     return;
   }
+  endStroke();
   access.replaceChildren();
   let columns;
   switch (machine()) {
@@ -169,7 +174,8 @@ function controls(action) {
         const title = t(`第 ${r + 1} 行，第 ${c + 1} 列`, `Row ${r + 1}, column ${c + 1}`);
         control((pegs ? 'draw:' : 'punch:') + (r * columns + c), pegs ? bit : bit ? '●' : '○', title, !!bit, !pegs && feeding());
       }));
-      if (!pegs) control('feed', '↓', t('读卡', 'Feed'), null, feeding(), true);
+      if (pegs) highlightRow();
+      else control('feed', '↓', t('读卡', 'Feed'), null, feeding(), true);
       break;
     }
     case 'gates':
@@ -243,6 +249,11 @@ function controls(action) {
   }
 }
 
+function highlightRow() {
+  for (const el of access.querySelectorAll('.current-row')) el.classList.remove('current-row');
+  for (let col = 0; col < 8; col++) access.children[s.row * 8 + col].classList.add('current-row');
+}
+
 const panels = new Map();
 
 // Keep the controls mounted while packets move, even during a long keypress.
@@ -306,16 +317,16 @@ function readouts() {
   if (s.lab === 'origins') {
     tools = choices('era', {
       abacus: t('算盘', 'Abacus'), card: t('打孔卡', 'Punch card'), turing: t('图灵机', 'Turing'),
-    }, id, t('起源机', 'Origins'));
+    }, id, t('计算史', 'Origins'));
   }
   if (s.lab === 'silicon') {
     tools = choices('silicon', {
-      transistor: t('单个晶体管', 'Single transistor'), signal: t('电信号传信台', 'Signal line'),
+      transistor: t('单个晶体管', 'Single transistor'), signal: t('传信号', 'Signal line'),
     }, id, t('硅晶体管', 'Silicon'));
   }
   if (s.lab === 'machine') {
     tools = choices('computer', {
-      boot: t('透明整机', 'Transparent PC'), race: t('CPU vs GPU 赛车', 'CPU vs GPU'),
+      boot: t('电脑开机', 'Start a PC'), race: t('CPU vs GPU 赛车', 'CPU vs GPU'),
     }, id, t('整机', 'Computer'));
   }
 
@@ -423,9 +434,27 @@ function readouts() {
   else $('#live-status').textContent = live;
 }
 
+function actionHint(id) {
+  switch (id) {
+    case 'lamps': return t('拨开关，凑出 ' + targets[s.target], 'Flip switches to make ' + targets[s.target]);
+    case 'pixels': return t('划过方格，画一幅画', 'Swipe to draw or erase');
+    case 'gates': return t('拨开关，看灯亮不亮', 'Flip a switch and watch the lamp');
+    case 'abacus': return t('把珠子拨到横梁边', 'Slide beads to the bar');
+    case 'card': return t('点出小孔，再读卡', 'Punch holes and read the card');
+    case 'turing': return t('走一步，看纸带', 'Step along the tape');
+    case 'search': return t('开门，跟着箭头找', 'Open a door and follow the arrow');
+    case 'transistor': return t('打开栅极，看电流', 'Switch the gate on');
+    case 'signal': return t('选个数，发信号', 'Pick a number and send it');
+    case 'chip': return t('运行加法，看金线', 'Run the sum and follow the wires');
+    case 'boot': return s.screen ? t('按键，换个图案', 'Press a key to change the picture') : t('按电源开机', 'Turn the power on');
+    case 'race': return t('换道题，再比一次', 'Try both races');
+  }
+}
+
 function render(action) {
   const screen = machine();
   stage.dataset.machine = screen;
+  $('#hint').textContent = actionHint(screen);
   stage.ariaLabel = access.ariaLabel = $('#labs [aria-pressed=true]').textContent;
   readouts();
   controls(action);
@@ -456,6 +485,7 @@ function stop() {
 }
 
 function pause() {
+  endStroke();
   studio?.cancelGesture();
   const refresh = s.running || feeding() || s.sequence;
   stop();
@@ -695,6 +725,49 @@ function dispatch(id, value) {
   }
 }
 
+// Interpolate between events, including the final segment on pointerup.
+// Ink comes from the first tile so backtracking never toggles a tile twice.
+let stroke;
+function endStroke() {
+  if (!stroke) return;
+  if (access.hasPointerCapture(stroke.id)) access.releasePointerCapture(stroke.id);
+  stroke = null;
+}
+function paintTo(event) {
+  if (!stroke || event.pointerId !== stroke.id) return;
+  const { x, y, rect } = stroke;
+  const dx = event.clientX - x, dy = event.clientY - y;
+  const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / (rect.width / 16)));
+  for (let i = 1; i <= steps; i++) {
+    const col = Math.floor((x + dx * i / steps - rect.left) * 8 / rect.width);
+    const row = Math.floor((y + dy * i / steps - rect.top) * 8 / rect.height);
+    const tile = 8 * row + col;
+    if (col < 0 || col > 7 || row < 0 || row > 7 || tile === stroke.last) continue;
+    stroke.last = tile;
+    dispatch('draw:' + tile, stroke.ink);
+  }
+  stroke.x = event.clientX;
+  stroke.y = event.clientY;
+}
+access.addEventListener('pointerdown', event => {
+  if (!event.isPrimary || event.button !== 0 || stroke || machine() !== 'pixels') return;
+  const tile = event.target.closest('button');
+  if (!tile) return;
+  try { access.setPointerCapture(event.pointerId); } catch { return; }
+  stroke = { id: event.pointerId, rect: access.getBoundingClientRect(), ink: tile.ariaPressed !== 'true',
+    x: event.clientX, y: event.clientY };
+  paintTo(event);
+});
+access.addEventListener('pointermove', paintTo);
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  access.addEventListener(type, event => {
+    if (event.pointerId !== stroke?.id) return;
+    if (type === 'pointerup') paintTo(event);
+    endStroke();
+  });
+}
+window.addEventListener('blur', endStroke);
+window.addEventListener('resize', endStroke);
 access.addEventListener('keydown', event => {
   const cols = Number(access.dataset.columns);
   const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -cols, ArrowDown: cols }[event.key];
@@ -717,6 +790,8 @@ document.addEventListener('keydown', unlock);
 document.addEventListener('click', event => {
   const el = event.target.closest('button');
   if (!el || el.disabled) return;
+  // Pointer strokes already painted. Keep keyboard and AT activation.
+  if (event.detail && el.dataset.hit?.startsWith('draw:')) return;
   studio?.cancelGesture();
   if (el.id === 'sound') {
     toggleSound(event);
@@ -781,13 +856,14 @@ async function startStudio() {
   } catch (error) {
     if (context !== gl) return;
     fallback();
-    console.warn('3D workshop unavailable', error);
+    console.warn('Renderer unavailable', error);
   }
 }
 
 function retire() {
   if (retired) return;
   retired = true;
+  endStroke();
   stop();
   closeAudio();
   releaseStudio();

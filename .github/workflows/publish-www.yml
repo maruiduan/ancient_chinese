@@ -25,6 +25,10 @@ on:
       - www/hanzi/**
       - www/engineering/**
       - www/body/**
+      - www/earth/**
+      - www/chemistry/**
+      - www/optics/**
+      - www/flight/**
       - www/pinyin-fluency/**
       - scripts/publish_shared.py
       - scripts/oss_headers.py

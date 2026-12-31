@@ -3,12 +3,15 @@
 **Overall Mission:** Give Lucca (age 6–7) an inviting, fast, bilingual interactive 3D world of history, astronomy, and science that feels more fun than plasticine and works smoothly on iPad and phone.
 
 Measurement script: `node scripts/perf_check.cjs <https://lucca.top | staged-dir>`
-Test suites (all 5 must pass before every merge):
-1. `python3 -m unittest discover -s tests`
-2. `node --test tests/*.test.js`
-3. `node --test server/test/*.test.js`
-4. `python3 scripts/stage_site.py /tmp/lucca-stage && node tests/e2e/browser.cjs /tmp/lucca-stage`
-5. `node tests/e2e/subjects.cjs www`
+
+### Merge and release checks
+
+lucca.top is a personal site. Keep the merge and release gate lightweight. Build and validate the site, check the core reader, and confirm that pages open without errors on mobile and desktop. The only browser commands in `.github/workflows/audit-content.yml` are
+
+- `node tests/e2e/browser.cjs site`
+- `node tests/e2e/directory.cjs`
+
+Per-hall browser suites, including `node tests/e2e/subjects.cjs www`, are optional local checks. Keep them out of CI and never require them in unit tests.
 
 ---
 
@@ -68,4 +71,5 @@ We chose cannon-es after testing a rolling sphere against segmented tracks. At a
 | P0 | JS unit tests | 100% pass | `node --test tests/*.test.js` | Pass (2026-12-30) |
 | P0 | Server unit tests | 100% pass | `node --test server/test/*.test.js` | 19/19 pass (2026-12-30) |
 | P0 | Staged browser E2E | 100% pass | `python3 scripts/stage_site.py /tmp/stage && node tests/e2e/browser.cjs /tmp/stage` | Pass (2026-12-30) |
-| P0 | Science Halls E2E (incl. OrbitControls drag guard) | 100% pass | `node tests/e2e/subjects.cjs www` | Eight exhibits across tablet and phone |
+| P0 | Directory and learning pages | Open without errors on mobile and desktop | `node tests/e2e/directory.cjs` | See the audit workflow |
+| Optional local | Science Halls E2E (incl. OrbitControls drag guard) | 100% pass | `node tests/e2e/subjects.cjs www` | Eight exhibits across tablet and phone |

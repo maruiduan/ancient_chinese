@@ -3,10 +3,9 @@
 .symbols { position: absolute; width: 0; height: 0; overflow: hidden }
 :root {
   color-scheme: light;
-  --coffee: #543722;
-  --pine: #155e58;
-  --edge: #dfc7a4;
-  --cream: #fffbec;
+  --coffee: var(--ink);
+  --pine: var(--jade);
+  --edge: #cfc2ab;
   --gutter: clamp(14px, 3vw, 52px);
 }
 body {
@@ -15,7 +14,7 @@ body {
   height: 100dvh;
   display: flex;
   flex-direction: column;
-  background: radial-gradient(ellipse at 49% 45%, #fffef5, #fff8e7 53%, #f3e4c8 112%);
+  background: var(--paper);
   color: var(--coffee);
   font: 700 16px/1.25 var(--pinyin);
   padding: env(safe-area-inset-top) env(safe-area-inset-right) max(20px, env(safe-area-inset-bottom)) env(safe-area-inset-left);
@@ -59,27 +58,26 @@ header {
   z-index: 1;
 }
 .brand { gap: 14px }
-h1, h2 { font-size: clamp(19px, 1.65vw, 25px); letter-spacing: .035em; margin: 0; white-space: nowrap }
+h1, h2 { font: 600 clamp(19px, 1.8vw, 26px)/1.35 Georgia, var(--song); letter-spacing: .035em; margin: 0; white-space: nowrap }
 h1:lang(en) { font-size: clamp(18px, 1.48vw, 24px); letter-spacing: -.02em }
 .brand a, #language, form button {
-  background: #fffcf0aa;
+  background: var(--surface);
   border-radius: 50%;
-  border: 1px solid #d7bd95;
-  box-shadow: 0 2px 0 #e3cba6;
+  border: 1px solid var(--edge);
   font-size: 15px;
 }
-.brand a svg { stroke-width: 2.8 }
+.brand a svg { stroke-width: 1.8; color: var(--seal) }
 .utilities { justify-self: end; gap: 20px; font-size: 15px }
 #guide { gap: 7px }
 #guide svg { width: 21px }
 nav { justify-content: center; gap: clamp(8px, 1.15vw, 17px) }
 nav button, .actions button, #choices button {
-  --lip: #dcbf94;
-  --lift: 3px;
-  background: linear-gradient(#fffef6, #fff5de);
+  --lip: #e4d9c5;
+  --lift: 2px;
+  background: var(--surface);
   border: 1px solid var(--edge);
-  border-radius: 16px;
-  box-shadow: inset 0 2px 1px #ffffff96, 0 var(--lift) var(--lip), 0 6px 9px #85471117;
+  border-radius: 11px;
+  box-shadow: 0 var(--lift) var(--lip);
   transition: transform .14s, box-shadow .14s, filter .14s;
 }
 nav button {
@@ -88,13 +86,18 @@ nav button {
   gap: 6px;
   font-size: clamp(15px, 1.24vw, 18px);
 }
-nav svg { width: 42px; height: 41px; stroke-width: 1.4; stroke: none; filter: drop-shadow(0 2px 1px #5d2d182b) }
-nav [aria-pressed=true], #choices [aria-pressed=true], #read {
-  color: #fffef1;
-  background: linear-gradient(#27877b, #15685f);
-  --lip: #0d4a41;
-  border-color: #166358;
-  box-shadow: inset 0 2px 1px #ffffff52, 0 var(--lift) var(--lip), 0 6px 12px #6b46132b;
+nav svg { width: 42px; height: 41px; stroke-width: 1.4; stroke: none }
+nav [aria-pressed=true], #choices [aria-pressed=true] {
+  color: var(--pine);
+  background: #e3ece4;
+  --lip: #467566;
+  border-color: var(--lip);
+}
+#read {
+  color: #fff;
+  background: var(--pine);
+  --lip: #173f36;
+  border-color: var(--pine);
 }
 main { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto auto }
 #stage {
@@ -105,30 +108,32 @@ main { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr)
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
-#stage::before {
-  content: '';
+#hint {
   position: absolute;
-  inset: 0;
-  background: radial-gradient(circle, #b9874c44 1px, transparent 1.25px) center / 22px 22px;
-  mask-image: radial-gradient(ellipse at center, transparent 23%, black 57%, transparent 77%);
+  top: 3%;
+  width: 100%;
+  margin: 0;
+  text-align: center;
+  font: 600 15px/1.4 var(--sans);
+  color: var(--muted);
+  pointer-events: none;
 }
 #stage canvas, #fallback { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none }
 #stage canvas { display: block }
 #stage[data-dragging=true] canvas { cursor: grabbing !important }
 .actions { gap: 14px; justify-content: center; padding: 0 12px }
-.actions button { height: 60px; font-size: 18px; border-radius: 20px; padding: 0 23px; --lift: 4px }
+.actions button { height: 60px; font-size: 18px; border-radius: 13px; padding: 0 23px; --lift: 3px }
 #read { min-width: 154px; font-size: 27px; gap: 13px; letter-spacing: .015em }
 #read svg { width: 26px; height: 26px }
 #slow { color: var(--pine); gap: 6px; font-size: 16px; padding: 0 15px }
 #slow svg { width: 32px; height: 30px }
 #action {
   min-width: 154px;
-  background: linear-gradient(#ffa840, #f47f1c);
-  color: #542907;
-  border-color: #da6d17;
-  --lip: #bd5315;
+  background: var(--seal);
+  color: #fff;
+  border-color: var(--seal);
+  --lip: #74291e;
   font-size: 20px;
-  box-shadow: inset 0 2px 1px #ffe197, 0 var(--lift) var(--lip), 0 7px 13px #94440f33;
 }
 #action svg { stroke-width: 2.6; width: 26px; height: 26px }
 #choices {
@@ -138,17 +143,17 @@ main { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr)
   margin: 26px auto 5px;
   width: min(calc(100% - 32px), var(--width));
 }
-#choices button { font: 700 21px/1 var(--pinyin); height: 48px; border-radius: 15px; padding-bottom: 3px }
+#choices button { font: 700 21px/1 var(--pinyin); height: 48px; padding-bottom: 3px }
 #fallback { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: min(10vw, 80px) }
 #fallback button {
   padding: .12em .3em .28em;
   background: #fff9e8;
-  border: 3px solid #dfa268;
+  border: 2px solid #bd965b;
   color: var(--pine);
   border-radius: .25em;
-  box-shadow: 0 .1em #965123, 0 .3em .3em #60260636;
+  box-shadow: 0 .08em #925e36;
 }
-#fallback button.movable { background: #ffbe51; color: var(--coffee) }
+#fallback button.movable { background: #e4c389; color: var(--coffee) }
 [data-active=false] #fallback .movable:last-of-type,
 [data-active=false] #fallback .movable + .movable { margin-left: .42em }
 dialog {
@@ -186,10 +191,10 @@ button:active, a:active { transform: translateY(2px); filter: brightness(.96) }
   .utilities, #language { font-size: 13px }
   #guide { gap: 4px }
   nav { gap: 7px }
-  nav button { flex: 1; height: 68px; flex-direction: column; gap: 0; font-size: min(3.7vw, 16px); border-radius: 15px }
+  nav button { flex: 1; height: 68px; flex-direction: column; gap: 0; font-size: min(3.7vw, 16px) }
   nav svg { width: 38px; height: 36px; margin-top: -3px }
   .actions { gap: 10px }
-  .actions button { padding: 0 10px; height: 54px; border-radius: 17px }
+  .actions button { padding: 0 10px; height: 54px }
   #read, #action { min-width: 0; width: 34vw; max-width: 150px; gap: 7px }
   #read { font-size: clamp(18px, 5.6vw, 24px) }
   #read svg, #action svg { width: 22px; height: 22px }
@@ -197,7 +202,7 @@ button:active, a:active { transform: translateY(2px); filter: brightness(.96) }
   #slow { flex-direction: column; gap: 0; width: 62px; font-size: 12px; padding: 0 }
   #slow svg { height: 25px }
   #choices { margin: 17px auto 3px; gap: 8px 7px; width: calc(100% - 30px); grid-template-columns: repeat(var(--columns), minmax(0, 1fr)) }
-  #choices button { height: 44px; font-size: min(4.9vw, 21px); border-radius: 13px }
+  #choices button { height: 44px; font-size: min(4.9vw, 21px) }
   #choices.family button { font-size: min(4.35vw, 19px) }
 }
 @media (max-width: 370px) {
@@ -223,6 +228,7 @@ button:active, a:active { transform: translateY(2px); filter: brightness(.96) }
   #choices { margin-block: 12px 2px; gap: 6px }
 }
 @media (max-height: 519px) {
+  #hint { top: 1%; font-size: 13px }
   header { padding-inline: 10px; grid-template-columns: auto 1fr auto }
   h1, #guide span { display: none }
   .utilities { gap: 3px }

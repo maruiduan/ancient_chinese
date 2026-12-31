@@ -21,6 +21,7 @@
   let pageReader = historyUser;
   let readTimer = 0;
   let scrollTimer = 0;
+  let lastLocalY = 0;
   let historyState = { recent: [], read: {} };
 
   function historyHref(id) {
@@ -233,9 +234,10 @@
   }
 
   function stopReading() {
-    // A font swap can delay the scroll event until just before navigation.
-    // Flush the pending local offset while this article is still on screen.
-    if (scrollTimer && readingId === currentReadingId() && !HISTORY_SCOPE.test(readingId)) {
+    // A hash change can beat both the debounced save and the scroll event
+    // itself. Compare with this tab's position before replacing the article.
+    if (readingId && readingId === currentReadingId() && !HISTORY_SCOPE.test(readingId) &&
+        (scrollTimer || Math.floor(window.scrollY) !== lastLocalY)) {
       saveLocalY(readingId);
     }
     clearTimeout(readTimer);
@@ -254,10 +256,24 @@
     });
   }
 
+  function requestedResume() {
+    try { return sessionStorage.getItem(RESUME_KEY); } catch (_) { return null; }
+  }
+
+  function guardResumeScroll(hash) {
+    // Load can fire while the article is still in flight. Suppress Chrome's
+    // catalog scroll on the destination entry before it can look like user input.
+    if (document.readyState === "complete" || !window.history || window.history.scrollRestoration !== "auto") return;
+    const id = requestedResume();
+    if (!id || historyHref(id) !== hash) return;
+    window.history.scrollRestoration = "manual";
+    window.addEventListener("load", function () {
+      requestAnimationFrame(function () { window.history.scrollRestoration = "auto"; });
+    }, { once: true });
+  }
+
   function takeResume(id) {
-    let resume = "";
-    try { resume = sessionStorage.getItem(RESUME_KEY) || ""; } catch (_) { return; }
-    if (resume !== id) return;
+    if (requestedResume() !== id) return;
     try { sessionStorage.removeItem(RESUME_KEY); } catch (_) {}
     let y;
     if (HISTORY_SCOPE.test(id)) {
@@ -271,6 +287,7 @@
       if (pendingResume !== restore) return;
       pendingResume = null;
       restoreReadingY(y);
+      if (!HISTORY_SCOPE.test(id)) lastLocalY = Math.floor(window.scrollY);
     }
     pendingResume = restore;
     // Let the new text trigger font loads, then wait for fitVerse/scheduleBalance.
@@ -295,7 +312,10 @@
     if (!id) return;
     readingId = id;
     // Books outside the sync scope keep only a per-reader local offset.
-    if (!HISTORY_SCOPE.test(id)) return takeResume(id);
+    if (!HISTORY_SCOPE.test(id)) {
+      lastLocalY = Math.floor(window.scrollY);
+      return takeResume(id);
+    }
     noteReading(id, readingTitle());
     takeResume(id);
     readTimer = setTimeout(function () {
@@ -313,6 +333,7 @@
     try {
       if (y) localStorage.setItem(key, String(y));
       else localStorage.removeItem(key);
+      lastLocalY = y;
     } catch (_) {}
   }
 

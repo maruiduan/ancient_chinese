@@ -30,7 +30,7 @@ function monitor() {
   for (const type of ['pointerup', 'pointercancel']) document.addEventListener(type, event => {
     if (event.pointerId !== stats.pointer) return;
     stats.end = type;
-    const canvas = document.querySelector('#workbench');
+    const canvas = document.querySelector('#stage[data-machine=pixels] #access, #stage:not([data-machine=pixels]) #workbench');
     stats.capturedAtEnd = canvas?.hasPointerCapture(event.pointerId);
     stats.cursorAtEnd = canvas?.style.cursor;
   });
@@ -50,19 +50,27 @@ function layout(width, height, screen) {
   const issues = [];
   const stage = document.querySelector('#stage');
   const canvas = stage.querySelector('canvas');
-  const r = canvas.getBoundingClientRect();
+  const grid = screen === 'pixels';
+  const r = stage.getBoundingClientRect();
   if (width !== innerWidth || height !== innerHeight) issues.push('unexpected viewport');
   if (stage.dataset.machine !== screen || stage.dataset.view !== '3d') issues.push('wrong scene');
   if (document.documentElement.scrollWidth > document.documentElement.clientWidth) issues.push('horizontal overflow');
   if (r.height < .6 * height - .5 || r.width < width * .93 || r.top < 0 || r.bottom > height)
     issues.push('stage size ' + JSON.stringify(r));
+  if (grid) {
+    const editor = stage.querySelector('#access');
+    const box = editor.getBoundingClientRect();
+    if (canvas.checkVisibility() || Math.abs(box.height - box.width) > 1 ||
+        getComputedStyle(editor).touchAction !== 'none') issues.push('pixel editor not flat and square');
+    if (editor.querySelectorAll('.current-row').length !== 8) issues.push('wrong row highlight');
+  }
   if (getComputedStyle(canvas).touchAction !== 'none') issues.push('canvas can scroll');
   if (canvas.width > r.width * 2 + 2 || canvas.height > r.height * 2 + 2 || canvas.width < 200)
     issues.push('wrong pixel ratio');
   if (Math.abs(canvas.width / r.width - canvas.height / r.height) > .01) issues.push('stretched canvas');
   if (document.querySelector('main p, main article, dialog[open]')) issues.push('reading clutter');
   const boxes = [];
-  for (const el of document.querySelectorAll('.mast button, #home, #tools button, #dock button, #guide, output:not(#tape)')) {
+  for (const el of document.querySelectorAll('.mast button, #home, #tools button, #dock button, #guide, #hint, output:not(#tape)')) {
     const rect = el.getBoundingClientRect();
     const name = el.dataset.act || el.id || el.textContent;
     if (rect.left < -.5 || rect.right > width + .5 || rect.top < 0 || rect.bottom > height + 1)
@@ -79,9 +87,10 @@ function layout(width, height, screen) {
   }
   for (const el of document.querySelectorAll('[data-hit]:enabled')) {
     const box = el.getBoundingClientRect();
-    if (box.width < 20 || box.height < 20 || box.top < r.top || box.bottom > r.bottom ||
+    const min = grid ? 39 : 20;
+    if (box.width < min || box.height < min || box.top < r.top || box.bottom > r.bottom ||
         box.left < r.left || box.right > r.right ||
-        document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) !== canvas)
+        document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) !== (grid ? el : canvas))
       issues.push(el.dataset.hit + ' unreachable');
   }
   return issues;
@@ -263,7 +272,7 @@ async function exercise(send, unused, base, mobile) {
     const el = document.querySelector('${action === 'gate' ? '#workbench' : `[data-hit="${action}"]`}');
     const r = el.getBoundingClientRect();
     const x = r.left + r.width/2, y = r.top + r.height/2;
-    if (document.elementFromPoint(x,y).id !== 'workbench') throw Error('Missed canvas');
+    if (document.elementFromPoint(x,y) !== (el.dataset.hit?.startsWith('draw:') ? el : document.querySelector('#workbench'))) throw Error('Missed target');
     return {x,y};
   })()`);
   async function gesture(action, destination, { cancel = false, beforeRelease } = {}) {
@@ -286,7 +295,7 @@ async function exercise(send, unused, base, mobile) {
           ...(points[i] || points.at(-1)), button: 'left', buttons: up ? 0 : 1, clickCount: 1,
         });
       }
-      if (!i) await wait('stats.end === null && document.querySelector("canvas").hasPointerCapture(stats.pointer)');
+      if (!i) await wait(`stats.end === null && document.querySelector("${action.startsWith('draw:') ? '#access' : '#workbench'}").hasPointerCapture(stats.pointer)`);
     }
     // DevTools can acknowledge touchCancel before the DOM receives it.
     // Inspect capture as the same event bubbles past the canvas handler.
@@ -323,14 +332,15 @@ async function exercise(send, unused, base, mobile) {
   const url = base + '/cs/index.html';
   if (mobile) {
     await navigate(base + '/?lang=en');
-    await wait('document.querySelector(\'a.card[href="/cs/index.html"]\') && document.documentElement.lang === "en"');
-    await click('a.card[href="/cs/index.html"]');
+    await wait('document.querySelector(\'a.card[href="/cs/index.html?lang=en"]\') && document.documentElement.lang === "en"');
+    await click('a.card[href="/cs/index.html?lang=en"]');
   } else await navigate(url + '?lang=zh');
   await wait('document.querySelector("#stage")?.dataset.view === "3d" && stats.draws > 0', 350);
   assert.equal(await evaluate('document.documentElement.lang'), mobile ? 'en' : 'zh-CN');
   assert.equal(await count('[data-lab]'), 7);
   assert.equal(await count('[data-mode]'), 2);
-  assert.equal(await count('a#home[href="/"]'), 1);
+  assert.equal(await count('a#home[href="' + (mobile ? '/?lang=en' : '/') + '"]'), 1);
+  assert.equal(await text('h1'), mobile ? 'Computing' : '计算机原理');
   assert.equal(await count('#guide[aria-expanded=false]'), 1);
   assert.equal(await count('#library[open]'), 0);
   assert.equal(await count('#library details'), 8);
@@ -378,10 +388,11 @@ async function exercise(send, unused, base, mobile) {
   await act('reset');
   assert.equal(await text('#binary'), '000000');
 
-  const { draws, textures, buffers } = await evaluate('stats');
+  const { textures, buffers } = await evaluate('stats');
   await act('mode:pixels');
   await view('pixels');
-  assert(await evaluate(`stats.textures > ${textures} && stats.buffers > ${buffers} && stats.draws > ${draws}`));
+  assert(await evaluate(`stats.textures > ${textures} && stats.buffers > ${buffers}`));
+  const idleDraws = await evaluate('stats.draws');
   assert.equal(await count('[data-hit^="draw:"]'), 64);
   assert.equal(await text('#byte'), '01100110');
   for (const [name, bits] of [['smiley', '00111100'], ['rocket', '00011000'], ['clear', '00000000']]) {
@@ -400,6 +411,7 @@ async function exercise(send, unused, base, mobile) {
   assert.match(await text('#live-status'), /第 8 行|Row 8/);
   await act('picture:heart');
   assert.equal(await text('#byte'), '01100110');
+  assert.equal(await evaluate('stats.draws'), idleDraws, 'no WebGL draws during pixel editing');
   console.log(width, 'switchboard, audio, puzzle, touch/mouse painting and keyboard passed');
 
   await act('lab:gates');
@@ -433,7 +445,7 @@ async function exercise(send, unused, base, mobile) {
   assert.equal(await count('[data-hit^="bead:"]'), 20);
   await gesture('bead:19', -65, { cancel: true });
   assert.equal(await text('#abacus-value'), '0');
-  // Far above the canvas, the captured ray points away from the bead plane.
+  // Releasing a bead beyond the canvas cancels the stroke.
   if (!mobile) {
     await gesture('bead:19', -25000);
     assert.equal(await text('#abacus-value'), '0');
@@ -628,7 +640,7 @@ async function exercise(send, unused, base, mobile) {
     await click('[data-lang=' + lang + ']');
     assert.equal(await evaluate('new URL(location.href).searchParams.get("lang")'), lang);
     assert.equal(await text('#decimal'), '4');
-    assert.equal(await text('#guide'), lang === 'zh' ? '爸爸共读资料' : 'Parent Guide');
+    assert.equal(await text('#guide'), lang === 'zh' ? '共读' : 'Guide');
     await view('lamps');
     await focus('#guide');
     await space();

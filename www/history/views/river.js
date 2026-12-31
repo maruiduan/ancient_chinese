@@ -99,7 +99,7 @@ function detail(item, ui, text, era) {
     <details><summary>${text.parent}</summary>${row.parentDetail ?? row.parentNote}
       ${row.highlights?.map(h => `<p>${h.title} · ${h.parent}</p>`).join('') ?? ''}</details>
   </div><aside>
-    ${row.highlights && row.track === 'china' ? `<a class="primary explore" href="#dynasty/${row.id}">${t('进入本朝专馆 →','Explore This Dynasty →')}</a>` : ''}
+    ${row.highlights && row.track === 'china' ? `<a class="primary explore" href="#dynasty/${row.id}">${t('走进这个朝代 →','Explore This Dynasty →')}</a>` : ''}
     ${parallels(row, text)}
     <a class="visit" href="#hall/${row.hallId}/${row.exhibitId}">
       <svg viewBox="0 0 48 48" width="46" height="46" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6">
@@ -381,7 +381,7 @@ export function mount(root, ui, routeId, exhibit, restore) {
       </div>
     </section>
     <details class="dynasty-index">
-      <summary>${t('全部朝代专馆','All dynasty galleries')}</summary>
+      <summary>${t('全部朝代','All dynasties')}</summary>
       <div>${CHINA_DYNASTIES.map(localizeEntry).map(d => `<a href="#dynasty/${d.id}" style="--tone:${d.color}">${d.name}</a>`).join('')}</div>
     </details>
     <article class="entry panel" tabindex="-1" aria-live="polite"></article>

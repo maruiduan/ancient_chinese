@@ -8,7 +8,7 @@ function canyon(root, parts) {
   const { box, cyl, mesh, own, material, shadow } = parts;
   const pine = landscape(root, parts, 2.53);
   const stone = new T.IcosahedronGeometry(1, 0);
-  const strata = [0xcf8962, 0xe6a771, 0xe0a16c, 0xf0bf87, 0xd89869];
+  const strata = [0xa68069, 0xc6a286, 0xb5957e, 0xd2b698, 0xb5987e];
   for (const side of [-1, 1]) {
     const bank = group(root);
     bank.rotation.y = side < 0 ? Math.PI : 0;
@@ -18,10 +18,10 @@ function canyon(root, parts) {
         box(bank, strata[i], 10, .75, 3.08, 9.26 + inset, .025 + i * .732, j * 3, .145);
       }
     }
-    box(bank, 0x94ae58, 11, .29, 9, 10.16, 3.49, 0, .14);
-    box(bank, 0xeec28b, 1.15, .65, 2.24, 4.69, 3.08, 0, .065);
-    box(bank, 0xb5754d, 1.22, .18, 2.29, 4.7, 3.33, 0);
-    box(bank, 0xffd99c, 9, .057, 1.85, 9.31, 3.64, 0);
+    box(bank, 0x92a780, 11, .29, 9, 10.16, 3.49, 0, .14);
+    box(bank, 0xd4b797, 1.15, .65, 2.24, 4.69, 3.08, 0, .065);
+    box(bank, 0x966b54, 1.22, .18, 2.29, 4.7, 3.33, 0);
+    box(bank, 0xdbcaab, 9, .057, 1.85, 9.31, 3.64, 0);
     for (const [x, z, size] of [[5.3,-1.72,1.03],[6.4,-2.9,1.67],[8,-2.3,1.25],[4.9,-3.4,.73],[7,2.2,1.02],[8.6,3,1.4],[9.5,-3,1.62]]) {
       pine(bank, x, 3.61, side * z, size * (side > 0 ? .96 : 1.12));
     }
@@ -34,12 +34,12 @@ function canyon(root, parts) {
     }
     for (let i = 0; i < 8; i++) {
       const x = 4.78 + i * .36, z = side * (1.45 + .8 * Math.sin(i * i) ** 2);
-      const bush = mesh(bank, stone, i % 2 ? 0x719947 : 0xb6bd52, x, 3.68, z);
+      const bush = mesh(bank, stone, i % 2 ? 0x627659 : 0xa6ad7a, x, 3.68, z);
       bush.scale.set(.31, .18 + .15 * Math.cos(i), .31);
     }
   }
-  const river = material(0x329dc3, { roughness: .28, metalness: .12 });
-  box(root, river, 33, .28, 30, 0, -.14, 4, 0);
+  const river = material(0x527f89, { roughness: .28, metalness: .12 });
+  box(root, river, 33, .28, 82, 0, -.14, 30, 0);
   const ripple = own(new T.MeshBasicMaterial({ color: 0xe2fbff, transparent: true, opacity: .74 }));
   const glints = [];
   for (let i = 0; i < 42; i++) {
@@ -54,10 +54,10 @@ function truck(root, parts, i) {
   const { box, disk, brass, iron, steel, maple, walnut } = parts;
   const p = group(root);
   p.name = 'Truck ' + (i + 1);
-  const color = [0xdb452a, 0xf2a829, 0x228578, 0x568ac1, 0xd87029, 0xb64649][i];
+  const color = [0xae4935, 0xbf883b, 0x41736a, 0x546f89, 0xbd784e, 0x954349][i];
   box(p, iron, 1, .145, .59, 0, .21, 0);
   box(p, color, .42, .55, .62, .25, .5, 0, .052);
-  box(p, 0x74c8dc, .42, .21, .645, .28, .598, 0);
+  box(p, 0x99b5b7, .42, .21, .645, .28, .598, 0);
   box(p, color, .46, .095, .678, .25, .771, 0);
   box(p, color, .17, .2, .61, .45, .375, 0);
   box(p, steel, .09, .09, .676, .515, .224, 0);
@@ -76,9 +76,9 @@ function truck(root, parts, i) {
 
 // A lit, outlined 3D arrow pair sitting just in front of a structural member.
 function forces(parent, parts, compression, size) {
-  const { mesh, glow, own } = parts;
+  const { mesh, own } = parts;
   const pair = group(parent);
-  const color = compression ? 0xe34221 : 0x008376;
+  const color = compression ? 0xb34429 : 0x17675b;
   const fill = own(new T.MeshBasicMaterial({ color, toneMapped: false }));
   const outline = own(new T.MeshBasicMaterial({ color: 0xfff8cd }));
   const shape = new T.Shape();
@@ -89,7 +89,6 @@ function forces(parent, parts, compression, size) {
   for (const s of [-1, 1]) {
     const arrow = group(pair, s * .556);
     arrow.rotation.z = (s === 1) === compression ? Math.PI : 0;
-    glow(arrow, color, 1.3, 0, 0, -.025).material.opacity = .32;
     mesh(arrow, geo, outline).scale.set(1.17, 1.54, 1);
     mesh(arrow, geo, fill, 0, 0, .052);
   }
@@ -121,7 +120,7 @@ function structure(root, parts, type) {
   const arch = x => level - .47 - 2.26 * (x / half) ** 2;
   for (let i = 0; i < count; i++) {
     const x = -half + step * (i + .5);
-    const plank = box(root, i % 2 ? oak : 0xd9954d, step, .16, 1.99, x, level - .08, 0, .016);
+    const plank = box(root, i % 2 ? oak : 0xd7af7e, step, .16, 1.99, x, level - .08, 0, .016);
     members.push(bend => {
       plank.position.y = level - .08 + bend(x);
       plank.rotation.z = Math.atan(bend(x + .5) - bend(x - .5));
@@ -132,7 +131,7 @@ function structure(root, parts, type) {
       const x = -half + step * i, next = x + step;
       beam(type === 2 ? teal : walnut, .23, .2, [x, level - .24, z], [next, level - .24, z]);
       if (type === 1) {
-        beam(i % 2 ? 0xde9861 : 0xefba81, .36, .25, [x, arch(x), z], [next, arch(next), z]);
+        beam(i % 2 ? 0xb27851 : 0xdbb086, .36, .25, [x, arch(x), z], [next, arch(next), z]);
         if (i % 3 === 0 && i !== 12) beam(walnut, .16, .17, [x, arch(x), z], [x, level - .25, z]);
       }
     }
@@ -220,7 +219,7 @@ export function bridges({ $, pressed, badge }) {
       return -sag * shape + wobble * .16 * Math.sin(22 * wobble + .65 * x) * shape;
     }
     return {
-      view: { w: compact ? 11.9 : 14.6, h: 7.85, y: 3.37, yaw: -.18, pitch: compact ? .33 : .265, top: compact ? 62 : 0, bottom: compact ? 35 : 0 },
+      view: { w: compact ? 11.9 : 14.6, h: 7.85, y: 3.37, yaw: 0, pitch: .17, top: compact ? 62 : 0, bottom: compact ? 35 : 0 },
       refresh,
       grab(p) {
         if (Math.abs(p.x) > half + .4 || Math.abs(p.y - level - bend(p.x)) > 1.35) return;

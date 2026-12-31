@@ -1,7 +1,7 @@
 import * as T from '../shared/three/three.module.js';
 import { releaseSteps } from './data.js';
 import { unlock, effect } from './audio.js';
-import { group, release, star, brass } from './parts.js';
+import { group, release } from './parts.js';
 import { buildBench, lightStudio } from './bench.js';
 import { mechanism } from './mechanisms.js';
 import { miniature } from './miniatures.js';
@@ -41,11 +41,11 @@ export async function createStage(canvas, { move, replay, failed }) {
   if (!context || context.isContextLost()) return null;
   const renderer = new T.WebGLRenderer({ canvas, context, alpha: true, antialias: true });
   const host = canvas.parentElement;
-  const camera = new T.PerspectiveCamera(24, 1, .1, 80);
+  const camera = new T.OrthographicCamera(-1, 1, 1, -1, .1, 80);
   const scene = new T.Scene();
   const events = new AbortController();
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  let bench, stand, sparkles, observer;
+  let bench, stand, observer;
   const slide = spring(), energy = spring();
   const ray = new T.Raycaster(), ndc = new T.Vector2(), pointerPlane = new T.Plane();
   const world = new T.Vector3();
@@ -62,15 +62,19 @@ export async function createStage(canvas, { move, replay, failed }) {
     if (!w || !h) return;
     if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
     renderer.setSize(w, h, false);
-    camera.aspect = w / h;
-    portrait = 1 - smoothstep(camera.aspect, .75, 1.42);
-    const center = lerp(2.81, 3.92, portrait);
+    // Orthographic projection keeps all the letters on the same baseline.
+    // A small elevation reveals the drum's next facet and the model above.
+    const aspect = w / h;
+    portrait = 1 - smoothstep(aspect, .75, 1.42);
+    const center = lerp(3.09, 4.23, portrait);
     const target = new T.Vector3(0, center, 0);
-    const distance = 18.8;
-    camera.position.set(.072, .243, 1).setLength(distance).add(target);
+    camera.position.set(0, .135, 1).setLength(18.8).add(target);
     camera.lookAt(target);
-    const viewHeight = Math.max(lerp(7.12, 9.4, portrait), 8.72 / camera.aspect);
-    camera.fov = T.MathUtils.radToDeg(2 * Math.atan(viewHeight / (2 * distance)));
+    const halfHeight = Math.max(lerp(7.3, 9.9, portrait), 8.72 / aspect) / 2;
+    camera.top = halfHeight;
+    camera.bottom = -halfHeight;
+    camera.right = halfHeight * aspect;
+    camera.left = -camera.right;
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     bench.lift(lerp(3.72, 5.29, portrait));
@@ -78,11 +82,11 @@ export async function createStage(canvas, { move, replay, failed }) {
     schedule();
   }
 
-  function replaceToy() {
+  function replaceToy(still = reduced.matches) {
     release(toy?.root);
     toy = miniature(stand, current.word);
     toy.word = current.word;
-    pop = reduced.matches ? 2 : 0;
+    pop = still ? 2 : 0;
     host.dataset.prop = current.word;
   }
 
@@ -148,10 +152,6 @@ export async function createStage(canvas, { move, replay, failed }) {
     stand.scale.setScalar(s * intro * (1 + .154 * bounce));
     stand.position.y = .012 + .177 * Math.abs(bounce);
     toy.animate?.(time, life && !reduced.matches, pop);
-    sparkles.forEach((spark, i) => {
-      spark.scale.setScalar(.86 + .17 * Math.sin(2.91 * time + i));
-      spark.rotation.z = Math.cos(time * 1.44 + i) * .18;
-    });
   }
 
   function schedule() {
@@ -165,9 +165,12 @@ export async function createStage(canvas, { move, replay, failed }) {
   }
 
   function paint(now) {
-    const dt = last ? clamp((now - last) / 1000, 0, .28) : 0;
+    const elapsed = last ? (now - last) / 1000 : 0;
+    const dt = clamp(elapsed, 0, .28);
     last = now;
-    const still = reduced.matches;
+    // If a whole gesture's worth of frames was dropped, show the new word
+    // immediately. Replaying a spring in slow motion puts it behind speech.
+    const still = reduced.matches || elapsed > .45;
     if (!still) time += dt;
     sinceMove = still ? 2 : sinceMove + dt;
     pop = still ? 2 : pop + dt;
@@ -195,7 +198,7 @@ export async function createStage(canvas, { move, replay, failed }) {
       effect('spring');
       if (!magic && !drum && !still) pop = 0;
     }
-    if (toy.word !== current.word && (struck || sinceMove > .274)) replaceToy();
+    if (toy.word !== current.word && (struck || sinceMove > .274)) replaceToy(still);
     pose();
     renderer.render(scene, camera);
     projectHandles();
@@ -316,8 +319,6 @@ export async function createStage(canvas, { move, replay, failed }) {
     lightStudio(scene, renderer);
     bench = buildBench(scene);
     stand = group(bench.head, 0, .012);
-    sparkles = [[-1.91, 1.35, .17], [-1.63, 1.77, .08], [1.83, 1.55, .124]].map(
-      ([x, y, radius]) => star(bench.head, brass(), x, y, -.21, radius, 4));
     observer = new ResizeObserver(() => {
       try { resize(); } catch { failed(); }
     });

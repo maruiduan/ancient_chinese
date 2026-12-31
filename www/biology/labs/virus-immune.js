@@ -1,78 +1,75 @@
-import { T, vec, tau, sample, group, ball, tube, ring, rod, glass, lit, halo, capsid,
+import { T, vec, tau, sample, group, ball, tube, ring, rod, glass, lit, capsid,
   clamp, smooth, mix } from '../shapes.js';
 import { advance, defense } from '../biology-core.js';
 import { sound, speak } from '../audio.js';
 
 function cellSurface(root) {
   const tissue=group(root,[0,-.73,0]);
-  const cell=ball(tissue,glass(0x6bdaa6,.84),[0,-8,-1],8.3,8,4.1);
+  const cell=ball(tissue,glass(0x7da595,.84),[0,-8,-1],8.3,8,4.1);
   const lipids=group(tissue);
   for (let i=-20;i<=20;i++) {
     const a=.069*i;
     const column=group(lipids,[8.3*Math.sin(a),8*(Math.cos(a)-1),0]);
     column.rotation.z=-a;
-    rod(column,0xffda69,[0,-.15,0],[0,-.51,0],.059);
-    ball(column,0x239481,[0,-.6,0],.256);
-    ball(column,0x72ca75,[0,.015,0],.283);
-    ball(column,0xadef8c,[.254,-.12,-.57],.28);
+    rod(column,0xd2a66c,[0,-.15,0],[0,-.51,0],.059);
+    ball(column,0x416d63,[0,-.6,0],.256);
+    ball(column,0x729976,[0,.015,0],.283);
+    ball(column,0x89a477,[.254,-.12,-.57],.28);
   }
   for (let i=0;i<29;i++) {
     const x=5.65*Math.cos(i*2.4);
-    ball(tissue,glass(0xd0ffad,.49),[x,-1.07-(i%6)*.418-x*x*.066,2],.1+.128*(i%4)/3);
+    ball(tissue,glass(0xb7cb8c,.49),[x,-1.07-(i%6)*.418-x*x*.066,2],.1+.128*(i%4)/3);
   }
   const receptor=group(tissue,[0,.22,.46],'dock');
-  tube(receptor,0x14817e,[[0,-.94,0],[0,-.2,0],[0,.17,0]],.29);
-  tube(receptor,0x27669a,[[-.52,.72,0],[-.46,.29,0],[0,.15,0],[.46,.29,0],[.52,.72,0]],.191);
-  for (const side of [-1,1]) ball(receptor,0x48b8d4,[side*.52,.72,0],.204);
+  tube(receptor,0x326363,[[0,-.94,0],[0,-.2,0],[0,.17,0]],.29);
+  tube(receptor,0x314e6a,[[-.52,.72,0],[-.46,.29,0],[0,.15,0],[.46,.29,0],[.52,.72,0]],.191);
+  for (const side of [-1,1]) ball(receptor,0x5594a3,[side*.52,.72,0],.204);
   const target=ring(receptor,lit(0xffbd26),[0,.66,0],.767,.045,true);
-  const lamp=halo(tissue,[0,-1.14,1],0xffb311,6.52,.85);
-  const green=new T.Color(0x57d99c),amber=new T.Color(0xff9941);
+  const green=new T.Color(0x789782),amber=new T.Color(0xbd6842);
   return (alert,waiting,time)=>{
     target.visible=waiting;
     target.scale.setScalar(1+.11*Math.sin(time*5));
     cell.material.color.copy(green).lerp(amber,alert);
-    lamp.material.color.copy(green).lerp(amber,alert);
-    lamp.material.opacity=.4+.26*alert*(1+Math.sin(time*6));
   };
 }
 
 function antibody(parent) {
   const y=group(parent);
-  rod(y,0x2355a6,[0,-.59,0],[0,.02,0],.118);
+  rod(y,0x2c4e6d,[0,-.59,0],[0,.02,0],.118);
   for(const side of [-1,1]) {
-    rod(y,0x2078cb,[0,-.05,0],[side*.364,.45,0],.115);
-    rod(y,0x57c3e6,[.18*side,.006,0],[.51*side,.408,0],.065);
+    rod(y,0x2a607c,[0,-.05,0],[side*.364,.45,0],.115);
+    rod(y,0x68a4b1,[.18*side,.006,0],[.51*side,.408,0],.065);
     ball(y,lit(0xffbe23),[side*.364,.45,0],.13);
   }
   ball(y,0x205ea9,[0,-.59,0],.119);
-  halo(y,[0,0,-.11],0x62cef4,1.77,.39);
   return y;
 }
 function whiteCell(root) {
   const g=group(root);
   ball(g,glass(0xf8ffff,.86),[0,0,0],1.27,1.16,1.09);
-  ball(g,glass(0xcde9ff,.47),[0,0,0],1.38,1.25,1.17);
-  ball(g,0x926dbd,[.35,.32,.16],.64,.55,.47);
+  ball(g,glass(0xc0d6d5,.47),[0,0,0],1.38,1.25,1.17);
+  ball(g,0x685678,[.35,.32,.16],.64,.55,.47);
   const lobes=sample(14,(_,i)=>{
     const a=i*tau/14;
     return ball(g,glass(0xe4f9ff,.82),[1.07*Math.cos(a),.96*Math.sin(a),0],.36);
   });
-  for(const side of [-1,1]) {
-    ball(g,0x342642,[side*.38,.08,1.13],.098,.139,.065);
-    ball(g,0xffffff,[side*.38-.022,.118,1.185],.032);
-    ball(g,0xff9d95,[side*.61,-.08,1.045],.132,.07,.029);
+  // The macrophage has a kidney-shaped nucleus and small lysosomes.
+  ball(g,0x685678,[-.24,.39,.17],.39,.35,.31);
+  for (let i=0;i<18;i++) {
+    const a=i*2.4, r=.55+.36*Math.sqrt(i/18);
+    ball(g,i%3?0x8b8299:0x527884,[r*Math.sin(a),.91*r*Math.cos(a),.58],.06+.021*(i%3));
   }
-  tube(g,0x342642,[[-.19,-.12,1.163],[0,-.23,1.171],[.19,-.12,1.163]],.035);
   return {g,wobble(time) {
     lobes.forEach((o,i)=>o.scale.setScalar(.337+.084*Math.sin(i*1.3+time*5)));
   }};
 }
 
-export function immune({root,state,portrait,controls,button,t,caption,badges,badge}) {
+export function immune({root,state,portrait,controls,button,t,caption,badges,badge,specimen}) {
   state.step ??= 0;
   const bench=cellSurface(root);
   const virus=group(root,[0,0,0],'dock');
-  capsid(virus,1.02);
+  const {shell}=capsid(virus,1.02);
+  specimen(shell,'virus',2.37);
   const home=vec(portrait?-1.88:-3.07,portrait?2.03:1.65,.46), lock=vec(0,1.02,.46);
   const dots=sample(6,()=>ball(root,lit(0xf59622),[0,0,0],.08));
   const ribbon=tube(root,lit(0xff7e12),sample(60,u=>[.32*Math.sin(5*tau*u),-.35-2.23*u,3.5+.25*Math.cos(5*tau*u)]),.075);
@@ -102,7 +99,7 @@ export function immune({root,state,portrait,controls,button,t,caption,badges,bad
   const durations=[.64,2.46,1.14,2.63];
   function read() {
     const i=state.step, step=defense[i];
-    caption(t(...step.role),t('免疫大战','Immune defense'),t(...step.voice),Math.min(i+1,4)+' / 4');
+    caption(t(...step.role),t('病毒与免疫','Immunity'),t(...step.voice),Math.min(i+1,4)+' / 4');
     action.dataset.step=step.id;
     action.textContent=t(...step.name);
     action.disabled=playing;

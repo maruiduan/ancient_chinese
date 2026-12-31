@@ -252,7 +252,7 @@ export async function coaster(root,node,state) {
       hud.text=({ready:t('准备就绪','Ready'),rolling:t('冲刺中','Rolling!'),win:t('叮！到达终点！','Bell rung!'),
         stall:t('能量不够，滑回谷底了！','Not enough energy — rolled back!')})[status]+'\n'+
         t('势能 ','PE ')+pe.toFixed(2)+' J  ·  '+t('动能 ','KE ')+ke.toFixed(2)+' J'
-      hud.hint=t('拖把手 · 点球','Drag handles · Tap ball')
+      hud.hint=''
       state.marbleX=ball.position.x
     }}
 }

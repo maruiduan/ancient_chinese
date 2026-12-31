@@ -62,6 +62,17 @@ async function body(send,site,www,mobile) {
     await wait('true');
   }
 
+  async function specimen(name,show) {
+    await wait('!document.querySelector("#specimen").hidden',400);
+    const active=()=>evaluate('document.querySelector("#lab").hasAttribute("data-anatomy")');
+    if (await active()!==show) await click('#specimen');
+    assert.equal(await active(),show);
+    const path='/body/assets/models/'+name+'.glb';
+    const loads=await evaluate('performance.getEntriesByType("resource").filter(r=>new URL(r.name).pathname==='+JSON.stringify(path)+').length');
+    assert.equal(loads,1);
+    await paint(name+(show?' anatomy':' mechanism'));
+  }
+
   // Send real input at the visible hardware, with no scene test hooks.
   async function gesture(from,to,held,selector='#stage > canvas') {
     const b=await evaluate('document.querySelector('+JSON.stringify(selector)+').getBoundingClientRect().toJSON()');
@@ -97,7 +108,15 @@ async function body(send,site,www,mobile) {
     assert.equal(await evaluate('document.querySelector("#stage canvas").dataset.renderer'),renderer);
     assert.equal(await evaluate('document.querySelector("details").open'),false);
     assert.equal(await evaluate('document.querySelector("#mute").ariaPressed'),'true');
-    await paint('heart');
+    if (fallback) {
+      assert.equal(await evaluate('document.querySelector("#specimen").hidden'),true);
+      await paint('heart');
+    } else {
+      await wait('document.querySelector("#lab[data-anatomy]")',400);
+      await specimen('heart',true);
+      await specimen('heart',false);
+      await specimen('heart',true);
+    }
     await gesture([.12,.5],[.88,.5],null,'#activity');
     assert.equal(await read(),'175');
     const position=await evaluate('document.querySelector("#trace circle").getAttribute("cx")');
@@ -123,6 +142,11 @@ async function body(send,site,www,mobile) {
     await input('pull',93);
     assert.equal(await evaluate('document.querySelector("#auto").ariaPressed'),'false');
     await paint('lungs full');
+    if (!fallback) {
+      await specimen('lungs',true);
+      await input('pull',10);
+      await wait('document.getElementById("pull").value==="10"');
+    }
 
     await lab('eye');
     await paint('eye');
@@ -141,6 +165,15 @@ async function body(send,site,www,mobile) {
     await wait('document.querySelector("#value").innerText==="In front"');
     await click('[data-lang=zh]');
     await paint('eye in Chinese');
+    if (!fallback) {
+      await specimen('eye',true);
+      await click('[data-angle=front]');
+      await paint('eye front');
+      await specimen('eye',false);
+      assert.equal(await evaluate('document.querySelector("[data-glass=convex]").ariaPressed'),'true');
+    } else {
+      assert.equal(await evaluate('performance.getEntriesByType("resource").some(r=>r.name.endsWith(".glb"))'),false);
+    }
 
     await lab('motion');
     await paint('arm');
@@ -170,13 +203,13 @@ async function body(send,site,www,mobile) {
     await click('summary');
     assert.equal(await evaluate('document.querySelector("details").open'),true);
     if (disabled) await send('Page.removeScriptToEvaluateOnNewDocument',disabled);
-    console.log(width,renderer,'body workshop passed');
+    console.log(width,renderer,'body passed');
   }
   await send('Page.removeScriptToEvaluateOnNewDocument',monitor);
   await navigate(www+'/?lang=en');
-  const card='a.card[href="/body/index.html?lang=en"]';
+  const card='a[href="/body/index.html?lang=en"]';
   await wait('document.querySelector('+JSON.stringify(card)+')');
-  assert.equal(await text(card+' .name'),'Human Body & Senses 3D Workshop');
+  assert.equal(await text(card+' .name'),'Human Body & Senses');
   assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true);
 }
 run(body,60000).catch(error=>{console.error(error);process.exitCode=1;});

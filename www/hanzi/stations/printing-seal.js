@@ -3,19 +3,21 @@ import { group, box, ball, drum, ring, lathe, tube, bench, sheet, face, font, la
 import { sound } from '../audio.js';
 import { glyph } from '../glyphs.js';
 
+const stock=[...'马铭山水龙福明日'];
+const woodblock=[...'山水日月'];
 export const printing=[
-  ['print','印刷术','Printing',print],
+  ['print','印刷术','Printing',print,stock.join('')+woodblock.join('')],
   ['seal','篆刻印章','Seals',seal],
 ];
 
 function print({s,t,title,read,pick,actions}) {
-  const stock=[...'马铭山水龙福明日'];
-  const custom=[...'马铭山水'];
+  const custom=stock.slice(0,4);
   const slots=[];
   let movable=false,inked=false,selected=0,dragOrigin;
-  s.view(7.64,7.74,1.86,.78,0);
+  const pitch=.87;
+  s.flat(7.64,7.95,1.86,pitch);
   const desk=group(s.root,0,1.86,0);
-  desk.rotation.x=-.87;
+  desk.rotation.x=-pitch;
   box(desk,'walnut',0,0,-.343,6.974,6.024,.532,.166);
   box(desk,'oak',0,0,-.086,6.878,5.913,.091);
   const frame=group(desk,0,-.294,0);
@@ -40,7 +42,7 @@ function print({s,t,title,read,pick,actions}) {
   const rack=group(desk,0,-2.131,0);
   box(rack,'dark',0,0,0,6.394,1.119,.205);
   const typePosition=i=>(1.5-i)*1.311; // The plate reads right to left before transfer.
-  const letters=()=>movable?custom:[...'山水日月'];
+  const letters=()=>movable?custom:woodblock;
   function info() {
     read(inked?t('已上墨','Inked'):movable?t('第 '+(selected+1)+' 格','Slot '+(selected+1)):t('整块雕版','One block'));
     buttons.press.disabled=!inked;

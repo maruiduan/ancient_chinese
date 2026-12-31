@@ -9,9 +9,12 @@ const models = path.join(www, 'subjects/assets/models')
 const catalogue = import('../www/subjects/data/halls.js')
 const exhibits = catalogue.then(({ HALLS }) => HALLS.flatMap(h => h.exhibits))
 
-test('Science Halls follows River of Time on the homepage', () => {
+test('Basic Physics is linked from the homepage under its subject name', () => {
   const page = fs.readFileSync(path.join(www, 'index.html'), 'utf8')
-  assert.match(page, /href="\/history\/index.html"[^]*?<\/a>\s*<a class="card live" href="\/subjects\/index.html">/)
+  const entry = page.match(/<a\b[^>]*href="\/subjects\/index\.html"[^>]*>.*?<\/a>/s)?.[0]
+  assert.ok(entry)
+  assert.match(entry, /基础物理/)
+  assert.match(entry, /Basic Physics/)
 })
 
 test('Interactive exhibits have bilingual copy, safe lab labels and controls', async () => {
@@ -34,10 +37,8 @@ test('Interactive exhibits have bilingual copy, safe lab labels and controls', a
     assert.equal(typeof homeLab.adultNeeded, 'boolean', id)
     assert.ok(Array.isArray(controls) && controls.length, id)
     assert.equal(new Set(controls.map(c => c.key)).size, controls.length)
-    if (['pulley_system','sound_waves','seed_sprout','inclined_plane','buoyancy_tank','optical_prism','circuit_lab_v2'].includes(id)) {
-      assert.ok(tryPrompt.zh.length <= 18 && tryPrompt.en.split(/\s+/).length <= 8, id)
-      assert.doesNotMatch(tryPrompt.zh + tryPrompt.en, /[\r\n]|\p{Extended_Pictographic}/u, id)
-    }
+    assert.ok(tryPrompt.zh.length <= 18 && tryPrompt.en.split(/\s+/).length <= 8, id)
+    assert.doesNotMatch(tryPrompt.zh + tryPrompt.en, /[\r\n]|\p{Extended_Pictographic}/u, id)
     const copy = [name, question, tryPrompt, answer, parentNote, homeLab.title, homeLab.steps]
     if (HALLS[1].exhibits.includes(exhibit)) copy.push(exhibit.tagline)
     if (exhibit.historyLink?.zh || exhibit.historyLink?.en) copy.push(exhibit.historyLink)
@@ -142,6 +143,29 @@ async function loadScene(id, hall, setup) {
   }
   return { sim, state, changes, advance, action: sim.action, node: name => scene.getObjectByName(name) }
 }
+
+test('the default gear and magnet views preserve distances on the tabletop', async () => {
+  const { PerspectiveCamera, Vector3 } = await import('../www/shared/three/three.module.js')
+  const { framing } = await import('../www/subjects/scenes/framing.js')
+  for (const id of ['gear_train','magnet_field']) {
+    const { sim } = await loadPhysics(id)
+    for (const [w,h] of [[361,367],[700,570]]) {
+      const camera = new PerspectiveCamera(sim.fov,w/h,.03,100)
+      const { target,orbit } = framing(sim,camera.aspect,camera.fov)
+      assert.equal(sim.polarRange[0],0)
+      camera.position.setFromSpherical(orbit.makeSafe()).add(target)
+      camera.lookAt(target)
+      camera.updateMatrixWorld()
+      const project = (x,z) => new Vector3(x,.31,z).project(camera).multiply(new Vector3(w/2,h/2,0))
+      // The same hand movement must cover the same distance in either axis,
+      // even at the far side of the model.
+      const unit = project(0,0).distanceTo(project(1,0))
+      for (const x of [-2,0,2]) for (const z of [-1,0]) {
+        assert.ok(Math.abs(project(x,z).distanceTo(project(x,z+1))-unit)<.01, id)
+      }
+    }
+  }
+})
 
 test('same work lifts the crate in either mode', async () => {
   const {sim,node,advance,action}=await loadPhysics('pulley_hoist')
@@ -901,8 +925,11 @@ test('switch, bulb removal, brightness and short warning follow the circuit', as
 
 test('Science Halls uses drawn branch icons and emoji-free controls and captions', async () => {
   const {BRANCHES}=await catalogue
-  assert.deepEqual(BRANCHES.map(b=>b.en),['Maths','Earth','Engineering'])
-  for(const branch of BRANCHES) assert.match(branch.icon,/^M[0-9]/)
+  assert.deepEqual(BRANCHES.map(b=>b.en),['Math','Earth','Engineering'])
+  for(const branch of BRANCHES) {
+    assert.match(branch.icon,/^M[0-9]/)
+    assert.ok(fs.existsSync(path.join(www,branch.id,'index.html')))
+  }
   const dir=path.join(www,'subjects')
   for(const file of fs.readdirSync(dir,{recursive:true}).filter(file=>/\.(css|js|html|svg)$/.test(file))) {
     const source=fs.readFileSync(path.join(dir,file),'utf8')

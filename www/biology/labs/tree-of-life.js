@@ -21,11 +21,11 @@ function goldfish(g) {
     pos.setXYZ(i,x,pos.getY(i)*f,pos.getZ(i)*f);
   }
   flank.geometry.computeVertexNormals();
-  gradient(flank,0xffedb0,0xff6108,(x,y)=>smooth((y+.96)*1.24));
+  gradient(flank,0xffedb0,0xda692b,(x,y)=>smooth((y+.96)*1.24));
   function fin(base,p,fn,count=8) {
     const hinge=group(base,p);
     const m=sheet(hinge,{color:0xffffff,roughness:.38},fn);
-    gradient(m,0xff5408,0xffb836,(x,y)=>Math.hypot(x,y)*.78);
+    gradient(m,0xc95421,0xe5a952,(x,y)=>Math.hypot(x,y)*.78);
     for (let i=0; i<count; i++) {
       const v=(i+.55)/count;
       tube(hinge,0xffcd70,sample(10,u=>fn(.12+.84*u,v)),.009);
@@ -91,25 +91,25 @@ function goldfish(g) {
   };
 }
 
-function leaf(g,p,angle,length,paint=0x4b993f) {
+function leaf(g,p,angle,length,paint=0x487447) {
   const stem=group(g,p);
   stem.rotation.z=angle;
   stem.scale.setScalar(length);
   const fn=(u,v)=>[u,(v-.5)*Math.sin(Math.PI*u)**.73*.8,.15*Math.sin(u*3.8)-.2*Math.abs(v-.5)*Math.sin(u*3.14)];
   sheet(stem,paint,fn);
-  tube(stem,0xa7ca55,sample(10,u=>fn(u*.94,.5)),.016);
+  tube(stem,0x9aa856,sample(10,u=>fn(u*.94,.5)),.016);
   return stem;
 }
 function flower(g) {
-  tube(g,0x47832b,[[0,-1.24,0],[.08,-.65,0],[-.1,-.1,0],[.05,.76,0]],.082);
-  const leaves=[leaf(g,[.08,-.81,0],.58,1.25),leaf(g,[.02,-.56,0],2.78,1.24,0x69b931),
-    leaf(g,[0,-1.04,0],3.06,.82),leaf(g,[-.03,-.23,-.1],.21,.78,0x96bd34)];
+  tube(g,0x406136,[[0,-1.24,0],[.08,-.65,0],[-.1,-.1,0],[.05,.76,0]],.082);
+  const leaves=[leaf(g,[.08,-.81,0],.58,1.25),leaf(g,[.02,-.56,0],2.78,1.24,0x6a9244),
+    leaf(g,[0,-1.04,0],3.06,.82),leaf(g,[-.03,-.23,-.1],.21,.78,0x879945)];
   ball(g,0x83522a,[0,-1.26,0],.57,.16,.41);
   for (let i=0;i<6;i++) ball(g,0x6a9d38,[Math.cos(i)*.47,-1.24,Math.sin(i)*.29],.18,.1,.16);
   const head=group(g,[0,.71,.045]);
   for (let i=0;i<22;i++) {
     const a=i*tau/22, r=i%2?.56:.48;
-    const petal=ball(head,i%2?0xffb008:0xffda29,[r*Math.cos(a),r*Math.sin(a),i%2?0:.05],.342,.14,.094);
+    const petal=ball(head,i%2?0xc78516:0xe1ad32,[r*Math.cos(a),r*Math.sin(a),i%2?0:.05],.342,.14,.094);
     petal.rotation.z=a;
   }
   ball(head,0x713313,[0,0,.11],.43,.43,.17);
@@ -147,7 +147,7 @@ function mushroom(g) {
     const a=tau*i/32;
     rod(stalk,0xf9e2b7,[.31*Math.cos(a),.034,.31*Math.sin(a)],[1.14*Math.cos(a),.147,1.14*Math.sin(a)],.02);
   }
-  const hat=mesh(stalk,new T.SphereGeometry(1,48,24,0,tau,0,1.64),0xe33e1c,[0,.23,0]);
+  const hat=mesh(stalk,new T.SphereGeometry(1,48,24,0,tau,0,1.64),0xae422a,[0,.23,0]);
   hat.scale.set(1.26,1.19,1.26);
   for (let i=0; i<19;i++) {
     const a=i*2.4,y=.19+.8*i/19,r=Math.sqrt(1-y*y);
@@ -170,11 +170,11 @@ function mushroom(g) {
 function bacterium(g) {
   const bodies=sample(2,()=>{
     const b=group(g);
-    mesh(b,new T.CapsuleGeometry(.64,1.12,10,24),glass(0x31b89c,.78));
-    tube(b,0x178575,sample(34,u=>[.24*Math.cos(18*u),1.63*u-.77,.22*Math.sin(18*u)]),.052);
+    mesh(b,new T.CapsuleGeometry(.64,1.12,10,24),glass(0x377e6c,.78));
+    tube(b,0x24574f,sample(34,u=>[.24*Math.cos(18*u),1.63*u-.77,.22*Math.sin(18*u)]),.052);
     for(let i=0;i<18;i++) {
       const a=i*2.4, y=i*.07-.6;
-      ball(b,0xb7f78a,[.5*Math.cos(a),y,.5*Math.sin(a)],.062);
+      ball(b,0xb4ca86,[.5*Math.cos(a),y,.5*Math.sin(a)],.062);
       rod(b,0x34988b,[.6*Math.cos(a),y,.6*Math.sin(a)],[.78*Math.cos(a),y+.1,.78*Math.sin(a)],.023);
     }
     const tail=group(b,[0,-1.15,0]);
@@ -195,13 +195,13 @@ function bacterium(g) {
 function paramecium(g) {
   const cell=group(g);
   cell.rotation.z=-.71;
-  ball(cell,glass(0x8c78d9,.44),[0,0,0],.91,1.62,.86);
-  ball(cell,0x774fb0,[.04,.06,.13],.39,.67,.41).rotation.z=-.24;
+  ball(cell,glass(0x7e749c,.44),[0,0,0],.91,1.62,.86);
+  ball(cell,0x624d75,[.04,.06,.13],.39,.67,.41).rotation.z=-.24;
   const sacs=sample(9,(_,i)=>ball(cell,i%2?0xffbf49:0x66d5d9,[0,0,0],i%2?.098:.185));
   const hairs=sample(54,(_,i)=>{
     const a=i*tau/54;
     const h=group(cell,[.89*Math.cos(a),1.6*Math.sin(a),0]);
-    tube(h,0x7167b8,[[0,0,0],[.14,.019,0],[.21,.08,.04]],.019);
+    tube(h,0x5a4f7e,[[0,0,0],[.14,.019,0],[.21,.08,.04]],.019);
     return h;
   });
   return (time,action)=>{
@@ -213,8 +213,10 @@ function paramecium(g) {
     });
   };
 }
-function virus(g) {
-  const {shell}=capsid(g,1.35);
+function virus(g,specimen) {
+  const shell=group(g);
+  const {shell:sketch}=capsid(shell,1.35);
+  specimen(sketch,'virus',3.1);
   return (time,action)=>shell.rotation.set(.2*time,time*.34+action*2,.4);
 }
 
@@ -240,7 +242,7 @@ function ruler(root,portrait) {
   };
 }
 
-export function tree({ root,portrait,state,t,choices,button,modes,caption,badges,badge,hear,front }) {
+export function tree({ root,portrait,state,t,choices,button,modes,caption,badges,badge,hear,front,specimen }) {
   state.selected ??= 'animal';
   // Each mount is [x, specimen centre, depth, half-width of stand].
   const mounts=portrait ? [
@@ -251,7 +253,7 @@ export function tree({ root,portrait,state,t,choices,button,modes,caption,badges
     [3.36,1.42,-.41,1.02],[5.5,-.45,.13,1.08],[3.39,-1.04,1,.84],
   ];
   const tree=group(root);
-  const branch=0xab6635;
+  const branch=0x895134;
   mounts.forEach(([x,y,z,r],i)=>{
     const top=y-(i?r*.9:r*.82);
     const base=pedestal(tree,[x,top,z],r,!!i);
@@ -269,14 +271,14 @@ export function tree({ root,portrait,state,t,choices,button,modes,caption,badges
     if (portrait && i===2) return;
     const twig=group(tree,stem[2]);
     twig.scale.x=s;
-    leaf(twig,[0,0,0],.31,.74,0x70a448);
-    leaf(twig,[.24,.08,0],.94,.45,0x95b956);
+    leaf(twig,[0,0,0],.31,.74,0x5d824a);
+    leaf(twig,[.24,.08,0],.94,.45,0x94a965);
   });
   const showScale=ruler(root,portrait);
   const build=[goldfish,flower,mushroom,bacterium,paramecium,virus];
   const specimens=species.map(({id},i)=>{
     const model=group(tree,[0,0,0],id);
-    const animate=build[i](model);
+    const animate=build[i](model,specimen);
     return {id,model,animate};
   });
   // The selected specimen trades places with the previous one. The virus

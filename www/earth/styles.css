@@ -1,0 +1,255 @@
+* { box-sizing: border-box }
+:root {
+  color-scheme: light;
+  --green: #34695d;
+  --deep: #204d43;
+  --red: #983e2c;
+  --border: #cfc4ae;
+}
+body {
+  margin: 0 auto;
+  width: min(93%, 1320px);
+  padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
+  font: 1rem/1.35 var(--sans);
+  color: var(--ink);
+  background: var(--paper);
+}
+button, a, summary {
+  appearance: none;
+  background: transparent;
+  border: none;
+  text-decoration: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+button, a, summary, #hint, .readings > span, label > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5em;
+}
+button { min-height: 44px; padding: 0 16px }
+:focus-visible { outline: 3px solid var(--red); outline-offset: 2px }
+[hidden], .symbols { display: none !important }
+svg {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+header, nav, .language, .readings, .strength, #controls > div { display: flex; align-items: center }
+header { min-height: 72px; gap: 20px; border-bottom: 1px solid var(--rule) }
+#home { font: 1.85rem/1 "Lucca Title", Georgia, serif; gap: 10px; min-height: 44px }
+.seal {
+  display: grid;
+  place-content: center;
+  width: 36px;
+  height: 36px;
+  background: var(--seal);
+  color: var(--paper);
+  outline: 1px solid var(--paper);
+  outline-offset: -4px;
+  font-size: 21px;
+  border-radius: 4px 3px 5px 2px;
+  transform: rotate(-3deg);
+}
+h1, h2 { font-family: Georgia, var(--song); margin: 0; line-height: 1.24; letter-spacing: .025em }
+h1 { padding-left: 20px; border-left: 1px solid var(--border); font-size: 1.45rem }
+.language { margin-left: auto; padding: 0 4px; background: #efeade; border-radius: 30px; box-shadow: inset 0 1px 2px #61311012 }
+.language button { min-width: 46px; padding: 0 10px; font-size: .9rem; color: var(--muted); position: relative; isolation: isolate }
+.language [aria-pressed=true] { color: var(--deep) }
+.language [aria-pressed=true]::before {
+  content: ""; background: var(--surface); border-radius: 30px; position: absolute;
+  inset: 4px 0; z-index: -1; box-shadow: 0 1px 4px #64351a24;
+}
+#mute { width: 44px; padding: 0; margin-left: -9px; border: 1px solid var(--rule); background: var(--surface); color: var(--deep); border-radius: 50% }
+#mute[aria-pressed=true] { color: var(--muted) }
+nav { margin: 12px auto 14px; justify-content: center; gap: clamp(8px, 2vw, 36px) }
+nav button { padding: 8px clamp(20px, 2.1vw, 32px); border-radius: 10px; color: var(--soft); font-size: 1.07rem; gap: .64em }
+nav svg { width: 38px; height: 36px; color: #503925; stroke-width: 1.65 }
+nav [aria-pressed=true], .strength [aria-pressed=true] {
+  color: var(--deep);
+  background: #e5ede5;
+  box-shadow: inset 0 0 0 1px #a0b6a6;
+}
+#stage {
+  position: relative;
+  isolation: isolate;
+  user-select: none;
+  overflow: hidden;
+  height: clamp(455px, 100svh - 313px, 765px);
+  min-height: 60svh;
+  border-radius: 14px;
+  background: url(./landscape.svg) center / 100% 100% no-repeat, #f1eee2;
+  box-shadow: inset 0 0 0 1px #b6935a42;
+}
+canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none }
+canvas:active { cursor: grabbing }
+canvas[aria-hidden=true] { visibility: hidden }
+[data-active=quake] canvas, [data-active=fossils] canvas { cursor: pointer }
+#hint, .readings, .slopes { position: absolute; pointer-events: none }
+#hint {
+  top: 22px; left: 26px; min-height: 44px; max-width: min(16em, 100% - 146px);
+  font-size: clamp(1.15rem,1.65vw,1.45rem); line-height: 1.45; color: var(--ink);
+  text-wrap: balance;
+}
+#hint svg { color: var(--red) }
+#reset, #controls button, .strength {
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: #543e29;
+  box-shadow: 0 2px 0 #dfd6c6;
+}
+#reset {
+  position: absolute; right: 24px; top: 22px; font-size: .95rem; padding-inline: 16px;
+  box-shadow: none;
+}
+.readings { bottom: 16px; left: 0; right: 0; justify-content: center; gap: 12px; font-weight: 600; line-height: 1.2 }
+.readings > span, .slopes span, #trace {
+  border-radius: 9px; background: var(--surface); box-shadow: inset 0 0 0 1px #9d865357;
+  padding: 8px 18px; color: #59462f; min-height: 42px;
+}
+.readings b { font-variant-numeric: tabular-nums }
+.readings svg, .readings b { color: var(--deep) }
+.warm svg, .warm b { color: #a83c21 }
+#trace { width: 136px; padding: 0; border-radius: 9px; stroke: var(--red); background-color: #fffaf0; background-image: repeating-linear-gradient(90deg, #d9a5604a 0 1px,transparent 1px 10px), repeating-linear-gradient(#d9a5604a 0 1px, transparent 1px 10px) }
+#pen { fill: #843124; stroke: #843124 }
+.slopes {
+  bottom: 20px; width: min(96%, 650px); left: 50%; transform: translateX(-50%); display: flex;
+  justify-content: space-between; gap: 10px; font-weight: 600; font-size: .9rem;
+}
+.slopes span { background: #fdf4db; min-height: 0; padding: 6px 14px }
+.slopes :first-child { background: #e6f5ec; color: #165c51 }
+#stage[data-space] .slopes { bottom: 41%; width: 94% }
+#stage[data-space] .slopes span:first-child { margin-left: min(4vw, 54px) }
+#cycle svg { width: 37px; height: 30px }
+#cycle { padding-block: 5px }
+#cycle circle { fill: #fffaf0 }
+#cycle[data-rock="sedimentary"] circle:nth-of-type(1), #cycle[data-rock="metamorphic"] circle:nth-of-type(2),
+#cycle[data-rock="igneous"] circle:nth-of-type(3) { fill: #398f74 }
+#cycle[data-rock="loose"] circle:first-of-type { stroke-dasharray: 2 4; stroke-width: 3 }
+#cycle[data-rock="melt"] circle:nth-of-type(3) { fill: var(--red); stroke: var(--red) }
+#unavailable { position: absolute; inset: 45% 0 auto; text-align: center }
+#status { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden }
+#controls { padding: 18px 0 22px; border: 0; margin: 0; min-width: 0 }
+#controls > div { gap: 22px; justify-content: center; min-height: 56px }
+#controls button { min-height: 54px; padding: 0 26px; font-size: 1.08rem }
+#controls .red { color: white; background: var(--red); border-color: #863122; box-shadow: 0 2px 0 #742d1e }
+#controls .green { color: white; background: var(--green); border-color: #26695c; box-shadow: 0 2px 0 #174c45 }
+#fire svg { color: var(--red) }
+#cool svg { color: #2b827b }
+.strength { padding: 3px; gap: 4px }
+#controls .strength button { min-height: 46px; min-width: 80px; background: none; border-radius: 13px; border: 0; box-shadow: none }
+#controls .strength [aria-pressed=true] { color: white; background: var(--green) }
+label { display: flex; align-items: center; gap: 14px; font-weight: 600; color: #513f29; min-width: 0 }
+label svg { color: var(--green) }
+label:first-child svg { color: #b86615 }
+#controls [data-for=rain] { gap: clamp(24px, 4vw, 64px) }
+input[type=range] {
+  margin: 0; height: 44px; cursor: pointer; accent-color: var(--green); min-width: 0;
+  background: transparent; appearance: none; width: clamp(110px, 14vw, 224px);
+}
+#plates { width: clamp(150px, 30vw, 470px) }
+input[type=range]::-webkit-slider-runnable-track {
+  height: 10px; background: #e4d6bc; box-shadow: inset 0 1px 3px #4724095c; border-radius: 8px;
+}
+input[type=range]::-webkit-slider-thumb {
+  appearance: none; width: 30px; height: 30px; margin-top: -10px; border-radius: 50%; border: 2px solid #815527;
+  background: #c99c5c;
+  box-shadow: inset 0 0 0 3px #f2e3c5, 0 2px 3px #6a35153d;
+}
+input[type=range]::-moz-range-track { height: 10px; background: #e4d6bc; box-shadow: inset 0 1px 3px #4724095c; border-radius: 8px }
+input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #815527; background: #e2a957 }
+#controls button:active, #reset:active { transform: translateY(2px); box-shadow: none }
+details { border-top: 1px solid var(--rule); margin-bottom: 6px }
+summary { display: flex; min-height: 56px; color: var(--soft); gap: 10px; justify-content: flex-start }
+summary::-webkit-details-marker { display: none }
+summary::after { content: ""; width: 9px; height: 9px; margin: 0 8px 4px auto; transform: rotate(45deg); border: solid currentColor; border-width: 0 2px 2px 0 }
+[open] summary::after { transform: rotate(225deg) }
+details p { margin: 0 0 22px; max-width: 80ch; color: var(--soft); line-height: 1.85 }
+@media (hover:hover) and (pointer:fine) {
+  nav button:hover, #controls button:hover, #reset:hover, #mute:hover { filter: brightness(.95); transform: translateY(-1px) }
+  nav button:hover:not([aria-pressed=true]) { background: var(--tint) }
+  summary:hover, #home:hover { color: var(--deep) }
+}
+@media (prefers-reduced-motion:no-preference) {
+  button { transition: transform .15s, background .15s, box-shadow .15s }
+}
+@media (max-width:1050px) {
+  body { width: 96% }
+  nav { gap: 8px }
+  nav button { padding: 7px 16px; font-size: 1rem }
+  #hint { top: 16px; left: 22px; font-size: 1.1rem }
+  #reset { top: 16px; right: 16px }
+  label { flex-direction: column; gap: 0 }
+  label input[type=range] { width: 22vw }
+}
+@media (max-width:760px) {
+  body { width: calc(100% - 20px) }
+  header { min-height: 60px; gap: 7px }
+  #home span+span { display: none }
+  .seal { width: 31px; height: 31px; font-size: 19px }
+  h1 { padding: 0; border: 0; font-size: clamp(.96rem, 4.5vw, 1.3rem); letter-spacing: 0; text-wrap: balance }
+  h1:lang(en) { font-size: clamp(.9rem, 4vw, 1.1rem) }
+  .language { padding: 0 2px }
+  .language button { padding: 0 5px; min-width: 40px; font-size: .81rem }
+  #mute { margin: 0; min-height: 40px; width: 40px; flex: none }
+  nav { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); margin: 8px auto; gap: 3px }
+  nav button { flex-direction: column; padding: 5px 0; gap: 2px; height: 100%; font-size: clamp(.78rem,3.6vw,.94rem) }
+  nav button:lang(en) { font-size: clamp(.74rem,3.25vw,.94rem) }
+  nav svg { width: 34px; height: 30px }
+  #stage { height: clamp(398px,59svh,610px); min-height: 0 }
+  #hint { top: 13px; left: 16px; font-size: clamp(.94rem,4.3vw,1.12rem); gap: 7px; max-width: calc(100% - 116px); letter-spacing: 0 }
+  #hint svg { width: 18px; height: 18px }
+  #reset { right: 12px; top: 13px; font-size: .83rem; padding: 0 12px; gap: 4px }
+  #reset svg { width: 18px }
+  .readings { gap: 6px; bottom: 15px; font-size: .86rem }
+  .readings > span { padding: 7px 12px; min-height: 38px; gap: 6px }
+  .readings svg { width: 19px; height: 19px }
+  .readings[data-for=quake] > span { flex-direction: column; gap: 3px; padding: 6px 12px; border-radius: 14px; min-width: 24% }
+  #trace { width: min(30vw, 136px); height: 44px }
+  #cycle svg { width: 30px; height: 26px }
+  .slopes { bottom: 66px; width: min(88%, 380px); font-size: .78rem }
+  .slopes span { padding: 5px 10px }
+  #controls { padding: 15px 0 19px }
+  #controls > div { gap: 9px; min-height: 52px }
+  #controls button { font-size: .94rem; padding: 0 14px; min-height: 50px; gap: 6px }
+  #plates { flex: 1; max-width: 40vw }
+  #controls [data-for=volcano] button { padding: 0 10px; font-size: .9rem; flex: none }
+  #controls [data-for=volcano] button:lang(en) { font-size: .81rem }
+  #controls [data-for=fossils] button { flex: 1; flex-direction: column; gap: 3px; padding: 6px 0; font-size: .88rem }
+  #controls [data-for=fossils]:lang(en) #fire { flex: 1.35 }
+  #controls [data-for=rain] { gap: 18px }
+  label { font-size: .85rem; flex: 1 }
+  label > span { gap: 5px }
+  label input[type=range] { width: 100% }
+  #controls .strength button { min-width: 50px; padding: 0 11px; min-height: 42px; font-size: .9rem }
+  summary { font-size: .94rem; min-height: 50px }
+}
+@media (max-width:370px) {
+  header { gap: 4px }
+  #reset { width: 44px; padding: 0 }
+  #reset span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  #hint { max-width: calc(100% - 80px) }
+  .language button { min-width: 34px; padding-inline: 3px; white-space: nowrap }
+  .readings { font-size: .78rem; gap: 4px }
+  .readings > span { padding-inline: 8px; gap: 4px }
+  #controls [data-for=volcano] button, #controls .strength button, #shake { padding-inline: 7px; gap: 3px }
+  #controls [data-for=rain] { gap: 10px }
+  #controls [data-for=fossils] button:lang(en) { font-size: .81rem }
+  #controls button svg { width: 19px }
+  #controls .strength button { min-width: 41px }
+}
+#controls button:disabled, #controls label:has(:disabled), #reset:disabled, #mute:disabled {
+  opacity: .53; cursor: default; box-shadow: none; transform: none;
+}
+#controls input:disabled { cursor: default }

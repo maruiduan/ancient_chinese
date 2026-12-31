@@ -98,7 +98,7 @@ export function studio(host, onTap) {
 
   function resetView() {
     if (!world || !width) return
-    const portrait = width/height < .93
+    const portrait = width/height < 1.08
     const { center } = world.view
     const { span, elevation, yaw } = portrait && world.view.portrait ? world.view.portrait : world.view
     const top = portrait ? 58 : 24

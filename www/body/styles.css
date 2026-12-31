@@ -44,16 +44,10 @@ nav svg { width:36px; height:36px; color:#4f3729; stroke-width:1.65 }
 nav [aria-pressed=true] { color:#154538; background:#dfeadd; box-shadow:inset 0 0 0 1px #a3bea7 }
 #stage {
   position:relative; isolation:isolate; height:clamp(458px,calc(100svh - 314px),760px);
-  user-select:none; -webkit-user-select:none; border-radius:24px;
-  background:#f4ede0 url(../biology/sunlight.svg) center / 100% 100% no-repeat;
-  box-shadow:inset 0 0 0 1px #93754336,inset 0 -40px 120px #c8904826;
+  user-select:none; -webkit-user-select:none; border-radius:18px;
+  background:#f2eee3; box-shadow:inset 0 0 0 1px #d6cdbb;
 }
-#stage::before {
-  content:""; position:absolute; inset:67% 0 0; z-index:-1; border-radius:inherit;
-  background:#e3bf8759 url(../biology/grain.svg) center / 700px 190px;
-  mask-image:linear-gradient(transparent,#000 52%);
-}
-#stage > canvas { display:block; width:100%; height:100%; touch-action:none; cursor:grab; transform:translateZ(0) }
+#stage > canvas { border-radius:inherit; display:block; width:100%; height:100%; touch-action:none; cursor:grab; transform:translateZ(0) }
 #stage > canvas:active { cursor:grabbing }
 #stage > canvas[data-target] { cursor:pointer }
 .caption,.tools,.instruments { position:absolute }
@@ -64,11 +58,15 @@ h2 { line-height:1.5; font-size:clamp(1.5rem,2.3vw,2.1rem); letter-spacing:.035e
 h2:lang(en) { font-size:clamp(1.3rem,2vw,1.9rem); letter-spacing:0 }
 #hint { margin:8px 0 0; color:#5c4b35; font-size:.975rem }
 .tools { top:22px; right:24px; gap:10px }
+#specimen {
+  min-height:44px; padding:0 16px; color:var(--green); background:var(--surface);
+  border:1px solid #98ad9e; border-radius:22px; font-size:.95rem;
+}
+#specimen:hover { background:#e1eadf }
 .instruments { left:28px; right:28px; bottom:24px; justify-content:space-between; gap:8px; pointer-events:none }
 .meter {
   min-height:62px; gap:14px; padding:8px 20px; color:var(--green); border-radius:13px;
-  background:#fffdf3ed; box-shadow:0 2px 3px #77411124,inset 0 0 0 3px #fff8e8,inset 0 0 0 4px #c6a57880;
-  border:1px solid #bfa476;
+  background:var(--surface); border:1px solid #c7b99f;
 }
 #value { font:bold 1.7rem/1.25 Georgia,var(--song); font-variant-numeric:tabular-nums; letter-spacing:.01em }
 #unit { font-weight:600; font-size:.88rem; margin-left:.46em; color:#59462f }
@@ -81,9 +79,9 @@ h2:lang(en) { font-size:clamp(1.3rem,2vw,1.9rem); letter-spacing:0 }
 #key { gap:18px; font-size:.94rem; font-weight:500; color:#413622 }
 #key span { display:flex; align-items:center; gap:7px }
 #key span::before { content:""; width:.8em; height:.8em; border-radius:50%; background:var(--dot); box-shadow:inset 0 -2px 2px #38190138,0 0 0 1px #fff7dc }
-.red { --dot:#c52936 }
+.red { --dot:#a82c36 }
 .blue { --dot:#23548c }
-.gold { --dot:#e29c11 }
+.gold { --dot:#ba8123 }
 .teal { --dot:#117a72 }
 #controls { padding:16px 0 18px }
 .row, .choices { gap:10px; justify-content:center }
@@ -130,6 +128,8 @@ summary::after { content:""; width:9px; height:9px; margin:0 8px 5px auto; trans
 [open] summary::after { transform:rotate(225deg) }
 section { max-width:48rem; margin:6px auto 32px; color:var(--soft) }
 section p { margin-top:.6em; line-height:1.8 }
+.credit { margin-top:1em; border-top:1px solid var(--rule); padding-top:1em; font-size:.92rem }
+.credit a { display:inline; text-decoration:underline; text-underline-offset:3px; color:var(--green) }
 h3 { color:var(--green); font-size:1.26rem }
 @media (hover:hover) and (pointer:fine) {
   button:hover, summary:hover, #home:hover { filter:brightness(.96); color:var(--green) }
@@ -186,6 +186,9 @@ h3 { color:var(--green); font-size:1.26rem }
   h2, h2:lang(en) { font-size:clamp(1.16rem,5.5vw,1.45rem); letter-spacing:0 }
   #hint { margin-top:6px; font-size:clamp(.78rem,3.45vw,.95rem) }
   .tools { right:10px; top:10px; gap:5px }
+  #specimen { padding-inline:11px; font-size:.83rem }
+  #hint { max-width:calc(100vw - 225px) }
+  [data-active=heart] h2 { max-width:calc(100vw - 258px) }
   .round { width:42px }
   .instruments { left:12px; right:12px; bottom:14px }
   .meter { gap:7px }
@@ -219,6 +222,9 @@ h3 { color:var(--green); font-size:1.26rem }
   header { gap:4px }
   .language button { min-width:37px }
   #controls #eye-controls { gap:6px }
+  #specimen { padding-inline:8px; font-size:.77rem }
+  [data-active=heart] #number { display:none }
+  [data-active=heart] h2 { max-width:calc(100vw - 225px); font-size:1rem }
   #eye-controls button { font-size:.77rem; padding-inline:5px }
   #glasses { gap:3px }
   .meter { padding:6px 9px }

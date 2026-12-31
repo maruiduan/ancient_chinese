@@ -213,8 +213,6 @@ export function derivative({ stage, state, controls, read, preview, hint, insigh
       const inset = legX + (legX === cx ? sign : -sign) * 6;
       path(ctx, [[inset,runY],[inset,runY-6],[legX,runY-6]], null, gold, 1.2);
     }
-    ctx.shadowColor = '#ff6635';
-    ctx.shadowBlur = 13;
     line(ctx, cx - dx*len, cy + m*dy*len, cx + dx*len, cy - m*dy*len, red, 7);
     line(ctx, cx - dx*len, cy + m*dy*len, cx + dx*len, cy - m*dy*len, '#ffb370', 2);
     ctx.restore();

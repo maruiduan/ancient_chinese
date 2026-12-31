@@ -8,8 +8,9 @@ export function framing(scene,aspect,fov) {
   const wide=T.MathUtils.smoothstep(aspect,1,1.5)
   const fit=([width,height,y,x=.24,elevation=.38,cx=0,z=0])=>{
     const distance=Math.max(height,width/aspect)/(2*Math.tan(T.MathUtils.degToRad(fov/2)))
-    return {target:new T.Vector3(cx,y,z),orbit:new T.Spherical().setFromVector3(
-      new T.Vector3(x,elevation,1).setLength(distance))}
+    const orbit=scene.overhead ? new T.Spherical(distance,0,0) :
+      new T.Spherical().setFromVector3(new T.Vector3(x,elevation,1).setLength(distance))
+    return {target:new T.Vector3(cx,y,z),orbit}
   }
   const home=fit(portrait.map((value,i)=>T.MathUtils.lerp(value,view[i]??0,wide)))
   if(!focus?.amount) return home

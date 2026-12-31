@@ -1,7 +1,7 @@
 'use strict';
 // node tests/e2e/reader-fonts.cjs /path/to/staged/site
 const assert = require('node:assert/strict');
-const { run, controls } = require('./browser.cjs');
+const { run, controls, readerFontsReady: ready } = require('./browser.cjs');
 
 // Place one line just inside the marked width and its partner just outside.
 // Exercise the real resize handler, including a mark without a cached anchor.
@@ -61,9 +61,6 @@ async function verify(send, origin, www, mobile) {
   await send('Emulation.setEmulatedMedia', { features: [] });
 
   await evaluate('location.hash = "#/read/s001"');
-  const ready = `document.querySelector('.body .py-ruby') && document.fonts.status === 'loaded' &&
-    ['Lucca Kai', 'Lucca Title', 'Lucca Pinyin'].every(name => Array.from(document.fonts)
-      .some(f => f.family.replaceAll('"', '') === name && f.status === 'loaded'))`;
   await wait(ready);
   await rendered('.reader h1', 'LuccaTitle-Regular');
   await rendered('.body .zi', 'LuccaKai-Regular');

@@ -243,10 +243,10 @@ export function tank(root,node,state,onChange) {
         hud.hint=(state.salt?t('盐水','Salt'):t('淡水','Fresh'))+' · '+(trial.mass>rho*trial.volume?t('沉','Sinks'):t('浮','Floats'))
       } else {
         hud.text=medium+' · 1250 mL'
-        hud.hint=held?t('松手','Let go'):t('点小物','Tap an object')
+        hud.hint=held?t('松手','Let go'):''
       }
       water.scale.y=level-floor
-      volume.material.color.setHex(state.salt?0x00b9be:0x138fd6)
+      volume.material.color.setHex(state.salt?0x409490:0x427ca1)
       marker.position.set(-1.061,level,.912)
       surface(time,level,age)
     }}

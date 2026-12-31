@@ -1,4 +1,4 @@
-"""Audit the web fonts against the actual reader inventory, offline.
+"""Audit the web fonts against the reader and www inventories, offline.
 
 Run after editing content or CSS. Pass --site DIR to also check every staged
 article font against its own simplified/traditional text and title.
@@ -15,6 +15,7 @@ from pathlib import Path
 
 from fontTools.ttLib import TTFont
 
+import build_www_fonts
 import reader_fonts as reader
 import stamp_assets
 
@@ -72,11 +73,15 @@ def declared(ranges):
     return points
 
 
+def font_faces(css):
+    for block in FACE.findall(css):
+        yield {key.strip(): value.strip() for key, value in
+               (line.split(":", 1) for line in block.split(";") if ":" in line)}
+
+
 def css_coverage(css, base):
     coverage = defaultdict(set)
-    for block in FACE.findall(css):
-        fields = {key.strip(): value.strip() for key, value in
-                  (line.split(":", 1) for line in block.split(";") if ":" in line)}
+    for fields in font_faces(css):
         if "url(" not in fields["src"]:
             continue
         url = stamp_assets.FONT_URL.search(fields["src"])
@@ -93,6 +98,38 @@ def css_coverage(css, base):
     return coverage
 
 
+def check_www():
+    """Check the actual outlines in the sparse Unicode buckets, including dynamic labels."""
+    shared = build_www_fonts.SHARED
+    css = (shared / "print.css").read_text(encoding="utf-8")
+    page = (build_www_fonts.WWW / "index.html").read_text(encoding="utf-8")
+    coverage = defaultdict(set)
+    ranges = set()
+    for fields in font_faces(css + page):
+        family = fields["font-family"].strip('"')
+        if family not in {"Lucca Han", "Lucca Title", "Lucca Title Extra"}:
+            continue
+        match = re.search(r"url\((?:/shared/)?(fonts/[\w-]+\.([a-f0-9]{12})\.woff2)\)", fields["src"])
+        if not match or fields["font-display"] != "swap":
+            raise ValueError(f"Expected a hashed local font with swap: {fields['src']}")
+        path = shared / match[1]
+        if stamp_assets.digest(path.read_bytes()) != match[2]:
+            raise ValueError(f"Stale www font hash: {path}")
+        actual = cmap(path)
+        if family == "Lucca Han":
+            # Each range covers a block, but only the glyphs used on www ship.
+            points = declared(fields["unicode-range"])
+            if ranges & points or not actual <= points:
+                raise ValueError(f"{path}: overlapping or incorrect unicode-range")
+            ranges.update(points)
+        coverage[family].update(actual)
+    for role, family in (("title", "Lucca Title"), ("title-extra", "Lucca Title Extra")):
+        require(set(map(ord, build_www_fonts.characters(role))), coverage[family], family)
+    needed = set(map(ord, build_www_fonts.www_han()))
+    require(needed, coverage["Lucca Han"], "www")
+    return len(needed)
+
+
 def readings():
     letters = set(reader.PINYIN)
     dictionary = json.loads((ROOT / "data/dict.json").read_text())
@@ -105,6 +142,7 @@ def readings():
 
 
 def check(site=None):
+    www_count = check_www()
     root = site or ROOT
     css = (root / "css/app.css").read_text()
     faces = css_coverage(css, root / "css")
@@ -149,7 +187,7 @@ def check(site=None):
                     if hashed not in checked:
                         require(packs[name], cmap(site / hashed), name)
                         checked.add(hashed)
-    print(f"font_slices: {len(required)} site characters, {len(rare)} rare fallbacks, "
+    print(f"font_slices: {www_count} www CJK characters, {len(required)} site characters, {len(rare)} rare fallbacks, "
           f"{count} works in both scripts, 0 uncovered")
 
 

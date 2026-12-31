@@ -17,11 +17,11 @@ function panel(b,parent,face,color,hinges) {
     const { x,z } = new T.Vector3(...p).applyMatrix4(inverse);
     return [x,z];
   });
-  slab(item,wood('#e1a464'),points,.105,-.0525,.024,.02);
+  slab(item,wood('#a88d6a'),points,.105,-.0525,.024,.02);
   const paint = wood(color);
   for (const sign of [-1,1]) {
     slab(item,paint,points,.033,sign*.051-.0165,.014,.047);
-    if (points.length<6) b.outline(item,b.finish('#ffe2a7'),b.inset(points,.128),.068*sign,.009);
+    if (points.length<6) b.outline(item,b.finish('#907750'),b.inset(points,.128),.068*sign,.009);
   }
   for (const index of hinges) {
     const [x,z] = points[index], [u,v] = points[(index+1)%points.length];
@@ -64,10 +64,9 @@ function shell(b,parent,cone) {
       attr.setXYZ(2*i+1,c.x,c.y,c.z);
     };
   }
-  const green = b.finish('#348d81','lacquer');
-  const outside = strip(green), inside = strip(b.finish('#d4884e'));
+  const outside = strip(b.finish('#e6dbc2')), inside = strip(b.finish('#b29b81'));
   const bottom = strip(b.brass), top = strip(b.brass);
-  const trim = strip(b.finish('#ffdb8f')), upper = strip(b.finish('#ffdb8f'));
+  const trim = strip(b.finish('#968164')), upper = strip(b.finish('#968164'));
   const seam = [-1,1].map(() => b.cylinder(parent,b.brass,0,0,0,.031,1));
   const v = p => new T.Vector3(...p);
   return faces => {
@@ -105,7 +104,7 @@ function glassPlane(b,parent,section) {
   const point = p => new T.Vector3(...p);
   const { plane,points } = section;
   const normal = point(section.normal);
-  const planeMat = finish('#50bbc3','glass',.37);
+  const planeMat = finish('#517a76','glass',.37);
   const pane = b.box(glass,planeMat,distance(plane[0],plane[1]),.024,distance(plane[0],plane[3]),...section.origin);
   const u = point(plane[1]).sub(point(plane[0])).normalize();
   pane.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(u,normal,u.clone().cross(normal)));
@@ -119,14 +118,14 @@ function glassPlane(b,parent,section) {
     const indices = [];
     for (let i=2; i<points.length; i++) indices.push(0,i-1,i);
     geometry.setIndex(indices);
-    const fill = finish('#ffb74d','glow',.48);
+    const fill = finish('#b96745','cut',.48);
     fill.side = T.DoubleSide;
     b.mesh(glass,geometry,fill).renderOrder = 4;
     // Follow the same hull as the fill and inset. Even a nearly vertical
     // section with dozens of rim samples can have a long straight cap chord.
     const edges = points.map((p,i) => [points.at(i-1),p]);
-    for (const [color,r,opacity,order] of [['#c94c12',.05,.68,5],['#fff19b',.021,.99,6]]) {
-      b.rods(glass,finish(color,'glow',opacity),edges,r).renderOrder = order;
+    for (const [color,r,opacity,order] of [['#8b3924',.05,.68,5],['#fff6e0',.021,.99,6]]) {
+      b.rods(glass,finish(color,'cut',opacity),edges,r).renderOrder = order;
     }
   }
   return glass;
@@ -134,14 +133,13 @@ function glassPlane(b,parent,section) {
 
 export function model(b,s) {
   const { T, root, group, brass, wood } = b;
-  const colors = ['#e9a142','#408c80','#c86340','#457caa','#e8ae51','#519781'];
   const stand = group(root), body = group(root), cut = group(root);
   b.ground.position.y = -.32;
   b.shade(stand,.15,-.316,.1,5.4,5.4);
-  b.cylinder(stand,wood('#7c4528'),0,-.195,0,2.14,.22,2.1,96);
+  b.cylinder(stand,wood('#795b41'),0,-.195,0,2.14,.22,2.1,96);
   b.ring(stand,brass,0,-.12,0,2.129,.025,96);
-  b.cylinder(stand,wood('#d4a36d'),0,-.045,0,2.09,.11,2.16,96);
-  b.cylinder(stand,'#e5d4ad',0,.014,0,1.91,.02,1.935,96);
+  b.cylinder(stand,wood('#b29878'),0,-.045,0,2.09,.11,2.16,96);
+  b.cylinder(stand,'#c2b49e',0,.014,0,1.91,.02,1.935,96);
   b.ring(stand,brass,0,.022,0,1.901,.018,96);
   b.marks(stand,b.bronze,Array.from({length:48},(_,i) => {
     const a = i*TAU/48;
@@ -159,7 +157,7 @@ export function model(b,s) {
         const q = face[(k+1)%face.length];
         if (faces.slice(0,i).some(f => [p,q].every(v=>f.some(u=>distance(u,v)<1e-6)))) hinges.push(k);
       });
-      const obj = panel(b,body,face,colors[(i+(skip?2:0))%colors.length],hinges);
+      const obj = panel(b,body,face,i%2 ? '#e5d8bf' : '#f5ecd6',hinges);
       obj.name = 'panel-'+i;
       if (skip) {
         const cap = group(body);
@@ -196,9 +194,9 @@ export function model(b,s) {
       b.clear(cut);
       glass = section && glassPlane(b,cut,section);
     }
-    const elevation = mix(1.19,.51,fold);
-    const pitch = clamp(elevation+s.pitch,.09,1.55);
-    const yaw = mix(-.089,.61,fold)+s.yaw;
+    const elevation = mix(Math.PI/2,.51,fold);
+    const pitch = clamp(elevation+s.pitch,.09,Math.PI/2-.001);
+    const yaw = .61*fold+s.yaw;
     // Fit the actual hinged model and keep the framing stable during a cut.
     const target = new T.Box3().setFromPoints(points).getCenter(new T.Vector3());
     const radius = Math.max(...points.map(p=>p.distanceTo(target)));

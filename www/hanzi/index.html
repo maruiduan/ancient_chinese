@@ -6,11 +6,11 @@
   <meta name="theme-color" content="#fbf8f0">
   <meta name="color-scheme" content="light">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self' 'sha256-wwWbWCnBG2hOgAdmqloXLlsUMvbjubi7EebO72NN99U='; style-src 'self'; img-src 'self' data:">
-  <title data-en="Hanzi &amp; Pinyin Workshop · lucca">汉字文明与拼音工坊 · lucca</title>
-  <meta name="description" content="汉字能做什么？给马铭的 3D 汉字工坊，结绳记事、推演书体、拼字、坐四声过山车、印出自己的名字。" data-en="Tie knots, explore Chinese scripts, build characters, ride the tones and print your name in a hands-on 3D workshop.">
+  <title data-en="Chinese Writing · lucca">汉字与拼音 · lucca</title>
+  <meta name="description" content="看汉字怎样从图画变成文字，试着写一笔、拼个字、听四声，再印出自己的名字。" data-en="Explore Chinese scripts, trace a stroke, build characters, hear the four tones and print your name.">
   <link rel="canonical" href="https://www.lucca.top/hanzi/index.html">
   <link rel="icon" href="/favicon.ico">
-  <link rel="stylesheet" href="/shared/print.css?v=4dca22df64df">
+  <link rel="stylesheet" href="/shared/print.css?v=e2bfa61e3f5c">
   <link rel="stylesheet" href="./styles.css">
   <script type="importmap">{"imports":{"three":"/shared/three/three.module.js"}}</script>
   <script src="/astro/language.js" defer></script>
@@ -48,23 +48,23 @@
   <header>
     <div class="brand">
       <a href="/" id="home" aria-label="返回首页" data-en="Back home"><svg><use href="#back"/></svg><span>lucca</span></a>
-      <h1 data-en="Hanzi &amp; Pinyin">汉字与拼音工坊</h1>
+      <h1 data-en="Chinese Writing">汉字与拼音</h1>
     </div>
-    <button id="why"><svg><use href="#voice"/></svg><span data-en="Why Hanzi?">为什么要学汉字？</span></button>
+    <button id="why"><svg><use href="#voice"/></svg><span data-en="Why Hanzi?">为何学汉字</span></button>
     <div class="language"><button data-lang="zh">中</button><span>/</span><button data-lang="en">EN</button></div>
   </header>
   <main>
     <nav aria-label="汉字能做什么" data-en="What can characters do?">
       <button data-station="origins" aria-label="汉字起源与载体" data-en="Origins and surfaces"><svg><use href="#scroll"/></svg><span data-en="Origins">汉字起源</span></button>
-      <button data-station="evolution" aria-label="书体变身与毛笔书法" data-en="Scripts and calligraphy"><svg><use href="#brush"/></svg><span data-en="Scripts">书体变身</span></button>
+      <button data-station="evolution" aria-label="书体演变与毛笔书法" data-en="Scripts and calligraphy"><svg><use href="#brush"/></svg><span data-en="Scripts">书法练习</span></button>
       <button data-station="radicals">
         <svg viewBox="0 0 48 44"><rect x="3" y="22" width="20" height="19" rx="3" fill="#f6cc8b"/><rect x="25" y="22" width="20" height="19" rx="3" fill="#91bead"/><rect x="14" y="2" width="20" height="19" rx="3" fill="#eca48a"/>
           <path d="M9 26h8v11H9zm0 5h8m12 6q3-3 3-11h7v11h-2m-4-7h5m-5 4h5M19 9h10m-5-4v12m-5-2 5-6 5 6"/></svg>
-        <span data-en="Build">造字密码</span>
+        <span data-en="Build">偏旁组字</span>
       </button>
-      <button data-station="pinyin" aria-label="汉字发声，注音与拼音" data-en="Pronunciation and pinyin">
+      <button data-station="pinyin" aria-label="拼音声调与反切" data-en="Pinyin, tones and fanqie">
         <svg viewBox="0 0 48 44"><path d="M6 16v22m12-8v8m13-22v22m11-29v29M4 38h41"/><path d="M3 14Q20 49 29 17Q37-5 45 12" stroke="#287367" stroke-width="4"/><circle cx="12" cy="12" r="7" fill="#e97757"/></svg>
-        <span data-en="Pinyin">汉字发声</span>
+        <span data-en="Pinyin">拼音声调</span>
       </button>
       <button data-station="printing" aria-label="印字盖章，印刷术与印章" data-en="Print and stamp">
         <svg viewBox="0 0 48 44"><path d="M14 22q6-5 2-10c-5-12 21-12 16 0q-4 5 2 10Z" fill="#89b9a2"/><rect x="7" y="21" width="34" height="11" rx="3" fill="#eac88a"/><path class="red" d="M9 34h30m-31 5h32" stroke-width="3"/><path d="M17 16h14"/></svg>
@@ -85,10 +85,19 @@
       <section class="tools">
         <div id="modes"></div>
         <div id="controls"></div>
+        <details id="practice" hidden>
+          <summary><span data-en="Pinyin practice">拼音练习</span></summary>
+          <button id="reason"><svg><use href="#voice"/></svg><span data-en="Why pinyin?">为什么要学拼音</span></button>
+          <div class="row">
+            <a href="/pinyin/index.html" data-en="Pinyin challenges">拼音闯关</a>
+            <a href="/pinyin/reflex/index.html" data-en="Quick practice">拼音闪练</a>
+            <a href="/pinyin-fluency/index.html" data-en="Dragonword Isles">龙语群岛</a>
+          </div>
+        </details>
       </section>
     </article>
-    <details>
-      <summary><svg viewBox="0 0 24 24"><path d="M2 5q5-2 10 1 5-3 10-1v15q-5-2-10 1-5-3-10-1zM12 6v15"/></svg><span data-en="Read together with Dad">爸爸共读资料</span></summary>
+    <details id="notes">
+      <summary><svg viewBox="0 0 24 24"><path d="M2 5q5-2 10 1 5-3 10-1v15q-5-2-10 1-5-3-10-1zM12 6v15"/></svg><span data-en="Read together in Chinese">亲子共读</span></summary>
       <aside lang="zh-CN">
         <section>
           <h3>一　为什么要学汉字？</h3>

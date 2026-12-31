@@ -7,10 +7,10 @@ const C = window.CSCore;
 export function abacus(b) {
   const { root, portrait, state } = b;
   const w = portrait ? 7.1 : 12.4;
-  b.pitch = portrait ? .17 : .27;
+  b.pitch = 0;
   b.base(w, 8.82);
   // Recess the rods into a light beech bed under the walnut rails.
-  const bed = b.finish(0xffdda5, { map: b.walnut.map, roughness: .68 });
+  const bed = b.finish(0xecdbba, { map: b.walnut.map, roughness: .68 });
   b.box(root, b.edge, 0, 0, .03, w - 1.04, 7.49, .1, .18);
   b.box(root, bed, 0, 0, .066, w - 1.24, 7.3, .08, .12);
   for (const side of [-1, 1]) {
@@ -21,9 +21,9 @@ export function abacus(b) {
   const beam = 1.02;
   b.box(root, b.walnut, 0, beam, .36, w - .44, .77, .71, .089, .07);
   b.box(root, b.brass, 0, beam, .724, w - .59, .048, .022);
-  const red = b.finish(0xd34624, { map: b.cherry.map, roughness: .28 });
-  const amber = b.finish(0xf3a031, { map: b.cherry.map, roughness: .29 });
-  const jade = b.finish(0x16847a, { map: b.cherry.map, roughness: .27 });
+  const red = b.finish(0xad4637, { map: b.cherry.map, roughness: .28 });
+  const amber = b.finish(0xbf8740, { map: b.cherry.map, roughness: .29 });
+  const jade = b.finish(0x4f796f, { map: b.cherry.map, roughness: .27 });
   const rods = state.digits.map((_, rod) => {
     const x = (rod - 1.5) * (w - 1.21) / 4;
     const rail = b.disk(root, b.brass, x, 0, .49, .084, 7.49);
@@ -93,7 +93,7 @@ export function card(b) {
   const width = 5 * pitch + .48, yPin = portrait ? .29 : .8;
   const gap = portrait ? .84 : .727, top = yPin - .39;
   const bodyH = 4 * gap + .44;
-  b.pitch = portrait ? .18 : .29;
+  b.pitch = 0;
   b.base(portrait ? 6.86 : 10.95, portrait ? 8.98 : 6.6);
 
   const feeder = b.group(root, cx, top, .026);
@@ -103,7 +103,7 @@ export function card(b) {
     b.box(feeder, b.gold, side * (width / 2 + .082), -bodyH / 2, .19, .135, bodyH, .18);
   }
   const sheet = b.group(feeder, 0, 0, .175);
-  const paper = b.finish(0xffedbd);
+  const paper = b.finish(0xf6ecd3);
   const shape = new T.Shape();
   shape.moveTo(-width / 2, 0);
   shape.lineTo(width / 2 - .32, 0);

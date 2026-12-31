@@ -58,6 +58,7 @@
     const zjuan = hash.match(/^#\/zztj\/(\d{1,2})$/);
     const authorPage = hash.match(/^#\/(tang|ci|ke)\/author\/(.+)$/);
     const piece = hash.match(/^#\/(tang|ci|ke)\/([a-z0-9-]+)$/);
+    if (read || piece) guardResumeScroll(hash);
     if (read) return showArticle(read[1]);
     else if (vol) return showVolume(Number(vol[1]));
     else if (zjuan) return showZztjJuan(Number(zjuan[1]));
