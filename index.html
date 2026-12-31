@@ -8,13 +8,13 @@
   <meta name="theme-color" content="#20201d" media="(prefers-color-scheme: dark)" />
   <title>古文 · 逐句注译 · lucca</title>
   <meta name="description" content="按原书读经典。古文观止、资治通鉴、史记、道德经、论语、唐诗、宋词、人间词话、课文。点开字，看读音和本义。" />
-  <link rel="canonical" href="https://guwen.lucca.top/">
+  <link rel="canonical" href="https://lucca.top/guwen/index.html">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="古文 · lucca">
   <meta property="og:title" content="古文 · 逐句注译 · lucca">
   <meta property="og:description" content="按原书读经典。点开字，看读音和本义。">
-  <meta property="og:url" content="https://guwen.lucca.top/">
-  <meta property="og:image" content="https://guwen.lucca.top/og.png">
+  <meta property="og:url" content="https://lucca.top/guwen/index.html">
+  <meta property="og:image" content="https://lucca.top/guwen/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="古文 · 逐句注译">
@@ -22,7 +22,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="古文 · 逐句注译 · lucca">
   <meta name="twitter:description" content="按原书读经典。点开字，看读音和本义。">
-  <meta name="twitter:image" content="https://guwen.lucca.top/og.png">
+  <meta name="twitter:image" content="https://lucca.top/guwen/og.png">
   <link rel="preload" href="css/fonts/xcz/serif-400-01.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="css/app.52faa0e4d886.css" />
   <script>
@@ -85,6 +85,7 @@
     // app.js sends only validated, canonical public routes, including the first view.
     _hmt.push(["_setAutoPageview", false]);
     (function () {
+      if (location.hostname !== "lucca.top" && location.hostname !== "www.lucca.top") return;
       var hm = document.createElement("script");
       hm.async = true;
       hm.src = "https://hm.baidu.com/hm.js?93a6b6ea5ae024d84c08ab54cef7803b";
@@ -98,7 +99,7 @@
 <body>
   <header class="top">
     <nav class="crumb" aria-label="当前位置">
-      <a class="crumb-home" href="https://www.lucca.top/" aria-label="回 lucca 首页"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10"/></svg><span>lucca</span></a>
+      <a class="crumb-home" href="/" aria-label="回 lucca 首页"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10"/></svg><span>lucca</span></a>
       <a class="brand" href="#/">古文</a>
       <span id="crumb" class="crumb-more"></span>
     </nav>
@@ -162,7 +163,10 @@
   <div class="popup" id="popup" hidden role="dialog" aria-modal="true" aria-labelledby="popup-title"></div>
   <script src="js/app.ae685631fec9.js"></script>
   <script>
-    window.API_BASE = "https://api.lucca.top";
+    // Local previews run offline unless a development API is configured.
+    if (location.hostname === "lucca.top" || location.hostname === "www.lucca.top") {
+      window.API_BASE = "https://api.lucca.top";
+    }
     (function () {
       var API = String(window.API_BASE || "").replace(/\/$/, "");
       if (!API) return;

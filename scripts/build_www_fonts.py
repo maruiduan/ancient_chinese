@@ -24,6 +24,7 @@ PREVIOUS_TITLE_EXTRAS = {
     "title-extra.abf82aa3e323.woff2",
     "title-extra.1bffddd68314.woff2",
     "title-extra.8560f6a54233.woff2",
+    "title-extra.82de81d83caa.woff2",
 }
 SOURCES = {
     "title": "050080d9255a86808f2945bffac582b31ef32bc36411ce29563b4961670c66f9",
@@ -39,8 +40,8 @@ def characters(role):
     if role in ("title", "title-extra"):
         html = PAGES[0].read_text(encoding="utf-8")
         labels = re.findall(r'<span data-en="([^"]+)" class="name( (?:extra|lab)-title)?">([^<]+)', html)
-        if len(labels) != 17:
-            raise ValueError("Expected seventeen bilingual module titles")
+        if len(labels) != 18:
+            raise ValueError("Expected eighteen bilingual module titles")
         # Keep new hall glyphs in the homepage-only subset to preserve the shared CSS hash.
         shared = "Llucca" + "".join(en + zh for en, extra_title, zh in labels if not extra_title)
         if role == "title":

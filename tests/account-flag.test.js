@@ -13,7 +13,7 @@ function bootSource() {
   const marker = "window.API_BASE =";
   const start = html.indexOf(marker);
   assert.notEqual(start, -1);
-  const from = html.indexOf("(function () {", start);
+  const from = html.lastIndexOf("<script>", start) + "<script>".length;
   const end = html.indexOf("</script>", from);
   return html.slice(from, end);
 }
@@ -26,7 +26,7 @@ function runBoot(options) {
     appendChild(node) { this.children.push(node); },
   };
   const storage = Object.assign({ getItem() { return ""; }, setItem() {}, removeItem() {} }, options.storage || {});
-  const location = { hash: options.hash || "#/" };
+  const location = { hostname: options.hostname || "localhost", hash: options.hash || "#/" };
   const window = {
     API_BASE: options.apiBase,
     requestIdleCallback: function (fn) { fn(); },
@@ -70,6 +70,11 @@ test("the page points at the API and still lazy-loads account code", () => {
   assert.equal(html.split("js/account.js").length, 2);
   assert.doesNotMatch(html, /<script src="js\/account(?:\.[0-9a-f]{12})?\.js"><\/script>/);
   assert.doesNotMatch(html, /<script src="js\/sync-merge(?:\.[0-9a-f]{12})?\.js"><\/script>/);
+  assert.deepEqual(runBoot({}).fetches, []);
+  assert.deepEqual(runBoot({ hostname: "preview.lucca.top" }).fetches, []);
+  for (const hostname of ["lucca.top", "www.lucca.top"]) {
+    assert.deepEqual(runBoot({ hostname }).fetches, ["https://api.lucca.top/health"]);
+  }
 });
 
 test("logged-out boot does nothing until health succeeds, then only shows 同步进度", async () => {

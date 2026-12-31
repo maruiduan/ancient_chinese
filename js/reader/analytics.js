@@ -1,17 +1,18 @@
   function analyticsPath(hash) {
     // Build public paths from known catalog entries, never from arbitrary hash text.
-    if (!hash || hash === "#/") return "/#/";
-    if (/^#\/(gwgz|zztj|shiji|rjch|daode|lunyu|tang|ci|ke)$/.test(hash)) return "/" + hash;
+    const entry = "/guwen/index.html";
+    if (!hash || hash === "#/") return entry + "#/";
+    if (/^#\/(gwgz|zztj|shiji|rjch|daode|lunyu|tang|ci|ke)$/.test(hash)) return entry + hash;
     let match = readRoute(hash);
     if (match) {
       const meta = findArticleMeta(match[1]);
-      return meta ? "/#/read/" + meta.id : null;
+      return meta ? entry + "#/read/" + meta.id : null;
     }
     match = hash.match(/^#\/(gwgz|zztj)\/(\d{1,2})$/);
     if (match) {
       const data = match[1] === "gwgz" ? state.catalog : state.zztj;
       const volume = data && data.volumes.find(function (item) { return item.volume === Number(match[2]); });
-      return volume ? "/#/" + match[1] + "/" + volume.volume : null;
+      return volume ? entry + "#/" + match[1] + "/" + volume.volume : null;
     }
     match = hash.match(/^#\/(tang|ci|ke)\/(?:author\/(.+)|([a-z0-9-]+))$/);
     if (match) {
@@ -21,10 +22,10 @@
         let name;
         try { name = decodeURIComponent(match[2]); } catch (_) { return null; }
         const piece = data.pieces.find(function (item) { return item.author.s === name || item.author.t === name; });
-        return piece ? "/#/" + match[1] + "/author/" + encodeURIComponent(piece.author.s) : null;
+        return piece ? entry + "#/" + match[1] + "/author/" + encodeURIComponent(piece.author.s) : null;
       }
       const piece = data.pieces.find(function (item) { return item.id === match[3]; });
-      return piece ? "/#/" + match[1] + "/" + piece.id : null;
+      return piece ? entry + "#/" + match[1] + "/" + piece.id : null;
     }
     return null;
   }

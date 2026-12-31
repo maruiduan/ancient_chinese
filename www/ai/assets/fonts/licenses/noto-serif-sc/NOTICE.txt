@@ -1,0 +1,11 @@
+Lucca Title Regular
+Derived from Noto Serif SC 2.003, (c) 2017-2024 Adobe (http://www.adobe.com/).
+Copyright 2012 Google Inc. All Rights Reserved.
+Noto is a trademark of Google Inc.
+
+Source and license
+https://github.com/google/fonts/tree/8b0a1d0f5983c89bc2b93f1b5fb55f9e252744b5/ofl/notoserifsc
+
+The lucca-ai project fixed the weight at 400, subset the font to the titles
+on each page, changed its internal names and encoded the results as WOFF2.
+These modified fonts remain under the SIL Open Font License 1.1 (OFL.txt).
