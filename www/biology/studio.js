@@ -120,13 +120,16 @@ export function studio(host, onLayout) {
   }
 
   const line=host.querySelector('#locator path'), tip=host.querySelector('#locator circle');
-  function locatePart(point) {
+  let marker;
+  function locatePart(point,id) {
+    marker=null;
     if (!point) { line.removeAttribute('d'); return; }
     const p=point.clone().applyQuaternion(root.quaternion);
     const x=Math.round(width/2+unit*p.x), y=Math.round(height/2-unit*p.y);
     // Keep the line clear of both the title and the model controls.
     const left=width<680?18:36, top=width<680?80:114;
     if (x<left+16 || (x<230&&y<top)) { line.removeAttribute('d'); return; }
+    marker={x,y,id};
     const elbow=Math.max(left+8,x-Math.abs(y-top)*.74);
     const path='M'+left+' '+top+'H'+elbow.toFixed(1)+'L'+x+' '+y;
     if (line.getAttribute('d')===path) return;
@@ -142,7 +145,11 @@ export function studio(host, onLayout) {
     caster.setFromCamera({ x:x*2/width, y:y*2/height },camera);
     return { x:x/unit, y:y/unit };
   }
-  function pick() {
+  function pick(point) {
+    // A rotated specimen can put another mesh in front of the marked part.
+    // The visible dot should still select the part named by its caption.
+    if (marker && Math.hypot(point.x*unit+width/2-marker.x,height/2-point.y*unit-marker.y)<=8)
+      return marker.id;
     const objects=[];
     root.traverseVisible(o=>{ if (o.isMesh||o.isSprite) objects.push(o); });
     for (const hit of caster.intersectObjects(objects,false)) {
@@ -153,7 +160,7 @@ export function studio(host, onLayout) {
   }
   host.addEventListener('pointerdown',e=>{
     if (e.target!==canvas || !e.isPrimary || e.button!==0) return;
-    const start=locate(e), id=pick();
+    const start=locate(e), id=pick(start);
     pointer={ start,id,number:e.pointerId,yaw,pitch,drag:current.grab?.(id,start) };
     velocity=0;
     target=yaw;
@@ -162,8 +169,7 @@ export function studio(host, onLayout) {
   host.addEventListener('pointermove',e=>{
     if (!pointer) {
       if (e.target===canvas && e.pointerType==='mouse') {
-        locate(e);
-        canvas.dataset.cursor=pick()?'point':'';
+        canvas.dataset.cursor=pick(locate(e))?'point':'';
       }
       return;
     }

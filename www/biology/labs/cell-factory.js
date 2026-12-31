@@ -179,8 +179,9 @@ export function cell({ root,portrait,state,segments,t,caption,choices,hear,front
   // Anchors on the fitted specimen, in the lab's world units. The camera
   // can turn freely while the leader follows the selected organelle.
   const anchors={
-    nucleus:vec(0,.02,0), ribosome:vec(-.41,.37,.46),
-    mitochondria:vec(-1.31,1.10,-.93), membrane:vec(-1.29,2.99,-.27),
+    // Aim at the exposed envelope, clear of the rough ER in the front view.
+    nucleus:vec(-.24,-.16,.32), ribosome:vec(-.41,.37,.46),
+    mitochondria:vec(-1.24,1.06,-.96), membrane:vec(-1.28,3.04,.06),
   };
   let specimenModel;
   function highlight() {
@@ -246,7 +247,7 @@ export function cell({ root,portrait,state,segments,t,caption,choices,hear,front
       age=reduced && age<2.65 ? 1 : age+dt;
       const id=state.part,anchor=pieces[id].position;
       if (specimenModel?.visible) {
-        locatePart(anchors[id]);
+        locatePart(anchors[id],id);
         return;
       }
       const k=reduced?1:1-Math.exp(-dt*8);

@@ -44,8 +44,13 @@ function inspect() {
     const c = canvas.getContext('2d');
     const rgba = c.getImageData(0,0,canvas.width,canvas.height).data;
     let painted = 0;
-    for (let i=0; i<rgba.length; i+=100) if (rgba[i+3]>30 && Math.abs(rgba[i]-rgba[i+2])>25) painted++;
-    if (painted < 100) problems.push('empty fallback');
+    // Violet chromosome strands have similar red and blue values. Measure
+    // contrast across all three channels to include the green difference.
+    for (let i=0; i<rgba.length; i+=100) {
+      const r=rgba[i], g=rgba[i+1], b=rgba[i+2];
+      if (rgba[i+3]>30 && Math.max(r,g,b)-Math.min(r,g,b)>25) painted++;
+    }
+    if (painted < 100) problems.push('empty fallback ('+painted+' colored samples)');
   }
   return problems;
 }
@@ -114,9 +119,15 @@ async function biology(send, site, www, mobile) {
       const pointer=()=>evaluate('document.querySelector("#locator path").getAttribute("d")');
       const nucleus=await pointer();
       assert.ok(nucleus);
+      const nucleusPoint=await evaluate(`(() => {
+        const dot=document.querySelector('#locator circle'), canvas=document.querySelector('canvas');
+        return [dot.cx.baseVal.value/canvas.clientWidth,dot.cy.baseVal.value/canvas.clientHeight];
+      })()`);
       await item('mitochondria');
       await paint('Highlighted mitochondria');
       assert.notEqual(await pointer(),nucleus);
+      await gesture(nucleusPoint);
+      assert.equal(await title(),'细胞核','the nucleus marker points at the exposed nucleus');
       await click('#reset');
     }
     await lab('tree');
