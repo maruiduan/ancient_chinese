@@ -1,4 +1,4 @@
-// node tests/e2e/music.cjs
+// node tests/e2e/music.cjs [--mobile|--desktop]
 'use strict';
 const assert = require('node:assert/strict');
 const { setTimeout: delay } = require('node:timers/promises');
@@ -309,6 +309,7 @@ function issues(fallback) {
 }
 
 async function music(send, site, www, mobile) {
+  if (process.argv.includes(mobile ? '--desktop' : '--mobile')) return;
   const { navigate, evaluate, wait, click } = controls(send);
   const { identifier } = await send('Page.addScriptToEvaluateOnNewDocument', { source: '(' + observe + ')()' });
   const size = (width, height) => send('Emulation.setDeviceMetricsOverride',
@@ -402,22 +403,27 @@ async function music(send, site, www, mobile) {
     await click('#stop');
     await wait('sound.active === 0');
   };
+  // These taps target a peg that moves to the outside after release. Give
+  // the next touch a known interval inside the 800 ms repeat window, even
+  // when painting the expanded ring stalls the DevTools round trip.
+  async function tapPeg(point, timestamp) {
+    await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point], timestamp });
+    const released = Date.now() / 1000;
+    await pointer('up', point);
+    return released + .1;
+  }
   const repeatTapOrDrag = async () => {
     await click('[data-groove=eight]');
     for (const drag of [false, true]) {
       await click('#clear');
       await selectedRing('drum');
       const snare = await handle('snare2');
-      await pointer('down', snare);
-      const released = Date.now() / 1000;
-      await pointer('up', snare);
+      const timestamp = await tapPeg(snare);
       await outerRing('snare');
       assert.deepEqual(await raisedSteps(), [3]);
       const kick = await handle('drum2'), next = await handle('drum3');
       assert.ok(Math.hypot(kick.x - snare.x, kick.y - snare.y) <= 12, 'Kick 3 is inside the repeat tap radius');
-      // Keep the second contact inside the repeat window even when a
-      // software WebGL frame delays the DevTools round trip.
-      await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [kick], timestamp: released + .05 });
+      await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [kick], timestamp });
       assert.equal(await content('#snare-fraction'), '1/8', 'a possible repeat waits for release');
       assert.equal(await content('#drum-fraction'), '0/8');
       if (drag) await pointer('move', next);
@@ -515,6 +521,10 @@ async function music(send, site, www, mobile) {
   // or a slow software renderer can outlast the short highlight.
   const silentPluck = async () => {
     await stop();
+    // Closing the explanation can resize the stage. Let ResizeObserver and
+    // the reduced-motion media query settle before saving the idle pixels.
+    await frame();
+    await frame();
     await evaluate(`(() => {
       const canvas = document.querySelector('#plot canvas');
       const idle = canvas.toDataURL();
@@ -852,10 +862,10 @@ async function music(send, site, www, mobile) {
       assert.equal(await evaluate('sound.starts'), starts + steps.length * 6, 'one kick per crossing in each direction');
     }
     const inner = await handle('chime0');
-    await gesture(inner);
+    const repeatAt = await tapPeg(inner);
     await outerRing('chime');
     assert.equal(await evaluate(`document.querySelector('[data-track=chime][data-index="0"]').ariaPressed`), 'true');
-    await gesture({ x: inner.x + 10, y: inner.y });
+    await tapPeg({ x: inner.x + 10, y: inner.y }, repeatAt);
     assert.equal(await content('#chime-fraction'), '0/12', 'drift on a repeat tap undoes the original Chime beat');
     assert.deepEqual(await evaluate(`[...document.querySelectorAll('.legend b')].map(el => el.textContent)`),
       Array(4).fill('0/12'), 'the newly exposed peg under the finger stays unchanged');
@@ -1190,13 +1200,13 @@ async function music(send, site, www, mobile) {
       await layout(width + ' eight-step wheel');
       for (let i = 0; i < 8; i++) {
         const point = await handle('snare' + i);
-        await gesture(point);
+        const repeatAt = await tapPeg(point);
         assert.equal(await content('#snare-fraction'), (i + 1) + '/8', width + ' direct Snare hit ' + i);
         assert.equal(await content('#drum-fraction'), '3/8');
         if (i === 0) {
-          await gesture(point);
+          const thirdAt = await tapPeg(point, repeatAt);
           assert.equal(await content('#snare-fraction'), '0/8', 'a repeat tap edits the same peg');
-          await gesture(point);
+          await tapPeg(point, thirdAt);
         }
       }
       if (width === 375) {
