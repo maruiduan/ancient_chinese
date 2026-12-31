@@ -1,3 +1,14 @@
+import force_cart from './force_cart.js'
+import falling_race from './falling_race.js'
+import wedge_split from './wedge_split.js'
+import screw_jack from './screw_jack.js'
+import water_pressure from './water_pressure.js'
+import ice_steam from './ice_steam.js'
+import lens_focus from './lens_focus.js'
+import coil_crane from './coil_crane.js'
+import motor_dynamo from './motor_dynamo.js'
+import rail_brake from './rail_brake.js'
+
 const teeth = {8:{zh:'8 齿',en:'8 teeth'},16:{zh:'16 齿',en:'16 teeth'},24:{zh:'24 齿',en:'24 teeth'}}
 
 export const PHYSICS = [
@@ -205,5 +216,7 @@ export const PHYSICS = [
       {key:'power',type:'button',value:true,label:{zh:'合上开关',en:'Close switch'},activeLabel:{zh:'断开开关',en:'Open switch'}},
       {key:'unscrew',type:'button',value:false,label:{zh:'拧松 1 号灯泡',en:'Unscrew bulb 1'},activeLabel:{zh:'拧紧 1 号灯泡',en:'Tighten bulb 1'}}
     ]
-  }
+  },
+  force_cart, falling_race, wedge_split, screw_jack, water_pressure,
+  ice_steam, lens_focus, coil_crane, motor_dynamo, rail_brake
 ]

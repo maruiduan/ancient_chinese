@@ -1,10 +1,14 @@
 # Science Halls models
 
-The current gallery uses seventeen Blender models, fourteen of them in Physics Hall. Preserve their names, pivots and Y-up transforms. Each active exhibit has a 560 × 396 WebP preview captured from its live WebGL canvas in Chrome. Capture the experiment in action so the ropes, water, light and reactions appear as they do on the bench. Both languages share one thumbnail. Hide translated label sprites during capture and exclude the HTML readout and camera controls. Update the exhibit revision in `../assets.js` when replacing a preview or model.
+The gallery uses seventeen Blender models, fourteen of them in Basic Physics. Preserve their names, pivots and Y-up transforms. Ten more physics experiments draw their own apparatus in code. Each active exhibit has a 560 × 396 WebP preview captured from its live canvas in Chrome. Capture the experiment in action so the ropes, water, light and reactions appear as they do on the bench. Both languages share one thumbnail. Hide translated labels during capture and exclude the HTML readout and camera controls. Update the exhibit revision in `../assets.js` when replacing a preview or model.
 
 - [Studio Small 09](https://polyhaven.com/a/studio_small_09) by Poly Haven, CC0. The local `env/studio_small_09_256.hdr` is a reduced copy of `studio_small_09_1k.hdr`.
 - [cannon-es](https://github.com/pmndrs/cannon-es), MIT. The coaster imports `/shared/physics/cannon-es.js`. The license is in `www/shared/physics/LICENSE`.
 - The Knowledge Tree is an original SVG illustration.
+
+## Procedural physics experiments
+
+Run `node scripts/experiment_previews.cjs www` to capture the six illustrated experiments and four working mechanisms. Append an experiment ID to regenerate one preview. See the [physics coverage map](../../../docs/physics.md) for the IDs and comparisons. The mechanisms share `../scenes/hardware.js` and the existing studio light. The new geometry, wood grain and illustrations are generated locally.
 
 ## Wave 5 · Friction, buoyancy, light and circuits
 
