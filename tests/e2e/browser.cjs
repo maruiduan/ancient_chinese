@@ -26,7 +26,8 @@ from oss_headers import WWW_BUCKET, persistent_pairs
 print(json.dumps({key: dict(persistent_pairs(WWW_BUCKET, key)) for key in sys.argv[1:]}))
 `, 'history/index.html', 'music/index.html', 'geometry/index.html', 'biology/index.html',
   'civics/index.html', 'hanzi/index.html', 'engineering/index.html', 'body/index.html',
-  'chemistry/index.html', 'earth/index.html', 'flight/index.html', 'optics/index.html', 'index.html'],
+  'chemistry/index.html', 'earth/index.html', 'flight/index.html', 'optics/index.html',
+  'pinyin/reflex/index.html', 'pinyin-fluency/index.html', 'index.html'],
   { cwd: path.resolve(__dirname, '../../scripts'), encoding: 'utf8' }));
 for (const headers of Object.values(hallHeaders)) assert.ok(headers['content-security-policy']);
 

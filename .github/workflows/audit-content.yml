@@ -73,6 +73,8 @@ jobs:
           fi
       - name: Test staged reader and pinyin in Chrome
         run: node tests/e2e/browser.cjs site
+      - name: Answer Pinyin and English exercises by tapping choices
+        run: node tests/e2e/recognition.cjs
       - name: Check the subject directory, learning pages and local models on mobile and desktop
         run: node tests/e2e/directory.cjs
       - name: Test science interactions and responsive layouts in Chrome

@@ -111,7 +111,7 @@ button.card{padding:16px;border-color:var(--edge)}
 .notice,.feedback,.rule-examples{background:var(--tint);padding:12px 16px;margin:16px 0;border-left:3px solid var(--jade)}
 .notice.warning,.feedback.error{border-color:var(--seal);color:var(--seal)}
 .field{margin:14px 0}
-input[type=text],input[type=search],input[type=number],select{min-height:44px;border:1px solid var(--edge);border-radius:4px;background:var(--surface);padding:8px 12px;width:100%}
+input[type=search],select{min-height:44px;border:1px solid var(--edge);border-radius:4px;background:var(--surface);padding:8px 12px;width:100%}
 input{accent-color:var(--jade)}
 input[type=range]{width:100%}
 input[type=checkbox]{width:18px;height:18px;vertical-align:middle}
@@ -122,10 +122,9 @@ input[type=checkbox]{width:18px;height:18px;vertical-align:middle}
 .target.sentence{font-size:1.5rem;text-align:left;font-weight:500;line-height:1.65}
 .target.story{font-size:1.25rem;text-align:left;font-weight:400;line-height:1.75;max-height:260px;overflow:auto}
 .task-title{margin-bottom:16px}
-.tilebank,.slots,.keyboard,.segment-word{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:16px 0}
-.tile,.slot{min-width:54px;min-height:56px;font-size:1.5rem}
+.tilebank,.slots,.segment-word{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:16px 0}
+.tile{min-width:54px;min-height:56px;font-size:1.5rem}
 .slots{padding:12px;background:var(--tint);border:1px dashed var(--edge)}
-.slot{border:1px dashed var(--edge);display:grid;place-items:center}
 .option,.routecell{font-size:1.375rem;min-height:72px;padding:8px;line-height:1.45}
 .option.smalltext,.routecell{font-size:1rem}
 .selected,.correct{border-color:var(--jade);background:var(--tint);color:var(--jade);text-decoration:underline;text-underline-offset:.2em}
@@ -139,9 +138,7 @@ button.option.wrong{border-color:var(--seal);background:var(--tint);color:var(--
 .segment-word{font-size:2.125rem;gap:0}
 .cut{min-width:0;padding:0;width:22px;border:0;border-radius:0;background:transparent;color:var(--edge);font-size:1.25rem}
 .cut.on{background:var(--tint);color:var(--seal)}
-.keyboard{gap:4px}
-.keyboard button{padding:4px;font-size:1.25rem}
-.spelling-entry{font-size:1.875rem;text-align:center}
+.word-options .option{overflow-wrap:anywhere;text-wrap:balance}
 .bin{border:2px dashed var(--edge);padding:12px;min-height:120px}
 .bin h3{font-size:1rem;color:var(--jade)}
 .tonegrid{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
@@ -176,14 +173,15 @@ th,td{text-align:left;padding:8px;border-bottom:1px solid var(--rule);vertical-a
 .tag-pill{border-bottom:1px solid var(--rule)}
 
 /* Typeset only the stimulus, never a phonics task or the surrounding controls. */
-.py,[data-track=py] :is(.target,.option:not([data-act=ruleAnswer]),.tile,.segment-word,.spelling-entry,.keyboard button,[data-act=pairLeft],.placed,.rule-examples,.routecell){
+.py,[data-track=py] :is(.target,.option:not([data-act=ruleAnswer]),.tile,.segment-word,[data-act=pairLeft],.placed,.rule-examples,.routecell){
  font-family:var(--pinyin);font-weight:700;letter-spacing:0;font-synthesis:none}
 :is(.target.py,[data-track=py] .target){font-size:clamp(2.75rem,6vw,3.75rem);line-height:1.45}
 :is(.target.py,[data-track=py] .target).sentence,#deliveryPanel .py{font-size:clamp(1.625rem,4vw,2rem);line-height:1.65}
 .target.py.word{font-size:clamp(2rem,5vw,2.75rem)}
 [data-track=py] :is(.option:not([data-act=ruleAnswer]),.tile,[data-act=pairLeft],.routecell){font-size:clamp(1.5rem,3vw,1.875rem);line-height:1.4}
 [data-track=py] .option-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,9.5rem),1fr))}
-[data-track=py] .keyboard button{font-size:1.5rem}
+.mission-main .word-options{grid-template-columns:repeat(2,minmax(0,1fr))}
+.mission-main .word-options.long{grid-template-columns:minmax(0,1fr)}
 #fl-stimulus{border-block:1px solid var(--rule);background:var(--surface);padding:24px 12px}
 #modal[data-page=welcome]{justify-content:flex-end;padding:0;background:none}
 #modal[data-page=welcome] .panel{width:var(--welcome-width);height:100%;border:0;border-left:1px solid var(--edge);border-radius:0;padding:0 clamp(24px,3.5vw,56px)}
@@ -298,8 +296,6 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const uid=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
 const pick=a=>a[Math.floor(Math.random()*a.length)];
-const norm=s=>String(s).normalize('NFC').trim().toLowerCase().replace(/v/g,'ü').replace(/\s+/g,' ');
-const bare=s=>s.normalize('NFD').replace(/[\u0300\u0301\u0304\u030c]/g,'').normalize('NFC');
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 
 const pyToneMarks=['','\u0304','\u0301','\u030c','\u0300',''];
@@ -310,15 +306,6 @@ function pyWithTone(word,tone){
  if(i<0)for(let j=base.length-1;j>=0;j--)if('aeiouüê'.includes(base[j])){i=j;break;}
  if(i<0||!pyToneMarks[tone])return null;
  return (base.slice(0,i+1)+pyToneMarks[tone]+base.slice(i+1)).normalize('NFC');
-}
-function pyDictation(s){
- const input=norm(s).replace(/u:/g,'ü');
- return input.split(/([\s'’\-]+)/).map(word=>{
-  const hit=word.match(/^([a-züê]+)([0-5])$/);
-  if(!hit)return word;
-  const base=hit[1].replace(/^([jqxy])ü/,'$1u');
-  return pyWithTone(base,Number(hit[2]))||word;
- }).join('').replace(/’/g,"'");
 }
 function pyWrittenParts(m){
  const original=m.parts?.length?m.parts:[m.text];
@@ -337,7 +324,7 @@ const TEXT={
  map:['世界地图','World map'],atlas:['学习图鉴','Learning atlas'],review:['记忆水晶','Memory crystals'],camp:['建造营地','Build camp'],report:['家长报告','Parent report'],settings:['设置与存档','Settings & saves'],close:['关闭','Close'],back:['返回','Back'],continue:['继续冒险','Continue'],start:['开始冒险','Begin adventure'],begin:['开始任务','Start quest'],quick:['快速到达','Travel here'],home:['回到营地','Return to camp'],next:['下一步','Next'],check:['启动机关','Activate'],retry:['再试一次','Try again'],undo:['撤回一步','Undo'],clear:['清空','Clear'],done:['已完成','Completed'],complete:['区域已修复','Region restored'],practice:['练一练','Practice'],listen:['听一听','Listen'],replay:['重播声音','Replay sound'],hint:['思考提示','Thinking hint'],demo:['看分解示范','Show breakdown'],whole:['听完整示范','Hear full model'],stop:['停止声音','Stop audio'],help:['操作帮助','How to play'],
  py:['汉语拼音大陆','Pinyin Continent'],en:['Phonics 大陆','Phonics Continent'],end:['末地群岛','End Islands'],hub:['龙望营地','Dragonwatch Camp'],
  journey:['当前远征','CURRENT EXPEDITION'],explore:['探索此区域','Explore this region'],quest:['修复任务','Restoration quest'],optional:['进阶挑战','Extra challenge'],paused:['已到达休息点。进度已保存。','A good place to pause. Progress saved.'],saveOk:['进度已保存','Progress saved'],storageFail:['浏览器无法保存进度，请导出存档备份。','Browser storage is unavailable. Export a save to keep your progress.'],
- control:['WASD 移动 · 拖动视角 · 点击机关 · E 互动','WASD move · Drag to look · Click objects · E interact'],near:['靠近后点击或按 E','Move closer, then click or press E'],interact:['点击或按 E 互动','Click or press E to interact'],
+ control:['点地图选区域 · 点任务开始','Tap the map to choose a region and start a quest'],near:['靠近后点击','Move closer and tap'],interact:['点击互动','Tap to interact'],
  dragonFlying:['盘旋的守护者','The circling guardian'],dragonCalm:['水晶正在回应她','The crystals answer her'],dragonLand:['龙已降落','The dragon has landed'],dragonEgg:['龙正在守护蛋','The dragon guards her egg'],dragonHatch:['幼龙准备首飞','The hatchling is ready'],dragonFlight:['双翼再次连接群岛','Wings connect the islands again'],
  welcomeCopy:['先读拼音，再听示范。也可以去岛上拼读，修好信标，找到龙巢。','Read aloud, then listen. Or explore the islands, repair the beacons and find the dragon’s nest.'],
  network:['音频需要联网，进度保存在本机。','Audio needs internet. Progress stays on this device.'],
@@ -346,22 +333,22 @@ const TEXT={
  diagnosis:['探索诊断','Discovery check'],diagnosePy:['拼音起点诊断','Pinyin placement'],diagnoseEn:['Phonics 起点诊断','Phonics placement'],diagnosticNote:['6 个短探测会调整起点。答错不扣奖励，也不把诊断当作全部知识已掌握。','Six short probes adjust your starting point. Errors cost no rewards; placement does not certify all underlying skills.'],diagnosisDone:['起点已更新。可以直接探索推荐区域，也能选择其他区域。','Your starting point is updated. Explore the recommended region or choose another.'],
  progress:['本次进度','Quest progress'],independent:['独立完成','Independent'],hinted:['提示后完成','After a hint'],modelled:['示范后完成','After a model'],readingHelp:['主动听目标会记为帮助，不影响继续冒险。','Hearing the target is recorded as help; you can still continue.'],
  good:['机关回应了。继续连接下一部分。','The mechanism responds. Connect the next part.'],wrong:['还没有接通。看看具体提示，再试一次。','The circuit is not connected yet. Use the clue and try again.'],reward:['修复成功！世界已经改变。','Restoration complete! The world has changed.'],noPenalty:['可以慢慢来，已有奖励不会减少。','Take your time. You keep the rewards you have earned.'],
- listening:['听声音，找到对应的符文。','Listen and find the matching rune.'],ordering:['按顺序连接部件，再启动矿车。','Connect the pieces in order, then start the minecart.'],segmenting:['点字母间的缝隙，切出声音块。一个字母组合可能表示一个音。','Tap between letters to mark sound blocks. Several letters may represent one sound.'],dictating:['听完整读音，用键盘或字块写出来。','Listen to the whole word. Spell it with the keyboard or tiles.'],toneTask:['听完整音节，选择它的声调轨迹。','Hear the syllable and choose its tone contour.'],matchTask:['把左边的拼读材料与右边配对。不认识汉字时，可以先点听。','Match the reading on the left. Hear the character if it is unfamiliar.'],sortTask:['依次选中符文，再放进对应声音的箱子。','Select each rune and place it in the box for its sound.'],replaceTask:['只替换一个部件，观察新词如何改变机关。','Replace just one part and observe the changed word.'],ruleTask:['比较例子，选择能解释变化的规律。','Compare the examples and choose the rule that explains the change.'],deliveryTask:['自己读清单，再点击场景中需要交付的标签。','Read the request, then click the labelled object in the scene.'],routeTask:['读路线说明，依次点击要经过的地点。','Read the route and click each location in order.'],readTask:['自己阅读，找出回答问题的证据。','Read independently and find evidence for the answer.'],eventsTask:['读完故事，把事件放回发生的顺序。','Read the story, then put its events in order.'],letterNameTask:['听字母名，找到对应字母。','Hear the letter name and find the letter.'],letterSoundTask:['听字母音，找到代表它的字母。','Hear the sound and find the matching letter.'],
+ listening:['听声音，找到对应的符文。','Listen and find the matching rune.'],ordering:['听读音，选出顺序正确的一组。','Listen and tap the group in the right order.'],segmenting:['点字母间的缝隙，切出声音块。一个字母组合可能表示一个音。','Tap between letters to mark sound blocks. Several letters may represent one sound.'],dictating:['听读音，点选正确的拼写。','Listen and tap the matching spelling.'],toneTask:['听完整音节，选择它的声调轨迹。','Hear the syllable and choose its tone contour.'],matchTask:['把左边的拼读材料与右边配对。不认识汉字时，可以先点听。','Match the reading on the left. Hear the character if it is unfamiliar.'],sortTask:['依次选中符文，再放进对应声音的箱子。','Select each rune and place it in the box for its sound.'],replaceTask:['只替换一个部件，观察新词如何改变机关。','Replace just one part and observe the changed word.'],ruleTask:['比较例子，选择能解释变化的规律。','Compare the examples and choose the rule that explains the change.'],deliveryTask:['自己读清单，再点击场景中需要交付的标签。','Read the request, then click the labelled object in the scene.'],routeTask:['读路线说明，依次点击要经过的地点。','Read the route and click each location in order.'],readTask:['自己阅读，找出回答问题的证据。','Read independently and find evidence for the answer.'],eventsTask:['读完故事，把事件放回发生的顺序。','Read the story, then put its events in order.'],letterNameTask:['听字母名，找到对应字母。','Hear the letter name and find the letter.'],letterSoundTask:['听字母音，找到代表它的字母。','Hear the sound and find the matching letter.'],
  selectFirst:['先选中一个符文。','Select a rune first.'],fullFirst:['先把所有部件放好。','Place every piece first.'],phonemeBlocks:['声音块','Sound blocks'],spellBlocks:['拼写字块（不是音素）','Spelling tiles (not phonemes)'],syllableBlocks:['拼音部件','Pinyin pieces'],soundCount:['声音数','Sound count'],meaning:['意思','Meaning'],support:['先认识这些支持词','Meet these support words first'],readNow:['开始独立阅读','Read independently'],supportNote:['这些词可能超出当前规则或是姓名。先听和理解，再开始；阅读中再听会计为帮助。','These may be new patterns or names. Meet them before reading; hearing them during the test counts as help.'],
  noAudio:['这项声音暂时不可用。请检查语音设置或网络；可选择其他任务。','This audio is unavailable. Check voice settings or internet, or choose another task.'],audioBlocked:['请点“重播声音”开始播放。','Tap Replay sound to start audio.'],noVoice:['没有找到所需语言的浏览器声音。请在设置中选择；不会用其他语言代替。','No browser voice is available for this language. Choose one in Settings; another language will not be substituted.'],audioUnverified:['录音来源可查看；未进行逐项专业听辨验收。','Sources are available; recordings have not had item-by-item expert listening review.'],syllableExample:['这是音节例声，不是孤立声母单音。','This is a syllable example, not an isolated initial.'],phonemeUnavailable:['该孤立音暂缺可靠录音，可听完整例词；不会将字母名当作字母音。','A reliable isolated recording is missing. Hear the example word; letter names are not substituted for sounds.'],
  source:['音频与课程来源','Audio & curriculum sources'],voicePy:['普通话声音','Mandarin voice'],voiceEn:['英文声音','English voice'],automatic:['自动选择','Automatic'],rate:['语速','Speech speed'],accent:['示范口音','Model accent'],american:['美音（默认）','American (default)'],british:['英音完整词句','British whole words'],accentNote:['英语单音录音保持美音。选择英音只改变完整词句；合理口音差异不判为错误。','Single-sound recordings stay American. British mode changes whole words only; consistent accent differences are accepted.'],quality:['画面质量','Graphics quality'],low:['流畅','Low'],medium:['标准','Standard'],high:['精细','High'],motion:['减少动态效果','Reduce motion'],labels:['显示机关标签','Show object labels'],
  export:['导出存档','Export save'],import:['导入存档','Import save'],saveNote:['导出 JSON 文件可备份或换电脑。导入会先备份当前进度，再恢复选中的存档。','Export JSON to back up or switch computers. Import first backs up the current progress, then restores your selected save.'],saveBad:['存档格式或内容无效，当前进度未改变。','Invalid save format or data. Your current progress is unchanged.'],saveImported:['存档已恢复。','Save restored.'],model:['Blender 场景增强','Blender scene enhancement'],modelLoad:['选择自包含 GLB','Choose self-contained GLB'],modelReset:['恢复默认场景','Restore generated scene'],modelNote:['匹配脚本的 REGION_ 节点会按区域载入；通用模型作为当前区域装饰。模型只增强视觉，任务机关始终保留。','REGION_ nodes from the script load per region. A generic model decorates the current region. Gameplay mechanisms remain available.'],modelSuccess:['模型已载入。任务和存档保持可用。','Model loaded. Quests and saves remain available.'],modelFail:['模型无法载入，已继续使用默认世界。请确认是自包含 GLB。','Model could not load; the generated world remains active. Use a self-contained GLB.'],modelSize:['模型过大。请选择小于 40 MB 的 GLB。','Model too large. Choose a GLB smaller than 40 MB.'],
- reportNote:['报告来自实际作答。选择、拼写与理解的稳定表现不代表口头发音已准确。家长朗读确认单独记录。','Reports come from actual attempts. Stable choices, spelling and comprehension do not establish accurate oral pronunciation. Adult reading confirmations are recorded separately.'],notSeen:['未接触','Not yet seen'],seen:['已接触','Encountered'],practicing:['练习中','Practicing'],emerging:['初步掌握','Emerging'],stable:['游戏中表现稳定','Stable in game'],due:['需要复习','Review due'],nextPractice:['下次适合练什么','What to practice next'],recent:['最近的真实记录','Recent evidence'],errors:['常见错误','Common errors'],noRecords:['尚无记录。完成一个任务后，这里会出现真实证据。','No records yet. Complete a task to add real evidence.'],exposures:['已接触知识点','Skills encountered'],attempts:['完成的材料任务','Completed material tasks'],hintsUsed:['使用帮助的任务','Tasks with help'],transfer:['新材料独立完成','Independent new materials'],oral:['家长确认独立朗读','Adult-confirmed oral reading'],confirmOral:['记录家长朗读确认','Record adult observation'],oralNote:['仅当家长亲耳听到孩子独立读出当前材料时记录。游戏不会进行专业发音评分。','Record only after an adult personally hears an independent reading of this material. The game does not provide professional pronunciation scoring.'],oralYes:['家长已听到独立朗读','Adult heard an independent reading'],cancel:['取消','Cancel'],dimension:['能力','Dimension'],result:['证据','Evidence'],material:['材料','Material'],newMaterial:['新材料','New material'],reviewMaterial:['间隔复习','Spaced review'],
+ reportNote:['报告来自实际作答。选择、拼写辨认与理解的稳定表现不代表口头发音已准确。家长朗读确认单独记录。','Reports come from actual attempts. Stable choices, spelling recognition and comprehension do not establish accurate oral pronunciation. Adult reading confirmations are recorded separately.'],notSeen:['未接触','Not yet seen'],seen:['已接触','Encountered'],practicing:['练习中','Practicing'],emerging:['初步掌握','Emerging'],stable:['游戏中表现稳定','Stable in game'],due:['需要复习','Review due'],nextPractice:['下次适合练什么','What to practice next'],recent:['最近的真实记录','Recent evidence'],errors:['常见错误','Common errors'],noRecords:['尚无记录。完成一个任务后，这里会出现真实证据。','No records yet. Complete a task to add real evidence.'],exposures:['已接触知识点','Skills encountered'],attempts:['完成的材料任务','Completed material tasks'],hintsUsed:['使用帮助的任务','Tasks with help'],transfer:['新材料独立完成','Independent new materials'],oral:['家长确认独立朗读','Adult-confirmed oral reading'],confirmOral:['记录家长朗读确认','Record adult observation'],oralNote:['仅当家长亲耳听到孩子独立读出当前材料时记录。游戏不会进行专业发音评分。','Record only after an adult personally hears an independent reading of this material. The game does not provide professional pronunciation scoring.'],oralYes:['家长已听到独立朗读','Adult heard an independent reading'],cancel:['取消','Cancel'],dimension:['能力','Dimension'],result:['证据','Evidence'],material:['材料','Material'],newMaterial:['新材料','New material'],reviewMaterial:['间隔复习','Spaced review'],
  reviewEmpty:['目前没有到期复习。可练新材料或自由探索。','No reviews are due. Try new material or explore freely.'],reviewIntro:['记忆水晶会带回先前不熟练的内容，并安排隔开的再次尝试。','Memory crystals revisit difficulties and schedule a later independent attempt.'],startReview:['修复记忆水晶','Restore memory crystals'],practiceNew:['挑战新材料','Try new material'],
  buildIntro:['用星石修复家园。装饰会出现在龙望营地，不会因答错消失。','Use starstones to restore home. Decorations appear in Dragonwatch Camp and stay even after mistakes.'],build:['建造','Build'],owned:['已建成','Built'],needStars:['星石还不够，继续探索即可获得。','You need more starstones. Keep exploring to earn them.'],lanterns:['萤火灯路','Firefly lantern path'],orchard:['营地果园','Camp orchard'],fountain:['水晶喷泉','Crystal fountain'],dragonBanner:['龙翼旗帜','Dragonwing banners'],eggGarden:['龙蛋花园','Egg garden'],watchtower:['观星塔','Stargazing tower'],
  finaleLocked:['两条路线的区域修复后，就能开始综合末地远征。仍可先探索这里。','Restore both continent routes to begin the End expedition. You can explore this place now.'],finale1:['第一阶段：稳定水晶','Stage 1: Stabilize crystals'],finale2:['第二阶段：守护龙蛋','Stage 2: Protect the egg'],finale3:['第三阶段：引导首飞','Stage 3: Guide the first flight'],finaleEnd:['群岛的天空重新连接了','The islands share one sky again'],finaleCopy:['你修好了两座大陆的信标，帮助幼龙完成了首飞。世界会记住这次变化。新的材料、记忆水晶和家园建造仍在等你。','You restored both beacons and helped the hatchling take flight. The world remembers. New material, memory crystals and home building are still waiting.'],
- resetView:['复位视角','Reset view'],walkHint:['按住方向按钮或 W 移动，拖动画面转动视角。靠近机关后点「互动」或按 E。','Hold an arrow or W to move. Drag to look around. Tap Use or press E near an object.'],learnHint:['地图可以直接到达区域。任务台会开始 6 个短步骤，完成后可休息。','Travel directly using the map. Quest stations offer six short steps, followed by a pause point.'],saveHint:['浏览器自动保存。更换文件位置或电脑前请导出存档。','Progress saves automatically. Export before moving the file or changing computers.'],audioHint:['听音题自动播放目标；独立阅读只自动播操作说明。点目标示范会记为帮助。','Listening tasks play the target. Reading tasks speak instructions only. Hearing the target records help.'],
+ resetView:['复位视角','Reset view'],walkHint:['点地图选区域，再点「开始任务」。也可以用方向按钮移动，靠近机关后点「互动」。','Choose a region on the map and tap Start quest. You can also move with the arrows and tap Use near an object.'],learnHint:['地图可以直接到达区域。任务台会开始 6 个短步骤，完成后可休息。','Travel directly using the map. Quest stations offer six short steps, followed by a pause point.'],saveHint:['浏览器自动保存。更换文件位置或电脑前请导出存档。','Progress saves automatically. Export before moving the file or changing computers.'],audioHint:['听音题自动播放目标；独立阅读只自动播操作说明。点目标示范会记为帮助。','Listening tasks play the target. Reading tasks speak instructions only. Hearing the target records help.'],
  loading:['正在加载群岛','Loading the islands'],loadingSub:['拼音读音已在本站；英文音素或语音合成首次可能需要网络','Pinyin audio is hosted here; English phonemes or speech synthesis may need a network the first time'],cdnFail:['场景未能加载。请刷新后重试。课程与存档仍保留。','The scene could not load. Refresh and retry. Curriculum and saves remain intact.'],webglFail:['此设备无法显示群岛。请在桌面 Chrome 开启硬件加速后重试。','This device could not display the islands. Enable hardware acceleration in desktop Chrome and retry.'],
  search:['查找知识点或材料','Search skills or materials'],all:['全部','All'],knowledge:['知识地图','Knowledge map'],library:['全部语料','All materials'],originalStories:['任务故事','Task stories'],readings:['篇短文','passages'],count:['项','items'],noMatch:['没有匹配的材料。','No matching materials.'],diagnosisShort:['快速探测','Quick probe'],testRegion:['熟练快通','Fast track'],fastNote:['用 3 个不同材料独立验证，可快速修复本区域。未通过会转为正常练习；不会把全部子技能标成掌握。','Independently solve three different materials to fast-track this region. Otherwise continue normal practice; underlying skills are not all marked mastered.'],fastFail:['起点已了解，接下来用具体练习修复这里。','Your starting point is clearer. Continue with focused practice to restore this region.'],
  soundUnavailableTask:['声音不可用时不记录听辨对错。可以重播，或换为视觉拼读练习。','Without sound, listening accuracy is not scored. Replay or switch to visual reading practice.'],switchVisual:['换成视觉练习','Switch to visual practice'],
- recognition:['符号识别','Recognition'],listeningDim:['听辨','Listening'],blending:['分解与合成','Segmenting & blending'],spelling:['拼写','Spelling'],reading:['阅读理解','Reading comprehension'],pattern:['规律应用','Pattern application'],tone:['声调','Tone'],
+ recognition:['符号识别','Recognition'],listeningDim:['听辨','Listening'],blending:['分解与合成','Segmenting & blending'],spelling:['拼写辨认','Spelling recognition'],reading:['阅读理解','Reading comprehension'],pattern:['规律应用','Pattern application'],tone:['声调','Tone'],
  error_sound:['声音与符号混淆','Sound–symbol confusion'],error_order:['部件顺序或遗漏','Order or omitted part'],error_tone:['声调辨析','Tone contrast'],error_mark:['标调或拼写','Tone mark or spelling'],error_pattern:['规律应用','Pattern application'],error_reading:['阅读信息提取','Reading evidence'],error_spelling:['拼写部件','Spelling parts'],error_initial:['声母辨析','Initial contrast'],error_nasal:['前后鼻音','Nasal ending contrast'],error_medial:['介音遗漏或顺序','Medial omission or order'],error_umlaut:['ü 的书写','ü spelling'],
- returnQuest:['回到任务','Return to quest'],exitQuest:['保存并离开任务','Save & leave quest'],pausedQuest:['继续上次的任务','Resume the last quest'],accessHelp:['可用鼠标或键盘完成；无需拖放精准对齐。','Use mouse or keyboard; no precise dragging is required.'],parentTab:['家长区','Parent area'],noTime:['约 3–8 分钟 · 无倒计时','About 3–8 minutes · No countdown'],actionWorld:['机关正在等你交付。点击下方标签物体。','The mechanism awaits your delivery. Click the labelled world object below.'],
+ returnQuest:['回到任务','Return to quest'],exitQuest:['保存并离开任务','Save & leave quest'],pausedQuest:['继续上次的任务','Resume the last quest'],accessHelp:['点选答案就能完成练习。','Tap a choice to answer.'],parentTab:['家长区','Parent area'],noTime:['约 3–8 分钟 · 无倒计时','About 3–8 minutes · No countdown'],actionWorld:['机关正在等你交付。点击下方标签物体。','The mechanism awaits your delivery. Click the labelled world object below.'],
 };
 const defaults=()=>({version:1,settings:{lang:'zh',voicePy:'',voiceEn:'',accent:'en-US',rate:.82,quality:'medium',motion:false,labels:true},region:'home',completed:{},repairs:{},stars:0,earned:{},built:[],attempts:[],events:[],oral:[],seen:{},turn:0,placement:{py:1,en:1},finale:0,homeCrystal:false,active:null,created:Date.now(),welcome:false});
 let S=defaults(),storageAvailable=true;
@@ -423,13 +410,13 @@ function validSave(x){
  if(diagnostic?!['py','en'].includes(a.track)||!uint(a.probeLevel,a.track==='py'?8:10)||!a.probeLevel:!uint(a.stage,3))return false;
  const t=a.task,q=a.queue[a.index];
  if(t===null)return true;
- const taskKeys=[...specKeys,'id','help','errors','tries','solved','created','transfer','selected','cuts','typed','matched','pairs','buckets','activeCard',
+ const taskKeys=[...specKeys,'id','help','errors','tries','solved','created','transfer','selected','cuts','typed','wordChoices','matched','pairs','buckets','activeCard',
    'audioReady','audioRequest','evidenceKey','display','result','visual','preflight','spellingOnly','sound','options','parts','bank','answerCuts','segText',
    'answer','from','to','changeIndex','choices','replacement','targetMaterial','soundPosition','pairItems','left','right','pairLeft','heardPairs','cards',
    'binLabels','ruleExamples','ruleOptions','places','route','routeText','routeSpeech'];
  if(!fields(t,taskKeys)||!spec(t)||t.skill!==q.skill||t.material!==q.material||!id(t.id)||!time(t.created)||!evidence(t.evidenceKey)||!str(t.display,4096)||
     !uint(t.help,2)||!uint(t.tries)||!list(t.errors,1000,error)||!bool(t.solved)||!bool(t.transfer)||!bool(t.audioReady)||
-    (t.solved?!result(t.result):'result' in t)||('audioRequest' in t&&!id(t.audioRequest))||typeof t.typed!=='string'||t.typed.length>1024||
+    (t.solved?!result(t.result):'result' in t)||('audioRequest' in t&&!id(t.audioRequest))||('typed' in t&&(typeof t.typed!=='string'||t.typed.length>1024))||
     ['visual','preflight','spellingOnly','sound'].some(k=>k in t&&!bool(t[k])))return false;
  const m=MATERIAL.get(t.material),mech=t.mechanic;
  if(mech!==q.mechanic&&!['order','listen','delivery','letter','segment'].includes(mech))return false;
@@ -449,7 +436,13 @@ function validSave(x){
   }else if(!mids(t.options)||!t.options.includes(m.id))return false;
  }
  if('parts' in t&&!parts(t.parts))return false;
- if(mech==='order'||mech==='events'||'bank' in t){
+ // Older saves store a partial spelling or a tile bank. Convert on resume.
+ if('wordChoices' in t){
+  if(!['order','dictate'].includes(mech)||!list(t.wordChoices,4,o=>str(o,64)&&o.length>0)||t.wordChoices.length!==4||
+     !unique(t.wordChoices)||!t.wordChoices.includes(spellingAnswer(mech,m))||!indices(t.selected,0))return false;
+  if(mech==='order'&&(!parts(t.parts)||t.parts.join(' · ')!==spellingAnswer(mech,m)))return false;
+ }
+ if((mech==='order'&&!t.wordChoices)||mech==='events'||'bank' in t){
   if(!parts(t.parts)||!list(t.bank,t.parts.length,b=>fields(b,['id','text'])&&uint(b.id,t.parts.length-1)&&b.text===t.parts[b.id])||
      t.bank.length!==t.parts.length||!unique(t.bank.map(b=>b.id))||!indices(t.selected,t.bank.length))return false;
  }
@@ -721,7 +714,7 @@ function nextTask(){
  UI.feedback=null;
  if(UI.quest.index>=UI.quest.queue.length){finishQuest();return;}
  const spec=UI.quest.queue[UI.quest.index],m=MATERIAL.get(spec.material);
- UI.task={...spec,id:uid(),help:0,errors:[],tries:0,solved:false,created:Date.now(),transfer:!S.seen[m.id],selected:[],cuts:[],typed:'',matched:[],pairs:[],buckets:[[],[]],activeCard:null,audioReady:false};
+ UI.task={...spec,id:uid(),help:0,errors:[],tries:0,solved:false,created:Date.now(),transfer:!S.seen[m.id],selected:[],cuts:[],matched:[],pairs:[],buckets:[[],[]],activeCard:null,audioReady:false};
  prepareTask(UI.task);assignEvidence(UI.task);markSeen(UI.task.evidenceKey);syncActive();UI.page='quest';renderPage();autoTaskAudio();
 }
 function assignEvidence(t){
@@ -729,6 +722,49 @@ function assignEvidence(t){
  t.evidenceKey=t.mechanic==='rule'?t.skill+':rule:'+t.ruleExamples:t.mechanic==='route'?m.track+':route:'+t.route.join('-'):t.mechanic==='replace'?t.skill+':replace:'+t.from+'>'+t.to:t.mechanic==='sort'?t.skill+':sort:'+t.cards.map(c=>c.mid).sort().join(','):t.mechanic==='match'?t.skill+':match:'+t.pairItems.slice().sort().join(','):t.material;
  t.transfer=!S.seen[t.evidenceKey];
  t.display=t.mechanic==='rule'?t.ruleExamples:t.mechanic==='route'?t.routeText:t.mechanic==='replace'?t.from+' → '+t.to:t.mechanic==='sort'?t.cards.map(c=>MATERIAL.get(c.mid).text).join(' · '):t.mechanic==='match'?t.pairItems.map(id=>MATERIAL.get(id).text).join(' · '):m.text;
+}
+function spellingAnswer(mech,m){
+ return mech==='order'?pyWrittenParts(m).join(' · '):m.text;
+}
+// Prefer words that differ in just one sound or letter, including silent e.
+// Comparing the unmatched middle also catches insertions such as an → ang.
+function spellingGap(a,b){
+ let i=0,j=a.length,k=b.length;
+ while(i<j&&i<k&&a[i]===b[i])i++;
+ while(i<j&&i<k&&a[j-1]===b[k-1]){j--;k--;}
+ return Math.max(j,k)-i;
+}
+function spellingChoices(t,m){
+ const options=new Set([spellingAnswer(t.mechanic,m)]);
+ if(t.mechanic==='order'){
+  // Recognize whole sequences, including swaps of two adjacent chunks.
+  for(const i of shuffle(t.parts.slice(1).map((_,i)=>i))){
+   const pieces=[...t.parts];
+   [pieces[i],pieces[i+1]]=[pieces[i+1],pieces[i]];
+   options.add(pieces.join(' · '));
+   if(options.size===4)break;
+  }
+ }else if(t.skill==='py_mark'){
+  // Include a correctly heard tone placed on the wrong vowel (shuǐ / shǔi).
+  for(let i=0;i<m.base.length;i++){
+   if('aeiouü'.includes(m.base[i])&&m.tone!==5){
+    options.add((m.base.slice(0,i+1)+pyToneMarks[m.tone]+m.base.slice(i+1)).normalize('NFC'));
+   }
+  }
+  for(const tone of shuffle([1,2,3,4]))options.add(pyWithTone(m.base,tone));
+ }
+ if(options.size<4){
+  const sound=x=>x.phonemes?.join(' ').replace(/[012]/g,'');
+  const targetSound=sound(m);
+  const candidates=DB.materials.filter(x=>x.track===m.track&&x.type===m.type&&x.id!==m.id&&
+   (!targetSound||sound(x)!==targetSound));
+  const ranked=shuffle(candidates).map(x=>({x,gap:spellingGap(m.text,x.text)})).sort((a,b)=>a.gap-b.gap);
+  for(const {x} of ranked){
+   options.add(spellingAnswer(t.mechanic,x));
+   if(options.size===4)break;
+  }
+ }
+ return shuffle([...options].slice(0,4));
 }
 function prepareTask(t){
  const m=MATERIAL.get(t.material),s=SKILL.get(t.skill),mech=t.mechanic;
@@ -746,9 +782,12 @@ function prepareTask(t){
    const focus=t.skill.startsWith('py_i_')||t.skill==='py_contrast'?'initial':'final',key=contrast[m[focus]];near=shuffle(near).sort((a,b)=>Number(b[focus]===key)-Number(a[focus]===key));
   }else near=shuffle(near);
   const chosen=near.slice(0,3);chosen.push(...shuffle(other.filter(x=>!chosen.some(y=>y.id===x.id))).slice(0,3-chosen.length));t.options=shuffle([m.id,...chosen.map(x=>x.id)]);
- }else if(mech==='order'){
-  t.parts=pyWrittenParts(m);if(t.parts.length===1&&m.track==='py'){t.parts=m.text.length>1?[m.text.slice(0,1),m.text.slice(1)]:[m.text];t.spellingOnly=true;}
-  if(m.track==='en'&&!m.segmented)t.spellingOnly=true;t.bank=shuffle(t.parts.map((text,i)=>({id:i,text})));
+ }else if(mech==='order'||mech==='dictate'){
+  if(mech==='order'){
+   t.parts=pyWrittenParts(m);
+   t.spellingOnly=m.track==='py'?t.parts.length===1:!m.segmented;
+  }
+  t.wordChoices=spellingChoices(t,m);
  }else if(mech==='segment'){
   t.parts=m.parts;let n=0;t.answerCuts=m.parts.slice(0,-1).map(p=>n+=p.length);t.segText=m.track==='py'?m.text:m.parts.join('');
  }else if(mech==='tone'){
@@ -861,8 +900,15 @@ function finishQuest(){
  S.active=null;save();UI.task=null;UI.feedback=null;UI.quest=null;UI.page='summary';UI.args={quest:q};world?.refreshProgress();renderHUD();renderPage();
 }
 function resumeQuest(){if(!S.active){startQuest();return;}UI.quest=JSON.parse(JSON.stringify(S.active));UI.task=UI.quest.task;delete UI.quest.task;if(!UI.task){nextTask();return;}
- const oldMat=MATERIAL.get(UI.task.material);
- if(!UI.task.solved&&UI.task.mechanic==='order'&&oldMat?.track==='py'&&oldMat.type==='syllable'&&UI.task.parts.join('')!==oldMat.text){UI.task.selected=[];prepareTask(UI.task);assignEvidence(UI.task);syncActive();}UI.page='quest';UI.delivery=false;world?.clearDelivery();if(S.region!==UI.quest.region)world?.enter(UI.quest.region);UI.feedback=null;renderPage();if(!UI.task.solved)autoTaskAudio();}
+ const t=UI.task;
+ if('typed' in t||(['dictate','order'].includes(t.mechanic)&&!t.wordChoices)){
+  delete t.typed;
+  if(['dictate','order'].includes(t.mechanic)&&!t.wordChoices){
+   t.selected=[];delete t.bank;prepareTask(t);
+  }
+  syncActive();
+ }
+ UI.page='quest';UI.delivery=false;world?.clearDelivery();if(S.region!==UI.quest.region)world?.enter(UI.quest.region);UI.feedback=null;renderPage();if(!UI.task.solved)autoTaskAudio();}
 function demoFeedback(t){
  const m=MATERIAL.get(t.material),en=S.settings.lang==='en';
  if(t.mechanic==='rule')return {detail:loc(t.ruleOptions.find(x=>x.correct))};
@@ -871,11 +917,12 @@ function demoFeedback(t){
  if(t.mechanic==='events')return {example:m.events.join(' → ')};
  if(t.mechanic==='read'||t.mechanic==='delivery')return {example:m.answer};
  if(t.mechanic==='tone')return {example:m.text,detail:m.tone===5?(en?'neutral':'轻声'):(en?'tone ':'第 ')+m.tone};
- return {example:(m.track==='py'&&t.mechanic==='order'?t.parts:m.parts)?.join(' · ')||m.text};
+ if(t.mechanic==='dictate')return {example:m.text};
+ return {example:(t.mechanic==='order'?t.parts:m.parts)?.join(' · ')||m.text};
 }
 function specificHint(t){
  const m=MATERIAL.get(t.material),s=SKILL.get(t.skill),en=S.settings.lang==='en';
- switch(t.mechanic){case 'order':return en?'Listen again. Start with the first sound or syllable; place one tile at a time.':'再听一次。先找第一个声音或音节，每次放一块。';case 'segment':if(m.track==='py')return en?'Find the initial first, then the medial and remaining final.':'先找声母，再找到介音和剩下的韵母。';return en?'Keep sh, ch, th, ng and a vowel team together when they represent one sound. Adjacent consonants keep separate sounds.':'sh、ch、th、ng 及表示一个音的元音组合不拆开；相邻辅音通常各保留一个音。';case 'tone':return en?'Follow the pitch: level, rising, low-turning, falling, or short and light.':'跟着高低变化：平、升、低转、降，还是短而轻。';case 'dictate':return en?'Say it slowly to yourself. Check the start, middle and end. For Pinyin, remember the tone.':'自己慢慢读，检查开头、中间和结尾；拼音还要检查声调。';case 'route':return en?'Follow first, then, last. A visited place can be clicked again only when the instruction repeats it.':'找出“先、再、最后”，依次走，不要跳过中间地点。';case 'read':case 'delivery':case 'events':return en?'Find the sentence about the required object, place or action. Use that sentence as evidence.':'找出写物品、位置或动作的那一句，按这句提供的信息判断。';case 'replace':return en?'Change only the marked position. Compare how the new word looks and sounds.':'只改标出的那一处，比较新词的拼写和读音。';case 'sort':return en?'Compare the sound in the word with each box label. Read all letters before choosing.':'把词里的声音与两个箱子标签比较，读完再放。';default:return loc(s.demo);}
+ switch(t.mechanic){case 'order':return en?'Check the first sound, then the next one. Which row matches?':'先看第一个声音，再看下一个。哪一组读音相同？';case 'segment':if(m.track==='py')return en?'Find the initial first, then the medial and remaining final.':'先找声母，再找到介音和剩下的韵母。';return en?'Keep sh, ch, th, ng and a vowel team together when they represent one sound. Adjacent consonants keep separate sounds.':'sh、ch、th、ng 及表示一个音的元音组合不拆开；相邻辅音通常各保留一个音。';case 'tone':return en?'Follow the pitch: level, rising, low-turning, falling, or short and light.':'跟着高低变化：平、升、低转、降，还是短而轻。';case 'dictate':if(t.skill==='py_mark')return loc(s.demo);return en?'Say it slowly to yourself. Check the start, middle and end. For Pinyin, remember the tone.':'自己慢慢读，检查开头、中间和结尾；拼音还要检查声调。';case 'route':return en?'Follow first, then, last. A visited place can be clicked again only when the instruction repeats it.':'找出“先、再、最后”，依次走，不要跳过中间地点。';case 'read':case 'delivery':case 'events':return en?'Find the sentence about the required object, place or action. Use that sentence as evidence.':'找出写物品、位置或动作的那一句，按这句提供的信息判断。';case 'replace':return en?'Change only the marked position. Compare how the new word looks and sounds.':'只改标出的那一处，比较新词的拼写和读音。';case 'sort':return en?'Compare the sound in the word with each box label. Read all letters before choosing.':'把词里的声音与两个箱子标签比较，读完再放。';default:return loc(s.demo);}
 }
 function renderFeedback(t,m){
  if(!UI.feedback)return '';
@@ -886,13 +933,18 @@ function renderFeedback(t,m){
 function renderQuest(){
  const t=UI.task,q=UI.quest;if(!t||!q)return;const m=MATERIAL.get(t.material),s=SKILL.get(t.skill),lang=m.track,mech=t.mechanic;
  const wrongClass=choice=>UI.feedback?.wrong===choice?' wrong':'';
- let inner='';const instruction=t.visual?(S.settings.lang==='zh'?'观察书写，完成对应的字块练习。':'Look at the writing and complete the tile task.'):mech==='segment'&&m.track==='py'?(S.settings.lang==='zh'?'点字母间的缝隙，分出声母、介音和韵母。j/q/x 后的 u 仍按 ü 拼读。':'Mark the initial, medial and final. Written u after j/q/x still represents ü.'):mech==='match'&&m.track==='en'?(S.settings.lang==='zh'?'先听右侧声音，再把单词和声音配对。':'Hear each sound on the right, then pair each word with its sound.'):tr(mech==='letter'?(t.sound?'letterSoundTask':'letterNameTask'):MECH_NAME[mech]);
+ let inner='';const instruction=t.visual?(S.settings.lang==='zh'?'看一看，选出对应的答案。':'Look and tap the matching answer.'):mech==='segment'&&m.track==='py'?(S.settings.lang==='zh'?'点字母间的缝隙，分出声母、介音和韵母。j/q/x 后的 u 仍按 ü 拼读。':'Mark the initial, medial and final. Written u after j/q/x still represents ü.'):mech==='match'&&m.track==='en'?(S.settings.lang==='zh'?'先听右侧声音，再把单词和声音配对。':'Hear each sound on the right, then pair each word with its sound.'):tr(mech==='letter'?(t.sound?'letterSoundTask':'letterNameTask'):MECH_NAME[mech]);
  if(t.preflight){openPanel(pageHead(m.title||tr('support'),tr('supportNote'))+`<div class="eyebrow">${m.wordCount} WORDS · STAGE ${m.stage+1}</div><h3 style="margin-top:20px">${esc(tr('support'))}</h3><div class="support-list">${m.support.map(w=>`<button data-act="supportWord" data-word="${esc(w)}">${soundIcon} ${esc(w)}${m.supportGloss?.[w]?`<small style="display:block;font-size:14px;opacity:.8">${esc(m.supportGloss[w])}</small>`:''}</button>`).join('')||`<p>${esc(tr('readNow'))}</p>`}</div><div class="notice">${esc(tr('supportNote'))}</div>${m.priorSupport?.length?`<details><summary>${S.settings.lang==='zh'?'前面已支持的词（可复听）':'Earlier support words (review)'}</summary><div class="support-list">${m.priorSupport.map(w=>`<button data-act="supportWord" data-word="${esc(w)}">${soundIcon} ${esc(w)}${m.supportGloss?.[w]?`<small style="display:block;font-size:14px;opacity:.8">${esc(m.supportGloss[w])}</small>`:''}</button>`).join('')}</div></details>`:''}${btn('readNow','preflightDone','primary')}`);return;}
  const status=`<p class="task-note" id="audio-status">${!t.visual&&['listen','dictate','tone','letter','order','replace'].includes(mech)&&!t.audioReady?esc(tr('audioBlocked')):''}</p>`;
  if(mech==='listen'||mech==='letter')inner=`<div class="target">${t.visual?esc(m.upper||m.text):soundIcon}</div>${status}<div class="option-grid">${t.options.map(id=>`<button class="option${wrongClass(id)}" data-act="answerMaterial" data-id="${esc(id)}" ${t.solved?'disabled':''}>${esc(MATERIAL.get(id).text)}</button>`).join('')}</div>`;
- if(mech==='order')inner=`${t.visual?`<div class="target">${esc(m.text)}</div>`:''}<div class="task-note">${esc(m.track==='py'?(t.spellingOnly?tr('spellBlocks'):tr('syllableBlocks')):m.chunked?tr('readingChunks'):m.segmented?tr('phonemeBlocks'):tr('spellBlocks'))}</div><div class="slots">${t.selected.length?t.selected.map(i=>`<button class="tile" data-act="removeTile" data-index="${i}">${esc(t.bank.find(x=>x.id===i).text)}</button>`).join(''):t.parts.map(()=>'<span class="slot">·</span>').join('')}</div><div class="tilebank">${t.bank.map(x=>`<button class="tile ${t.selected.includes(x.id)?'used':''}" data-act="tile" data-index="${x.id}" ${t.selected.includes(x.id)||t.solved?'disabled':''}>${esc(x.text)}</button>`).join('')}</div>${status}`;
+ if(mech==='order'||mech==='dictate'){
+  const note=mech==='order'?(m.track==='py'?(t.spellingOnly?tr('spellBlocks'):tr('syllableBlocks')):m.chunked?tr('readingChunks'):m.segmented?tr('phonemeBlocks'):tr('spellBlocks')):
+   t.skill==='py_mark'?flTxt('看清调号的位置，轻声不标。','Check the tone mark position. Neutral tones have no mark.'):'';
+  const long=t.wordChoices.some(o=>o.length>7);
+  inner=`<div class="target">${t.visual?esc(m.text):soundIcon}</div>${note?`<p class="task-note">${esc(note)}</p>`:''}${status}
+   <div class="option-grid word-options${long?' long':''}">${t.wordChoices.map((o,i)=>`<button class="option${wrongClass(i)}" data-act="chooseSpelling" data-index="${i}" ${t.solved?'disabled':''}>${esc(o)}</button>`).join('')}</div>`;
+ }
  if(mech==='segment')inner=`<div class="segment-word">${[...t.segText].map((c,i)=>`${esc(c)}${i<t.segText.length-1?`<button class="cut ${t.cuts.includes(i+1)?'on':''}" data-act="cut" data-index="${i+1}" aria-label="${esc((S.settings.lang==='en'?'Cut after ':'在此处分开 ')+(i+1))}" aria-pressed="${t.cuts.includes(i+1)}">│</button>`:''}`).join('')}</div><p class="caption" style="text-align:center">${esc(tr(m.track==='py'?'syllableBlocks':'phonemeBlocks'))} · ${t.cuts.length+1}</p>`;
- if(mech==='dictate')inner=`<div class="target">${soundIcon}</div>${m.track!=='py'?'':`<p class="task-note">${esc(t.skill==='py_mark'?flTxt('请把调号标在相应字母上；轻声不标，不接受数字声调。','Use a tone mark on the correct letter; leave neutral tones unmarked. No tone digits in this exercise.'):flTxt('可输入带调拼音（liú、lǜ），也可写数字声调（liu2、lv4）。','Enter marked Pinyin (liú, lǜ) or use tone digits (liu2, lv4).'))}</p>`}<input type="text" class="spelling-entry" id="spell" value="${esc(t.typed)}" aria-label="${esc(tr('dictating'))}" autocomplete="off" autocapitalize="off" spellcheck="false" ${t.solved?'disabled':''}><div class="keyboard">${[...'abcdefghijklmnopqrstuvwxyz',...(m.track==='py'?['ü','ā','á','ǎ','à','ē','é','ě','è','ī','í','ǐ','ì','ō','ó','ǒ','ò','ū','ú','ǔ','ù','ǖ','ǘ','ǚ','ǜ',' ']:[])].map(x=>`<button data-act="key" data-char="${esc(x)}">${x===' '?'␣':esc(x)}</button>`).join('')}<button data-act="backspace">⌫</button></div>${status}`;
  if(mech==='tone')inner=`<div class="target">${esc(m.base)} <span class="muted">${soundIcon}</span></div><div class="tonegrid">${['M10 20 L90 20','M10 50 L90 10','M10 25 L50 53 L90 15','M10 10 L90 53','M38 32 L62 32'].map((d,i)=>`<button class="tonebtn" data-act="answerTone" data-index="${i+1}" ${t.solved?'disabled':''}><svg viewBox="0 0 100 65" aria-hidden="true"><path d="${d}"/></svg>${i<4?(S.settings.lang==='zh'?['一声','二声','三声','四声'][i]:'Tone '+(i+1)):S.settings.lang==='zh'?'轻声':'Neutral'}</button>`).join('')}</div>${status}`;
  if(mech==='replace')inner=`<div class="rule-examples">${esc(t.from)} → <span style="color:var(--jade)">${t.parts.map((x,i)=>i===t.changeIndex?'□':esc(x)).join('')}</span></div><p class="task-note">${t.soundPosition?esc(S.settings.lang==='zh'?{first:'改变开头的声音。',middle:'改变中间的声音。',last:'改变结尾的声音。'}[t.soundPosition]:{first:'Change the first sound. ',middle:'Change the middle sound. ',last:'Change the last sound. '}[t.soundPosition]):''}${S.settings.lang==='zh'?'听新词后，只改一处。':'Hear the new word, then change one part.'}</p><button data-act="hearReplacement">${soundIcon} ${esc(tr('listen'))}</button>${status}<div class="tilebank">${t.choices.map(c=>`<button class="tile" data-act="replacement" data-char="${esc(c)}" ${t.solved?'disabled':''}>${esc(c)}</button>`).join('')}</div>`;
  if(mech==='match')inner=`<div class="pairgrid"><div class="paircol">${t.left.map(id=>`<button class="${t.matched.includes(id)?'paired':''} ${t.pairLeft===id?'selected':''}" data-act="pairLeft" data-id="${esc(id)}" ${t.matched.includes(id)||t.solved?'disabled':''}>${esc(MATERIAL.get(id).text)}</button>`).join('')}</div><div class="paircol">${t.right.map((id,i)=>`<button class="${t.matched.includes(id)?'paired':''}" data-act="pairRight" data-id="${esc(id)}" ${t.matched.includes(id)||t.solved?'disabled':''}>${m.track==='py'?esc(MATERIAL.get(id).hanzi):soundIcon+' '+String.fromCharCode(65+i)}</button><button class="small ghost" data-act="pairHear" data-id="${esc(id)}">${esc(tr('listen'))} ${String.fromCharCode(65+i)}</button>`).join('')}</div></div>`;
@@ -903,11 +955,11 @@ function renderQuest(){
  if(mech==='events')inner=`<div class="target story">${esc(m.text)}</div><div class="slots" style="flex-direction:column;align-items:stretch">${t.selected.map(i=>`<button class="small" data-act="removeTile" data-index="${i}">${esc(t.bank.find(x=>x.id===i).text)}</button>`).join('')||'① → ② → ③'}</div><div class="stack" style="margin-top:12px">${t.bank.map(x=>`<button class="${t.selected.includes(x.id)?'used':''}" data-act="tile" data-index="${x.id}" ${t.selected.includes(x.id)||t.solved?'disabled':''}>${esc(x.text)}</button>`).join('')}</div>`;
  if(mech==='route')inner=`<div class="target sentence ${lang}">${esc(t.routeText)}</div><div class="routegrid">${t.places.map((p,i)=>`<button class="routecell ${t.selected.includes(i)?'selected':''}" data-act="routeCell" data-index="${i}">${t.selected.includes(i)?t.selected.indexOf(i)+1+'. ':''}${esc(p)}</button>`).join('')}</div><p class="task-note">${t.selected.map(i=>esc(t.places[i])).join(' → ')}</p>`;
  const feedback=renderFeedback(t,m);
- const canCheck=['order','segment','dictate','events','route'].includes(mech);
+ const canCheck=['segment','events','route'].includes(mech);
  const stage=q.region==='dragon'?` · ${tr('finale'+Math.min(3,Math.floor(q.index/2)+1))}`:'';
  openPanel(pageHead(loc(s.name),tr(q.mode==='diagnosis'?'diagnosticNote':q.mode==='fast'?'fastNote':'noTime'))+`<div class="row spread" style="margin-bottom:15px"><span class="pill">${esc(tr(lang))}${esc(stage)}</span><div class="row"><span class="caption">${q.index+1} / ${q.queue.length}</span><span class="score-beads">${q.queue.map((_,i)=>`<i class="${i<q.index||i===q.index&&t.solved?'done':''}"></i>`).join('')}</span></div></div><div class="mission-layout"><div class="mission-main" data-track="${lang}"><div class="task-title">${esc(instruction)}</div>${m.neutralSpeech?`<p class="task-note">${esc(tr('neutralContext'))}</p>`:''}${t.visual?mcPicMat(m):''}${mcTags(m)}${inner}${feedback}<div class="actions"><div class="row">${canCheck&&!t.solved?btn('undo','undo','ghost small'):''}${btn('exitQuest','exitQuest','ghost small')}</div>${t.solved?btn('next','nextTask','primary'):canCheck?btn('check','checkTask','primary'):''}</div></div><aside class="mission-aside"><div class="eyebrow">${esc(tr('help'))}</div><p>${esc(tr('readingHelp'))}</p>${btn('replay','replay')}${btn('hint','hint')}${btn('demo','demo')}${btn('whole','whole')}${btn('stop','audioStop','ghost small')}<p class="caption">${esc(tr('noPenalty'))}</p>${!t.visual&&!t.audioReady&&['listen','dictate','tone','letter','order','replace'].includes(mech)?btn('switchVisual','switchVisual','small'):''}</aside></div>`);
 }
-function checkTask(){const t=UI.task;if(!t||t.solved)return;const m=MATERIAL.get(t.material);switch(t.mechanic){case 'order':case 'events':if(t.selected.length!==t.parts.length){toast(tr('fullFirst'));return;}return response(t.selected.map(i=>t.bank.find(x=>x.id===i).text).join('∥')===t.parts.join('∥'));case 'segment':return response([...t.cuts].sort((a,b)=>a-b).join()===t.answerCuts.join());case 'dictate':return response(m.track==='py'&&t.skill!=='py_mark'?pyDictation(t.typed)===pyDictation(m.text):t.skill==='py_mark'?String(t.typed).normalize('NFC').trim().toLowerCase()===m.text.normalize('NFC'):norm(t.typed)===norm(m.text));case 'route':return response(t.selected.join()===t.route.join());}}
+function checkTask(){const t=UI.task;if(!t||t.solved)return;switch(t.mechanic){case 'events':if(t.selected.length!==t.parts.length){toast(tr('fullFirst'));return;}return response(t.selected.map(i=>t.bank.find(x=>x.id===i).text).join('∥')===t.parts.join('∥'));case 'segment':return response([...t.cuts].sort((a,b)=>a-b).join()===t.answerCuts.join());case 'route':return response(t.selected.join()===t.route.join());}}
 function enterDelivery(){const t=UI.task;if(!t||t.solved)return;AudioEngine.stop();UI.delivery=true;setModalOpen(false);world?.showDelivery(t.options,MATERIAL.get(t.material).track);$('#focusHint').textContent=tr('actionWorld');renderDeliveryOverlay();}
 function renderDeliveryOverlay(){let existing=$('#deliveryPanel');if(existing)existing.remove();const d=document.createElement('div');d.id='deliveryPanel';d.innerHTML=`<div class="pill">${esc(tr(MATERIAL.get(UI.task.material).track))}</div><p class="${pyClass(MATERIAL.get(UI.task.material))}">${esc(MATERIAL.get(UI.task.material).text)}</p>${MATERIAL.get(UI.task.material).question?`<p>${esc(MATERIAL.get(UI.task.material).question)}</p>`:''}${btn('returnQuest','returnQuest','small')}`;document.body.append(d);}
 function deliveryAnswer(index){if(!UI.delivery||!UI.task)return;const t=UI.task,m=MATERIAL.get(t.material);const ok=t.options[index]===m.answer;UI.delivery=false;$('#deliveryPanel')?.remove();world?.clearDelivery();response(ok);}
@@ -945,7 +997,7 @@ function renderReport(){
 function renderReview(){const due=dueSkills();openPanel(pageHead(tr('review'),tr('reviewIntro'))+`<div class="grid2"><div class="card"><div class="big-number">${due.length}</div><p>${esc(due.length?tr('due'):tr('reviewEmpty'))}</p><div class="row">${btn('startReview','startReview','primary',due.length?'':'disabled')}${btn('practiceNew','practiceNew','ghost')}</div></div><div>${due.slice(0,12).map(s=>`<div class="skillrow"><span class="status-dot review"></span><span class="name">${esc(loc(s.name))}</span><button class="small" data-act="practiceSkill" data-id="${s.id}">${esc(tr('practice'))}</button></div>`).join('')}</div></div>`);}
 const BUILDINGS=[['lanterns',8],['orchard',12],['fountain',18],['dragonBanner',22],['eggGarden',28],['watchtower',36]];
 function renderCamp(){openPanel(pageHead(tr('camp'),tr('buildIntro'))+`<div class="row spread" style="margin-bottom:20px"><span class="pill gold">${S.stars} ${esc(tr('stars'))}</span>${btn('home','travel','small','data-id="home"')}</div><div class="grid3">${BUILDINGS.map(([id,cost],i)=>`<div class="card"><div style="margin-bottom:13px">${(globalThis.LuccaMC&&LuccaMC.campIcon(id))?`<img class="camp-art" src="${LuccaMC.campIcon(id)}" alt="">`:''}</div><h3>${esc(tr(id))}</h3><p>${cost} ${esc(tr('stars'))}</p><button class="${S.built.includes(id)?'ghost':'primary'}" data-act="build" data-id="${id}" ${S.built.includes(id)?'disabled':''}>${esc(tr(S.built.includes(id)?'owned':'build'))}</button></div>`).join('')}</div>`);}
-function renderHelp(){openPanel(pageHead(tr('help'))+`<div class="grid2">${[['W A S D','walkHint'],[tr('quest'),'learnHint'],[tr('audioSetup'),'audioHint'],[tr('settings'),'saveHint']].map(([icon,k])=>`<div class="card"><h3>${icon}</h3><p>${esc(tr(k))}</p></div>`).join('')}</div><p class="notice">${esc(tr('accessHelp'))}</p><div class="row">${btn('resetView','resetView','primary')}${btn('settings','settings')}${btn('close','close','ghost')}</div>`);}
+function renderHelp(){openPanel(pageHead(tr('help'))+`<div class="grid2">${[[tr('map'),'walkHint'],[tr('quest'),'learnHint'],[tr('audioSetup'),'audioHint'],[tr('settings'),'saveHint']].map(([icon,k])=>`<div class="card"><h3>${icon}</h3><p>${esc(tr(k))}</p></div>`).join('')}</div><p class="notice">${esc(tr('accessHelp'))}</p><div class="row">${btn('resetView','resetView','primary')}${btn('settings','settings')}${btn('close','close','ghost')}</div>`);}
 function renderOral(){const m=MATERIAL.get(UI.args.id);openPanel(pageHead(tr('oral'),tr('oralNote'))+`<div class="target ${pyClass(m)} ${m.type==='sentence'||m.text.length>20?'sentence':''}">${esc(m.text)}</div><div class="row">${btn('oralYes','oralYes','primary','data-id="'+m.id+'"')}${btn('cancel','close','ghost')}</div>`,true);}
 const SOURCE_NOTES_ZH=['参考系统解码、累积阅读和理解分开的原则；课程与故事为原创。','参考声音合成和明确的音形教学活动；关卡与例子为原创。','美音音素元数据；许可全文已内嵌于 HTML 并随交付提供。','普通话音节录音，作者 Chen Wang；按 CC BY-SA 标注来源，固定到指定版本，链接未修改录音。','美音单音教学示范的公开链接；版权归原作者，未重新分发录音。','用于核对拼写规则；教学语料为本作品编排。','核对亲属称呼、身体部位等常见轻声词；句中多音字另经上下文复核。','未经修改的中央元音录音，作者 Denelson83，CC BY-SA 3.0。'];
 function renderSources(){openPanel(pageHead(tr('source'),tr('audioUnverified'))+`<div class="source-list">${DB.sources.map((s,i)=>`<div class="card" style="margin-bottom:10px"><h3><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.title)}</a></h3><p>${esc(S.settings.lang==='zh'?(SOURCE_NOTES_ZH[i]||s.use):s.use)}</p></div>`).join('')}</div><div class="notice">${esc(tr('voiceNote'))}<br>${esc(tr('accentNote'))}</div><div class="grid3">${Object.entries(DB.stats).map(([k,v])=>`<div class="card"><div class="metric">${v}</div><div class="caption">${esc(tr('stat_'+k))}</div></div>`).join('')}</div><details style="margin-top:20px"><summary>CMU Pronouncing Dictionary · ${S.settings.lang==='zh'?'许可全文':'License'}</summary><pre style="white-space:pre-wrap;font-size:14px">${esc(DB.licenses.cmudict)}</pre></details>`);}
@@ -1048,7 +1100,7 @@ function flSummary(run){
  const counts=run.scores.filter(x=>x.fresh),rightFresh=counts.filter(a=>a.result==='correct'||a.result==='hesitated').length;
  const median=run.scores.filter(x=>x.result==='correct'||x.result==='hesitated').map(x=>x.ms).sort((a,b)=>a-b);
  const time=median.length?((median[(median.length-1)>>1]+median[median.length>>1])/2000).toFixed(1):'—';
- return '<div class="grid3"><div class="card"><h3>'+right+'/'+all+'</h3><p>'+esc(flTxt('读对（包括犹豫）','Read correctly (including hesitation)'))+'</p></div><div class="card"><h3>'+smooth+'/'+all+'</h3><p>'+esc(flTxt('读对且顺畅','Correct and smooth'))+'</p></div><div class="card"><h3>'+time+'s</h3><p>'+esc(flTxt('答对题的用时中位数（含按键）','Median correct response time (including key press)'))+'</p></div></div>'+
+ return '<div class="grid3"><div class="card"><h3>'+right+'/'+all+'</h3><p>'+esc(flTxt('读对（包括犹豫）','Read correctly (including hesitation)'))+'</p></div><div class="card"><h3>'+smooth+'/'+all+'</h3><p>'+esc(flTxt('读对且顺畅','Correct and smooth'))+'</p></div><div class="card"><h3>'+time+'s</h3><p>'+esc(flTxt('答对题的用时中位数（含点选）','Median correct response time (including tap)'))+'</p></div></div>'+
  (counts.length?'<p>'+esc(flTxt('首次在本模式看到的留出词句：','First-seen held-out words / sentences in this mode: '))+rightFresh+'/'+counts.length+'</p>':'')+
  (run.mode==='test'?'<p>'+esc(flTxt('建议验收：准确优先，隔天让同一旁听者抽另一组，比较读对率和顺畅度；不会的声韵调回到练习。','Suggested check: prioritize accuracy, retest another set with the same listener on another day, and compare accuracy and smoothness.'))+'</p>':'')+
  '<p class="notice">'+esc(run.coach?flTxt('以上由旁听者打分，不是自动声调识别。单次结果不等于掌握。','Observer-scored; not automatic tone recognition. One round does not establish mastery.'):flTxt('这是自评，不代表游戏验证了发音。请让家长或老师旁听一次，再隔天换一组题复测。','Self-rated, not verified pronunciation. Ask a teacher or parent to listen, then retest with a different set on another day.'))+'</p>'+
@@ -1058,28 +1110,28 @@ function renderFluency(){
  const name=flTxt('拼音快读','Pinyin Fluency Lab');
  if(!flRun){
   const due=Object.values(fluency.train).filter(x=>x.due<=Date.now()).length;
-  openPanel(pageHead(name,flTxt('先只看拼音，直接读出声，不逐个念字母。','Read the Pinyin aloud without sounding out each letter.'))+
+  openPanel(pageHead(name,flTxt('看拼音，想一想读音。可以默读，也可以读出声。','Look at the Pinyin. Read it silently or aloud.'))+
   '<div class="grid2"><div class="card"><h3>'+esc(flTxt('练习 · 先读，再听','Practice · read, then listen'))+'</h3><p>'+esc(flTxt('熟悉的单音节与生活词交错出现，练错的隔天再来。待复习：'+due+'。','Mix familiar syllables with everyday words; review difficult items on a later day. Due: '+due+'.'))+'</p>'+
-  flButton('开始快读练习','Start read-aloud practice','flStart','primary','data-id="practice"')+'</div><div class="card"><h3>'+esc(flTxt('抽测 · 独立读','Check · read unaided'))+'</h3><p>'+esc(flTxt('8 个单音节 + 3 个词 + 1 条短句，优先抽未在本模式出现的词句。','8 syllables, 3 words, 1 short sentence. Prioritizes previously unseen transfer items.'))+'</p><p><label><input id="fl-observer" type="checkbox"> '+esc(flTxt('有家长 / 老师旁听，由他们判分','A teacher or parent is here to score'))+'</label></p>'+
+  flButton('开始快读练习','Start reading practice','flStart','primary','data-id="practice"')+'</div><div class="card"><h3>'+esc(flTxt('抽测 · 独立读','Check · read unaided'))+'</h3><p>'+esc(flTxt('8 个单音节 + 3 个词 + 1 条短句，优先抽未在本模式出现的词句。','8 syllables, 3 words, 1 short sentence. Prioritizes previously unseen transfer items.'))+'</p><p><label><input id="fl-observer" type="checkbox"> '+esc(flTxt('有家长 / 老师旁听，由他们判分','A teacher or parent is here to score'))+'</label></p>'+
   flButton('开始无提示抽测','Start unaided check','flStart','','data-id="test"')+'</div></div>'+
   '<p class="notice">'+esc(flTxt('发音从三个地方核对：声母、韵母、声调。词句允许自然变调，不要刻意逐字读本调。','Check the initial, final and tone. In connected speech, allow normal tone changes.'))+'</p>'+
   '<p><a href="https://www.lucca.top/">'+esc(flTxt('返回 lucca 首页','Back to lucca'))+'</a></p>'+
-  '<details><summary>'+esc(flTxt('最近快读记录','Recent read-aloud rounds'))+'</summary>'+fluency.results.slice(-5).reverse().map(r=>'<p>'+esc(new Date(r.date).toLocaleDateString())+' · '+esc(r.mode==='test'?flTxt('无提示抽测','Unaided check'):flTxt('练习','Practice'))+' · '+esc(r.coach?flTxt('旁听判分','Observer-scored'):flTxt('自评','Self-rated'))+' · '+r.items.filter(x=>x.result==='correct'||x.result==='hesitated').length+'/'+r.items.length+'</p>').join('')+'</details>'+
-  '<p class="notice">'+esc(flTxt('从出题计时到按键为止。游戏不录音，也不会自动判分。','Timing ends at your button press. No recording or automatic pronunciation grading.'))+'</p>');
+  '<details><summary>'+esc(flTxt('最近快读记录','Recent reading rounds'))+'</summary>'+fluency.results.slice(-5).reverse().map(r=>'<p>'+esc(new Date(r.date).toLocaleDateString())+' · '+esc(r.mode==='test'?flTxt('无提示抽测','Unaided check'):flTxt('练习','Practice'))+' · '+esc(r.coach?flTxt('旁听判分','Observer-scored'):flTxt('自评','Self-rated'))+' · '+r.items.filter(x=>x.result==='correct'||x.result==='hesitated').length+'/'+r.items.length+'</p>').join('')+'</details>'+
+  '<p class="notice">'+esc(flTxt('从出题计时到点选为止。游戏不录音，也不会自动判分。','Timing ends when you tap. No recording or automatic pronunciation grading.'))+'</p>');
   return;
  }
  const run=flRun;
- if(run.done){openPanel(pageHead(name,flTxt('本轮快读结果','Read-aloud results'))+flSummary(run));return;}
+ if(run.done){openPanel(pageHead(name,flTxt('本轮快读结果','Reading results'))+flSummary(run));return;}
  const {m,due,fresh}=run.cards[run.index];
  const sub=run.mode==='practice'?flTxt(due?'隔日复习':'练习','Practice'):flTxt(run.coach?'旁听者判分 · 不提示':'自评 · 不提示',run.coach?'Observer scoring · no cues':'Self-rating · no cues');
  const promptHtml='<div class="target py '+m.type+'" lang="zh-Latn-pinyin" id="fl-stimulus">'+esc(m.text)+'</div>';
  let inner='';
  if(run.phase==='prompt'){
-  inner='<p class="task-note">'+esc(flTxt(m.type==='sentence'?'整句连着读，遇到标点可以停顿。':run.mode==='practice'?'先读，再听示范。':'请直接读出声。','Read aloud as soon as you see it.'))+'</p>'+promptHtml;
+  inner='<p class="task-note">'+esc(flTxt('看拼音，想想怎么读。','Look at the Pinyin and think of the sound.'))+'</p>'+promptHtml;
   if(run.mode==='practice'){
-   inner+='<div class="row">'+flButton('我读完了，听示范','I read it · hear the model','flReveal','primary')+flButton('这题不会，听示范','I cannot read it · hear the model','flSkip','ghost')+'</div>';
+   inner+='<div class="row">'+flButton('我认得，听示范','I know it · listen','flReveal','primary')+flButton('这题不会，听示范','I cannot read it · hear the model','flSkip','ghost')+'</div>';
   }else{
-   inner+='<p class="caption">'+esc(flTxt('先读出声，再按下面的按钮。本轮不播示范。','Read aloud before choosing below. There is no model during the check.'))+'</p>'+flRateButtons();
+   inner+='<p class="caption">'+esc(flTxt('点选结果。本轮不播示范。','Tap a rating. There is no model during the check.'))+'</p>'+flRateButtons();
   }
  }else{
   inner=promptHtml+'<p class="task-note" id="fl-model-note">'+esc(run.oralAudio==='playing'?flTxt('正在播放示范…','Playing model…'):run.oralAudio==='failed'?flTxt('示范音频不可用，不能据此判断发音。','The model is unavailable; do not infer accuracy from it.'):m.neutralSpeech?flTxt('轻声示范在短语最后一个音节。','Neutral tone is modelled on the last syllable of the phrase.'):flTxt('听完对照声母、韵母和声调；词句是普通话语音合成。','Compare the onset, final and tone. Words and sentences use Mandarin text-to-speech.'))+'</p>'+
@@ -1089,7 +1141,6 @@ function renderFluency(){
 }
 
 document.addEventListener('input',e=>{
- if(e.target.id==='spell'&&UI.task){UI.task.typed=e.target.value;syncActive();}
  if(e.target.id==='rate'){S.settings.rate=Number(e.target.value);$('#rateValue').textContent=S.settings.rate.toFixed(2);save();}
  if(e.target.id==='atlasSearch'){
   const search=e.target,pos=search.selectionStart;
@@ -1116,7 +1167,6 @@ document.addEventListener('keydown',e=>{
    if(e.shiftKey&&(document.activeElement===first||document.activeElement.classList.contains('panel'))){e.preventDefault();last.focus();}
    else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
   }
-  if(e.key==='Enter'&&e.target.id==='spell'){e.preventDefault();checkTask();}
  }
 });
 document.addEventListener('click',async e=>{
@@ -1156,8 +1206,7 @@ document.addEventListener('click',async e=>{
  case 'removeTile':if(t&&!t.solved){t.selected=t.selected.filter(i=>i!==index);syncActive();renderQuest();}break;
  case 'undo':if(t&&!t.solved){t.selected.pop();t.cuts.pop();syncActive();renderQuest();}break;
  case 'cut':if(t&&!t.solved){t.cuts=t.cuts.includes(index)?t.cuts.filter(i=>i!==index):[...t.cuts,index];syncActive();renderQuest();}break;
- case 'key':if(t&&!t.solved){t.typed+=b.dataset.char;syncActive();$('#spell').value=t.typed;}break;
- case 'backspace':if(t&&!t.solved){t.typed=t.typed.slice(0,-1);syncActive();$('#spell').value=t.typed;}break;
+ case 'chooseSpelling':if(t?.wordChoices)response(t.wordChoices[index]===spellingAnswer(t.mechanic,m),'',index);break;
  case 'checkTask':checkTask();break;
  case 'hearReplacement':if(t)autoTaskAudio();break;
  case 'replacement':if(t)response(b.dataset.char===t.replacement,t.from+' → '+t.to);break;
@@ -1173,7 +1222,7 @@ document.addEventListener('click',async e=>{
  case 'supportWord':AudioEngine.speak(b.dataset.word,'en','preteach-support');break;
  case 'enterDelivery':enterDelivery();break;
  case 'returnQuest':UI.delivery=false;$('#deliveryPanel')?.remove();world?.clearDelivery();renderQuest();break;
- case 'switchVisual':if(t){AudioEngine.stop();t.visual=true;t.mechanic=m.type==='letter'?'letter':m.track==='en'&&m.segmented?'segment':'order';t.help=Math.max(1,t.help);prepareTask(t);assignEvidence(t);syncActive();renderQuest();}break;
+ case 'switchVisual':if(t){AudioEngine.stop();delete t.wordChoices;t.visual=true;t.mechanic=m.type==='letter'?'letter':m.track==='en'&&m.segmented?'segment':'order';t.help=Math.max(1,t.help);prepareTask(t);assignEvidence(t);syncActive();renderQuest();}break;
  case 'atlasTrack':showPage('atlas',{track:b.dataset.track,tab:'knowledge'});break;
  case 'atlasTab':UI.args={track:UI.args.track,tab:b.dataset.tab};renderAtlas();break;
  case 'atlasPage':UI.args.page=Number(b.dataset.page);renderAtlas();break;

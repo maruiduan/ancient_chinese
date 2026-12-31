@@ -33,8 +33,8 @@ test('拆拼示范按音节类型处理介母和小 ü',()=>{
 });
 
 test('错因诊断、优先级及对应口诀',()=>{
-  function check(key,base,pos,tone,expected,split=false) {
-    const [reason,tip]=B.diagnose(find(key),{base,pos,tone,split});
+  function check(key,base,pos,tone,expected) {
+    const [reason,tip]=B.diagnose(find(key),{base,pos,tone});
     assert.equal(reason,expected,key);
     assert.ok(tip.length>4);
   }
@@ -44,7 +44,6 @@ test('错因诊断、优先级及对应口诀',()=>{
   check('ma3','ba',1,3,'声母错');
   check('ma3','mu',1,3,'韵母错');
   check('ma3','pi',1,3,'综合错');
-  check('zhi1','zhi',2,1,'整体认读拆开写',true);
   check('zhi1','zi',1,1,'整体认读音节错');
   check('yu3','yu',1,2,'声调错');
   for (const [key,base] of Object.entries({ju4:'jü',qu4:'qü',xu3:'xü',yu3:'yü',xuan3:'xüan',
@@ -52,14 +51,13 @@ test('错因诊断、优先级及对应口诀',()=>{
     check(key,base,B.position(base),+key.at(-1),'ü 两点规则错');
 });
 
-test('整体选错、拆开写、键盘连续输入和标调分别判定',()=>{
+test('整体认读、声调和标调位置分别判定',()=>{
   assert.deepEqual([...B.whole].sort(),'zhi chi shi ri zi ci si yi wu yu ye yue yuan yin yun ying'.split(' ').sort());
   for (const base of B.whole) {
     const card=words.find(c=>c.base===base);
     const answer={base,pos:B.position(base),tone:card.tone};
     const reason=changes=>B.diagnose(card,{...answer,...changes})[0];
     assert.equal(reason({}),undefined,base);
-    assert.equal(reason({split:true}),'整体认读拆开写',base);
     assert.equal(reason({tone:card.tone%4+1}),'声调错',base);
     for (const other of B.whole.filter(v=>v!==base))
       assert.equal(reason({base:other}),'整体认读音节错',base);
@@ -78,7 +76,8 @@ test('谁的两种读音都可提交，仍需标对位置和声调',()=>{
   }
 });
 
-test('每个词组均可用点选盘拼写，正确答案不报错',()=>{
+test('看字选音四选一，所有词组只有一个正确读音，同时对比声调和易混拼音',()=>{
+  const pool=B.choicePool(audio,cards);
   assert.equal(B.initials.length,23);
   assert.equal(B.finals.length,24);
   for (const f of ['u','ü','ue','üe','un','ün','uan','üan']) assert.ok(B.endings.includes(f));
@@ -88,8 +87,16 @@ test('每个词组均可用点选盘拼写，正确答案不报错',()=>{
     assert.ok(B.endings.includes(f),c.base);
     const pos=B.position(c.base);
     assert.equal(B.accent(c.base,pos,c.tone),c.text);
-    assert.deepEqual(B.diagnose(c,{base:c.base,pos,tone:c.tone,split:!!i&&!rules.isWhole(c.base)}),[]);
+    const options=B.options(c,pool,'write');
+    assert.equal(options.length,4);
+    assert.equal(new Set(options.map(o=>o.text)).size,4);
+    assert.deepEqual(options.filter(o=>!B.diagnose(c,o).length),[c]);
+    assert.ok(options.some(o=>o.base!==c.base),c.text);
+    if (pool.some(o=>o.base===c.base && o.tone!==c.tone))
+      assert.ok(options.some(o=>o.base===c.base && o.tone!==c.tone),c.text);
   }
+  for (const [key,decoy] of [['nv3','nu3'],['lv4','lu4'],['xin1','xing1']])
+    assert.ok(B.options(find(key),pool,'write').some(o=>o.audioKey===decoy),key);
 });
 
 const fast={ms:2000,limit:2000};
@@ -132,7 +139,7 @@ test('摸底分流、提示、慢答、退盒、统计',()=>{
   assert.equal(wrong.box,1);
   assert.equal(wrong.nextDue,'2026-12-31');
   assert.deepEqual([wrong.attempts,wrong.hits,wrong.avgMs,wrong.lastMs,wrong.lastError],[2,1,1500,1000,'声调错']);
-  assert.equal(record(undefined,0,{limit:Infinity,ms:45000}).box,2);
+  assert.equal(record(undefined,0,{ms:45000}).box,1);
 });
 
 test('今日到期优先一号盒，同时复习少量二、三号盒',()=>{
@@ -141,7 +148,7 @@ test('今日到期优先一号盒，同时复习少量二、三号盒',()=>{
   assert.deepEqual(B.review(items,'2026-12-29').map(t=>t.stat.box),[1,1,1,1,1,1,1,1,2,3]);
 });
 
-test('字表、词组、多音字、教材八阶、读写音频完整',()=>{
+test('字表、词组、多音字、教材八阶、听音和看字音频完整',()=>{
   assert.equal(new Set(cards.map(c=>c.id)).size,cards.length);
   assert.equal(words.length,368);
   const chars=new Set(words.map(c=>c.char));
@@ -180,10 +187,12 @@ test('字表、词组、多音字、教材八阶、读写音频完整',()=>{
   }
 });
 
-test('页面和脚本只提供自动判题',()=>{
+test('页面和脚本只提供点选和自动判题',()=>{
   const dir=path.join(__dirname,'../www/pinyin/reflex');
   for (const name of fs.readdirSync(dir).filter(n=>/\.(html|js)$/.test(n))) {
     const source=fs.readFileSync(path.join(dir,name),'utf8');
+    assert.doesNotMatch(source,/<(?:input|textarea)\b|contenteditable|keyboard|typing|keydown|compositionend|键盘|打字|点选盘|见字秒写/i);
+    assert.doesNotMatch(source,/btn\(['"](?:initial|whole|complete|ending|pos|tone)['"]/);
     assert.doesNotMatch(source,/家长|独练|见拼秒读|solo|arrowleft|arrowright|(?:data-act=|btn\(|case )['"](?:right|wrong|solo)['"]/i);
   }
 });
@@ -245,7 +254,7 @@ test('首页以天文替换闪练入口',()=>{
   assert.match(html,/星空天文/);
 });
 
-test('同音合并读卡，写卡独立；摸底八阶各读写一次，避免先读后抄',()=>{
+test('同音合并听音卡，看字卡独立；摸底八阶各一次，题目不重复',()=>{
   const tasks=B.makeTasks(cards);
   const read=tasks.filter(t=>t.kind==='read');
   assert.equal(read.length,new Set(cards.map(c=>c.text)).size);
@@ -315,7 +324,7 @@ test('练习首页两个专项可进入，播放被拒、加载出错、无结�
     const nodes={main:{querySelectorAll:()=>buttons},dialog:{close(){}},'#meter':{style:{}}};
     let now=10,clip,timeout,click,saved;
     const document={
-      querySelector:s=>s==='#typing' || s.startsWith('.') || s.includes(' ')?null:(nodes[s]??={}),
+      querySelector:s=>s.startsWith('.') || s.includes(' ')?null:(nodes[s]??={}),
       addEventListener(type,fn){if(type==='click') click=act=>fn({target:{closest:()=>({dataset:{act,val:'0'}})}});}
     };
     class Audio {
@@ -423,9 +432,9 @@ test('弱项听音四选一均有不同录音，保留丢音、两点和鼻音�
 function drillApp(stats,drillRound) {
   const source=fs.readFileSync(path.join(__dirname,'../www/pinyin/reflex/app.js'),'utf8');
   const nodes={main:{querySelectorAll:()=>[]},dialog:{close(){}},'#meter':{style:{}}};
-  let click,clip,saved;
+  let click,clip,saved,now=100;
   const document={
-    querySelector:s=>s==='#typing'||s.startsWith('.')||s.includes(' ')?null:(nodes[s]??={}),
+    querySelector:s=>s.startsWith('.')||s.includes(' ')?null:(nodes[s]??={}),
     addEventListener(type,fn) {
       if (type==='click') click=(act,val)=>fn({target:{closest:()=>({dataset:{act,val:String(val)}})}});
     }
@@ -438,10 +447,38 @@ function drillApp(stats,drillRound) {
   require('node:vm').runInNewContext(source,{
     window:{Reflex:{...B,drillRound},LuccaPinyinAudio:audio,scrollTo(){}},document,Audio,
     localStorage:{getItem:()=>JSON.stringify({stats,read:4,write:6}),setItem:(k,v)=>{saved=JSON.parse(v);}},
-    performance:{now:()=>100},setInterval(){},clearTimeout(){},setTimeout(){}
+    performance:{now:()=>now},setInterval(){},clearTimeout(){},setTimeout(){}
   });
-  return {click,nodes,get clip(){return clip;},get saved(){return saved;}};
+  return {click,nodes,advance(ms){now+=ms;},get clip(){return clip;},get saved(){return saved;}};
 }
+
+test('看字选音保留旧进度，点选即判、记录反应时间，错题重练一次',()=>{
+  const card=find('ma3');
+  const stats={[card.id]:{write:{...record(),nextDue:B.day()}}};
+  const app=drillApp(stats);
+  const {click,nodes}=app;
+  const choices=()=>[...nodes.main.innerHTML.matchAll(/data-act="choice" data-val="(\d+)"><b class="py">([^<]+)/g)];
+  click('due');
+  assert.match(nodes.main.innerHTML,/看字选音.*白<mark>马<\/mark>/s);
+  assert.match(nodes['#clock'].textContent,/6 秒/);
+  const options=choices();
+  assert.equal(options.length,4);
+  app.advance(1200);
+  click('choice',options.find(m=>m[2]!==card.text)[1]);
+  assert.match(nodes['#controls'].innerHTML,/mǎ/);
+  const first=app.saved.stats[card.id].write;
+  assert.deepEqual([first.box,first.attempts,first.hits,first.lastMs],[1,2,1,1200]);
+  assert.ok(first.lastError);
+  assert.equal(app.clip.url,audio.url(card.audioKey));
+  click('next');
+  assert.match(nodes.main.innerHTML,/再练一次/);
+  app.advance(1800);
+  click('choice',choices().find(m=>m[2]===card.text)[1]);
+  const retry=app.saved.stats[card.id].write;
+  assert.deepEqual([retry.box,retry.attempts,retry.hits,retry.lastMs],[2,3,2,1800]);
+  click('next');
+  assert.match(nodes.main.innerHTML,/本轮战报/);
+});
 
 test('旧进度进入标调专项，播完才判题，错题只补一次且不影响原盒子',()=>{
   const stats={[find('hao3').id]:{read:record(),write:record()}};

@@ -46,7 +46,7 @@ def characters(role):
             raise ValueError("Missing bilingual directory titles")
         text = "".join(unescape(en + zh) for en, zh in titles)
         return "".join(sorted(set(text) - set(characters("title"))))
-    # Both the spelling keyboard and saved answers can contain decomposed tones.
+    # Pinyin choices and older saved answers can contain decomposed tones.
     letters = "abcdefghijklmnopqrstuvwxyzāáǎàēéěèīíǐìōóǒòūúǔùüǖǘǚǜêńňǹḿ"
     pinyin = letters + letters.upper() + "ɑɡ '’·-0123456789"
     return pinyin + unicodedata.normalize("NFD", pinyin)

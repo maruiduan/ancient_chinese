@@ -16,7 +16,7 @@ h1,h2,.brand{font-family:var(--song);font-weight:400}
 h1{font-size:clamp(24px,4vw,44px);letter-spacing:.04em;margin:2px 0}
 h2{font-size:26px}
 small{display:block;font-size:14px;letter-spacing:.04em;font-weight:550}
-header,.title,nav,.row,.brand,.slots,.word,.numbers,.legend{display:flex;align-items:center;gap:10px}
+header,.title,nav,.row,.brand,.word,.numbers,.legend{display:flex;align-items:center;gap:10px}
 header,.title{justify-content:space-between}
 header{padding:14px 0;border-bottom:1px solid var(--ink);margin-bottom:20px}
 header button,.plain{background:none;border:1px solid transparent;padding:5px 8px}
@@ -27,7 +27,6 @@ nav button{display:grid;place-items:center}
 .choices .miss:disabled{opacity:1;background:#ffebe3;color:#902e18;border-color:#ae5036}
 .jade{background:#e5f2e9;color:#104e43;border-color:#87aa9a}
 .sand{background:#fff1d6;color:#743b19;border-color:#cfac7b}
-.switch{font-size:14px;background:transparent}
 .hero,article,.practice,.report,dialog{background:var(--surface);border:1px solid var(--rule);border-radius:6px}
 .hero{padding:24px 36px;background:#fdfbef url(landscape.svg) right bottom/auto 100% no-repeat;overflow:hidden}
 .hero small,.report>small,em{color:var(--seal);font-style:normal;font-weight:750}
@@ -42,8 +41,8 @@ em{font:700 17px Georgia;margin-right:10px}
 article>.py{display:block;font-size:24px;word-spacing:6px;margin:6px 0 14px;color:var(--jade)}
 .row{justify-content:center}
 .hero .row{justify-content:flex-start}
-article button,.keys button,.row button{padding-inline:6px}
-article button,fieldset button,.keys+.row button,dialog .row button{flex:1}
+article button,.row button{padding-inline:6px}
+article button,dialog .row button{flex:1}
 .hero .row button,.report button{padding-inline:18px}
 footer{text-align:center;color:var(--muted);padding:22px 0;font-size:14px}
 a{text-underline-offset:4px}
@@ -52,7 +51,7 @@ a{text-underline-offset:4px}
 .track{height:6px;overflow:hidden;background:#e5e7dd;border-radius:5px;margin:10px 0}
 #meter{width:0;height:100%;background:#c97732}
 #clock{font-variant-numeric:tabular-nums}
-.choices,.keys{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0 6px}
+.choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0 6px}
 .replay{font-size:22px;min-height:60px;padding-inline:28px}
 .choices button{padding:4px;min-height:clamp(86px,13vh,115px)}
 .choices .py{font-size:clamp(25px,8vw,48px)}
@@ -78,20 +77,10 @@ mark{color:var(--seal);background:#fbebcd;border-radius:5px}
 #split span:last-child{background:#c7efda;color:#105240}
 #split span.active{outline:3px solid currentColor;transform:translateY(-4px)}
 #split .py{margin-top:8px;font-size:clamp(20px,5.8vw,30px)}
-.word,.slots,.numbers{justify-content:center}
+.word,.numbers{justify-content:center}
 .word{gap:24px;font-size:30px}
 .word strong{font-size:74px;line-height:1.35}
 .word button{font-size:16px}
-#typing{font:700 22px var(--pinyin);font-synthesis:none;color:var(--ink);background:var(--surface);width:min(100%,320px);padding:8px;text-align:center;border:1px solid var(--jade);border-radius:4px}
-.slots{flex-wrap:wrap;background:var(--tint);border-radius:4px;min-height:72px;margin:10px auto;gap:6px;position:relative;padding-right:46px}
-.slots .plain{position:absolute;right:0;font-size:14px}
-.slots .py{font-size:30px}
-.slots button:not(.plain){padding:2px;min-width:46px;border-color:var(--jade)}
-.keys{grid-template-columns:repeat(8,1fr);gap:7px;margin:12px 0}
-.keys button{font-size:19px;padding:3px 0;min-height:49px}
-.keys.complete{grid-template-columns:repeat(4,1fr)}
-fieldset{padding:0;margin:10px 0;border:0}
-fieldset button{min-height:60px;font-size:20px}
 .feedback{padding:10px 0;font-size:18px}
 .feedback strong,.numbers{color:var(--jade);font-size:24px}
 .feedback button,.report button{margin-top:16px;min-width:130px}
@@ -137,15 +126,8 @@ summary{cursor:pointer;padding:12px 0;border-top:1px solid var(--rule);font-weig
  article button{font-size:14px;padding-inline:0}
  .practice,.report,dialog{padding:10px}
  .practice .title{font-size:14px;gap:3px}
- .switch{padding:4px 9px;font-size:13px}
  .word{font-size:24px;gap:16px}
  .word strong{font-size:62px}
- .keys{grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
- .keys button{font-size:17px;min-height:46px}
- .slots{min-height:62px;gap:4px}
- .slots .py{font-size:25px}
- .slots button:not(.plain){min-width:40px}
- fieldset button{font-size:17px}
  .numbers{font-size:21px}
  .feedback{font-size:16px}
 }
