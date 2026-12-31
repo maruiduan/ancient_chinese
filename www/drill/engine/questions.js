@@ -10,8 +10,9 @@ export function chooseMode(round, item) {
   let mode = round.mode;
   if (mode === 'mixed') {
     // Probe opposite directions before skipping. Keep a missed card's task on retry.
-    const daily = modes.filter(m => m !== 'contrast' &&
-      (round.state.settings.sound || !['listen', 'hear'].includes(m)));
+    const pool = round.island?.id === 'twins' ? modes.slice(0, 2) : modes;
+    const daily = pool.filter(m => (round.island || m !== 'contrast') &&
+      (round.state.settings.sound || !questionFor(item, m).audioOnly));
     const rotation = daily.length ? daily : modes;
     mode = round.retry && modes.includes(round.retryMode) ? round.retryMode
       : round.probe ? modes[round.probe - 1] ?? modes[0]

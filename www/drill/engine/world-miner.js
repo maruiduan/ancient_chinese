@@ -9,12 +9,81 @@ function joint(parent, x, y, z) {
 
 const sides = [-1, 1];
 const steel = 0x254458, ink = 0x132b3e, brass = 0xffb428, gold = 0xffd553, leather = 0x834325;
+const pickTilt = .711;
+
+function star(box, y, z, size, angle = 0) {
+  const cos = Math.cos(angle) * size, sin = Math.sin(angle) * size;
+  const pixel = (tone, dx, dy, w, h) =>
+    box(tone, dx * cos - dy * sin, y + dx * sin + dy * cos, z, w * size, h * size, size, angle);
+  pixel(0xffffac, 0, 3, 1, 2);
+  pixel(gold, 0, 1.5, 3, 1);
+  pixel(gold, 0, .5, 9, 1);
+  pixel(brass, 0, -.5, 7, 1);
+  pixel(brass, 0, -1.5, 5, 1);
+  for (const s of sides) {
+    pixel(brass, 1.5 * s, -2.5, 2, 1);
+    pixel(0xff941b, 2 * s, -3.5, 1, 1);
+  }
+}
+
+function wingedHat(box) {
+  box(0x362681, 0, .443, .02, 1.89, .16, 1.41);
+  box(gold, 0, .55, .02, 1.87, .066, 1.4);
+  box(0x5551ea, 0, .718, 0, 1.68, .325, 1.17);
+  box(0x928bff, 0, .935, 0, 1.27, .12, .91);
+  box(0x332673, 0, .74, .672, .705, .691, .19);
+  for (const side of sides) {
+    for (let i = 0; i < 3; i++) {
+      box(i === 2 ? 0xfffee6 : 0xffdd92, side * (.95 + i * .091), .57 + i * .163,
+        .075, .36 + i * .195, .16, .21, side * .55);
+    }
+    box(brass, side * .87, .51, .209, .259, .25, .18, .785);
+  }
+  star(box, .759, .81, .072);
+}
+
+function starPick(box) {
+  box(0x086171, 0, .722, 0, .175, .997, .184);
+  for (const y of [.32, 1.07]) box(gold, 0, y, 0, .209, .085, .22);
+  for (const side of sides) {
+    for (let i = 0; i < 5; i++) {
+      const x = side * (.1 + i * .18), y = 1.595 - i * (i + 1) * .026;
+      box(0x066074, x, y - .134, 0, .19, .11, .248);
+      box(0x19e8e5, x, y, 0, .19, .2, .254);
+      box(0xcdfffa, x, y + .15, 0, .19, .11, .25);
+    }
+  }
+  // Keep the inlaid star upright when the miner holds the pick at rest.
+  box(0x064962, 0, 1.565, .183, .615, .613, .114, pickTilt);
+  star(box, 1.565, .28, .071, pickTilt);
+}
+
+function sailboat(box) {
+  // Low stepped hull and a little triangular sail behind the scarf.
+  box(ink, 0, .069, 0, 2.11, .133, 1.14);
+  box(0x086171, 0, .204, 0, 2.52, .15, 1.32);
+  for (const s of sides) {
+    box(0x0dadaf, 0, .365, s * .675, 3.01, .18, .11);
+    box(gold, 0, .496, s * .695, 3.07, .097, .133);
+    box(0x0dadaf, s * 1.538, .57, 0, .416, .257, 1.19);
+    box(gold, s * 1.59, .73, 0, .431, .097, 1.24);
+    box(0xfff4bc, s * .737, .311, .749, .163, .164, .072, .785);
+  }
+  box(leather, -1.125, 1.47, .608, .087, 2.376, .094);
+  box(brass, -1.125, 2.708, .608, .161, .16, .16);
+  box(0xff3e21, -1.537, 2.45, .608, .792, .346, .073);
+  box(0xc82730, -2.013, 2.427, .608, .175, .169, .076);
+  for (let i = 0; i < 6; i++) {
+    const w = .139 * (i + 1);
+    box(i === 4 ? 0xffac2a : 0xfffee1, -1.16 - w / 2, 2.103 - i * .19, .608, w, .19, .079);
+  }
+}
 
 // Keep the boots planted. The shoulders, helmet, eyes and tool each move as
 // a single batch, independent of how many pixels make up the model.
 export function makeMiner(parent, blocks) {
-  const feet = blocks(parent);
-  const torso = joint(parent, 0, 0, 0), coat = blocks(torso);
+  const rider = joint(parent, 0, 0, 0), feet = blocks(rider);
+  const torso = joint(rider, 0, 0, 0), coat = blocks(torso);
   const head = joint(torso, 0, 2.1, 0), cap = blocks(head);
   const eyes = joint(head, 0, .04, .598), lens = blocks(eyes);
   const grip = joint(torso, .93, 1.09, .43), tool = blocks(grip);
@@ -62,16 +131,17 @@ export function makeMiner(parent, blocks) {
   }
   cap(0x67ffff, 0, -.194, .597, .206, .056, .035);
 
-  cap(0xe48b1e, 0, .414, .028, 1.841, .127, 1.401);
-  cap(gold, 0, .484, .032, 1.826, .074, 1.392);
-  cap(brass, 0, .626, -.024, 1.644, .258, 1.197);
-  cap(gold, 0, .812, -.021, 1.333, .13, .972);
-  cap(0xffbd26, 0, .863, -.022, .254, .121, 1.005);
-  cap(leather, 0, .571, -.008, 1.673, .106, 1.211);
-  cap(steel, 0, .694, .685, .481, .489, .244);
-  cap(0xff9d15, 0, .691, .803, .379, .379, .094);
-  cap(0xfff9bd, 0, .693, .869, .301, .301, .058);
-  cap(0xffffff, 0, .694, .905, .216, .224, .024);
+  const helmet = joint(head, 0, 0, 0), hardhat = blocks(helmet);
+  hardhat(0xe48b1e, 0, .414, .028, 1.841, .127, 1.401);
+  hardhat(gold, 0, .484, .032, 1.826, .074, 1.392);
+  hardhat(brass, 0, .626, -.024, 1.644, .258, 1.197);
+  hardhat(gold, 0, .812, -.021, 1.333, .13, .972);
+  hardhat(0xffbd26, 0, .863, -.022, .254, .121, 1.005);
+  hardhat(leather, 0, .571, -.008, 1.673, .106, 1.211);
+  hardhat(steel, 0, .694, .685, .481, .489, .244);
+  hardhat(0xff9d15, 0, .691, .803, .379, .379, .094);
+  hardhat(0xfff9bd, 0, .693, .869, .301, .301, .058);
+  hardhat(0xffffff, 0, .694, .905, .216, .224, .024);
 
   tool(0xa64d20, 0, .577, 0, .141, 2.03, .152);
   tool(leather, 0, -.175, 0, .169, .571, .188);
@@ -99,15 +169,29 @@ export function makeMiner(parent, blocks) {
     }
   }
 
+  const wings = joint(head, 0, 0, 0), pick = joint(grip, 0, 0, 0), hull = joint(parent, 0, 0, 0);
+  wingedHat(blocks(wings));
+  starPick(blocks(pick));
+  sailboat(blocks(hull));
+
   let lastLevel = 0;
   return {
+    equip({ hat, pickaxe, boat }) {
+      helmet.visible = !hat;
+      wings.visible = !!hat;
+      blade.visible = !pickaxe;
+      pick.visible = !!pickaxe;
+      hull.visible = !!boat;
+      rider.position.y = boat ? .279 : 0;
+    },
     pose(t, hit, level) {
       const swing = Math.sin(2.65 * t);
       torso.position.y = swing * .019 - hit * .037;
       torso.rotation.z = -.089 * hit;
       head.rotation.set(-.113 + hit * .118, .097 + hit * .204, .04 + .015 * swing);
       eyes.scale.y = Math.min(1, .11 + 17 * Math.abs(t % 5.23 - 3.92));
-      grip.rotation.z = -.62 - swing * .025 - hit * .913;
+      const tilt = pick.visible ? pickTilt : .62;
+      grip.rotation.z = -tilt - swing * .025 - hit * (1.533 - tilt);
       grip.position.x = .93 + hit * .146;
       grip.position.y = 1.09 + swing * .024 + hit * .184;
       if (level !== lastLevel) {

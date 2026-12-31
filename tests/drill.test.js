@@ -13,7 +13,9 @@ const { beginRound, nextItem, record, weakItems, needsPlacement, isSkipped, leve
   require('../www/drill/engine/learning.js');
 
 const { instructions, chooseMode, questionFor } = require('../www/drill/engine/questions.js');
-const { newRun, reward, report } = require('../www/drill/engine/quest.js');
+const { newRun, reward, report, completeRound, questView } = require('../www/drill/engine/quest.js');
+const { DAILY_GOAL, prizes, createStars, credit, practiceStreak, unlocked, toggleGear, rating } =
+  require('../www/drill/engine/stars.js');
 
 const baseTime = Date.UTC(2026, 11, 31);
 const day = 86_400_000;
@@ -227,6 +229,116 @@ test('only independent, correct taps strictly below target earn a streak', () =>
   assert.equal(stats.cpm, 3 / (7000 / 60000));
   assert.equal(stats.correct, 3);
   assert.ok(!('keys' in stats) && !('typingMinutes' in stats));
+});
+
+test('fast taps earn two stars, then three on a combo, and mistakes never subtract stars', () => {
+  const state = createState(facts()), run = newRun();
+  state.settings.targetMs = 900;
+  const tap = changes => reward(run, state, { correct: true, ms: 899, ...changes }, true).earned;
+  assert.deepEqual([tap(), tap(), tap(), tap()], [2, 2, 3, 3]);
+  assert.equal(tap({ correct: false }), 0);
+  assert.equal(state.stars.total, 10);
+  assert.deepEqual([tap(), tap(), tap({ assisted: true }), tap()], [2, 2, 1, 2]);
+  assert.deepEqual([tap(), tap({ ms: 900 }), tap(), tap()], [2, 1, 2, 2]);
+  assert.equal(run.stars, 24);
+  assert.equal(state.stars.total, run.stars);
+  assert.equal(reward(newRun(), state, { correct: true, ms: 500 }).earned, 2);
+});
+
+test('the goal celebrates once per local day and practice streaks cross midnight and year end', () => {
+  const stars = createStars(), eve = new Date(2026, 11, 31, 23, 59), jan = n => new Date(2027, 0, n);
+  assert.equal(credit(stars, DAILY_GOAL - 1, eve).reachedGoal, false);
+  assert.equal(credit(stars, 3, eve).reachedGoal, true);
+  assert.equal(credit(stars, 1, eve).reachedGoal, false);
+  assert.equal(credit(stars, DAILY_GOAL, jan(1)).reachedGoal, true);
+  credit(stars, 0, jan(2));
+  assert.deepEqual(stars.days, { '2026-12-31': DAILY_GOAL + 3, '2027-01-01': DAILY_GOAL, '2027-01-02': 0 });
+  assert.equal(practiceStreak(stars.days, jan(2)), 3);
+  assert.equal(practiceStreak(stars.days, jan(3)), 3);
+  assert.equal(practiceStreak(stars.days, jan(4)), 0);
+});
+
+test('each sticker, island and cosmetic unlocks once and gear never spends stars', () => {
+  const pack = facts(), state = createState(pack), { stars } = state;
+  const view = () => questView(pack, state, start(pack, state), newRun());
+  for (const prize of prizes) {
+    credit(stars, prize.cost - stars.total - 1);
+    assert.equal(unlocked(stars, prize), false);
+    if (prize.kind === 'gear') {
+      toggleGear(stars, prize);
+      assert.equal(view()[prize.id], false);
+    }
+    assert.equal(credit(stars, 2).prize, prize);
+    assert.equal(unlocked(stars, prize), true);
+    assert.equal(credit(stars, 1).prize, undefined);
+    if (prize.kind === 'gear') {
+      toggleGear(stars, prize);
+      assert.equal(view()[prize.id], true);
+    }
+    assert.equal(stars.total, prize.cost + 2);
+  }
+  assert.deepEqual(stars.equipped, { hat: true, pickaxe: true, boat: true });
+  assert.equal(view().mined, 0);
+  assert.equal(levelFor(pack, state), 0);
+  assert.deepEqual(importState(pack, exportState(pack, state)), state);
+});
+
+test('round ratings keep the best per layer and ore, separate from stars and mastery', () => {
+  assert.equal(rating({ count: 10, fast: 9, correct: 9 }), 3);
+  assert.equal(rating({ count: 10, fast: 0, correct: 7 }), 2);
+  assert.equal(rating({ count: 10, fast: 6, correct: 6 }), 1);
+  const pack = facts([2, 3, 4], 1), state = createState(pack);
+  pack.groups[2].level = 1;
+  state.settings.length = 3;
+  for (const perfect of [true, false]) {
+    const round = start(pack, state), run = newRun();
+    for (const item of pack.items) {
+      const result = { correct: perfect, ms: item.group === 'by3' ? 3000 : 500 };
+      answer(round, item, result);
+      reward(run, state, result, false, item.group);
+    }
+    const result = completeRound(run, round);
+    assert.equal(result.rating, perfect ? 2 : 1);
+    assert.equal(result.stars, perfect ? 5 : 0);
+    assert.equal(state.stars.total, 5);
+    assert.equal(levelFor(pack, state), 0);
+    assert.ok(!state.progress.groups.by2.mastered);
+  }
+  assert.deepEqual(state.stars.best, { group_by2: 3, group_by3: 2, group_by4: 3, layer_0: 2, layer_1: 3 });
+  assert.deepEqual(importState(pack, exportState(pack, state)), state);
+});
+
+test('islands use unlocked layers and preserve reserved items and mastery checks in both packs', () => {
+  for (const { id } of registry) {
+    const pack = readPack(id);
+    for (const island of prizes.filter(p => p.kind === 'island')) {
+      const state = createState(pack), run = newRun();
+      const play = () => beginRound(pack, state, { kind: 'island', island: island.id, random: seeded() });
+      credit(state.stars, island.cost - 1);
+      assert.throws(play);
+      credit(state.stars, 1);
+      const round = play(), modes = new Set();
+      assert.equal(round.length, island.length);
+      for (let i = 0; i < round.length; i++) {
+        const item = nextItem(round, baseTime);
+        assert.ok(item && !item.transfer);
+        assert.equal(round.byGroup.get(item.group).level, 0);
+        const mode = chooseMode(round, item);
+        modes.add(mode);
+        assert.equal(questionFor(item, mode).decoys.length, 3);
+        answer(round, item, { mode });
+        reward(run, state, { correct: true, ms: 800 }, false, item.group);
+      }
+      assert.equal(modes.size, island.id === 'twins' ? 2 : pack.modes.length);
+      assert.equal(nextItem(round, baseTime), null);
+      completeRound(run, round);
+      assert.equal(state.stars.best[island.id], 3);
+      assert.equal(levelFor(pack, state), 0);
+      state.settings.length = 1;
+      assert.equal(play().length, 1);
+      assert.deepEqual(importState(pack, exportState(pack, state)), state);
+    }
+  }
 });
 
 test('placement samples every group, skips fast passes and periodically rechecks', () => {
@@ -456,12 +568,16 @@ test('persistence keeps records, custom items, parent settings, quest and histor
   const merged = applyOverrides(pack, state);
   assert.equal(merged.items.length, pack.items.length + 1);
   answer(start(merged, state), custom, { correct: false });
+  credit(state.stars, 2);
   const entries = new Map();
   const storage = { getItem: k => entries.get(k), setItem: (k, v) => entries.set(k, v) };
   assert.ok(saveState(pack, state, storage));
   assert.deepEqual(loadState(pack, storage), state);
   const json = exportState(pack, state);
   assert.deepEqual(importState(pack, json), state);
+  const old = JSON.parse(json);
+  delete old.stars;
+  assert.deepEqual(importState(pack, JSON.stringify(old)), { ...state, stars: createStars() });
   assert.deepEqual(importState(merged, json).overrides.custom, []);
   const other = readPack('phonics');
   assert.deepEqual(loadState(other, storage), createState(other));
@@ -471,6 +587,12 @@ test('persistence keeps records, custom items, parent settings, quest and histor
     data => data.overrides.items['2x1'] = 'unknown',
     data => data.overrides.custom[0].decoys = [],
     data => data.progress.items[custom.id].errors = 'oops',
+    data => data.stars.total++,
+    data => data.stars.days['2026-02-31'] = 0,
+    data => data.stars.best.group_by2 = 4,
+    data => data.stars.equipped.hat = true,
+    data => data.history[0].rating = 0,
+    data => data.history[0].stars = 3,
   ]) {
     const bad = JSON.parse(json);
     change(bad);

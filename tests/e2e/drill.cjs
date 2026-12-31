@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { setTimeout: delay } = require('node:timers/promises');
 const { run, controls } = require('./browser.cjs');
 const { inspectText } = require('./layout-overlaps.cjs');
 const pinyin = require('../../www/drill/packs/pinyin.json');
@@ -33,10 +34,14 @@ function watchPage() {
   const forbidden = 'input, textarea, [contenteditable], [role=textbox], kbd, .keyboard, .keyrow, [data-key]';
   window.fields = [];
   window.answers = [];
+  window.starFlights = 0;
+  window.celebrations = 0;
   new MutationObserver(changes => {
     for (const { addedNodes, attributeName, target } of changes) {
       for (const node of addedNodes) {
         if (node.nodeType !== Node.ELEMENT_NODE) continue;
+        if (node.matches('.flying-star')) window.starFlights++;
+        if (node.matches('.confetti') && !node.previousElementSibling?.matches('.confetti')) window.celebrations++;
         const field = node.matches(forbidden) ? node : node.querySelector(forbidden);
         if (field) window.fields.push(field.outerHTML);
       }
@@ -87,7 +92,6 @@ async function drill(send, _site, www, mobile) {
   await send('Storage.clearDataForOrigin', { origin: www, storageTypes: 'all' });
   const script = await send('Page.addScriptToEvaluateOnNewDocument', { source: '(' + watchPage + ')()' });
   await navigate(url);
-  await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: script.identifier });
 
   // controls.wait also fails on any page exception, console/log error, failed
   // resource request or HTTP error observed by the shared browser harness.
@@ -179,6 +183,8 @@ async function drill(send, _site, www, mobile) {
   assert.ok(pixels.result.value > 32, pixels.exceptionDetails?.exception?.description || 'Missing or blank WebGL mine');
 
   await respond(first, false);
+  assert.equal(await evaluate('window.starFlights'), 0);
+  assert.equal(await evaluate(find('#star-count') + '.innerText'), '0');
   const between = [];
   for (;;) {
     const card = await ready();
@@ -221,6 +227,7 @@ async function drill(send, _site, www, mobile) {
   await visible('select[name=length]');
   assert.equal(await evaluate('document.querySelector("select[name=length]").value'), '1');
   await tap('#close');
+  await wait('document.querySelector("#quest").innerText === "摸底挑战"');
   async function switchTo(selector) {
     await tap('#modes');
     await visible('#panel ' + selector);
@@ -229,6 +236,10 @@ async function drill(send, _site, www, mobile) {
     await wait('!document.querySelector("dialog[open]")');
   }
   const device = mobile ? 'mobile' : 'desktop';
+  const capture = async name => {
+    await layout();
+    if (process.env.DRILL_SHOTS) await screenshot(device + '-' + name);
+  };
   for (const mode of pinyin.modes) {
     await switchTo('[data-mode=' + mode + ']');
     const card = await ready(mode);
@@ -245,6 +256,7 @@ async function drill(send, _site, www, mobile) {
   pack = phonics;
   await switchTo('[data-pack=phonics]');
   await ready('rule');
+  assert.equal(await evaluate(find('#star-count') + '.innerText'), '0');
   for (const mode of phonics.modes) {
     await switchTo('[data-mode=' + mode + ']');
     const card = await ready(mode);
@@ -252,10 +264,122 @@ async function drill(send, _site, www, mobile) {
     if (mode !== 'contrast' && process.env.DRILL_SHOTS) await screenshot(device + '-phonics-' + mode);
     await respond(card);
   }
+
+  // Start a new learner. Earn the goal and equipment with real taps.
+  const readSave = 'JSON.parse(localStorage.getItem("lucca.drill.v1.pinyin"))';
+  await evaluate('localStorage.removeItem("lucca.drill.v1.pinyin")');
+  pack = pinyin;
+  await switchTo('[data-pack=pinyin]');
+  await ready('read');
+  await tap('#stars');
+  await visible('.island:disabled');
+  await layout();
+  assert.ok(await evaluate('document.querySelectorAll(".island:disabled, .prize:disabled").length === 5'));
+  await tap('#close');
+  await tap('#parent');
+  await tap('[data-parent=settings]');
+  await evaluate('document.querySelector("select[name=length]").value = 11');
+  await evaluate('document.querySelector("select[name=target]").value = 10');
+  await tap('#drill-settings button');
+  await tap('#close');
+  await wait('!document.querySelector("dialog[open]")');
+  await switchTo('[data-mode=choice]');
+  const flights = await evaluate('window.starFlights');
+  for (let i = 0; i < 11; i++) {
+    const card = await ready('choice');
+    await delay(350);
+    await respond(card);
+    const total = Math.max(2, (i + 1) * 3 - 2);
+    assert.equal(await evaluate(readSave + '.stars.total'), total);
+    assert.equal(await evaluate('window.starFlights'), flights + total);
+    if (i === 10) {
+      assert.equal(await evaluate(readSave + '.history.at(-1).rating'), 3);
+      await visible('#stars[data-reached=true]');
+      await visible('#celebration');
+      await delay(260);
+      await capture('goal');
+    }
+  }
+  await visible('#summary [data-rating="3"]');
+  await wait('document.querySelector("#summary").getAnimations({ subtree:true }).length === 0');
+  assert.equal(await evaluate(readSave + '.history.at(-1).stars'), 31);
+  await capture('round');
+  await tap('#map');
+  await visible('.layer-title [data-rating="3"]');
+  await visible('.map-row [data-rating="3"]');
+  await capture('map');
+  await tap('#close');
+  await tap('#parent');
+  await visible('.pf-stars');
+  assert.ok(await evaluate(find('.pf-stars') + '.innerText.includes("31")'));
+  assert.ok(await evaluate(find('.pf-mastery') + '.innerText.includes("0 / ' + pack.items.length + '")'));
+  await capture('parent');
+  await tap('#close');
+  await tap('.prize-link');
+  await visible('[data-island=twins]:enabled');
+  await visible('[data-island=rainbow]:disabled');
+  await tap('[data-prize=hat]');
+  await visible('[data-prize=hat][aria-pressed=true]');
+  await capture('rewards');
+  await tap('[data-island=twins]');
+  for (let i = 0; i < 6; i++) await respond(await ready(i % 2 ? 'choice' : 'read'));
+  await visible('#summary [data-rating="3"]');
+  assert.equal(await evaluate(readSave + '.stars.best.twins'), 3);
+  assert.equal(await evaluate('window.celebrations'), 1);
+
+  // Include past practice days to test cross-day calendar and restored gear.
+  const taps = answered;
+  await evaluate(`(() => {
+    const state = ${readSave}, d = new Date();
+    for (const n of [8, 31, 14, 20]) {
+      d.setDate(d.getDate() - 1);
+      const key = [d.getFullYear(), d.getMonth()+1, d.getDate()].map(v => String(v).padStart(2, '0')).join('-');
+      state.stars.days[key] = n;
+      state.stars.total += n;
+    }
+    localStorage.setItem('lucca.drill.v1.pinyin', JSON.stringify(state));
+  })()`);
+  await navigate(url);
+  await visible('#world[data-renderer=webgl]');
+  await wait('document.querySelector("#star-count")?.innerText === "120"');
+  await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: script.identifier });
+  await tap('#stars');
+  await visible('[data-prize=hat][aria-pressed=true]');
+  await visible('[data-island=twins] [data-rating="3"]');
+  await tap('[data-prize=pickaxe]');
+  await tap('[data-prize=boat]');
+  assert.deepEqual(await evaluate(readSave + '.stars.equipped'), { hat: true, pickaxe: true, boat: true });
+  await capture('collection');
+  await tap('.treasure-tabs button:last-child');
+  await visible('.calendar .achieved[aria-current=date]');
+  assert.equal(await evaluate(find('.streak') + '.innerText'), '连续练习 5 天');
+  assert.equal(await evaluate(find('.calendar [aria-current=date] strong') + '.innerText'), '47');
+  await capture('calendar');
+  await tap('.month button:first-child');
+  await visible('.month button:last-child:enabled');
+  await tap('.month button:last-child');
+  await visible('.calendar [aria-current=date]');
+  await tap('#close');
+  await ready('read');
+  await capture('miner');
+  await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  await tap('#sound');
+  await tap('#stars');
+  await tap('[data-island=rainbow]');
+  await visible('#question[data-status=ready]');
+  assert.equal(await evaluate(find('#quest') + '.innerText'), '彩虹岛');
+  answered = 0;
+  await respond(await ready(), false);
+  await layout();
+  assert.equal(await evaluate(readSave + '.stars.total'), 120);
+  await respond(await ready());
+  assert.equal(await evaluate(readSave + '.stars.total'), 122);
+  assert.equal(await evaluate('window.starFlights'), 0);
+  await send('Emulation.setEmulatedMedia', { features: [] });
   await wait('window.fields.length === 0');
   console.log({
     width, height, http: 200, webglColors: pixels.result.value,
-    retryAfter: between.length, taps: answered, modes: pinyin.modes.length + phonics.modes.length,
+    retryAfter: between.length, taps: taps + answered, modes: pinyin.modes.length + phonics.modes.length,
     pointer: mobile ? 'touch' : 'mouse', errors: 0, overflow: 0,
   });
 }

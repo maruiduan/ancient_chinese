@@ -99,7 +99,7 @@ main {
 #mine { background: #213f38; overflow: hidden; }
 .scene { position: relative; flex: 1; isolation: isolate; background: #abdfed; }
 #world { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-#map, #hearts { position: absolute; top: 18px; }
+#map, #stars { position: absolute; top: 18px; }
 #map {
   left: 18px;
   background: var(--paper);
@@ -107,8 +107,6 @@ main {
   box-shadow: 0 3px 0 #283f372b;
   gap: 6px;
 }
-#hearts { display: flex; right: 19px; top: 25px; color: #ff5d4b; gap: 5px; }
-#hearts .lost { color: #e0d3bb; }
 .hud {
   padding: 0 22px;
   gap: 17px;
@@ -163,7 +161,7 @@ main {
 .replay.hear { width: 160px; height: 74px; border-radius: 16px; font-size: 22px; margin: 16px 0; }
 .context { font: 700 20px/1.45 var(--pinyin); color: var(--muted); min-height: 30px; max-width: 100%; }
 [data-status=correct] .context { color: var(--green); }
-[data-status=wrong] .context { color: #a13e23; }
+[data-status=wrong] .context { color: var(--gold); }
 .reveal { text-decoration: underline; }
 .answers { margin-top: 4px; display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 20px 16px; }
 .option, .secondary {
@@ -182,11 +180,10 @@ main {
 .option .long { font-size: .82em; }
 #question:not([data-mode=read], [data-mode=hear]) .option { font-size: clamp(32px, 3.3vw, 44px); }
 .option.right { background: #ddf5da; border-color: #63b873; box-shadow: 0 4px 0 #549e6a; color: #176044; }
-.option.miss { background: #ffebe1; border-color: #dc9375; box-shadow: 0 4px 0 #d08464; color: #9b3c22; }
+.option.miss { background: #fff3d9; border-color: #e6c180; box-shadow: 0 4px 0 #dbae60; color: #875617; }
 .action { background: var(--green); color: #fff; padding: 10px 20px; font-size: 19px; border-radius: 14px; }
 #summary { justify-content: center; align-items: center; gap: 20px; }
 #summary h2 { font-size: 30px; }
-.won { color: var(--gold); font: 850 40px/1.2 system-ui, sans-serif; }
 .results { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; color: var(--muted); }
 .results div { flex: 1 1 30%; background: #f5f6ed; padding: 12px 4px; border-radius: 14px; font-size: 15px; }
 .results strong { display: block; font-size: 23px; color: var(--green); }
@@ -223,7 +220,7 @@ dialog h2 { font-size: 22px; }
 .special { background: #ffefd0; color: #764718; }
 .layer-title { justify-content: flex-start; }
 .map-row, .mistake { display: flex; align-items: center; gap: 12px; width: 100%; border-top: 1px solid var(--line); padding: 10px 0; border-radius: 0; }
-.map-row b, .mistake span { font-size: 15px; margin-left: auto; color: var(--muted); }
+.map-row b, .mistake span { font-size: 15px; white-space: nowrap; margin-left: auto; color: var(--muted); }
 .mistake { font: 700 28px/1.35 var(--pinyin); }
 .mistake strong, .mistake b { min-width: 0; overflow-wrap: anywhere; }
 .mistake b { color: var(--green); }
@@ -276,8 +273,6 @@ dialog h2 { font-size: 22px; }
   .scene { height: clamp(138px, 23.1svh, 240px); }
   #map { left: 10px; top: 10px; min-height: 44px; font-size: 14px; padding: 0 8px; gap: 4px; }
   #map .pixel { width: 20px; height: 20px; }
-  #hearts { right: 14px; top: 21px; gap: 3px; }
-  #hearts .pixel { width: 21px; height: 21px; }
   .hud { height: 44px; font-size: 14px; gap: 11px; padding: 0 15px; }
   .combo, .tool { gap: 5px; }
   .combo .pixel { width: 14px; height: 19px; }

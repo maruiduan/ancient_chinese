@@ -4,8 +4,11 @@ import { beginRound, needsPlacement, nextItem, record, weakItems } from './engin
 import { renderQuestion, chooseMode, instructions } from './engine/questions.js';
 import { renderParent } from './engine/parent.js';
 import { element, button, icon } from './engine/ui.js';
-import { layers, names, newRun, questView, report, reward } from './engine/quest.js';
-import { effect, speak, silence, unlock } from './engine/audio.js';
+import { layers, names, newRun, questView, completeRound, reward } from './engine/quest.js';
+import { chime, speak, silence, unlock } from './engine/audio.js';
+import { dayKey } from './engine/stars.js';
+import { clearEffects, starFeedback, updateStars } from './engine/star-effects.js';
+import { prizeLink, renderTreasure, starRow } from './engine/treasure.js';
 
 const $ = selector => document.querySelector(selector);
 const panel = $('#panel'), body = $('#panel-body'), question = $('#question'), summary = $('#summary');
@@ -24,7 +27,8 @@ function pause() {
   silence();
 }
 function resume() {
-  if (document.hidden || panel.open || loading || !paused) return;
+  if (document.hidden || panel.open || loading || !paused || !state) return;
+  updateStars(state.stars);
   if (waiting) return ask();
   if (question.dataset.status === 'ready') {
     startTime = performance.now();
@@ -34,6 +38,13 @@ function resume() {
 document.addEventListener('visibilitychange', () => document.hidden ? pause() : resume());
 document.addEventListener('pointerdown', unlock, { once: true });
 setInterval(() => { if (!paused) updateClock(); }, 100);
+let lastDay = dayKey();
+setInterval(() => {
+  if (state && lastDay !== dayKey()) {
+    lastDay = dayKey();
+    updateStars(state.stars);
+  }
+}, 30000);
 
 function warn(text) {
   $('#warning').hidden = !text;
@@ -52,8 +63,7 @@ function hud() {
   $('#gauge').style.setProperty('--xp', (view.fraction * 100) + '%');
   $('#xp').textContent = state.quest.xp + ' XP';
   $('#combo').textContent = run.combo;
-  $('#hearts').replaceChildren(...[0, 1, 2].map(i => icon('heart', i < run.hearts ? 'pixel' : 'pixel lost')));
-  $('#hearts').setAttribute('aria-label', '爱心 ' + run.hearts + ' / 3');
+  updateStars(state.stars);
   const weak = weakItems(pack, state);
   $('#badge').hidden = !weak.length;
   $('#badge').textContent = weak.length > 99 ? '99+' : weak.length;
@@ -66,14 +76,13 @@ function ask() {
   if (panel.open || document.hidden || loading) return;
   waiting = false;
   silence();
-  item = nextItem(round);
   hud();
   if (!item) return finish();
   const mode = chooseMode(round, item);
   const number = round.count + 1;
   $('#step').textContent = number + ' / ' + round.length;
   $('#progress').style.width = (100 * number / round.length) + '%';
-  $('#quest').textContent = round.retry ? '再试一次' : names[round.kind];
+  $('#quest').textContent = round.retry ? '再试一次' : round.island?.name ?? names[round.kind];
   const play = fallback => speak(item, pack.lang, fallback);
   renderQuestion(question, {
     pack, item, mode, play, elapsed,
@@ -82,15 +91,20 @@ function ask() {
       elapsedBefore = result.ms;
       updateClock();
       record(round, item, { ...result, mode });
-      reward(run, state, result, round.kind === 'boss');
+      const award = reward(run, state, result, round.kind === 'boss', item.group);
       if (result.correct) world?.hit();
       if (state.settings.sound) {
-        effect(result.correct, run.combo);
-        if (!result.correct) play();
+        if (award.earned) chime(award.earned);
+        else play();
       }
       hud();
+      // Some queues finish before their nominal length. Resolve the next card
+      // now so the last award, best ratings and report share one durable save.
+      item = nextItem(round);
+      if (!item) round.result = completeRound(run, round);
       save();
-      advance = setTimeout(ask, result.correct ? 520 : 1550);
+      advance = setTimeout(ask, award.reachedGoal ? 1900 : result.correct ? 900 : 1550);
+      starFeedback(question, award);
     },
   });
   elapsedBefore = 0;
@@ -99,12 +113,14 @@ function ask() {
   updateClock();
 }
 
-function start(kind = 'daily', mode = 'mixed', group, force = false) {
+function start(kind = 'daily', options = {}) {
   clearTimeout(advance);
+  clearEffects();
   pause();
   restart = false;
   if (panel.open) panel.close();
-  round = beginRound(pack, state, { kind, mode, group, force });
+  round = beginRound(pack, state, { kind, ...options });
+  item = nextItem(round);
   run = newRun();
   question.hidden = false;
   summary.hidden = true;
@@ -119,12 +135,12 @@ function finish() {
   summary.hidden = false;
   $('.round-bar').hidden = true;
   summary.replaceChildren();
-  if (run.times.length) {
-    const r = report(run, round);
-    state.history = [...state.history.slice(-99), r];
-    save();
-    const completed = round.kind === 'placement' ? '摸底完成' : '本轮完成';
-    summary.append(element('h2', '', completed), element('b', 'won', '+' + run.gain + ' XP'));
+  const r = round.result;
+  if (r) {
+    const completed = round.island ? round.island.name + '完成' : round.kind === 'placement' ? '摸底完成' : '本轮完成';
+    const gain = element('div', 'won', '+' + r.stars + ' 颗星');
+    gain.append(element('span', '', '+' + run.gain + ' XP'));
+    summary.append(element('h2', '', completed), starRow(r.rating, true), gain, prizeLink(state, run, treasure));
     const stats = element('div', 'results');
     function metric(label, text) {
       const card = element('div', '', label);
@@ -141,7 +157,7 @@ function finish() {
   const actions = element('div', 'actions');
   if (weakItems(pack, state).length)
     actions.append(button('练错题', 'secondary', mistakes));
-  actions.append(button('再来一轮', 'action', () => start()));
+  actions.append(button('再来一轮', 'action', () => round.island ? playIsland(round.island.id) : start()));
   summary.append(actions);
 }
 
@@ -161,6 +177,8 @@ panel.addEventListener('click', event => {
     panel.close();
 });
 panel.addEventListener('close', () => {
+  // A quick second tap can open a new panel before the previous close event.
+  if (panel.open) return;
   if (restart) start(needsPlacement(pack, state) ? 'placement' : 'daily');
   else resume();
 });
@@ -210,7 +228,7 @@ function modes() {
   daily.append(icon('arrow'));
   for (const mode of pack.modes) {
     const btn = button(pack.labels?.[mode] || instructions[mode], 'secondary',
-      () => start(mode === 'contrast' ? mode : 'daily', mode));
+      () => start(mode === 'contrast' ? mode : 'daily', { mode }));
     btn.dataset.mode = mode;
     grid.append(btn);
   }
@@ -223,25 +241,40 @@ function modes() {
   body.append(packs, daily, grid);
 }
 
+function playIsland(id) {
+  start('island', { island: id });
+}
+
+function treasure() {
+  showPanel('星星宝箱 · ' + state.stars.total + ' 星', 'compact treasure');
+  renderTreasure(body, state, playIsland, () => {
+    hud();
+    save();
+  });
+}
+
 function map() {
   showPanel('矿层地图', 'compact');
   const view = questView(pack, state, round, run, item);
   const next = view.goal ? ' · 还差 ' + (view.goal - state.quest.xp) + ' XP 升级' : '';
   body.append(element('h3', '', view.tool + ' Lv.' + view.rank + next));
   body.append(element('p', '', '已砌 ' + view.mastered + ' 块 · 已采 ' + view.mined + ' / ' + view.totalGroups + ' 组矿石'));
+  body.append(element('p', 'map-note', '星星显示最佳评级，掌握整组才能采到矿石。'));
+  const { best } = state.stars;
   layers.forEach((name, level) => {
     const groups = pack.groups.filter(g => g.level === level);
     if (!groups.length && level < layers.length - 1) return;
     const title = element('h3', 'layer-title', name + (level === view.level ? ' · 你在这里' : ''));
     title.prepend(icon('block', 'pixel'));
+    title.append(starRow(best['layer_' + level]));
     body.append(title);
     for (const group of groups) {
       const bank = pack.items.filter(i => i.group === group.id);
       const earned = bank.filter(i => state.progress.items[i.id]?.mastered).length;
       const s = state.progress.groups[group.id];
       const status = s?.mastered ? '已开采' : s?.known ? '摸底通过' : earned + ' / ' + bank.length;
-      const btn = button(group.name, 'map-row', () => start('daily', 'mixed', group.id));
-      btn.append(element('b', '', status), icon('arrow'));
+      const btn = button(group.name, 'map-row', () => start('daily', { group: group.id }));
+      btn.append(starRow(best['group_' + group.id]), element('b', '', status), icon('arrow'));
       body.append(btn);
     }
   });
@@ -258,7 +291,7 @@ function parent() {
       save();
       return pack;
     },
-    run: (kind, group) => start(kind, 'mixed', group, true),
+    run: (kind, group) => start(kind, { group, force: true }),
   });
 }
 
@@ -289,12 +322,13 @@ await select(registry.find(p => p.id === requested)?.id ?? registry[0].id);
 if (pack) {
   $('#mistakes').onclick = mistakes;
   $('#parent').onclick = parent;
+  $('#stars').onclick = treasure;
   $('#map').onclick = map;
   $('#modes').onclick = modes;
   $('#sound').onclick = () => {
     state.settings.sound = !state.settings.sound;
     if (!state.settings.sound) silence();
-    else effect(true, 1);
+    else chime();
     hud();
     save();
   };

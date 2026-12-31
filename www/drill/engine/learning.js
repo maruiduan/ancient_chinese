@@ -1,3 +1,5 @@
+import { prizes, unlocked } from './stars.js';
+
 // Store Leitner due dates as wall time (ms) and quick retries as answered turns.
 // Reopening the page preserves the queue. Only answers earn review credit.
 const DAY = 86400000;
@@ -58,7 +60,7 @@ export function needsPlacement(pack, state, now = Date.now()) {
 }
 
 export function beginRound(pack, state, {
-  kind = 'daily', mode = 'mixed', now = Date.now(), random = Math.random, group, force = false,
+  kind = 'daily', mode = 'mixed', now = Date.now(), random = Math.random, group, force = false, island,
 } = {}) {
   const pool = pack.items.filter(item => !group || item.group === group);
   const current = levelFor(pack, state);
@@ -83,10 +85,16 @@ export function beginRound(pack, state, {
   } else if (kind === 'boss') {
     round.pool = pool.filter(i => round.byGroup.get(i.group).level === level);
     round.length = Math.min(10, round.length);
+  } else if (kind === 'island') {
+    const prize = prizes.find(p => p.kind === 'island' && p.id === island);
+    if (!prize || !unlocked(state.stars, prize)) throw new Error('小岛还未解锁');
+    round.island = prize;
+    round.pool = pool.filter(i => round.byGroup.get(i.group).level <= level);
+    round.length = Math.min(prize.length, round.length);
   }
   // A deliberate practice request still works after passing the diagnostic.
   // Manual skip flags remain in effect even then.
-  const explicit = kind === 'boss' || kind === 'contrast' || pack.modes?.includes(mode);
+  const explicit = kind === 'boss' || kind === 'contrast' || kind === 'island' || pack.modes?.includes(mode);
   round.ignoreKnown = !!group || kind === 'transfer' || (explicit &&
     !round.pool.some(i => !i.transfer && !isSkipped(i, state)));
   return round;
@@ -276,10 +284,14 @@ function reserveRetry(progress, stat, mode, random) {
   if (mode) stat.retryMode = mode;
 }
 
+export function independentFast({ correct, ms, assisted }, targetMs) {
+  return !!correct && !assisted && ms < targetMs;
+}
+
 export function record(round, item, { correct, ms, assisted = false, now = Date.now(), mode = round.mode }) {
   const { pack, state, kind } = round;
   const { progress } = state;
-  const fast = !!correct && !assisted && ms < (state.settings?.targetMs ?? pack.targetMs);
+  const fast = independentFast({ correct, ms, assisted }, state.settings?.targetMs ?? pack.targetMs);
   const answer = { correct: !!correct, ms, now, mode, fast };
   const stat = progress.items[item.id] = advance(progress.items[item.id], answer);
   const group = progress.groups[item.group] = advance(progress.groups[item.group], answer);

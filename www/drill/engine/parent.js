@@ -1,6 +1,7 @@
 import { exportState, importState } from './storage.js';
 import { validatePack } from './packs.js';
-import { element, button as makeButton } from './ui.js';
+import { DAILY_GOAL, dayKey } from './stars.js';
+import { element, button as makeButton, icon } from './ui.js';
 
 const el = (tag, text, cls) => element(tag, cls, text);
 
@@ -39,25 +40,32 @@ const priorities = [['normal', '正常'], ['focus', '重点强化'], ['skip', '�
 
 function overview(box, { pack, state, run, choose }) {
   const { items, groups } = state.progress;
+  const { days, total, best } = state.stars;
   const mastered = bank => bank.filter(item => items[item.id]?.mastered).length;
   const cumulative = field => Object.values(groups).reduce((n, g) => n + (g[field] || 0), 0);
+  const correct = cumulative('correct'), attempts = cumulative('attempts');
+  const mined = pack.groups.filter(g => groups[g.id]?.mastered).length;
   const checks = pack.items.filter(item => item.transfer && items[item.id]?.attempts);
   const latest = state.history.at(-1);
   const stats = el('div', null, 'pf-grid pf-kpis');
-  for (const [key, value] of [
-    ['已掌握题数', mastered(pack.items) + ' / ' + pack.items.length],
-    ['累计正确率', percent(cumulative('correct'), cumulative('attempts'))],
-    ['上轮用时中位数', seconds(latest?.median)],
-    ['上轮每分钟答对', latest ? Math.round(latest.cpm) + ' 题' : '—'],
-  ]) {
-    const tile = el('div', key);
-    tile.append(el('strong', value));
+  function metric(title, value, detail, cls) {
+    const tile = el('div', title, cls);
+    tile.append(el('strong', value), el('small', detail));
     stats.append(tile);
+    return tile;
   }
+  const stars = metric('今日星星', (days[dayKey()] ?? 0) + ' / ' + DAILY_GOAL, '累计 ' + total + ' 颗', 'pf-stars');
+  stars.prepend(icon('star', 'pixel'));
+  metric('已掌握题数', mastered(pack.items) + ' / ' + pack.items.length,
+    '已开采 ' + mined + ' / ' + pack.groups.length + ' 组', 'pf-mastery');
+  metric('累计正确率', percent(correct, attempts), '答对 ' + correct + ' / ' + attempts + ' 题');
+  metric('上轮每分钟答对', latest ? Math.round(latest.cpm) + ' 题' : '—', '用时中位数 ' + seconds(latest?.median));
   const recent = state.history.slice(-6);
-  box.append(el('h3', pack.name + ' · 练习记录'), stats, el('h3', '每分钟答对题数'),
-    el('p', recent.length ? '最近几轮的速度和每题用时中位数。对比相同题型更准确。'
-      : '完成一轮后显示速度和每题用时中位数。'));
+  box.append(el('h3', pack.name + ' · 练习记录'), stats,
+    el('p', '星星用来鼓励练习，不计入掌握度。掌握情况看正确率、独立快答和间隔复习。'),
+    el('h3', '每分钟答对题数'),
+    el('p', recent.length ? '查看最近几轮的速度、用时中位数和所得星星。对比相同题型更准确。'
+      : '完成一轮后显示速度、用时中位数和所得星星。'));
   const peak = Math.max(1, ...recent.map(r => r.cpm));
   for (const r of recent) {
     const date = new Date(r.date);
@@ -66,7 +74,8 @@ function overview(box, { pack, state, run, choose }) {
     bar.value = r.cpm;
     bar.setAttribute('aria-label', '每分钟答对题数');
     const line = row(el('span', (date.getMonth() + 1) + '/' + date.getDate()), bar,
-      el('b', Math.round(r.cpm) + ' 题'), el('span', seconds(r.median)));
+      el('b', Math.round(r.cpm) + ' 题'), el('span', seconds(r.median)),
+      el('b', r.stars == null ? '—' : r.stars + ' 星', 'pf-earned'));
     line.classList.add('pf-trend');
     box.append(line);
   }
@@ -81,12 +90,14 @@ function overview(box, { pack, state, run, choose }) {
     el('p', '点组名安排练习。摸底通过后只做抽查。掌握需连续 3 次又快又对，近期正确率至少 95%，并通过间隔 1、3、7 天的复习。'));
   const table = el('table');
   const head = table.insertRow();
-  for (const title of ['技能组', '正确率', '掌握题数', '状态']) head.append(el('th', title));
+  for (const title of ['技能组', '最佳星级', '正确率', '掌握题数', '状态']) head.append(el('th', title));
   for (const group of pack.groups) {
     const g = groups[group.id] || {};
     const bank = pack.items.filter(item => item.group === group.id);
     const tr = table.insertRow();
     tr.insertCell().append(button(group.name, () => choose(group.id), 'pf-link'));
+    const rating = best['group_' + group.id];
+    tr.insertCell().textContent = rating ? rating + ' 星' : '—';
     tr.insertCell().textContent = percent(g.correct, g.attempts);
     tr.insertCell().textContent = mastered(bank) + ' / ' + bank.length;
     tr.insertCell().textContent = g.mastered ? '已掌握' : g.weak ? '需加强' : g.known ? '已通过' : g.attempts ? '练习中' : '—';

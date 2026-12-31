@@ -1,5 +1,6 @@
 import { createProgress } from './learning.js';
 import { validatePack } from './packs.js';
+import { createStars, prizes, unlocked } from './stars.js';
 
 const version = 1;
 const key = pack => `lucca.drill.v${version}.${pack.id}`;
@@ -10,6 +11,7 @@ export function createState(pack) {
     settings: { length: 30, targetMs: pack.targetMs, sound: true },
     overrides: { groups: {}, items: {}, custom: [] },
     quest: { xp: 0 },
+    stars: createStars(),
     history: [],
   };
 }
@@ -19,9 +21,9 @@ export function applyOverrides(pack, state) {
 }
 
 function encode(pack, state, indent) {
-  const { progress, settings, overrides, quest, history } = state;
+  const { progress, settings, overrides, quest, stars, history } = state;
   return JSON.stringify({
-    version, pack: pack.id, progress, settings, overrides, quest, history: history.slice(-100),
+    version, pack: pack.id, progress, settings, overrides, quest, stars, history: history.slice(-100),
   }, null, indent);
 }
 
@@ -49,9 +51,31 @@ const fields = {
 const validRecord = record => object(record) && Object.entries(record)
   .every(([name, value]) => Object.hasOwn(fields, name) && fields[name](value));
 
+const rating = n => count(n) && n >= 1 && n <= 3;
+
+function validStars(stars) {
+  if (!object(stars) || !count(stars.total) || !object(stars.days) ||
+      !object(stars.best) || !object(stars.equipped)) return false;
+  let total = 0;
+  for (const [key, n] of Object.entries(stars.days)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(key) || !count(n)) return false;
+    const date = new Date(key);
+    if (!Number.isFinite(+date) || date.toISOString().slice(0, 10) !== key) return false;
+    total += n;
+  }
+  const gear = prizes.filter(p => p.kind === 'gear');
+  return total === stars.total && Object.keys(stars.equipped).length === gear.length &&
+    gear.every(p => bool(stars.equipped[p.id]) && (!stars.equipped[p.id] || unlocked(stars, p))) &&
+    Object.entries(stars.best).every(([key, n]) => rating(n) &&
+      (/^layer_[0-5]$/.test(key) || (key.startsWith('group_') && id(key.slice(6))) ||
+        prizes.some(p => p.kind === 'island' && p.id === key && unlocked(stars, p))));
+}
+
 function validRound(round) {
   return object(round) && count(round.date) && id(round.mode) && id(round.kind) &&
     count(round.count) && count(round.correct) && round.correct <= round.count &&
+    (!('stars' in round) || (count(round.stars) && round.stars <= 3 * round.correct)) &&
+    (!('rating' in round) || rating(round.rating)) &&
     number(round.median) && number(round.cpm) && number(round.minutes);
 }
 
@@ -105,7 +129,8 @@ export function importState(pack, json) {
   }
   if (data?.version !== version) throw new Error('进度文件版本不支持');
   if (data.pack !== pack.id) throw new Error(`请导入「${pack.name}」的进度`);
-  const { settings, overrides, progress, quest, history } = data;
+  const { settings, overrides, progress, quest, history, stars = createStars() } = data;
+  if (!validStars(stars)) throw new Error('星星记录有误');
   if (!object(settings) || !count(settings.length) || settings.length < 1 || settings.length > 100 ||
       !count(settings.targetMs) || settings.targetMs < 100 || settings.targetMs > 60000 ||
       !bool(settings.sound) || ('tone' in settings && !bool(settings.tone))) throw new Error('练习设置有误');
@@ -125,7 +150,7 @@ export function importState(pack, json) {
     const errors = validatePack(applyOverrides(pack, data));
     if (errors.length) throw new Error(`请检查自定义题目（${errors[0]}）`);
   }
-  return { settings, overrides, progress, quest, history: history.slice(-100) };
+  return { settings, overrides, progress, quest, stars, history: history.slice(-100) };
 }
 
 export function loadState(pack, storage) {

@@ -224,17 +224,26 @@ function build(renderer, software) {
 function fallback(canvas) {
   const ctx = canvas.getContext('2d');
   const wood = '#9c5830', ink = '#183343', brass = '#ffc340', ice = '#a2fff7';
-  let level = 0;
+  let view = { level: 0 };
   function paint() {
     if (!ctx) return;
+    const { level, hat, pickaxe, boat } = view;
     const w = canvas.width = Math.max(canvas.clientWidth, 1);
     const h = canvas.height = Math.max(canvas.clientHeight, 1);
-    const scale = Math.min(h / 66, w / 102);
+    const scale = Math.min(h / 66, w / 102, Math.max(1, h - 62) / 36);
+    const ground = Math.max(h * .62, 62 + 30 * scale);
     const box = (color, x, y, width, height) => {
       ctx.fillStyle = color;
-      ctx.fillRect(Math.round(w / 2 + x * scale), Math.round(h * .62 + y * scale),
+      ctx.fillRect(Math.round(w / 2 + x * scale), Math.round(ground + y * scale),
         Math.ceil(width * scale), Math.ceil(height * scale));
     };
+    function star(x, y) {
+      box(ink, x - 3, y - 2, 7, 6);
+      box('#fffde0', x, y - 2, 1, 2);
+      box(brass, x - 3, y, 7, 1);
+      box(brass, x - 2, y + 1, 5, 1);
+      for (const dx of [-2, 1]) box(brass, x + dx, y + 2, 2, 1);
+    }
     const stone = ['#6b6470', '#6b6470', '#4c5a70', '#785151', '#385178', '#473561'][level];
     const gem = ['#41e4d4', '#abdbf8', '#ffab68', '#ffd246', '#45ecfe', '#ea8aff'][level];
     box(level ? stone : '#bce9fb', -240, -180, 480, 340);
@@ -264,24 +273,41 @@ function fallback(canvas) {
     for (const x of [2, 10]) box('#d59355', x, 12, 2, 80);
     box(level ? '#676079' : wood, -240, 0, 480, 10);
     box(level ? '#878091' : '#85c145', -240, 0, 480, 4);
-    // Copper pick, boots, visor and helmet.
-    for (let i = 0; i < 12; i++) box(wood, i + 2, -5 - i, 2, 2);
-    for (let i = 0; i < 9; i++) box(brass, i + 9, -21 + i, 4, 3);
+    if (boat) {
+      box(wood, -17, -20, 1, 21);
+      box('#fa452d', -25, -21, 9, 4);
+      for (let i = 0; i < 6; i++) box('#fffde0', -18 - i, -15 + 2 * i, i + 1, 2);
+      box(ink, -12, 3, 24, 2);
+      box('#0dadaf', -16, 0, 32, 3);
+      box(brass, -19, -1, 38, 1);
+      for (const x of [-19, 16]) box(brass, x, -3, 3, 2);
+      for (const x of [-9, 7]) box('#fffde0', x, 1, 2, 1);
+    }
+    for (let i = 0; i < 12; i++) box(pickaxe ? ink : wood, i + 2, -5 - i, 2, 2);
+    for (let i = 0; i < 9; i++) box(pickaxe ? ice : brass, i + 9, -21 + i, 4, 3);
+    if (pickaxe) star(14, -18);
     for (const x of [-7, -1]) box('#ed8121', x, -4, 5, 4);
     box('#1f8383', -7, -13, 11, 10);
     box('#f64e2c', -13, -14, 17, 4);
     box(ink, -10, -23, 17, 10);
     for (const x of [-6, 1]) box(ice, x, -20, 2, 4);
     box(ice, -3, -16, 3, 1);
-    box(brass, -10, -29, 17, 7);
+    if (hat) {
+      for (const x of [-15, 6]) box('#ffeda3', x, -28, 6, 4);
+      for (const x of [-17, 9]) box('#fffde0', x, -30, 5, 3);
+    }
+    box(hat ? '#5551ea' : brass, -10, -29, 17, 7);
     box('#ffe362', -12, -24, 21, 2);
-    box(ink, -5, -29, 7, 6);
-    box('#fffbe4', -4, -28, 5, 4);
+    if (hat) star(-2, -27);
+    else {
+      box(ink, -5, -29, 7, 6);
+      box('#fffbe4', -4, -28, 5, 4);
+    }
   }
   const observer = new ResizeObserver(paint);
   observer.observe(canvas);
   canvas.dataset.renderer = 'flat';
-  return { update(state) { level = state.level; paint(); }, hit() {}, dispose() { observer.disconnect(); } };
+  return { update(state) { view = state; paint(); }, hit() {}, dispose() { observer.disconnect(); } };
 }
 
 export function createWorld(canvas) {
@@ -328,7 +354,8 @@ export function createWorld(canvas) {
     if (reduced.matches || !moving) depth = target;
     else depth = lerp(depth, target, 1 - Math.exp(-dt * 5));
     const y = -depth * pitch;
-    const focus = y + lerp(.59 + .87 * landscape, 1.46, smoothstep(depth, 0, .9));
+    // Leave room above the winged helmet for the star counter on short canvases.
+    const focus = y + lerp(.59 + .87 * landscape, 1.46, smoothstep(depth, 0, .9)) + .84 * landscape;
     camera.position.set(9, 12 + focus, 34);
     camera.lookAt(0, focus, 0);
     floors.forEach((floor, i) => { floor.visible = Math.abs(i - depth) < 2.12; });
@@ -369,13 +396,24 @@ export function createWorld(canvas) {
     if (!reduced.matches && !idle) schedule();
   }
   function update(state) {
-    if (!state.boss && current && ['level', 'progress', 'rank', 'combo', 'mastered', 'mined', 'boss']
+    const changedGear = !current || ['hat', 'pickaxe', 'boat'].some(key => current[key] !== state[key]);
+    if (!state.boss && !changedGear && ['level', 'progress', 'rank', 'combo', 'mastered', 'mined', 'boss']
       .every(key => current[key] === state[key])) return;
     idleAt = performance.now() + 2500;
     target = state.level + .15 * state.progress;
     if (!current) depth = target;
-    if (state.boss !== current?.boss || state.mastered !== current?.mastered)
+    if (changedGear || state.boss !== current?.boss || state.mastered !== current?.mastered)
       renderer.shadowMap.needsUpdate = true;
+    if (changedGear) {
+      miner.equip(state);
+      // The stern occupies the left edge of the platform. Display the stones
+      // along the lip of the mineshaft instead while the boat is equipped.
+      for (const mesh of [wall, seam]) {
+        mesh.scale.setScalar(state.boat ? .57 : 1);
+        if (state.boat) mesh.position.set(1.35, -.93, 1.44);
+        else mesh.position.set(0, 0, 0);
+      }
+    }
     current = state;
     cart.visible = !state.boss || state.level > 0;
     hero.position.x = state.boss ? -1.51 : -.71;

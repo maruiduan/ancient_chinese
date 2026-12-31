@@ -33,17 +33,18 @@ export function speak(item, lang, unavailable) {
   clip.play().catch(synthesize);
 }
 
-export function effect(correct, combo) {
+// A soft glass ping per star. Leave wrong answers quiet for the spoken correction.
+export function chime(stars = 1) {
   if (context?.state !== 'running' || document.hidden) return;
-  const t = context.currentTime;
-  const osc = context.createOscillator(), gain = context.createGain();
-  osc.type = correct ? 'triangle' : 'sine';
-  osc.frequency.setValueAtTime(correct ? 560 + Math.min(combo, 8) * 28 : 235, t);
-  osc.frequency.exponentialRampToValueAtTime(correct ? 1200 : 160, t + .11);
-  gain.gain.setValueAtTime(.001, t);
-  gain.gain.exponentialRampToValueAtTime(.105, t + .009);
-  gain.gain.exponentialRampToValueAtTime(.0001, t + .19);
-  osc.connect(gain).connect(context.destination);
-  osc.start(t);
-  osc.stop(t + .2);
+  for (let i = 0; i < stars; i++) {
+    const t = context.currentTime + i * .085;
+    const osc = context.createOscillator(), gain = context.createGain();
+    osc.frequency.value = [740, 925, 1110][i];
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(.058, t + .014);
+    gain.gain.exponentialRampToValueAtTime(.0001, t + .42);
+    osc.connect(gain).connect(context.destination);
+    osc.start(t);
+    osc.stop(t + .43);
+  }
 }

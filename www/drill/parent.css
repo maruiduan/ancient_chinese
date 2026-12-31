@@ -55,7 +55,7 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
-.drill-parent .pf-kpis { margin-top: 8px; }
+.drill-parent .pf-kpis { margin: 8px 0; }
 .drill-parent .pf-kpis div {
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -64,6 +64,11 @@
   font-size: 14px;
 }
 .drill-parent strong { display: block; color: var(--ink); font-size: 21px; }
+.drill-parent .pf-stars { background: #fff4d7; border-color: #f3d58d; }
+.drill-parent .pf-stars .pixel { width: 18px; height: 18px; margin-right: 5px; vertical-align: -.2em; }
+.drill-parent .pf-stars strong, .drill-parent .pf-earned { color: var(--gold); }
+.drill-parent .pf-mastery { background: var(--mint); border-color: #c8e4ce; }
+.drill-parent .pf-mastery strong { color: var(--green); }
 .drill-parent .pf-row {
   display: flex;
   gap: 9px;
@@ -72,12 +77,14 @@
 }
 .drill-parent .pf-row > :is(label, span, div) { flex: 1; min-width: 0; }
 .drill-parent .pf-trend { font-size: 14px; }
-.drill-parent .pf-trend span:last-child { text-align: right; }
+.drill-parent .pf-trend span:last-of-type, .drill-parent .pf-earned { text-align: right; }
+.drill-parent .pf-earned { min-width: 3.5em; }
 .drill-parent progress { flex: 2; min-width: 0; accent-color: var(--green); }
 .drill-parent :is(table, label select) { width: 100%; }
 .drill-parent table { border-collapse: collapse; font-size: 14px; }
 .drill-parent :is(th, td) { padding: 6px 2px; text-align: right; border-bottom: 1px solid var(--line); }
 .drill-parent tr > :first-child { text-align: left; }
+.drill-parent tr > :not(:first-child) { white-space: nowrap; padding-left: 7px; }
 .drill-parent .pf-item { margin: 0; padding: 9px 0; border-bottom: 1px solid var(--line); }
 .drill-parent select { font-size: 16px; }
 .drill-parent label { display: block; font-size: 14px; }
