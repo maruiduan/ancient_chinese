@@ -7,7 +7,7 @@ const { run, controls } = require('./browser.cjs');
 const { inspectText } = require('./layout-overlaps.cjs');
 
 const entries = {
-  home: ['/index.html', 'document.querySelectorAll("main section").length === 8'],
+  home: ['/index.html', 'document.querySelectorAll("main section").length === 10'],
   guwen: ['/guwen/index.html', 'document.querySelector(".book-row")'],
   en: ['/en/index.html', 'document.querySelector("#list a")'],
   decodable: ['/en/decodable/index.html', 'document.querySelector("#stages .book")'],

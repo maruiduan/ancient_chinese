@@ -6,14 +6,14 @@
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#fbf8f0" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#20201d" media="(prefers-color-scheme: dark)">
-<meta name="lucca-home-version" content="2026-12-31.8">
+<meta name="lucca-home-version" content="2026-12-31.9">
 <title data-en="lucca · Subject Guide">lucca · 学科目录</title>
-<meta name="description" content="从汉字与拼音到星空天文，按学科找一篇读物，或动手做个实验。" data-en="Explore reading, mathematics, science, technology and society by subject.">
+<meta name="description" content="从星空天文到古文和英语，按学科找一篇读物，或动手做个实验。" data-en="Explore astronomy, physics, mathematics, computing, the humanities and languages by subject.">
 <link rel="canonical" href="https://lucca.top/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="lucca">
 <meta property="og:title" content="lucca · 学科目录" data-en="lucca · Subject Guide">
-<meta property="og:description" content="从汉字与拼音到星空天文，按学科找一篇读物，或动手做个实验。" data-en="Explore reading, mathematics, science, technology and society by subject.">
+<meta property="og:description" content="从星空天文到古文和英语，按学科找一篇读物，或动手做个实验。" data-en="Explore astronomy, physics, mathematics, computing, the humanities and languages by subject.">
 <meta property="og:url" content="https://lucca.top/">
 <meta property="og:image" content="https://lucca.top/og.png">
 <meta property="og:image:width" content="1200">
@@ -22,7 +22,7 @@
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="lucca · 学科目录" data-en="lucca · Subject Guide">
-<meta name="twitter:description" content="从汉字与拼音到星空天文，按学科找一篇读物，或动手做个实验。" data-en="Explore reading, mathematics, science, technology and society by subject.">
+<meta name="twitter:description" content="从星空天文到古文和英语，按学科找一篇读物，或动手做个实验。" data-en="Explore astronomy, physics, mathematics, computing, the humanities and languages by subject.">
 <meta name="twitter:image" content="https://lucca.top/og.png">
 <script>
 var _hmt = _hmt || [];
@@ -65,7 +65,7 @@ button[aria-pressed=true]{color:var(--seal);text-decoration:underline;text-under
 main{display:grid;border-top:3px double var(--ink);border-bottom:1px solid var(--ink)}
 section{display:grid;grid-template-columns:23% minmax(0,1fr);gap:4%;align-items:center;padding:1.25rem 0 .8rem}
 section+section{border-top:1px solid var(--rule)}
-h2{gap:.6em}
+h2{gap:.6em;overflow-wrap:anywhere}
 small{font:italic 1rem/1.1 Georgia,serif;color:var(--seal);letter-spacing:.035em;font-variant-numeric:lining-nums}
 .links{flex-wrap:wrap;margin-top:.35rem;column-gap:var(--gap);--gap:1.25rem;overflow:clip;overflow-clip-margin:6px}
 a{position:relative;color:var(--jade);text-decoration:none;min-height:44px;touch-action:manipulation}
@@ -73,7 +73,7 @@ a{position:relative;color:var(--jade);text-decoration:none;min-height:44px;touch
 .links a span{pointer-events:none}
 .links a+a:before{content:"";position:absolute;left:calc(var(--gap) / -2);height:1em;border-left:1px solid var(--edge);opacity:.5}
 .links a:lang(en){font-family:Georgia,serif}
-#humanities+.links:lang(zh){max-width:18rem}
+.guwen{color:var(--seal)}
 svg{display:block;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.6}
 .plate{width:100%;color:var(--art-ink);margin-bottom:.6rem}
 .fine{stroke-width:.9}.hair{stroke-width:.72}.heavy{stroke-width:2.6}
@@ -90,14 +90,15 @@ a:active,button:active{color:var(--seal)}
   .links{--gap:.95rem}
   h1:lang(en){font-size:1rem}
   .brand:lang(en){font-size:1.75rem}
-  :is(#english,#physics,#space)+.links:lang(zh){display:grid;grid-template-columns:repeat(2,max-content);--gap:1.5rem}
-  :is(#english,#physics,#space)+.links a{justify-content:start}
+}
+@media(max-width:519px), (min-width:900px) and (max-width:1239px){
+  .links:lang(zh):has(>a:nth-child(4)){display:grid;grid-template-columns:repeat(2,minmax(0,max-content));--gap:1.5rem}
+  .links a{justify-content:start}
 }
 @media(max-width:360px){
   header{gap:.625rem}.brand{font-size:1.6rem}h1{font-size:1rem;padding-left:.625rem}
 }
 @media(max-width:315px){
-  :is(#english,#physics,#space)+.links:lang(zh){display:flex}
   header{flex-wrap:wrap;padding:.625rem 0}
 }
 @media(min-width:520px){
@@ -106,19 +107,15 @@ a:active,button:active{color:var(--seal)}
   .links a{font-size:1.0625rem}
 }
 @media(min-width:900px){
-  header{min-height:clamp(6rem,14vh,8.75rem)}
+  header{min-height:clamp(5.5rem,12vh,7rem)}
   main{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:clamp(2.25rem,5vw,5rem)}
-  section{grid-template-columns:24% minmax(0,1fr);gap:5%;min-height:clamp(9rem,19vh,12rem);padding:1rem 0}
+  section{grid-template-columns:24% minmax(0,1fr);gap:5%;min-height:clamp(7.75rem,16vh,11rem);padding:.65rem 0}
   section:nth-child(2){border-top:0}
   h2{font-size:clamp(1.55rem,2.2vw,1.875rem)}
   small{font-size:1.1rem}.links{margin-top:.5rem}
   .plate{margin:0}
   .links{--gap:1.125rem}
-  section:lang(en){padding:.7rem 0}
   footer{padding-bottom:0}
-}
-@media(min-width:1240px){
-  #humanities+.links:lang(zh){max-width:none;--gap:.75rem}
 }
 @media(prefers-color-scheme:dark){
   body{--art-ink:#e5deca;--celadon:#446d66;--brick:#e88869;--ochre-ink:#906a38}
@@ -142,59 +139,50 @@ a:active,button:active{color:var(--seal)}
     </div>
   </header>
   <main id="grid">
-    <section aria-labelledby="humanities">
+    <section aria-labelledby="space">
       <svg class="plate" viewBox="0 0 144 112" aria-hidden="true">
-<path class="shade fine" d="M14 86h26m-8 8h58m-40 5h55m-17-12h44"/>
-        <g transform="rotate(-9 70 55)">
-          <path class="jade" d="M18 42 35 27h62l17 47-23 15H17z"/>
-          <path class="paper" d="M18 40h72v45H18zm72 0 20-12 6 44-26 13z"/>
-          <path class="fine" d="M22 44h64m-53 5h49m-56 5h58m-62 5h44m-28 5h45m-61 6h58m-57 5h59m-55 5h58m8-34 19-12M93 51l19-12M92 57l19-12M92 63l19-12M92 69l19-12M92 75l19-12"/>
-          <path class="jade" d="M9 36 35 12h76L89 40H9zm0 0v46q0 7 9 7V40z"/>
-          <path class="hair" d="M14 36 38 14m-15 22 21-21m-17 21 20-20M17 40l-6 4m6 2-6 4m6 2-6 4m6 2-6 4m6 2-6 4m6 2-6 4m6 2-6 4"/>
-          <path class="heavy" d="M21 31h12m-6-6h12m-5-6h11"/>
-          <path class="paper" d="m61 30 12-13h24L86 30z"/>
-          <path class="red" d="m72 25 3-3h12M53 83V67h12v16l-6-5z"/>
+        <g transform="rotate(-24 70 52)">
+          <circle class="jade" cx="70" cy="52" r="37"/>
+          <path class="paper" d="M37 36q32 12 66 0l3 10q-36 14-72 0zM35 62q34 12 70 0l-5 11q-30 12-60 0z"/>
+          <path class="fine" d="M46 24q22 7 48 0M42 29q27 9 56 0M36 40q34 13 68 0M33 51q33 13 74 0M34 57q34 12 72 0M36 65q34 12 68 0M44 78q26 9 52 0M53 85q17 4 34 0"/>
+          <path class="gold" d="M33 46C-49 68 189 68 107 46V41C220 78-80 78 34 41Z"/>
+          <path class="fine" d="M33 38C-100 85 240 85 107 38"/>
         </g>
-        <g transform="rotate(33 103 55)">
-          <path class="gold" d="M99 6h8v62h-8z"/><path d="M103 6V2m-4 58h8m-8 4h8"/>
-          <path class="paper" d="M99 68q-7 13 4 21 8 5 2 11c14-6 7-22 2-32Z"/>
-          <path class="ink" d="M98 82q2 5 7 8 6 6 0 10 11-4 6-19l-5 6-2-6-3 5z"/>
-        </g>
-        <path class="red heavy" d="M82 98q26 3 36-6"/>
+        <path class="red" d="M18 17v14m-7-7h14m85 50v20m-9-10h18M28 91v8m-4-4h8"/>
+        <circle class="rust" cx="119" cy="55" r="5"/><circle class="gold" cx="36" cy="11" r="3"/>
+        <path class="fine" d="M40 87q26 20 56 4m-7 0 7-1-4 6"/>
       </svg>
       <div>
-        <h2 id="humanities"><small aria-hidden="true">01</small><span data-en="Chinese &amp; Humanities">语文与人文</span></h2>
+        <h2 id="space"><small aria-hidden="true">01</small><span data-en="Astronomy &amp; Space">天文与航天</span></h2>
         <div class="links">
-          <a class="card live hanzi" href="/hanzi/index.html"><span data-en="Chinese Characters" class="name">汉字探源</span></a>
-          <a class="card live writing" href="/writing/index.html"><span data-en="Stroke Order" class="name">田字格写字</span></a>
-          <a class="card live drill" href="/drill/index.html"><span data-en="Pinyin Mine" class="name">拼音矿场</span></a>
-          <a class="card live guwen" href="/guwen/index.html"><span data-en="Classical Chinese" class="name">古文</span></a>
-          <a class="card live history" href="/history/index.html"><span data-en="River of Time" class="name">历史长河</span></a>
+          <a class="card live astro" href="/astro/index.html"><span data-en="Astronomy" class="name">星空天文</span></a>
+          <a class="card live astrophysics" href="/astrophysics/index.html"><span data-en="Astrophysics" class="name lab-title">天体物理</span></a>
+          <a href="/astrophysics/index.html#falcon"><span data-en="Spaceflight">火箭与航天</span></a>
         </div>
       </div>
     </section>
-    <section aria-labelledby="english">
+    <section aria-labelledby="physics">
       <svg class="plate" viewBox="0 0 144 112" aria-hidden="true">
-        <path class="shade fine" d="M8 95h53m-34 5h49m-4-5h53m-25 5h16"/>
-        <path class="wash" d="M15 38Q41 25 69 43q25-18 57-4l10 51q-34-8-66 4-31-11-62-4z"/>
-        <path class="paper" d="M18 33q28-9 51 9 25-18 53-9l10 52q-30-8-62 7-29-14-58-7z"/>
-        <path class="jade" d="M18 34q25-9 51 8l1 50q-25-15-58-7z"/>
-        <path class="fine" d="M74 48q18-13 41-11M75 53q22-13 41-10M76 58q17-10 40-10M76 63q20-10 41-10M77 68q16-9 42-10M77 73q19-8 41-9m-41 15q12-6 26-7"/>
-        <path class="ink" stroke="none" fill-rule="evenodd" d="M23 73v-2l4-1 13-31h3l13 33 4 2v2l-17-3v-2h5l-3-9-11-1-4 9 5 1v2zm12-15 9 1-4-12z"/>
-        <path class="rust" d="M65 40 66 92l-7 9 9-2 6 6-1-63z"/>
-        <g transform="rotate(37 107 39)">
-          <path class="gold" d="M106 56q-29-31 2-49 21 12 7 34l-7 1 4 3z"/>
-          <path d="M104 74q5-37 3-59m-1 32-6-10m7 3 8-10m-8 1-6-7m6 1 6-7"/>
-          <path class="fine" d="m106 36-7-9m8 11 10-12m-10 4 9-10m-9 24-8-11m8 17-5-8"/>
+        <path class="shade fine" d="M7 93h23m7 5h48m-28-6h67m-28 7h15"/>
+        <g transform="translate(30 4)">
+          <path class="gold" d="M25 4h10l2 7 7 3 7-4 7 7-4 7 3 7 7 2v10l-7 2-3 7 4 7-7 7-7-4-7 3-2 7H25l-2-7-7-3-7 4-7-7 4-7-3-7-7-2V33l7-2 3-7-4-7 7-7 7 4 7-3z"/>
+          <circle class="paper" cx="30" cy="38" r="22"/><circle cx="30" cy="38" r="25" class="fine"/>
+          <path class="gold" d="m27 16 1 15-4 3-14-6-2 6 15 5 1 4-9 11 5 4 8-13h4l9 13 5-4-10-11 2-5 14-4-2-6-14 6-4-3 1-15z"/>
+          <circle class="ink" cx="30" cy="38" r="3"/>
         </g>
+        <g class="red"><circle cx="108" cy="33" r="13"/><circle cx="108" cy="33" r="9"/><path d="M90 33h36m-18-17v35m-13-5 26-26m-26 0 26 26"/></g>
+        <path class="paper" d="M6 80h132v6H6zM8 80l19-22h88l20 22z"/>
+        <path class="jade" d="M8 80 27 58h88l20 22h-6l-15-16-11 16h-7L85 64 74 80h-6L57 64 47 80h-7L28 64 14 80z"/>
+        <path class="heavy" d="M6 86h132M8 80h128"/><path class="wash" d="M17 87h13v8H17zm93 0h13v8h-13z"/>
+        <path class="fine" d="M18 92l5-5m0 8 7-7m81 4 5-5m0 8 7-7M43 61v18m28-18v18m28-18v18"/>
       </svg>
       <div>
-        <h2 id="english"><small aria-hidden="true">02</small><span data-en="English">英语</span></h2>
+        <h2 id="physics"><small aria-hidden="true">02</small><span data-en="Physics &amp; Engineering">物理与工程</span></h2>
         <div class="links">
-          <a class="card live phonics" href="/phonics/index.html"><span data-en="Phonics" class="name">自然拼读</span></a>
-          <a class="card live phonics-rules" href="/phonics-rules/index.html"><span data-en="Phonics Rules" class="name">拼读规律</span></a>
-          <a class="card live decodable" href="/en/decodable/index.html"><span data-en="Decodable Stories" class="name">拼读绘本</span></a>
-          <a class="card live en" href="/en/index.html"><span data-en="English Reading" class="name">英语跟读</span></a>
+          <a class="card live subjects" href="/subjects/index.html"><span data-en="Basic Physics" class="name">基础物理</span></a>
+          <a class="card live engineering" href="/engineering/index.html"><span data-en="Machines &amp; Bridges" class="name">机械与桥梁</span></a>
+          <a class="card live optics" href="/optics/index.html"><span data-en="Light &amp; Vision" class="name">光影与视觉</span></a>
+          <a class="card live flight" href="/flight/index.html"><span data-en="Flight &amp; Sailing" class="name">飞行与航海</span></a>
         </div>
       </div>
     </section>
@@ -221,28 +209,24 @@ a:active,button:active{color:var(--seal)}
         </div>
       </div>
     </section>
-    <section aria-labelledby="physics">
+    <section aria-labelledby="computing">
       <svg class="plate" viewBox="0 0 144 112" aria-hidden="true">
-        <path class="shade fine" d="M7 93h23m7 5h48m-28-6h67m-28 7h15"/>
-        <g transform="translate(30 4)">
-          <path class="gold" d="M25 4h10l2 7 7 3 7-4 7 7-4 7 3 7 7 2v10l-7 2-3 7 4 7-7 7-7-4-7 3-2 7H25l-2-7-7-3-7 4-7-7 4-7-3-7-7-2V33l7-2 3-7-4-7 7-7 7 4 7-3z"/>
-          <circle class="paper" cx="30" cy="38" r="22"/><circle cx="30" cy="38" r="25" class="fine"/>
-          <path class="gold" d="m27 16 1 15-4 3-14-6-2 6 15 5 1 4-9 11 5 4 8-13h4l9 13 5-4-10-11 2-5 14-4-2-6-14 6-4-3 1-15z"/>
-          <circle class="ink" cx="30" cy="38" r="3"/>
-        </g>
-        <g class="red"><circle cx="108" cy="33" r="13"/><circle cx="108" cy="33" r="9"/><path d="M90 33h36m-18-17v35m-13-5 26-26m-26 0 26 26"/></g>
-        <path class="paper" d="M6 80h132v6H6zM8 80l19-22h88l20 22z"/>
-        <path class="jade" d="M8 80 27 58h88l20 22h-6l-15-16-11 16h-7L85 64 74 80h-6L57 64 47 80h-7L28 64 14 80z"/>
-        <path class="heavy" d="M6 86h132M8 80h128"/><path class="wash" d="M17 87h13v8H17zm93 0h13v8h-13z"/>
-        <path class="fine" d="M18 92l5-5m0 8 7-7m81 4 5-5m0 8 7-7M43 61v18m28-18v18m28-18v18"/>
+        <path class="shade fine" d="M11 94h109m-51 5h63m-97-1h16"/>
+        <path class="wash" d="M20 29h75l14 7v39H33l-13-7z"/>
+        <rect class="paper" x="17" y="20" width="80" height="55" rx="5"/>
+        <rect class="jade" x="23" y="26" width="68" height="42" rx="4"/>
+        <path class="fine" d="m97 24 12 9v42m-8-40v10m3-8v10m-4 20h5"/>
+        <path class="heavy" d="m32 40 7 6-7 6m12 0h9"/>
+        <path class="paper" d="M16 76h89l12 15H7zm-9 15h110v4H7z"/>
+        <path class="fine" d="M20 81h76m-79 4h84M32 78l-2 10m9-10-1 10m9-10v10m8-10v10m8-10 1 10m8-10 1 10m7-10 2 10"/>
+        <path class="red heavy" d="m61 46 14-10h20l12-20h18M61 46h35l15 9h18M61 46l15 12h15l19 14h16"/>
+        <g class="gold"><circle cx="61" cy="46" r="5"/><circle cx="96" cy="36" r="4"/><circle cx="91" cy="58" r="4"/><circle cx="125" cy="16" r="6"/><circle cx="129" cy="55" r="6"/><circle cx="126" cy="72" r="6"/></g>
       </svg>
       <div>
-        <h2 id="physics"><small aria-hidden="true">04</small><span data-en="Physics &amp; Engineering">物理与工程</span></h2>
+        <h2 id="computing"><small aria-hidden="true">04</small><span data-en="Computer Science">计算机科学</span></h2>
         <div class="links">
-          <a class="card live subjects" href="/subjects/index.html"><span data-en="Basic Physics" class="name">基础物理</span></a>
-          <a class="card live engineering" href="/engineering/index.html"><span data-en="Machines &amp; Bridges" class="name">机械与桥梁</span></a>
-          <a class="card live optics" href="/optics/index.html"><span data-en="Light &amp; Vision" class="name">光影与视觉</span></a>
-          <a class="card live flight" href="/flight/index.html"><span data-en="Flight &amp; Sailing" class="name">飞行与航海</span></a>
+          <a class="card live cs" href="/cs/index.html"><span data-en="Computing" class="name">计算机原理</span></a>
+          <a class="card live ai" href="/ai/index.html"><span data-en="AI" class="name">AI 专题</span></a>
         </div>
       </div>
     </section>
@@ -291,48 +275,103 @@ a:active,button:active{color:var(--seal)}
         </div>
       </div>
     </section>
-    <section aria-labelledby="space">
+    <section aria-labelledby="earth">
       <svg class="plate" viewBox="0 0 144 112" aria-hidden="true">
-        <g transform="rotate(-24 70 52)">
-          <circle class="jade" cx="70" cy="52" r="37"/>
-          <path class="paper" d="M37 36q32 12 66 0l3 10q-36 14-72 0zM35 62q34 12 70 0l-5 11q-30 12-60 0z"/>
-          <path class="fine" d="M46 24q22 7 48 0M42 29q27 9 56 0M36 40q34 13 68 0M33 51q33 13 74 0M34 57q34 12 72 0M36 65q34 12 68 0M44 78q26 9 52 0M53 85q17 4 34 0"/>
-          <path class="gold" d="M33 46C-49 68 189 68 107 46V41C220 78-80 78 34 41Z"/>
-          <path class="fine" d="M33 38C-100 85 240 85 107 38"/>
+        <path class="fine shade" d="M18 97h108m-76 5h46m-70-10h11m65 1h15"/>
+        <path class="gold" d="M66 80h10v10l18 4v3H48v-3l18-4z"/>
+        <g transform="rotate(23 71 44)">
+          <path class="gold" d="M71 2a42 42 0 0 0 0 84v-4a38 38 0 0 1 0-76z"/>
+          <path class="heavy" d="M71 1v86"/>
+          <circle class="jade" cx="71" cy="44" r="34"/>
+          <path class="paper" d="M42 27l7 3 10-4 6 5-3 5 5 2-3 6-8 1-2 7-6-3-4-9-6-2a34 34 0 0 1 4-11zm12 25 9-2 11 6-6 8-4 2-2 8-5-5v-8l-6-5zm23-32 9-6a34 34 0 0 1 17 19l-9 4-6-4-9 4-3-4 6-6zm5 19 8 1 7 9-6 6-5 11-4-3-1-10-7-5 1-6z"/>
+          <path class="hair" d="M71 10c-25 13-25 55 0 68 25-13 25-55 0-68zm0 0v68M43 25q28 10 56 0M43 63q28 10 56 0"/>
+          <path class="red" d="M37 44q34 10 68 0"/>
         </g>
-        <path class="red" d="M18 17v14m-7-7h14m85 50v20m-9-10h18M28 91v8m-4-4h8"/>
-        <circle class="rust" cx="119" cy="55" r="5"/><circle class="gold" cx="36" cy="11" r="3"/>
-        <path class="fine" d="M40 87q26 20 56 4m-7 0 7-1-4 6"/>
+        <path class="paper" d="M93 68h36a5 5 0 0 0-2-10 8 8 0 0 0-15-3 7 7 0 0 0-12 5h-7a4 4 0 0 0 0 8z"/>
+        <path class="fine" d="M104 73h23m-17 5h10"/>
       </svg>
       <div>
-        <h2 id="space"><small aria-hidden="true">07</small><span data-en="Space &amp; Earth">天文与地球</span></h2>
+        <h2 id="earth"><small aria-hidden="true">07</small><span data-en="Earth Science">地球科学</span></h2>
         <div class="links">
-          <a class="card live astro" href="/astro/index.html"><span data-en="Astronomy" class="name">星空天文</span></a>
-          <a class="card live astrophysics" href="/astrophysics/index.html"><span data-en="Astrophysics" class="name lab-title">天体物理</span></a>
-          <a href="/astrophysics/index.html#falcon"><span data-en="Spaceflight">火箭与航天</span></a>
           <a class="card live earth" href="/earth/index.html"><span data-en="Earth &amp; Weather" class="name">地质与气象</span></a>
         </div>
       </div>
     </section>
     <section aria-labelledby="society">
       <svg class="plate" viewBox="0 0 144 112" aria-hidden="true">
-        <path class="shade fine" d="M11 94h109m-51 5h63m-97-1h16"/>
-        <path class="wash" d="M20 29h75l14 7v39H33l-13-7z"/>
-        <rect class="paper" x="17" y="20" width="80" height="55" rx="5"/>
-        <rect class="jade" x="23" y="26" width="68" height="42" rx="4"/>
-        <path class="fine" d="m97 24 12 9v42m-8-40v10m3-8v10m-4 20h5"/>
-        <path class="heavy" d="m32 40 7 6-7 6m12 0h9"/>
-        <path class="paper" d="M16 76h89l12 15H7zm-9 15h110v4H7z"/>
-        <path class="fine" d="M20 81h76m-79 4h84M32 78l-2 10m9-10-1 10m9-10v10m8-10v10m8-10 1 10m8-10 1 10m7-10 2 10"/>
-        <path class="red heavy" d="m61 46 14-10h20l12-20h18M61 46h35l15 9h18M61 46l15 12h15l19 14h16"/>
-        <g class="gold"><circle cx="61" cy="46" r="5"/><circle cx="96" cy="36" r="4"/><circle cx="91" cy="58" r="4"/><circle cx="125" cy="16" r="6"/><circle cx="129" cy="55" r="6"/><circle cx="126" cy="72" r="6"/></g>
+        <path class="fine shade" d="M9 94h126m-98 5h52m-20 5h40m2-5h13"/>
+        <path class="paper" d="M16 88h112v6H16zm6-6h100v6H22zM30 40h84v42H30z"/>
+        <path class="gold" d="M36 51h72v25H36z"/>
+        <path class="fine" d="M36 59h72M36 68h72M44 51v25m8-25v25m40-25v25m8-25v25"/>
+        <path class="rust" d="M28 42h7v40h-7zm28 0h7v40h-7zm25 0h7v40h-7zm28 0h7v40h-7z"/>
+        <path class="paper" d="M63 51h18v31H63z"/>
+        <path d="M72 51v31m-4-13h1m6 0h1M21 40h102v6H21z"/>
+        <path class="jade" d="M8 31q18 6 40-16h48q22 22 40 16l-13 9H21z"/>
+        <path class="fine" d="M25 35q15-4 27-18M39 35l18-18M55 35l8-18m9 18V17m17 18-8-18m24 18L87 17m32 18Q104 31 92 17M15 35h114"/>
+        <path class="heavy" d="M43 10q1 5 6 5h46q5 0 6-5"/>
+        <path class="gold" d="M59 38h26v10H59z"/><path class="red" d="M65 43h14"/>
+        <path class="paper" d="M57 82h30l9 12H48z"/><path class="fine" d="M54 86h36m-39 4h42"/>
       </svg>
       <div>
-        <h2 id="society"><small aria-hidden="true">08</small><span data-en="Computing &amp; Society">计算机与社会</span></h2>
+        <h2 id="society"><small aria-hidden="true">08</small><span data-en="History &amp; Society">历史与社会</span></h2>
         <div class="links">
-          <a class="card live cs" href="/cs/index.html"><span data-en="Computing" class="name">计算机原理</span></a>
+          <a class="card live history" href="/history/index.html"><span data-en="River of Time" class="name">历史长河</span></a>
           <a class="card live civics" href="/civics/index.html"><span data-en="Civics" class="name">社会与规则</span></a>
-          <a class="card live ai" href="/ai/index.html"><span data-en="AI" class="name">AI 专题</span></a>
+        </div>
+      </div>
+    </section>
+    <section aria-labelledby="humanities">
+      <svg class="plate" viewBox="0 0 144 112" aria-hidden="true">
+        <path class="shade fine" d="M14 86h26m-8 8h58m-40 5h55m-17-12h44"/>
+        <g transform="rotate(-9 70 55)">
+          <path class="jade" d="M18 42 35 27h62l17 47-23 15H17z"/>
+          <path class="paper" d="M18 40h72v45H18zm72 0 20-12 6 44-26 13z"/>
+          <path class="fine" d="M22 44h64m-53 5h49m-56 5h58m-62 5h44m-28 5h45m-61 6h58m-57 5h59m-55 5h58m8-34 19-12M93 51l19-12M92 57l19-12M92 63l19-12M92 69l19-12M92 75l19-12"/>
+          <path class="jade" d="M9 36 35 12h76L89 40H9zm0 0v46q0 7 9 7V40z"/>
+          <path class="hair" d="M14 36 38 14m-15 22 21-21m-17 21 20-20M17 40l-6 4m6 2-6 4m6 2-6 4m6 2-6 4m6 2-6 4m6 2-6 4m6 2-6 4"/>
+          <path class="heavy" d="M21 31h12m-6-6h12m-5-6h11"/>
+          <path class="paper" d="m61 30 12-13h24L86 30z"/>
+          <path class="red" d="m72 25 3-3h12M53 83V67h12v16l-6-5z"/>
+        </g>
+        <g transform="rotate(33 103 55)">
+          <path class="gold" d="M99 6h8v62h-8z"/><path d="M103 6V2m-4 58h8m-8 4h8"/>
+          <path class="paper" d="M99 68q-7 13 4 21 8 5 2 11c14-6 7-22 2-32Z"/>
+          <path class="ink" d="M98 82q2 5 7 8 6 6 0 10 11-4 6-19l-5 6-2-6-3 5z"/>
+        </g>
+        <path class="red heavy" d="M82 98q26 3 36-6"/>
+      </svg>
+      <div>
+        <h2 id="humanities"><small aria-hidden="true">09</small><span data-en="Chinese &amp; Humanities">语文与人文</span></h2>
+        <div class="links">
+          <a class="card live guwen" href="/guwen/index.html"><span data-en="Classical Chinese" class="name">古文</span></a>
+          <a class="card live hanzi" href="/hanzi/index.html"><span data-en="Chinese Characters" class="name">汉字探源</span></a>
+          <a class="card live writing" href="/writing/index.html"><span data-en="Stroke Order" class="name">田字格写字</span></a>
+          <a class="card live drill" href="/drill/index.html"><span data-en="Pinyin Mine" class="name">拼音矿场</span></a>
+        </div>
+      </div>
+    </section>
+    <section aria-labelledby="english">
+      <svg class="plate" viewBox="0 0 144 112" aria-hidden="true">
+        <path class="shade fine" d="M8 95h53m-34 5h49m-4-5h53m-25 5h16"/>
+        <path class="wash" d="M15 38Q41 25 69 43q25-18 57-4l10 51q-34-8-66 4-31-11-62-4z"/>
+        <path class="paper" d="M18 33q28-9 51 9 25-18 53-9l10 52q-30-8-62 7-29-14-58-7z"/>
+        <path class="jade" d="M18 34q25-9 51 8l1 50q-25-15-58-7z"/>
+        <path class="fine" d="M74 48q18-13 41-11M75 53q22-13 41-10M76 58q17-10 40-10M76 63q20-10 41-10M77 68q16-9 42-10M77 73q19-8 41-9m-41 15q12-6 26-7"/>
+        <path class="ink" stroke="none" fill-rule="evenodd" d="M23 73v-2l4-1 13-31h3l13 33 4 2v2l-17-3v-2h5l-3-9-11-1-4 9 5 1v2zm12-15 9 1-4-12z"/>
+        <path class="rust" d="M65 40 66 92l-7 9 9-2 6 6-1-63z"/>
+        <g transform="rotate(37 107 39)">
+          <path class="gold" d="M106 56q-29-31 2-49 21 12 7 34l-7 1 4 3z"/>
+          <path d="M104 74q5-37 3-59m-1 32-6-10m7 3 8-10m-8 1-6-7m6 1 6-7"/>
+          <path class="fine" d="m106 36-7-9m8 11 10-12m-10 4 9-10m-9 24-8-11m8 17-5-8"/>
+        </g>
+      </svg>
+      <div>
+        <h2 id="english"><small aria-hidden="true">10</small><span data-en="English">英语</span></h2>
+        <div class="links">
+          <a class="card live phonics" href="/phonics/index.html"><span data-en="Phonics" class="name">自然拼读</span></a>
+          <a class="card live phonics-rules" href="/phonics-rules/index.html"><span data-en="Phonics Rules" class="name">拼读规律</span></a>
+          <a class="card live decodable" href="/en/decodable/index.html"><span data-en="Decodable Stories" class="name">拼读绘本</span></a>
+          <a class="card live en" href="/en/index.html"><span data-en="English Reading" class="name">英语跟读</span></a>
         </div>
       </div>
     </section>

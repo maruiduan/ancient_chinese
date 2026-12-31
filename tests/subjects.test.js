@@ -934,10 +934,17 @@ test('switch, bulb removal, brightness and short warning follow the circuit', as
 
 test('Science Halls uses drawn branch icons and emoji-free controls and captions', async () => {
   const {BRANCHES}=await catalogue
-  assert.deepEqual(BRANCHES.map(b=>b.en),['Math','Earth','Engineering'])
-  for(const branch of BRANCHES) {
+  const home=fs.readFileSync(path.join(www,'index.html'),'utf8')
+  const groups=home.match(/<section\b.*?<\/section>/gs)
+  assert.equal(BRANCHES.length,groups.length)
+  for(const [i,branch] of BRANCHES.entries()) {
     assert.match(branch.icon,/^M[0-9]/)
-    assert.ok(fs.existsSync(path.join(www,branch.id,'index.html')))
+    const group=groups[i].replaceAll('&amp;','&')
+    assert.ok(group.includes(`data-en="${branch.en}">${branch.zh}</span></h2>`))
+    for(const link of branch.links) {
+      assert.ok(group.includes(`href="/${link.id}/index.html"`))
+      assert.ok(fs.existsSync(link.id==='guwen' ? path.join(www,'../index.html') : path.join(www,link.id,'index.html')))
+    }
   }
   const dir=path.join(www,'subjects')
   for(const file of fs.readdirSync(dir,{recursive:true}).filter(file=>/\.(css|js|html|svg)$/.test(file))) {
