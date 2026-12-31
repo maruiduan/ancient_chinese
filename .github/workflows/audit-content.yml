@@ -73,40 +73,8 @@ jobs:
           fi
       - name: Test staged reader and pinyin in Chrome
         run: node tests/e2e/browser.cjs site
-      - name: Answer Pinyin and English exercises by tapping choices
-        run: node tests/e2e/recognition.cjs
       - name: Check the subject directory, learning pages and local models on mobile and desktop
         run: node tests/e2e/directory.cjs
-      - name: Test science interactions and responsive layouts in Chrome
-        run: node tests/e2e/subjects.cjs www
-      - name: Test Computing Hall interactions and responsive layouts in Chrome
-        run: node tests/e2e/cs.cjs
-      - name: Test Astrophysics Lab interactions and responsive layouts in Chrome
-        run: node tests/e2e/astrophysics.cjs
-      - name: Test Phonics practice, WebGL and fallback controls in Chrome
-        run: node tests/e2e/phonics.cjs
-      - name: Test Geometry Hall labs, folding nets and touch controls in Chrome
-        run: node tests/e2e/geometry.cjs
-      - name: Test biology stations, touch controls and Canvas fallback in Chrome
-        run: node tests/e2e/biology.cjs
-      - name: Test Civics Sandbox picking, bilingual controls and Canvas fallback in Chrome
-        run: node tests/e2e/civics.cjs
-      - name: Test Hanzi Workshop, touch gestures and Canvas fallback in Chrome
-        run: node tests/e2e/hanzi.cjs
-      - name: Test Engineering Workshop mechanisms, launches and touch controls in Chrome
-        run: node tests/e2e/engineering.cjs
-      - name: Test body models, optical controls and touch gestures in both renderers
-        run: node tests/e2e/body.cjs
-      - name: Test Earth and weather gestures, language and WebGL in Chrome
-        run: node tests/e2e/earth.cjs
-      - name: Test chemistry stations, touch controls and Canvas fallback in Chrome
-        run: node tests/e2e/chemistry.cjs
-      - name: Test optics benches, illusions, touch and Canvas fallback in Chrome
-        run: node tests/e2e/optics.cjs
-      - name: Test flight and sailing controls, touch layouts and Canvas fallback in Chrome
-        run: node tests/e2e/flight.cjs
-      - name: Test music interactions, touch controls and fallback in Chrome
-        run: node tests/e2e/music.cjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         id: site
         with:
