@@ -1,0 +1,61 @@
+#topics { display: flex; align-items: center; gap: 8px }
+#topics button {
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+#topics [aria-pressed=true] { color: var(--seal); border-color: currentColor }
+#labs button[hidden] { display: none }
+#labs[data-section=flight] { grid-template-columns: repeat(5,minmax(0,1fr)) }
+#labs[data-section=explore] { grid-template-columns: repeat(6,minmax(0,1fr)) }
+@media (max-width: 970px) {
+  #topics { order: 1; width: 100%; gap: 4px }
+  #topics button { flex: 1 1 0; padding: 3px 0; overflow-wrap: anywhere }
+}
+@media (max-width: 600px) {
+  header { row-gap: 0 }
+  #topics button { font-size: .92rem }
+  .museum #labs[data-section]:not([data-section=basics]) button {
+    flex-direction: column;
+    gap: 2px;
+    min-height: 55px;
+    overflow-wrap: anywhere;
+  }
+  /* Keep the scale slider, step buttons and light pulse within thumb reach. */
+  #lab[data-mode=scale] figure { grid-template-rows: clamp(288px,min(96vw,39svh),410px) auto }
+  #lab[data-mission] figure { grid-template-rows: clamp(300px,min(96vw,42svh),410px) auto }
+  #lab[data-mission] figcaption { flex-wrap: wrap }
+}
+@media (max-width: 369px) {
+  #labs[data-section=explore] { grid-template-columns: repeat(3,minmax(0,1fr)) }
+}
+@container (width < 18rem) {
+  #labs[data-section=flight],#labs[data-section=explore] { grid-template-columns: repeat(2,minmax(0,1fr)) }
+}
+#lab[data-mission] [hidden] { display: none }
+#lab[data-mission] button.primary:disabled {
+  color: var(--muted);
+  background: var(--tint);
+  border-color: var(--rule);
+  box-shadow: none;
+}
+#labs [data-star] { position: relative }
+#labs [data-star]::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 13px;
+  height: 13px;
+  background: #ab691d;
+  clip-path: polygon(50% 0,64% 33%,100% 38%,73% 62%,80% 100%,50% 80%,20% 100%,27% 62%,0 38%,36% 33%);
+}
+#labs [data-star][aria-pressed=true]::after { background: #ffcf74 }
+#lab[data-mode=docking] .instruments > div {
+  padding: 5px 8px;
+  margin: -5px -8px;
+  border-radius: 8px;
+  background: #09162aaf;
+}
