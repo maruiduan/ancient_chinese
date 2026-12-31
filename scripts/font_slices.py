@@ -102,21 +102,16 @@ def check_local_han(missing, root=None):
     """Count a supplemental Han slice only on pages that load it after print.css."""
     root = (root or build_www_fonts.WWW).resolve()
     coverage = defaultdict(set)
-    for page in root.glob("*/index.html"):
-        links = page.read_text(encoding="utf-8").partition("/shared/print.css")[2]
-        for href in re.findall(r'<link rel="stylesheet" href="((?:[\w.-]+/)*han\.css)">', links):
-            sheet = (page.parent / href).resolve()
-            if not sheet.is_relative_to(root):
-                raise ValueError(f"Expected a local stylesheet: {href}")
-            css = sheet.read_text(encoding="utf-8")
-            for url in stamp_assets.FONT_URL.finditer(css):
-                path = sheet.parent / url[0][4:-1]
-                match = stamp_assets.HASHED_NAME.fullmatch(path.name)
-                if not match or stamp_assets.digest(path.read_bytes()) != match["digest"]:
-                    raise ValueError(f"Stale www font hash: {path}")
-            coverage[page].update(css_coverage(css, sheet.parent)["Lucca Han"])
+    for page, sheet, font in build_www_fonts.local_han_sheets(root):
+        css = sheet.read_text(encoding="utf-8")
+        declared_points = css_coverage(css, sheet.parent)["Lucca Han"]
+        require(cmap(font), declared_points, sheet)
+        coverage[page].update(declared_points)
     require(missing, set().union(*coverage.values()), "www")
+    # The staged reader under /guwen/ has its own font inventory.
     for path in root.rglob("*"):
+        if path.is_relative_to(root / "guwen"):
+            continue
         if path.suffix in (".html", ".js", ".json", ".svg"):
             used = missing.intersection(map(ord, path.read_text(encoding="utf-8")))
             page = path if path.suffix == ".html" else root / path.relative_to(root).parts[0] / "index.html"

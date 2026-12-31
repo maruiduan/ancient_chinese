@@ -1,16 +1,31 @@
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import font_slices
+import build_www_fonts
 import reader_fonts
 from fontTools.ttLib import TTFont
 
 
 class FontSliceCoverage(unittest.TestCase):
+    def test_chemistry_fallback_only_covers_the_page_that_loads_it(self):
+        local = build_www_fonts.local_han()
+        self.assertIn("𫟷", local[ROOT / "www/chemistry"])
+        with tempfile.TemporaryDirectory() as directory:
+            www = Path(directory)
+            (www / "chemistry/stations").mkdir(parents=True)
+            (www / "chemistry/stations/table.js").write_text("𫟷磷氧", encoding="utf-8")
+            (www / "index.html").write_text("磷", encoding="utf-8")
+            with patch.object(build_www_fonts, "WWW", www):
+                self.assertEqual(build_www_fonts.www_han(), set("𫟷磷氧"))
+                self.assertEqual(build_www_fonts.www_han({www / "chemistry": set("𫟷磷")}), set("磷氧"))
+
     def test_every_character_has_a_font_slice(self):
         run = subprocess.run([sys.executable, str(ROOT / "scripts/font_slices.py")], capture_output=True, text=True)
         self.assertEqual(run.returncode, 0, run.stderr)

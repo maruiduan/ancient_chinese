@@ -4,13 +4,13 @@ const assert=require('node:assert/strict');
 const {setTimeout:delay}=require('node:timers/promises');
 const {run,controls}=require('./browser.cjs');
 
-function inspect() {
+function inspect(hintLimit=14) {
   const canvas=document.querySelector('#stage canvas'),issues=[];
   if (document.documentElement.scrollWidth>innerWidth) issues.push('page overflow');
   if (!canvas.ariaLabel || canvas.clientHeight<innerHeight*.59) issues.push('small or unnamed stage');
   if (document.querySelectorAll('nav button[aria-pressed=true]').length!==1) issues.push('station selection');
   const hint=document.querySelector('#hint').innerText.trim();
-  if (!hint || [...hint].length>14) issues.push('hint length '+hint);
+  if (!hint || [...hint].length>hintLimit) issues.push('hint length '+hint);
   const text=[],walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
   const intersects=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1 &&
     Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;
@@ -147,7 +147,7 @@ async function chemistry(send,site,www,mobile) {
     assert.equal(await evaluate('document.querySelector("h1").textContent'),'分子与化学');
     assert.equal(await evaluate('document.title'),'分子与化学 · lucca');
     assert.equal(await evaluate('document.querySelector("details").open'),false);
-    assert.equal(await evaluate('document.querySelectorAll("nav button").length'),4);
+    assert.equal(await evaluate('document.querySelectorAll("nav [data-station]").length'),14);
     assert.equal(await evaluate('document.querySelectorAll("[data-atom]").length'),6);
     await layout('water');
     const hdr='performance.getEntriesByType("resource").some(e=>e.name.endsWith("studio_small_09_256.hdr"))';
@@ -261,7 +261,10 @@ async function chemistry(send,site,www,mobile) {
     console.log('Chemistry',width,height,renderer,'passed');
   }
   await send('Page.removeScriptToEvaluateOnNewDocument',watch);
+  await require('./chemistry-experiments.cjs')(send,site,www,mobile,inspect);
 }
 // Keep the page compositor off SwiftShader. WebGL still uses SwiftShader,
 // verified above, while the Canvas fallback can run entirely in software.
-run(chemistry,60000,['--disable-gpu-compositing']).catch(error=>{console.error(error);process.exitCode=1});
+module.exports=inspect;
+if (require.main===module)
+  run(chemistry,60000,['--disable-gpu-compositing']).catch(error=>{console.error(error);process.exitCode=1});

@@ -53,20 +53,53 @@ def characters(role):
     return pinyin + unicodedata.normalize("NFD", pinyin)
 
 
-def www_han():
+def local_han_sheets(root):
+    """Only credit supplements loaded after print.css, including shared life science fonts."""
+    root = root.resolve()
+    for page in root.glob("*/index.html"):
+        links = page.read_text(encoding="utf-8").partition("/shared/print.css")[2]
+        for href in re.findall(r'<link rel="stylesheet" href="((?:[\w.-]+/)*han\.css)">', links):
+            sheet = (page.parent / href).resolve()
+            if not sheet.is_relative_to(root):
+                raise ValueError(f"Expected a local stylesheet: {href}")
+            css = sheet.read_text(encoding="utf-8")
+            faces = re.findall(r"url\((fonts/[\w-]+\.([a-f0-9]{12})\.woff2)\)", css)
+            if len(faces) != 1:
+                raise ValueError(f"Expected one hashed local fallback: {sheet}")
+            name, stamp = faces[0]
+            font = sheet.parent / name
+            if digest(font)[:12] != stamp:
+                raise ValueError(f"Stale www font hash: {font}")
+            yield page, sheet, font
+
+
+def local_han():
+    """Some terms need glyphs outside the shared Noto Serif SC source."""
+    from fontTools.ttLib import TTFont
+    local = defaultdict(set)
+    for page, _, path in local_han_sheets(WWW):
+        with TTFont(path) as font:
+            local[page.parent].update(map(chr, font.getBestCmap()))
+    return local
+
+
+def www_han(local=None):
     # Include dynamically constructed labels and canvas explanations.
     han = re.compile(r"[\u2e80-\u303f\u31c0-\u31ef\u3400-\u9fff\uf900-\ufaff\uff01-\uff60\U00020000-\U000323af]")
     chars = set()
     for path in WWW.rglob("*"):
         if path.suffix in (".html", ".js", ".json", ".svg"):
-            chars.update(han.findall(path.read_text(encoding="utf-8")))
+            used = set(han.findall(path.read_text(encoding="utf-8")))
+            if local:
+                used.difference_update(local.get(WWW / path.relative_to(WWW).parts[0], ()))
+            chars.update(used)
     return chars
 
 
 def build_han(path):
     # Stable Unicode buckets limit how many slices change with new lessons.
     groups = defaultdict(set)
-    for char in www_han():
+    for char in www_han(local_han()):
         # The few characters outside the basic CJK block fit in one slice.
         group = ord(char) // 2048 if 0x4E00 <= ord(char) <= 0x9FFF else 0
         groups[group].add(char)
