@@ -16,6 +16,11 @@ export function studio(host) {
   scene.add(sun,rim,sky);
 
   let canvas=host.querySelector('canvas'),renderer,ctx,software=false;
+  // Swap the surface for flat diagrams without discarding the WebGL context.
+  const sheet=document.createElement('canvas');
+  const pen=sheet.getContext('2d');
+  sheet.dataset.renderer='2d';
+  let surface=canvas;
   let width,height,root,current,pointer,frame,last=0,elapsed=0;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const ray=new T.Raycaster();
@@ -30,6 +35,7 @@ export function studio(host) {
   function fallback() {
     if (ctx) return;
     const next=canvas.cloneNode(false);
+    if (surface===canvas) surface=next;
     canvas.replaceWith(next);
     canvas=next;
     // Keep the fallback in software even on browsers offering accelerated
@@ -77,15 +83,15 @@ export function studio(host) {
   function resize() {
     width=host.clientWidth; height=host.clientHeight;
     if (!width || !height) return;
-    const dpr=Math.min(devicePixelRatio,renderer && software?1:2);
+    const dpr=Math.min(devicePixelRatio,surface===canvas && renderer && software?1:2);
     Object.assign(camera,{left:-width/2,right:width/2,top:height/2,bottom:-height/2});
     camera.updateProjectionMatrix();
-    if (renderer) {
+    if (surface===canvas && renderer) {
       renderer.setPixelRatio(dpr);
       renderer.setSize(width,height,false);
     } else {
-      canvas.width=Math.round(width*dpr);
-      canvas.height=Math.round(height*dpr);
+      surface.width=Math.round(width*dpr);
+      surface.height=Math.round(height*dpr);
     }
     current?.layout(width,height);
     request();
@@ -106,6 +112,8 @@ export function studio(host) {
     return {x:e.clientX-rect.left,y:e.clientY-rect.top};
   }
   function pick(p) {
+    if (!current) return; // A shared link can still be loading its module.
+    if (current.pick) return current.pick(p);
     root.updateMatrixWorld();
     ray.setFromCamera({x:2*p.x/width-1,y:1-2*p.y/height},camera);
     for (const hit of ray.intersectObject(root)) {
@@ -120,11 +128,11 @@ export function studio(host) {
   // The canvas and its props use Pointer Events. Suppress native fling
   // handling here so it cannot swallow a quick tap on Reset after a spin.
   host.addEventListener('touchstart',e=>{
-    if (e.cancelable && (e.target===canvas || e.target.closest('#targets'))) e.preventDefault();
+    if (e.cancelable && (e.target===surface || e.target.closest('#targets'))) e.preventDefault();
   },{passive:false});
   host.addEventListener('pointerdown',e=>{
     const button=e.target.closest('#targets button');
-    if (e.target!==canvas && !button || pointer || !e.isPrimary || e.button!==0) {
+    if (e.target!==surface && !button || pointer || !e.isPrimary || e.button!==0) {
       e.stopPropagation();
       return;
     }
@@ -134,11 +142,12 @@ export function studio(host) {
     host.setPointerCapture(e.pointerId);
     pointer={id,start:p,number:e.pointerId};
     current.start?.(id,p);
+    request();
   },true);
   host.addEventListener('pointermove',e=>{
     const p=locate(e);
     if (!pointer) {
-      if (e.target===canvas && e.pointerType==='mouse' && !e.buttons) canvas.toggleAttribute('data-point',!!pick(p));
+      if (e.target===surface && e.pointerType==='mouse' && !e.buttons) surface.toggleAttribute('data-point',!!pick(p));
       return;
     }
     if (e.pointerId!==pointer.number) return;
@@ -158,20 +167,33 @@ export function studio(host) {
   function draw(now) {
     frame=0;
     if (!current || !width || !height || document.hidden) return;
-    const dt=Math.min(.08,(now-last)/1000); last=now;
+    const dt=last?Math.min(.08,(now-last)/1000):0; last=now;
     if (!reduced.matches) elapsed+=dt;
     if (current.turn) current.turn.quaternion.copy(eye.quaternion).invert();
     const active=current.update?.(dt,elapsed,reduced.matches);
-    if (renderer) {
-      try { renderer.render(scene,camera); }
-      catch { fallback(); }
+    if (current.draw) {
+      pen.save();
+      pen.setTransform(sheet.width/width,0,0,sheet.height/height,0,0);
+      pen.clearRect(0,0,width,height);
+      pen.lineCap=pen.lineJoin='round';
+      current.draw(pen,width,height);
+      pen.restore();
+    } else {
+      if (renderer) {
+        try { renderer.render(scene,camera); }
+        catch { fallback(); }
+      }
+      if (ctx) paint(ctx,root,width,height);
     }
-    if (ctx) paint(ctx,root,width,height);
     if (active) request();
   }
   new ResizeObserver(resize).observe(host);
   reduced.addEventListener('change',request);
-  document.addEventListener('visibilitychange',request);
+  document.addEventListener('visibilitychange',()=>{
+    last=0;
+    if (document.hidden) { cancelAnimationFrame(frame); frame=0; }
+    else request();
+  });
   function home() {
     eye.position.set(0,0,10);
     orbit.update();
@@ -182,8 +204,13 @@ export function studio(host) {
     if (root) dispose(root);
     root=group(scene);
     home();
-    canvas.setAttribute('aria-label',label);
+    last=0;
     current=create({root,place,screen,request,home});
+    const next=current.draw?sheet:canvas;
+    if (surface!==next) surface.replaceWith(next);
+    surface=next;
+    surface.removeAttribute('data-point');
+    surface.setAttribute('aria-label',label);
     orbit.enabled=!!current.turn;
     resize();
   };

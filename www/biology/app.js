@@ -4,9 +4,11 @@ import { tree } from './labs/tree-of-life.js';
 import { cell } from './labs/cell-factory.js';
 import { dna } from './labs/dna-heredity.js';
 import { immune } from './labs/virus-immune.js';
+import { fieldGuide, illustrate } from './field.js';
 
 const $ = selector=>document.querySelector(selector);
 const labs={ tree,cell,dna,immune };
+const plates=['scope','seed','leaf','flower','animals','cycles','foodweb','fossil'];
 const states=new Map();
 const controls=$('#controls'), modes=$('#modes'), badges=$('#badges'), lab=$('#lab');
 let lang=new URL(location.href).searchParams.get('lang'), voice, muted=false;
@@ -15,7 +17,8 @@ try {
   muted=localStorage.getItem('biology-muted')==='true';
 } catch { /* Both switches work without storage. */ }
 const t=(zh,en)=>lang==='en'?en:zh;
-const stage=studio($('#stage'),mount);
+let stage;
+const selectGuide=fieldGuide(t);
 
 function el(tag,text='',className='') {
   const node=document.createElement(tag);
@@ -73,7 +76,7 @@ function caption(title,role,line,number) {
   $('#title').textContent=title;
   voice=line;
   $('#listen').title=line;
-  stage.label(title+' · '+role);
+  stage?.label(title+' · '+role);
 }
 function badge(text,yes) {
   const span=el('span',text);
@@ -90,13 +93,20 @@ function hear(cue) {
 function mount() {
   silence();
   const hash=location.hash.slice(1);
-  const id=Object.hasOwn(labs,hash)?hash:'cell';
+  const id=Object.hasOwn(labs,hash)||plates.includes(hash)?hash:'cell';
   for (const tab of document.querySelectorAll('[data-lab]')) tab.setAttribute('aria-pressed',tab.dataset.lab===id);
   lab.dataset.active=id;
   lab.dataset.mode='';
   if (!states.has(id)) states.set(id,{});
   for (const block of [controls,badges,modes]) block.replaceChildren();
+  const guide=selectGuide(plates.includes(id)?id:null);
+  if (guide) {
+    $('#hint').hidden=true;
+    return illustrate({stage,guide,s:states.get(id),caption,sound},
+      import(`./labs/${id}.js`).then(module=>module[id]));
+  }
   $('#hint').hidden=false;
+  stage ??= studio($('#stage'),mount);
   stage.mount(view=>{
     const model=labs[id]({ ...view,state:states.get(id),controls,badges,modes,
       el,t,button,choices,segments,caption,badge,hear });

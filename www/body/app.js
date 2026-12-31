@@ -5,14 +5,18 @@ import { heart } from './stations/heart.js';
 import { lungs } from './stations/lungs.js';
 import { eye } from './stations/eye.js';
 import { motion } from './stations/motion.js';
+import { teeth } from './stations/teeth.js';
+import { brain } from './stations/brain.js';
+import { fieldGuide, illustrate } from '../biology/field.js';
 
 const $=selector=>document.querySelector(selector);
 const all=selector=>document.querySelectorAll(selector);
-const labs={heart,lungs,eye,motion};
+const additions={teeth,digestion:illustrate,brain,hygiene:illustrate};
+const labs={heart,lungs,eye,motion,...additions};
 const states=new Map(), specimens=new Map();
 const mechanism={heart:['看血流','Flow'], lungs:['做实验','Experiment'], eye:['看对焦','Focus']};
 const toggle=$('#specimen');
-const stage=studio($('#stage'));
+let stage;
 const lab=$('#lab');
 let lang=new URL(location.href).searchParams.get('lang'), muted=true;
 try {
@@ -20,6 +24,7 @@ try {
   muted=localStorage.getItem('body-muted')!=='false';
 } catch { /* Storage is optional. */ }
 const t=(zh,en)=>lang==='en'?en:zh;
+const selectGuide=fieldGuide(t);
 const pressed=(button,on)=>button.setAttribute('aria-pressed',on);
 function caption(title,hint) {
   $('#title').textContent=title;
@@ -50,7 +55,7 @@ function mount(reset=false) {
   const mode=id==='motion'?state.mode:id;
   for (const b of all('[data-lab]')) pressed(b,b.dataset.lab===id);
   for (const b of all('button[data-mode]')) pressed(b,b.dataset.mode===mode);
-  for (const n of all('#notes section')) n.hidden=n.id!==mode+'-notes';
+  for (const n of all('#notes section[id]')) n.hidden=n.id!==mode+'-notes';
   $('#pause-heart').hidden=id!=='heart';
   $('#trace').toggleAttribute('hidden',id!=='heart');
   $('#arm-controls').hidden=mode!=='arm';
@@ -58,7 +63,16 @@ function mount(reset=false) {
   $('#number').textContent='0'+(Object.keys(labs).indexOf(id)+1);
   lab.dataset.active=id;
   lab.dataset.mode=mode;
+  const guide=selectGuide(Object.hasOwn(additions,id)?id:null);
+  if (labs[id]===illustrate) {
+    for (const row of all('#controls > div')) row.hidden=row!==guide.controls;
+    toggle.hidden=$('.instruments').hidden=true;
+    lab.removeAttribute('data-anatomy');
+    return illustrate({stage,guide,s:state,caption,sound},
+      import(`./stations/${id}.js`).then(module=>module[id]));
+  }
   toggle.onclick=()=>{ state.anatomy=!state.anatomy; mount(); };
+  stage ??= studio($('#stage'));
   stage.mount(view=>{
     const available=view.webgl && specimens.has(id);
     const specimen=available && state.anatomy ? specimens.get(id).clone() : null;
@@ -74,11 +88,12 @@ function mount(reset=false) {
     lab.toggleAttribute('data-anatomy',!!specimen);
     const eyeView=specimen && id==='eye';
     const controls=eyeView?'eye-angles':id+'-controls';
-    for (const row of all('#controls > div')) row.hidden=row.id!==controls;
+    for (const row of all('#controls > div')) row.hidden=row!==guide?.controls && row.id!==controls;
+    guide?.controls.replaceChildren();
     $('.instruments').hidden=!!eyeView;
     $('#projection')?.remove();
     key();
-    return labs[id]({...view,$,t,s:state,pressed,caption,reading,key,sound,specimen});
+    return labs[id]({...view,...guide,$,t,s:state,pressed,caption,reading,key,sound,specimen});
   });
 }
 function language(next) {
@@ -110,9 +125,9 @@ document.addEventListener('pointerdown',unlock,true);
 document.addEventListener('keydown',unlock,true);
 document.addEventListener('click',e=>{
   if (e.target.closest('button:not(#pulse,#hammer)')) sound();
-  stage.request();
+  stage?.request();
 });
-lab.addEventListener('input',stage.request);
+lab.addEventListener('input',()=>stage?.request());
 $('#mute').onclick=()=>{ setMuted(!muted); unlock(); };
 $('#reset').onclick=()=>mount(true);
 for (const tab of all('[data-lab]')) tab.onclick=()=>{

@@ -135,7 +135,7 @@ async function watchStage() {
       const p=new T.Vector3(), box=new T.Box2();
       const parts=names.length ? names.map(name=>scene.getObjectByName(name)) : [scene];
       for(const part of parts) part.traverseVisible(mesh=>{
-        if(!mesh.isMesh || !mesh.material.visible || mesh.isInstancedMesh) return;
+        if(!mesh.isMesh || !mesh.material.visible || mesh.material.isShadowMaterial || mesh.isInstancedMesh) return;
         const pos=mesh.geometry.attributes.position;
         for(let i=0;i<pos.count;i++) {
           p.fromBufferAttribute(pos,i).applyMatrix4(mesh.matrixWorld).project(camera);
@@ -180,14 +180,14 @@ async function subjects(send, guwen, www, mobile) {
   await navigate(www + '/subjects/index.html?lang=' + (mobile ? 'en' : 'zh'));
   await wait('document.querySelector(".menu-title a")');
   assert.equal(await evaluate('document.querySelector("h1").textContent'),local('基础物理','Basic Physics'));
-  assert.equal(await evaluate('document.querySelectorAll(".card").length'),14);
+  assert.equal(await evaluate('document.querySelectorAll(".card").length'),24);
   await evaluate(`window.addEventListener('securitypolicyviolation', e =>
     console.error('CSP', e.effectiveDirective, e.blockedURI))`);
   await send('Emulation.setEmulatedMedia', {features:[{name:'prefers-reduced-motion',value:'reduce'}]});
   let stars = 0;
   const { HALLS } = await import('../../www/subjects/data/halls.js');
   const halls = HALLS.filter(h => h.available);
-  assert.equal(halls.find(h=>h.id==='physics').exhibits.length,14);
+  assert.equal(halls.find(h=>h.id==='physics').exhibits.length,24);
   const totalExhibits = halls.reduce((total,h) => total + h.exhibits.length, 0);
   for(const route of ['physics/doppler_siren','physics/newton_cradle','physics/eye_lens_focus',
     'chemistry/density_rainbow','chemistry/lemon_battery']) {
@@ -213,6 +213,8 @@ async function subjects(send, guwen, www, mobile) {
     const hallCount = exhibits.length;
     await click('[data-hall="' + hall + '"]');
     await wait('document.querySelectorAll(".card").length === ' + hallCount);
+    // Ask Chrome to fetch the previews beyond its lazy-loading threshold.
+    await evaluate('document.querySelectorAll(".card img").forEach(img=>img.loading="eager")');
     await wait('[...document.querySelectorAll(".card img")].every(img=>img.complete)');
     assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".card img"),img=>img.naturalWidth)'),
       Array(hallCount).fill(560), hall + ' live stage previews');
@@ -233,7 +235,7 @@ async function subjects(send, guwen, www, mobile) {
     }
     if (hall==='physics') {
       await click('[data-room="circuits"]');
-      assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".card"), a=>a.hash)'), ['#physics/circuit_board','#physics/magnet_field','#physics/circuit_lab_v2']);
+      assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".card"), a=>a.hash)'), ['#physics/circuit_board','#physics/magnet_field','#physics/circuit_lab_v2','#physics/coil_crane','#physics/motor_dynamo']);
     }
     await click('[data-room=""]');
     if (!stars) assert.deepEqual(await evaluate(`performance.getEntriesByType('resource')
@@ -260,18 +262,29 @@ async function subjects(send, guwen, www, mobile) {
         window.beforeFrame = null;
         requestAnimationFrame(()=>window.beforeFrame = sample());
       })()`);
-      await wait('beforeFrame && savedCanvas.getContext("webgl2")');
+      const {id,renderer}=exhibits.find(e=>hash.endsWith('/'+e.id));
+      const flat=renderer==='flat';
+      await wait('beforeFrame && savedCanvas.getContext("'+(flat?'2d':'webgl2')+'")');
       await audit(hash);
       // The two phone sizes have nearly identical aspect ratios. Wait for
       // ResizeObserver to restore both logical dimensions before picking.
-      await wait('window.projected && stageSized()');
+      if (flat) await wait('Math.abs(savedCanvas.width-savedCanvas.clientWidth)<=1 && Math.abs(savedCanvas.height-savedCanvas.clientHeight)<=1');
+      else await wait('window.projected && stageSized()');
       if (/gear_train|magnet_field/.test(hash)) assert.ok(await evaluate('viewDirection.y < -.9999'), hash+' opens directly overhead');
       const center=name=>evaluate('projected('+JSON.stringify(name)+').center');
       const beakerHeight=hash.endsWith('chem_lab') && await evaluate('projected("BeakerGlass").height');
       const wave4=/pulley_system|sound_waves|seed_sprout/.test(hash);
       const wave5=/inclined_plane|buoyancy_tank|optical_prism|circuit_lab_v2/.test(hash);
       const workshop=wave4 || wave5 || /magnet_field|gear_train|light_shadows/.test(hash);
-      if(mobile || workshop) {
+      if(renderer) {
+        assert.ok(await evaluate('savedCanvas.width<=savedCanvas.clientWidth+1 && savedCanvas.height<=savedCanvas.clientHeight+1'));
+        if(!flat) {
+          assert.ok(await evaluate('stageIsWarm'));
+          const {width,height}=await evaluate('projected()');
+          assert.ok(width>.6 && width<1 && height>.52 && height<1,hash+' working size '+[width,height]);
+        }
+        await require('./physics.cjs').interact(send,id,mobile);
+      } else if(mobile || workshop) {
         assert.ok(await evaluate('savedCanvas.width<=savedCanvas.clientWidth && savedCanvas.height<=savedCanvas.clientHeight'),
           hash+' software drawing buffer exceeds the viewport');
         const subjects={
@@ -831,7 +844,7 @@ async function subjects(send, guwen, www, mobile) {
       await click('#lang');
       assert.ok(await evaluate('document.querySelector(".why").open && document.querySelector(".lab").checkVisibility()'));
       await audit(hash + ' expanded');
-      await click('#reset');
+      if (!flat) await click('#reset');
       const fits = 'document.documentElement.scrollWidth <= innerWidth && document.querySelector(".viewport").offsetHeight >= ';
       assert(await evaluate(fits + 320), hash);
       if (!mobile) {
@@ -873,4 +886,5 @@ async function subjects(send, guwen, www, mobile) {
 }
 
 // A full-size SwiftShader render can block a DevTools request on a busy runner.
-run(subjects,90000).catch(error => { console.error(error); process.exitCode = 1; });
+module.exports={layoutIssues,dragObject,watchStage};
+if (require.main===module) run(subjects,90000).catch(error => { console.error(error); process.exitCode = 1; });

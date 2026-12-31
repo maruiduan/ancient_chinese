@@ -1,0 +1,156 @@
+.cs-cpu {
+  display: grid;
+  grid-template-rows: 46px minmax(342px, 1fr) 38px 46px;
+  gap: clamp(5px, 1svh, 12px);
+  align-content: center;
+  justify-items: center;
+  padding: 4px 0;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.cs-cpu :is(.cpu-tools, .cycle, .cpu-status, .cpu-controls, .plate) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cs-cpu .cpu-tools { gap: clamp(10px, 5vw, 42px) }
+.cs-cpu .cycle { color: var(--soft); font-size: clamp(14px, 3.8vw, 18px); font-weight: 700 }
+.cs-cpu .cycle span { padding: 6px clamp(5px, 2vw, 14px); border-radius: 8px }
+.cs-cpu .cycle .icon { width: 16px; color: var(--edge) }
+.cs-cpu .cycle .current { color: white; background: var(--jade) }
+.cs-cpu [data-cpu=bits] { font: 700 17px var(--mono); padding-inline: 12px }
+.cs-cpu [data-cpu=bits][aria-pressed=true] { background: var(--jade); color: white }
+.cs-cpu .console {
+  --inset: clamp(6px, 1.8vw, 14px);
+  --gap: clamp(4px, .85svh, 8px);
+  --heading: clamp(28px, 4svh, 40px);
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  column-gap: clamp(34px, 12vw, 152px);
+  width: min(94vw, 825px);
+  height: min(100%, 555px);
+  align-self: center;
+  padding: var(--inset);
+  border: 2px solid #8a775a;
+  border-radius: 20px;
+  background: #e9dbbd;
+  box-shadow: inset 0 2px #fff6de, 0 4px 0 -1px #9e8665, 0 10px 15px -5px #5a443c42;
+}
+.cs-cpu :is(.memory, .processor) {
+  display: grid;
+  min-width: 0;
+  border-radius: 12px;
+  gap: var(--gap);
+  padding: 0 var(--inset) var(--inset);
+  box-shadow: inset 0 0 0 2px #0003, inset 0 4px #fff4;
+  color: #fff5d6;
+}
+.cs-cpu .memory { grid-template-rows: var(--heading) repeat(7, 1fr); background: #6d4d38 }
+.cs-cpu .processor { grid-template-rows: var(--heading) 1fr 1.4fr 1.55fr; background: #306462 }
+.cs-cpu .plate {
+  justify-content: space-between;
+  font-size: clamp(17px, 3vw, 22px);
+  letter-spacing: .07em;
+  font-weight: 700;
+  padding-top: 3px;
+}
+.cs-cpu .plate::before, .cs-cpu .plate::after {
+  content: '';
+  width: 9px;
+  height: 9px;
+  background: #d6c194;
+  border-radius: 50%;
+  box-shadow: inset 0 2px #fff0b9, 0 1px 0 1px #372f25;
+}
+.cs-cpu .slot {
+  display: grid;
+  grid-template-columns: 22% 1fr;
+  align-items: center;
+  position: relative;
+  color: #392f22;
+  font-size: clamp(17px, 3.6vw, 24px);
+  text-align: center;
+  border-radius: 7px;
+  background: #fff9e8;
+  box-shadow: 0 -2px #432915, 0 1px #957358;
+}
+.cs-cpu .slot > span {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  border-radius: 7px 0 0 7px;
+  color: #4a3621;
+  background: #e4ceaa;
+  font: bold clamp(16px, 2.6vw, 21px) var(--mono);
+}
+.cs-cpu .slot.active { outline: 2px solid #f8bf50 }
+.cs-cpu .slot.active > span { color: white; background: #ac391d }
+.cs-cpu .slot button {
+  align-self: stretch;
+  margin: 0;
+  padding: 0;
+  min-height: 0;
+  border: 1px solid #826237;
+  border-radius: 6px;
+  background: #ffdc89;
+  color: #392b1a;
+  box-shadow: inset 0 2px #fff0c2, 0 2px #ae7842;
+  font-size: inherit;
+  gap: 5px;
+}
+.cs-cpu .slot button .icon { width: clamp(17px, 4vw, 22px) }
+.cs-cpu .slot button:active { transform: translateY(2px); box-shadow: inset 0 2px #dfb35c }
+.cs-cpu .slot button:focus-visible { outline-color: #fff9e8 }
+.cs-cpu .slot[data-slot="6"] b { color: var(--jade) }
+.cs-cpu .binary .slot { font: bold clamp(14px, 4.25vw, 24px) var(--mono) }
+.cs-cpu .binary .slot .icon { display: none }
+.cs-cpu .register {
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  background: #183836;
+  border: 1px solid #0d2926;
+  border-radius: 8px;
+  box-shadow: inset 0 3px #122f2c, 0 1px #5f928e;
+}
+.cs-cpu .register span {
+  color: #d8ebdf;
+  font-size: clamp(14px, 3vw, 18px);
+  font-weight: 600;
+}
+.cs-cpu .register b { font: bold clamp(28px, 6vw, min(42px, 5svh))/1.35 var(--mono) }
+.cs-cpu .register.ir b { font: bold clamp(17px, 4.8vw, 28px)/1.5 var(--sans) }
+.cs-cpu[data-phase=fetch] .ir b { font: bold clamp(16px, 4.4vw, 27px)/1.25 var(--mono) }
+.cs-cpu .register.acc b { font-size: clamp(38px, 9vw, min(58px, 6.8svh)); color: #ffdb84 }
+.cs-cpu .register div { display: flex; justify-content: space-between; width: min(89%, 215px) }
+.cs-cpu .register i {
+  width: 9%; aspect-ratio: 1;
+  background: #52716c;
+  border-radius: 50%;
+  box-shadow: inset 0 1px 2px #051a19;
+}
+.cs-cpu .register i:nth-child(4) { margin-right: 5% }
+.cs-cpu .register i.lit { background: #ffd061; box-shadow: inset 0 2px #fff5c8 }
+.cs-cpu .bus { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
+.cs-cpu .traces { visibility: visible; fill: none; stroke: #cab492; stroke-width: 2px }
+.cs-cpu .track, .cs-cpu .wire { fill: none; stroke-linejoin: round; stroke-linecap: round }
+.cs-cpu .track { stroke: #fef6d6; stroke-width: 8px }
+.cs-cpu .wire { stroke: #a43c21; stroke-width: 4px }
+.cs-cpu .pin, .cs-cpu .direction { fill: #a43c21; stroke: #a43c21; stroke-linejoin: round }
+.cs-cpu .pulse { fill: #ffdf70; stroke: #733918; stroke-width: 2 }
+.cs-cpu .cpu-status { font-size: clamp(17px, 4.5vw, 22px); color: var(--jade); font-weight: 700; margin-top: 5px }
+.cs-cpu .cpu-controls { gap: clamp(8px, 2.5vw, 14px) }
+.cs-cpu [data-cpu=reset] { padding: 0 }
+.cs-cpu [data-cpu=run] { min-width: 114px }
+@media (max-width: 370px) {
+  .cs-cpu .cpu-tools { gap: 6px }
+  .cs-cpu .console { --inset: 5px; width: 96vw; column-gap: 31px }
+  .cs-cpu .cycle span { padding-inline: 5px }
+  .cs-cpu .register span { font-size: 13px }
+  .cs-cpu .slot, .cs-cpu .register.ir b { font-size: 16px }
+  .cs-cpu .binary .slot { font-size: 14px }
+}

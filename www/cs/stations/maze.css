@@ -1,0 +1,127 @@
+.cs-maze {
+  container-type: size;
+  display: grid;
+  grid-template-areas: "board status" "board controls";
+  grid-template-columns: auto auto;
+  grid-template-rows: 1fr 1fr;
+  justify-content: center;
+  justify-items: center;
+  align-items: center;
+  gap: 28px clamp(28px, 5vw, 84px);
+}
+.cs-maze .maze-frame {
+  grid-area: board;
+  width: min(100cqw - 390px, 100cqh - 48px, 760px);
+  aspect-ratio: 1;
+  padding: clamp(10px, 2.3cqh, 20px);
+  border: 2px solid #6a4025;
+  border-radius: 5%;
+  background: #a7663f;
+  box-shadow: inset 0 3px #da955c, inset 0 -3px #91522c, 0 5px #6c4029, 0 15px 20px #54361626;
+}
+.cs-maze .maze-grid {
+  display: grid;
+  position: relative;
+  grid-template: repeat(8, minmax(0, 1fr)) / repeat(8, minmax(0, 1fr));
+  height: 100%;
+  border-radius: 2%;
+  background: #d2b990;
+  box-shadow: 0 0 0 3px #68412a, 0 0 0 5px #e3b065, 0 0 0 6px #804625;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  container-type: inline-size;
+}
+.cs-maze .maze-grid button {
+  position: relative;
+  touch-action: none;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  cursor: crosshair;
+  border: 1px solid #cfb78c;
+  border-radius: 12%;
+  font: bold 5.1cqw/1 var(--mono);
+  color: #1d4c43;
+  background: #f7e9ce;
+  box-shadow: inset 0 2px #fff4de, inset 0 -2px #e7d2ae;
+}
+.cs-maze .maze-grid .blank::before {
+  content: '';
+  width: 7%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #ceb389;
+}
+.cs-maze .maze-grid .wall {
+  background: #508467;
+  border-color: #305542;
+  box-shadow: inset 0 .6cqw #77a57b, inset 0 -1cqw #295440, 0 .4cqw .4cqw #4833184a;
+  z-index: 1;
+  cursor: pointer;
+}
+.cs-maze .wall:nth-child(3n) { background: #45775e }
+.cs-maze .wall:nth-child(2n) svg { transform: rotate(90deg) }
+.cs-maze .wall:nth-child(5n) svg { transform: rotate(180deg) }
+.cs-maze .maze-grid button svg { width: 95%; pointer-events: none }
+.cs-maze .maze-grid .wall svg { width: 82%; margin-top: -5% }
+.cs-maze .maze-grid :is(.start, .goal) { background: #fff9e9; cursor: grab }
+.cs-maze .maze-grid.solved :is(.start, .goal) { background: #ffe5a0 }
+.cs-maze .maze-grid .picked { background: #ffe488; outline: 3px solid #b94720; outline-offset: -3px }
+.cs-maze .maze-grid .visited { background: #c9e1d5; border-color: #9ebbaa; box-shadow: none }
+.cs-maze .maze-grid .front { background: #126468; color: white; border-color: #fffcee; box-shadow: none }
+.cs-maze .maze-grid .trail { background: #ffe5a0; border-color: #d5b479; box-shadow: none; color: #4c2d12 }
+.cs-maze .maze-grid .trail span {
+  background: #ffcc55;
+  width: 74%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 2px solid #ae5f15;
+}
+.cs-maze .maze-trail { position: absolute; inset: 0; width: 100%; pointer-events: none }
+.cs-maze .maze-grid button :is(svg, span) { position: relative; z-index: 2 }
+.cs-maze .maze-grid button:focus-visible { z-index: 3; outline-offset: -4px; outline-color: #c33618 }
+.cs-maze .maze-status {
+  grid-area: status;
+  align-self: end;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.cs-maze .maze-status svg { width: 50px }
+.cs-maze output { font: bold 21px/1.5 var(--sans); min-width: 172px }
+.cs-maze output:lang(en) { font-size: 19px; min-width: 194px }
+.cs-maze .maze-controls { grid-area: controls; align-self: start; display: grid; gap: 14px }
+.cs-maze .maze-controls div { display: flex; justify-content: center; gap: 10px }
+.cs-maze .maze-controls button { padding-inline: 13px; min-height: 48px }
+.cs-maze .maze-controls .primary { min-width: 120px }
+.cs-maze [data-maze=reset] { width: 46px }
+.cs-maze .maze-controls div:last-child button { flex: 1; color: var(--soft) }
+@media (hover: hover) {
+  .cs-maze .maze-grid button:hover { outline: 3px solid #a8521b; outline-offset: -4px }
+  .cs-maze .maze-controls button:enabled:hover { filter: brightness(.96) }
+}
+@media (max-width: 800px) {
+  .cs-maze {
+    grid-template-areas: "status" "board" "controls";
+    grid-template-rows: auto auto auto;
+    grid-template-columns: 1fr;
+    align-content: center;
+    gap: clamp(16px, 2.8vh, 30px);
+  }
+  .cs-maze .maze-frame {
+    width: min(100cqw - 24px, 100cqh - 218px, 580px);
+    padding: 11px;
+  }
+  .cs-maze .maze-controls { gap: 11px }
+  .cs-maze .maze-controls button { min-height: 44px }
+}
+@media (max-width: 360px) {
+  .cs-maze .maze-controls button { font-size: 14px; padding-inline: 8px }
+  .cs-maze .maze-controls .primary { min-width: 102px }
+  .cs-maze .maze-status svg { width: 40px }
+  .cs-maze output, .cs-maze output:lang(en) { min-width: 168px; font-size: 16px }
+}

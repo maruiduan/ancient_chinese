@@ -1,5 +1,7 @@
 import { T } from './craft.js';
 import { studio } from './studio.js';
+import { diagram } from './diagram.js';
+import { exhibits, register } from './catalog.js';
 import { mute, sound } from './audio.js';
 import { volcano } from './stations/volcano.js';
 import { quake } from './stations/quake.js';
@@ -7,16 +9,18 @@ import { rain } from './stations/rain.js';
 import { fossils } from './stations/fossils.js';
 
 const $ = selector => document.querySelector(selector);
+const showTopic=register($);
 const tabs = [...document.querySelectorAll('[data-station]')];
 const stations = {
   volcano: {build:volcano,hint:['往中间推，看火山喷发。','Push the plates together.']},
   quake: {build:quake,hint:['点红圈，看哪座楼摇得轻。','Tap the red spot to shake the towers.']},
   rain: {build:rain,hint:['拖高山峰，雨下在哪边？','Lift the peak to make rain.']},
   fossils: {build:fossils,hint:['刷开岩层，找三件化石。','Brush away rock to find fossils.']},
+  ...Object.fromEntries(exhibits.map(station=>[station.id,station])),
 };
-const canvas=$('canvas');
-const stage=studio(canvas,select);
-let lang=new URL(location.href).searchParams.get('lang'), muted=false, active;
+const solid=$('canvas'), paper=solid.cloneNode();
+const flat=diagram(paper,$('#stage'));
+let stage, lang=new URL(location.href).searchParams.get('lang'), muted=false, active;
 try {
   if (!['en','zh'].includes(lang)) lang=localStorage.getItem('lucca-lang');
   muted=localStorage.getItem('earth-muted')==='true';
@@ -29,12 +33,22 @@ function showText(selector,value) {
 const announce=value=>showText('#status',value);
 function select() {
   const id=location.hash.slice(1);
-  active=Object.hasOwn(stations,id)?id:'volcano';
+  const next=Object.hasOwn(stations,id)?id:'volcano';
+  if (active!==next) $('#guide').open=false;
+  active=next;
   const station=stations[active];
+  showTopic(active);
   const index=tabs.findIndex(tab=>tab.dataset.station===active);
   tabs.forEach((tab,i)=>tab.setAttribute('aria-pressed',i===index));
   $('article').dataset.active=active;
-  const available=!!stage?.available;
+  const canvas=station.flat ? paper : solid;
+  if (!canvas.isConnected) {
+    (station.flat ? stage : flat)?.show(null);
+    $('#stage canvas').replaceWith(canvas);
+  }
+  if (!station.flat && stage===undefined) stage=studio(solid,select);
+  const view=station.flat ? flat : stage;
+  const available=station.flat || !!stage?.available;
   for (const item of document.querySelectorAll('[data-for]')) {
     item.hidden=item.dataset.for!==active || (!available && item.closest('#stage'));
   }
@@ -49,12 +63,12 @@ function select() {
   // Construct each model just once. Inactive assemblies are detached from
   // the scene and keep their controls and discoveries when Lucca returns.
   if (!station.model) {
-    const root=new T.Group();
-    station.model=station.build({root,$,showText,t,sound,announce});
+    const root=station.flat ? null : new T.Group();
+    station.model=station.build({root,$,showText,t,sound,announce,refresh:view.refresh});
     station.model.root=root;
     station.model.reset();
   }
-  stage.show(station.model);
+  view.show(station.model);
 }
 function language(next) {
   lang=next==='en'?'en':'zh';
@@ -89,7 +103,7 @@ $('#reset').onclick=()=>{
 };
 for (const tab of tabs) tab.onclick=()=>{
   history.replaceState(null,'','#'+tab.dataset.station);
-  if (stage?.available) sound();
+  if (stage?.available || stations[tab.dataset.station].flat) sound();
   select();
 };
 for (const button of document.querySelectorAll('[data-lang]')) button.onclick=()=>{

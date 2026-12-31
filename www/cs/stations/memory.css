@@ -1,0 +1,285 @@
+.cs-memory {
+  --wood: #885537;
+  --board: #205a53;
+  --brass: #efc573;
+  --slot: #142f30;
+  container-type: size;
+  display: grid;
+  place-items: center;
+  color: #312b21;
+  font-variant-numeric: tabular-nums;
+}
+.cs-memory .mem-unit {
+  position: relative;
+  width: min(95cqw, 177cqh, 1050px);
+  height: min(94cqh, 51cqw, 560px);
+  display: grid;
+  grid-template-columns: 1.12fr 1fr;
+  padding: clamp(10px, 2.8cqh, 18px);
+  gap: clamp(12px, 2.8cqh, 18px);
+  border-radius: 30px;
+  border: 2px solid #70472e;
+  background: #b98253;
+  box-shadow: inset 0 3px #d9a874, inset 0 -3px #945d38, 0 6px var(--wood), 0 15px 22px #54371b28;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.cs-memory .mem-board, .cs-memory .mem-deck {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  border-radius: 16px;
+  border: 2px solid #684428;
+}
+.cs-memory .mem-board {
+  --edge: 15%;
+  grid-template-rows: 8% 1fr;
+  padding: 1% 3% 3%;
+  background: var(--board);
+  color: var(--paper);
+  box-shadow: inset 0 2px 3px #173734, inset 0 -2px #34766e, 0 2px #d8a775;
+}
+.cs-memory .mem-labels, .cs-memory [data-mem=address] {
+  display: grid;
+  grid-template-columns: var(--edge) 1fr var(--edge);
+  text-align: center;
+  align-items: center;
+  font-weight: bold;
+}
+.cs-memory .mem-labels {
+  font-size: clamp(13px, 1.6cqw, 17px);
+  line-height: 1.5;
+  color: #fbf3d4;
+}
+.cs-memory .mem-rows, .cs-memory .mem-bits, .cs-memory .mem-switches {
+  display: grid;
+  min-height: 0;
+}
+.cs-memory .mem-rows { grid-template-rows: repeat(8, minmax(0, 1fr)) }
+.cs-memory [data-mem=address] {
+  min-height: 0;
+  min-width: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+  gap: 0;
+  padding: 0;
+  border-radius: 9px;
+  position: relative;
+  justify-items: center;
+  font: bold clamp(18px, 2.55cqw, 28px)/1 var(--mono);
+}
+.cs-memory [data-mem=address] b {
+  width: 66%;
+  height: 76%;
+  display: grid;
+  place-items: center;
+  background: #f6e5bf;
+  border: 1px solid var(--slot);
+  color: #51371e;
+  border-radius: 7px;
+  box-shadow: inset 0 2px #fff5dc, inset 0 -2px #c4a881, 0 2px var(--slot);
+}
+.cs-memory [data-mem=address] em {
+  padding-left: 9%;
+  font-size: .88em;
+  font-style: normal;
+  color: #f5edda;
+}
+.cs-memory [data-mem=address][aria-pressed=true] {
+  background: #f7ce73;
+  box-shadow: 0 2px 1px #153831;
+}
+.cs-memory [data-mem=address][aria-pressed=true] b {
+  color: white;
+  background: var(--seal);
+  box-shadow: inset 0 2px #6d2d1b;
+}
+.cs-memory [data-mem=address].primary b {
+  background: var(--brass);
+  box-shadow: 0 0 0 3px #fff7d9;
+}
+.cs-memory [data-mem=address][aria-pressed=true] em { color: #3e2717 }
+.cs-memory .mem-bits {
+  background: var(--slot);
+  width: 100%;
+  height: 100%;
+  padding-inline: 1%;
+  grid-template-columns: repeat(8, 1fr);
+  align-items: center;
+  justify-items: center;
+}
+.cs-memory [data-mem=address]:first-child .mem-bits { border-radius: 9px 9px 0 0 }
+.cs-memory [data-mem=address]:last-child .mem-bits { border-radius: 0 0 9px 9px }
+.cs-memory [data-mem=address][aria-pressed=true] .mem-bits {
+  box-shadow: inset 0 2px #f7ce73, inset 0 -2px #f7ce73;
+  background: #493f2d;
+}
+.cs-memory .mem-bits i {
+  background: #2d4c48;
+  box-shadow: inset 0 2px #365650, 0 2px #082d27;
+  border-radius: 20%;
+  width: 85%;
+  height: 74%;
+}
+.cs-memory .mem-bits .lit {
+  background: #ffd35f;
+  box-shadow: inset 0 3px #fff0aa, inset 0 -3px #da8e37, 0 2px #082d27;
+}
+.cs-memory .mem-deck {
+  padding: clamp(12px, 2.1cqw, 26px);
+  grid-template-rows: 14fr 19fr 32fr 27fr;
+  gap: 3%;
+  background: #f5e8ca;
+  box-shadow: inset 0 3px #fff8e3, inset 0 -4px #d6c29d, 0 2px #d8a775;
+}
+.cs-memory .mem-deck button {
+  font-size: clamp(16px, 1.55cqw, 21px);
+  padding: 0 12px;
+  gap: 5px;
+  border-color: #b49e79;
+}
+.cs-memory .mem-deck .primary { border-color: var(--jade) }
+.cs-memory .mem-message, .cs-memory .mem-io, .cs-memory .mem-storage, .cs-memory .mem-byte {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.cs-memory .mem-message {
+  font-size: clamp(15px, 1.55cqw, 20px);
+  font-weight: 700;
+  line-height: 1.45;
+  gap: 5px;
+}
+.cs-memory [data-mem=reset] {
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  color: #7b5032;
+  border: none;
+}
+.cs-memory .mem-io { gap: 6px }
+.cs-memory .mem-io button { height: min(84%, 58px); flex: 1 }
+.cs-memory .mem-byte {
+  gap: 10px;
+  font-weight: 700;
+  font-size: clamp(14px, 1.7cqw, 18px);
+  margin-inline: 4px;
+}
+.cs-memory .mem-byte output {
+  width: 3ch;
+  height: 1.5em;
+  font-size: clamp(23px, 2.75cqw, 36px);
+  font-variant: tabular-nums;
+  color: var(--jade);
+}
+.cs-memory .mem-switches {
+  background: #564638;
+  border: 2px solid #473b30;
+  border-radius: 12px;
+  padding: 5px;
+  gap: 4px;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  touch-action: none;
+}
+.cs-memory [data-mem=bit] {
+  flex-direction: column;
+  justify-content: space-evenly;
+  gap: 0;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: #faf1d9;
+  border-radius: 6px;
+  box-shadow: inset 0 3px #fffdf4, inset 0 -5px #c6b592, 0 2px #2e210f;
+  touch-action: none;
+}
+.cs-memory [data-mem=bit] small { font: bold clamp(14px, 1.7cqw, 19px)/1.15 var(--mono) }
+.cs-memory [data-mem=bit] b { font: bold clamp(22px, 3cqw, 36px)/1.15 var(--mono) }
+.cs-memory [data-mem=bit][aria-pressed=true] {
+  background: #22675c;
+  color: #fff9e0;
+  box-shadow: inset 0 4px #173931, inset 0 -2px #38897c;
+}
+.cs-memory [data-mem=bit][aria-pressed=true] small { color: #fee09d }
+.cs-memory .mem-storage {
+  gap: 3%;
+  padding-top: 3%;
+  border-top: 2px solid #c9b58e;
+}
+.cs-memory .mem-disk {
+  display: grid;
+  place-items: center;
+  gap: 2px;
+  color: #53381e;
+  font-weight: bold;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.cs-memory .mem-disk svg {
+  width: clamp(42px, 7.9cqh, 64px);
+  padding: 2px;
+  background: var(--slot);
+  fill: #ffcf73;
+  border-radius: 5px;
+  border: 2px solid #4d4538;
+  box-shadow: 0 1px #fffcef;
+}
+.cs-memory .mem-storage button { flex: 1; height: min(80%, 56px) }
+.cs-memory [data-mem=power] {
+  margin-left: 3%;
+  color: var(--seal);
+  border-color: #b68968;
+}
+.cs-memory [data-mem=power].primary {
+  background: var(--jade);
+  color: white;
+}
+.cs-memory .mem-transfer { outline: 3px solid #c95e1c; outline-offset: 1px }
+.cs-memory .mem-board .mem-transfer { outline-color: #ffdf9c }
+.cs-memory button:focus-visible { outline: 3px solid #da5a0c; outline-offset: 1px }
+.cs-memory [data-mem=address]:focus-visible { outline-color: white }
+.cs-memory .mem-deck button:active:enabled { transform: translateY(2px) }
+@media (hover: hover) {
+  .cs-memory button:enabled:hover { filter: brightness(1.07) }
+  .cs-memory .mem-deck button:enabled:hover { filter: brightness(.94) }
+}
+@container (max-width: 959px) {
+  .cs-memory .mem-unit {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 1fr clamp(218px, 38cqh, 287px);
+    width: min(96cqw, 72cqh, 530px);
+    height: min(95cqh, 162cqw, 798px);
+    gap: 8px;
+    padding: 8px;
+    border-radius: 19px;
+  }
+  .cs-memory .mem-board { padding: 1% 2% 2%; border-radius: 12px }
+  .cs-memory [data-mem=address] { font-size: clamp(17px, 3.4cqh, 24px) }
+  .cs-memory [data-mem=address] em { padding: 0 }
+  .cs-memory .mem-deck {
+    grid-template-rows: 40px 44px 1fr 25%;
+    padding: 0 8px 8px;
+    gap: 2.5%;
+    border-radius: 12px;
+  }
+  .cs-memory .mem-deck button { padding-inline: 5px; gap: 3px; font-size: 15px }
+  .cs-memory .mem-deck .icon { width: 18px; height: 18px }
+  .cs-memory .mem-message { font-size: clamp(14px, 3.9cqw, 17px); margin-left: 3px }
+  .cs-memory [data-mem=reset] { min-height: 40px; min-width: 40px }
+  .cs-memory .mem-byte { gap: 4px; font-size: 14px }
+  .cs-memory .mem-byte output { font-size: 24px }
+  .cs-memory .mem-switches { padding: 3px; gap: 3px; border-radius: 9px }
+  .cs-memory .mem-deck [data-mem=bit] { padding: 0; gap: 0 }
+  .cs-memory [data-mem=bit] small { font-size: clamp(12px, 3.5cqw, 16px) }
+  .cs-memory .mem-storage { gap: 6px; padding-top: 1% }
+  .cs-memory .mem-disk { display: flex; font-size: 13px; gap: 4px }
+  .cs-memory .mem-disk svg { width: 42px }
+  .cs-memory [data-mem=power] { margin-left: 1% }
+}
+@container (max-width: 359px) {
+  .cs-memory .mem-deck { padding-inline: 4px }
+  .cs-memory .mem-storage { gap: 4px }
+  .cs-memory [data-mem=address] { font-size: 16px }
+  .cs-memory .mem-deck button { font-size: 14px; padding-inline: 3px }
+}

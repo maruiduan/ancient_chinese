@@ -62,7 +62,7 @@ function upgrade(root) {
   })
 }
 
-export function openStage(createScene,host,id,next,state,progress,onChange) {
+export function openStage(createScene,host,id,next,state,progress,onChange,procedural=false) {
   if(!renderer) {
     renderer=new T.WebGLRenderer({antialias:true,alpha:true})
     const gl=renderer.getContext(), info=gl.getExtension('WEBGL_debug_renderer_info')
@@ -138,7 +138,13 @@ export function openStage(createScene,host,id,next,state,progress,onChange) {
   const readout=document.createElement('div'), hint=document.createElement('span')
   readout.className='readout'
   hint.className='hint'
+  function visibility() {
+    cancelAnimationFrame(frame)
+    last=0
+    if (!document.hidden) frame=requestAnimationFrame(animate)
+  }
   function animate(now) {
+    if (document.hidden || disposed) return
     if(last) measureFrame(now-last)
     const dt=last?T.MathUtils.clamp((now-last)/1000,0,.15):0
     last=now
@@ -167,12 +173,13 @@ export function openStage(createScene,host,id,next,state,progress,onChange) {
     frame=requestAnimationFrame(animate)
   }
   const meters=[]
-  const ready=loadGLB(asset(id),progress,{normalize:false}).then(async model=>{
+  const source=procedural ? Promise.resolve(new T.Group()) : loadGLB(asset(id),progress,{normalize:false})
+  const ready=source.then(async model=>{
     if(disposed) return releaseObject(model)
     root=model
     upgrade(root)
     environment ??= panorama().catch(reflections)
-    activeScene=await createScene(id,root,state,onChange)
+    activeScene=procedural ? createScene(root,state,onChange) : await createScene(id,root,state,onChange)
     const map=await environment
     if(disposed) return activeScene.dispose?.()
     if(activeScene.fov) camera.fov=activeScene.fov
@@ -204,6 +211,7 @@ export function openStage(createScene,host,id,next,state,progress,onChange) {
     }
     observer.observe(host)
     resize()
+    document.addEventListener('visibilitychange',visibility)
     animate(performance.now())
     progress(1,{})
     if(next) prefetchGLB(asset(next))
@@ -224,6 +232,7 @@ export function openStage(createScene,host,id,next,state,progress,onChange) {
     dispose(){
       hint.remove()
       disposed=true
+      document.removeEventListener('visibilitychange',visibility)
       cancelAnimationFrame(frame)
       observer?.disconnect()
       unbind?.()

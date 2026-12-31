@@ -55,6 +55,26 @@ function inspect() {
   return problems;
 }
 
+// The nucleus briefly fills the frame with a nearly neutral surface when
+// zooming. Check coverage throughout the transition, then run inspect's
+// full color check on the destination. At 8/s the zoom is 99% done by 600 ms.
+function zoomCoverage() {
+  const canvas=document.querySelector('#stage canvas'), ctx=canvas.getContext('2d');
+  const start=performance.now();
+  return new Promise(resolve=>{
+    let minimum=Infinity;
+    function frame(now) {
+      const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+      let painted=0;
+      for (let i=3;i<pixels.length;i+=100) if (pixels[i]>30) painted++;
+      minimum=Math.min(minimum,painted);
+      if (now-start<600) requestAnimationFrame(frame);
+      else resolve(minimum);
+    }
+    requestAnimationFrame(frame);
+  });
+}
+
 async function biology(send, site, www, mobile) {
   const { evaluate, wait, click, navigate } = controls(send);
   const width = mobile ? 390 : 1440, height = mobile ? 844 : 900;
@@ -189,6 +209,10 @@ async function biology(send, site, www, mobile) {
       await evaluate('(()=>{const z=document.querySelector("#zoom");z.value='+value+';z.dispatchEvent(new Event("input"))})()');
       assert.equal(await title(),expected);
       if (value===100) await checkModel('dna');
+      if (fallback && mobile && value>0) {
+        const coverage=await send('Runtime.evaluate',{expression:'('+zoomCoverage+')()',awaitPromise:true});
+        assert.ok(!coverage.exceptionDetails && coverage.result.value>=100,'empty frame while zooming to '+expected);
+      }
       await paint(expected);
     }
     await mode('pairs');

@@ -7,6 +7,7 @@ export const ROOMS = [
   {id:'mechanics',zh:'力学',en:'Mechanics'},
   { id: 'circuits', zh: '电磁', en: 'Electricity & Magnetism' },
   { id: 'waves', zh: '声波', en: 'Sound & Waves' },
+  { id: 'heat', zh: '热与物态', en: 'Heat & Matter' },
 ]
 
 export const BRANCHES = [

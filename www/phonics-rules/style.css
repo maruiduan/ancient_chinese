@@ -1,0 +1,320 @@
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+:root {
+  --ink: #18344a;
+  --sub: #506374;
+  --teal: #087865;
+  --mint: #e3f3eb;
+  --gold: #ffcd52;
+  --cream: #fffdf7;
+  --line: #dfdfd1;
+  --gap: clamp(16px, 1.8vw, 28px);
+  --radius: 24px;
+  --gutter: clamp(20px, 2.6vw, 50px);
+  --rail: clamp(296px, 25vw, 370px);
+  --bar: 80px;
+  background: #fbf8ef;
+  color: var(--ink);
+  font: 500 16px/1.5 var(--sans);
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+body { margin: 0; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left) }
+.wrap { width: min(calc(100% - 2 * var(--gutter)), 1510px); margin-inline: auto }
+.symbols { position: absolute; width: 0; height: 0 }
+.icon {
+  display: inline-block; width: 22px; height: 22px; flex-shrink: 0;
+  fill: none; stroke: currentColor; stroke-width: 2;
+  stroke-linecap: round; stroke-linejoin: round; vertical-align: middle;
+}
+h1, h2, h3, p { margin: 0 }
+h1, h2, h3 { line-height: 1.35; font-weight: 800 }
+h2 { font-size: clamp(23px, 2.1vw, 30px) }
+h3 { display: flex; align-items: center; gap: 8px; font-size: 18px }
+small { color: var(--sub); font-size: 14px }
+button, a, select {
+  display: inline-flex; justify-content: center; align-items: center; gap: 8px;
+  font: inherit; font-weight: 700; line-height: 1.35;
+  min-height: 44px; padding: 0;
+  background: none; color: inherit; text-decoration: none;
+  border: 0; border-radius: 12px;
+}
+button, a, select, summary { touch-action: manipulation; cursor: pointer; user-select: none }
+:focus-visible { outline: 3px solid #cc5031; outline-offset: 3px }
+button:disabled { cursor: default }
+button:not(:disabled), a { transition: color .15s, background-color .15s, box-shadow .15s, translate .15s }
+button:not(:disabled):active, a:active { translate: 0 2px }
+.round { width: 42px; min-height: 42px; flex: none; border-radius: 50% }
+.action {
+  padding: 12px 18px; min-height: 50px; border-radius: 15px;
+  background: var(--mint); color: #05624f; font-size: 17px; font-weight: 800;
+}
+.primary {
+  width: 100%; border: 1px solid #e9ad22; background: var(--gold); color: var(--ink);
+  box-shadow: 0 3px #db941c; font-size: 19px; gap: 14px; min-height: 56px;
+}
+.action .icon { stroke-width: 2.3 }
+.action:disabled { background: #efeee7; color: #616a6d }
+.text-link { color: var(--teal); gap: 4px; font-size: 15px }
+.text-link .icon { width: 16px; height: 16px }
+#masthead { border-bottom: 1px solid var(--line); background: #fffdf7 }
+#masthead .wrap { display: flex; gap: 20px; justify-content: space-between; align-items: center; min-height: var(--bar) }
+.brand, .tools { display: flex; align-items: center }
+.brand { gap: 10px }
+.boat { width: 47px; height: 47px; flex: none }
+.brand a { margin-left: -8px }
+h1 { font-size: clamp(20px, 2.1vw, 30px); letter-spacing: .025em }
+.pinyin-link { color: var(--teal); font-size: 15px; gap: 5px; padding: 6px 14px; background: var(--mint) }
+.pinyin-link .icon { width: 18px }
+.tools { gap: clamp(12px, 1.8vw, 34px) }
+.tools .round, .brand a { background: #f3f1e8 }
+#mistakes { position: relative }
+#mistakes b {
+  background: #bd472d; color: white; border-radius: 1em; font-size: 12px;
+  line-height: 20px; padding: 0 6px; min-width: 20px;
+}
+main.wrap { padding-block: var(--gap) }
+#map-view, .lesson {
+  display: grid; grid-template-columns: minmax(0,1fr) var(--rail); gap: var(--gap);
+}
+#map-view { min-height: clamp(605px, calc(100svh - var(--bar) - 2 * var(--gap) - 1px), 850px) }
+.sea, .theatre { position: relative; background: #5fcdd6; isolation: isolate }
+.sea { border-radius: var(--radius); overflow: hidden }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block }
+#world { touch-action: pan-y pinch-zoom }
+#demo { touch-action: none }
+#labels { position: absolute; inset: 0; pointer-events: none }
+#labels button {
+  position: absolute; transform: translate(-50%,-50%); z-index: 1; pointer-events: auto;
+  min-height: 32px; gap: 6px; padding: 4px 11px 4px 5px; border-radius: 24px;
+  background: var(--cream); white-space: nowrap; font-size: 15px; line-height: 1.2;
+  font-weight: 800; box-shadow: 0 2px 0 #155b7899, 0 3px 8px #12556844;
+}
+#labels button::before { content: ''; position: absolute; inset: -6px 0; border-radius: inherit }
+#labels b {
+  display: grid; place-items: center; font: 800 14px/1 var(--pinyin); color: #fff;
+  background: #28506a; border-radius: 50%; width: 23px; height: 23px;
+}
+#labels .free b { background: var(--teal) }
+#labels .lit, #labels button[aria-pressed=true] { background: #ffdb62 }
+#labels .lit .icon { width: 16px; stroke-width: 3 }
+.side { display: flex; flex-direction: column; gap: 18px }
+.paper, .experiment {
+  background: var(--cream); border-radius: var(--radius); border: 1px solid var(--line);
+  box-shadow: 0 3px 0 #ebe8db;
+}
+#island { display: flex; flex-direction: column; flex: 1; overflow: hidden }
+.welcome .captain-scene { display: block; background: #bce8e9; width: 100%; height: auto }
+.invitation { flex: 1; padding: 18px 22px; text-align: center; display: flex; flex-direction: column; justify-content: center }
+.invitation p, .directory p { color: var(--sub); line-height: 1.65 }
+.invitation p { margin: 9px auto 19px; max-width: 15em; text-wrap: balance }
+.invitation small { display: flex; gap: 6px; align-items: center; justify-content: center; margin-top: 21px }
+.invitation small .icon { width: 18px; height: 18px }
+#progress { padding: 12px 21px 17px }
+.progress-header, .totals, .island-title { display: flex; justify-content: space-between; gap: 4px; align-items: center }
+.progress-header h3 .icon { color: #d65732; fill: #ffe4ae }
+.progress-header .text-link { font-size: 14px }
+.track { height: 10px; background: #ecebdf; border-radius: 6px; margin: 9px 0 12px; display: flex; overflow: hidden }
+.track i { background: var(--teal) }
+.track i+i { background: #ecc04c }
+.totals, .totals .text-link { color: var(--sub); font-size: 14px }
+.totals strong { color: var(--ink); font-size: 17px }
+.totals .text-link { min-height: 26px }
+.totals .text-link:enabled { color: var(--teal); text-decoration: underline; text-underline-offset: 4px }
+.directory { padding: 14px 20px; align-items: stretch }
+.island-title { color: var(--teal) }
+.island-title button { margin-right: -8px }
+.directory p { font-size: 15px; margin: 5px 0 12px }
+.directory > small { text-align: center; margin-top: 7px }
+.rule-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px }
+.rule-list button { text-align: left; justify-content: flex-start; padding: 6px 4px 6px 6px; border: 1px solid var(--line); font-size: 15px }
+.rule-list .tag {
+  flex: 0 0 40%; padding: 4px; border-radius: 8px; background: var(--mint);
+  text-align: center; color: #126651; font: 700 17px/1.65 var(--pinyin); overflow-wrap: anywhere;
+}
+.rule-list small { display: block; font-size: 12px }
+.rule-list .icon { width: 17px; margin-left: auto }
+.boss { margin-top: auto; min-height: 44px }
+
+/* The ferry and its controls share a frame. No controls cover the letters. */
+.breadcrumbs { display: flex; align-items: center; gap: 16px; margin-bottom: 14px }
+#place { border-left: 1px solid #c7c8ba; padding-left: 16px; font-weight: 700 }
+#siblings { margin-left: auto }
+.experiment { display: flex; flex-direction: column; overflow: hidden; border: 0 }
+.theatre { flex: 1; min-height: clamp(385px, calc(100svh - 362px), 650px) }
+.console {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 24px; gap: 10px; min-height: 86px;
+}
+.speak-word { gap: 12px }
+.speak-word .icon { color: var(--teal); width: 28px; height: 28px }
+.speak-word strong { font: 700 clamp(28px, 3vw, 38px)/1.2 var(--pinyin) }
+.speak-word small { color: var(--sub); font: 500 20px/1.3 var(--sans) }
+#guide { padding: 22px; display: flex; flex-direction: column }
+.eyebrow { color: var(--teal); font-size: 15px; display: flex; align-items: center; gap: 8px; font-weight: 700 }
+.eyebrow .icon { width: 18px }
+#guide h2 { margin-top: 12px }
+#guide .tip { font-size: 17px; line-height: 1.65; margin: 9px 0 20px }
+#guide h3 { padding: 16px 0 12px; border-top: 1px dashed #d5d6c8; font-size: 16px }
+#examples { display: flex; gap: 8px; flex-wrap: wrap }
+#examples button { padding: 6px 13px; font: 700 20px/1.2 var(--pinyin); min-width: 56px; background: #f4f3e9; border: 1px solid #dcded3 }
+#examples button[aria-pressed=true] { color: #fff; background: var(--teal); border-color: var(--teal) }
+#examples .icon { width: 16px; height: 16px }
+#sound-note { color: var(--sub); font-size: 15px; margin: 16px 0 19px; line-height: 1.6; min-height: 3.2em }
+#quick { margin-top: auto }
+#explain { margin-top: 16px; color: var(--sub) }
+summary { font-weight: 700; min-height: 44px; padding-block: 10px }
+summary::marker { color: var(--teal) }
+#explain p { margin-bottom: 8px; max-width: 68ch; line-height: 1.8 }
+#flat { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; justify-content: center; min-height: inherit }
+#flat button { background: var(--cream); font: 700 clamp(25px, 6vw, 66px)/1.4 var(--pinyin); padding: .1em .27em }
+
+/* Independent sheets keep focus and scrolling inside the active task. */
+html:has(dialog[open]) { overflow: hidden }
+dialog {
+  background: var(--cream); color: var(--ink); padding: 0; border: 0;
+  width: min(670px, 96vw); max-width: 96vw; max-height: 96dvh; border-radius: var(--radius);
+  overscroll-behavior: contain; box-shadow: 0 14px 54px #17334936;
+}
+dialog::backdrop { background: #10293985 }
+/* Keep the example, its spelling and the teacher's cue out of view during recall. */
+#exam::backdrop { background: #10293965 }
+body:has(#exam[open]) :is(.experiment, #guide, #explain, #island) { filter: blur(12px) }
+#sheet { max-height: 90dvh; width: min(550px,94vw) }
+#sheet[open]:has(.rule-log) { display: flex; flex-direction: column }
+#sheet:has(.rule-log) .sheet-top { flex: none }
+#sheet:has(.rule-log) .sheet-content { overflow-y: auto; overscroll-behavior: contain }
+#sheet h2, #result h2 { font-size: 22px }
+.sheet-top, .setting, .mistake, .results { display: flex; align-items: center; justify-content: space-between; gap: 10px }
+.sheet-top { position: sticky; top: 0; z-index: 1; padding: 14px 20px; background: var(--cream); border-bottom: 1px solid var(--line) }
+.sheet-top button, #result .round { background: #edeee6 }
+.sheet-content { padding: 18px 24px 26px }
+.sheet-content h3 { margin-bottom: 12px }
+.sheet-content h3 small { font-weight: 500 }
+.sheet-content p, #result p { font-size: 15px; color: var(--sub); line-height: 1.7; margin: 16px 0 }
+.empty { padding: 20px 0; text-align: center }
+.trend { display: flex; gap: 3px; align-items: flex-end; font-size: 14px; justify-content: space-around; background: #f4f3ea; padding: 10px 6px; border-radius: 14px; overflow-x: auto }
+.trend div { display: grid; place-items: center; gap: 4px; color: var(--teal) }
+.trend small { font-size: 11px; white-space: nowrap }
+.pair, .results { display: flex; gap: 10px }
+.pair button, .results div { flex: 1; min-width: 0 }
+.pair button { font-size: 15px; padding: 6px }
+.method { margin: 10px 0 20px }
+.rule-log, .setting, .mistake { border-top: 1px solid var(--line); padding: 6px 0 }
+.rule-log summary small { font-weight: 500; float: right; margin-top: 2px }
+.setting small, .mistake small { display: block; margin: 4px 0 }
+.setting select { border: 1px solid #bccbc9; font-size: 14px; padding: 4px 6px; color: var(--teal); max-width: 118px }
+.mistake button { flex-shrink: 0 }
+#result { width: min(402px,92vw); padding: 28px; text-align: center }
+#result .round { position: absolute; top: 12px; right: 12px }
+.results { margin: 20px 0 12px; font-size: 14px }
+.results strong { display: block; color: var(--teal); font-size: 24px }
+#result .text-link { margin-top: 10px }
+#warning { margin: 12px; color: #af3b24; font-size: 14px }
+
+@media (hover: hover) {
+  .tools button:hover, .brand a:hover, .round:hover, #back-map:hover, .text-link:enabled:hover { color: #095749; background: var(--mint) }
+  #labels button:hover, .primary:hover { background: #ffdb72; translate: 0 -2px }
+  .action:enabled:not(.primary):hover, #examples button:not([aria-pressed=true]):hover, .rule-list button:hover { background: #d0ecdf; color: #0b5546 }
+}
+@media (max-width: 1050px) {
+  :root { --rail: 278px; --bar: 74px; --gutter: 18px; --radius: 20px }
+  #masthead .wrap { gap: 12px }
+  .brand { gap: 7px }
+  .boat { width: 39px }
+  .tools { gap: 14px }
+  .tools button { gap: 4px; font-size: 15px }
+  #progress { padding: 9px 13px 14px }
+  #guide, .directory { padding: 16px }
+  .speak-word { gap: 7px }
+  .console { padding: 12px }
+  #toggle { font-size: 15px; padding: 9px }
+  #labels button { font-size: 14px; gap: 4px; padding-right: 8px }
+  #map-view { min-height: clamp(600px, calc(100svh - var(--bar) - 2 * var(--gap) - 1px), 900px) }
+}
+@media (max-width: 880px) {
+  .brand a { width: 32px; min-height: 32px }
+  .brand a .icon { width: 17px }
+  .tools { gap: 11px }
+  .tools .round { width: 32px; min-height: 32px }
+  #masthead .wrap { gap: 8px }
+  .pinyin-link { font-size: 14px; padding-inline: 8px }
+  .speak-word small { font-size: 15px }
+}
+@media (max-width: 760px) {
+  :root { --gutter: 14px; --gap: 13px; --radius: 18px }
+  #masthead .wrap { flex-wrap: wrap; min-height: 0; padding-block: 7px 10px; gap: 5px 0 }
+  .brand { gap: 6px }
+  .brand a { margin-left: -3px }
+  h1 { font-size: 18px; letter-spacing: 0 }
+  .boat { width: 32px; height: 37px }
+  .pinyin-link { order: 3; width: 100% }
+  .tools { gap: 6px }
+  .tools button { width: 38px; font-size: 14px; display: flex; flex-direction: column; gap: 2px }
+  .tools span { font-size: 11px }
+  .tools .icon { width: 19px; height: 19px }
+  .tools .round { width: 30px; margin-left: 2px }
+  #mistakes b { position: absolute; top: 0; right: -4px; font-size: 10px; line-height: 15px; min-width: 15px; padding: 0 3px }
+  #map-view, .lesson { display: flex; flex-direction: column; gap: var(--gap); min-height: 0 }
+  .sea { height: clamp(375px, min(49svh, 122vw), 540px) }
+  #labels button { min-height: 26px; font-size: 12px; padding: 3px 7px 3px 3px; gap: 4px }
+  #labels b { width: 19px; height: 19px; font-size: 12px }
+  .side { gap: 10px }
+  #island.welcome { display: grid; grid-template-columns: 33% 1fr }
+  .welcome .captain-scene { height: 100%; min-width: 0 }
+  .invitation { text-align: left; padding: 12px 13px 15px }
+  .invitation h2 { font-size: 19px }
+  .invitation p { font-size: 14px; margin: 5px 0 9px; line-height: 1.45; text-wrap: pretty }
+  .invitation .primary { font-size: 16px; min-height: 42px; padding: 8px 10px; border-radius: 12px }
+  .invitation small { display: none }
+  #progress { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; padding: 9px 12px 12px; gap: 5px }
+  .progress-header h3 { font-size: 14px; gap: 5px }
+  .progress-header h3 .icon { width: 16px }
+  .progress-header .text-link { display: none }
+  .totals { gap: 11px }
+  .totals, .totals .text-link { font-size: 12px }
+  .totals strong { font-size: 14px }
+  .track { order: 3; width: 100%; margin: 0; height: 7px }
+  .directory { padding: 10px 16px 13px }
+  .breadcrumbs { gap: 10px; margin-bottom: 8px }
+  #place { font-size: 15px; padding-left: 10px }
+  .breadcrumbs button { min-height: 34px; font-size: 15px }
+  .theatre { min-height: 0; flex: none; height: clamp(235px, min(35svh,78vw), 395px) }
+  .console { min-height: 64px; padding: 9px 13px }
+  .speak-word { flex-wrap: wrap; gap: 5px }
+  .speak-word strong { font-size: 24px }
+  .speak-word .icon { width: 21px }
+  #toggle { min-height: 43px; flex-shrink: 0; font-size: 14px; padding: 8px 12px; gap: 5px }
+  #toggle .icon { width: 19px }
+  #guide { position: relative; padding: 14px 15px 18px }
+  .eyebrow { position: absolute; top: 17px; right: 15px; font-size: 13px; gap: 4px }
+  #guide h2 { margin: 0 90px 0 0; font-size: 21px }
+  #guide .tip { font-size: 16px; margin: 8px 0 12px; line-height: 1.55 }
+  #guide h3 { display: none }
+  #examples { gap: 6px }
+  #examples button { flex: auto; min-height: 40px; min-width: 0; padding: 6px 10px; font-size: 18px }
+  #sound-note { min-height: 0; font-size: 14px; margin: 10px 0 13px }
+  #quick { font-size: 17px; min-height: 45px; padding: 8px }
+  #explain { margin-top: 6px }
+  .sheet-content { padding: 14px 16px 18px }
+  .sheet-top { padding: 12px 16px }
+  .sheet-top h2 { font-size: 19px }
+}
+@media (max-width: 370px) {
+  :root { --gutter: 9px }
+  h1 { font-size: 16px }
+  .boat { width: 25px }
+  .brand, .tools { gap: 3px }
+  .tools button { width: 34px }
+  .totals { gap: 6px }
+  #labels button { font-size: 11px }
+  #labels b { width: 17px; height: 17px }
+  .progress-header h3 .icon { display: none }
+  .invitation h2 { font-size: 17px }
+  .sheet-content { padding-inline: 10px }
+  .sheet-content h3 { font-size: 16px }
+  .sheet-content h3 small { font-size: 12px }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important }
+}

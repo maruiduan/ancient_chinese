@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" shape-rendering="crispEdges">
+  <title>水晶兔</title>
+  <path fill="#39305c" d="M7 15v-3H5V9H4V3h2V2h4v2h2v3h2v5h3V7h1V4h2V1h5v2h2v7h-2v4h-2v3z"/>
+  <path fill="#e397ff" d="M6 7V4h3v1h2v3h2v6H9v-3H7V7zm12 7V8h1V5h2V3h3v1h2v5h-2v4h-2v2z"/>
+  <path fill="#9c60ed" d="M6 7h1v2h2v2h2v4H8v-3H6zm17-2h2v4h-2v4h-2v2h-2v-3h2V8h2z"/>
+  <path fill="#ff66ba" d="M8 6h2v2h1v2h1v4h-2v-3H9V9H8zm11 7V9h1V6h2V5h1v4h-1v2h-1v2z"/>
+  <path fill="#fff2ff" d="M5 4h2v4H5zM7 3h2v1H7zm13 2h1v3h-1zm1-3h3v2h-3z"/>
+  <path fill="#373057" d="M4 18h2v-3h3v-2h4v-2h6v2h4v2h3v3h2v8h-2v2h-4v2H10v-2H6v-2H4z"/>
+  <path fill="#875bdd" d="M5 19h2v-3h3v-2h4v-2h4v2h4v2h3v3h2v6h-2v2h-4v2H11v-2H7v-2H5z"/>
+  <path fill="#d395ff" d="M6 19h1v-3h3v-2h4v-2h4v2h4v2h2v4h1v5h-3v2H10v-1H7v-3H6z"/>
+  <path fill="#efbbff" d="M7 20h2v-3h3v-2h8v2h2v1h1v5h-3v3h-9v-1H8v-2H7z"/>
+  <path fill="#fff6ff" d="M10 23h3v-2h6v2h3v3h-2v2h-8v-2h-2zM8 16h2v2H8zm2-2h3v1h-3z"/>
+  <path fill="#a355cb" d="M13 15h1v-1h1v-1h2v1h1v1h1v1h-1v1h-1v1h-2v-1h-1v-1h-1z"/>
+  <path fill="#70f2ff" d="M14 15h1v-1h2v1h1v1h-1v1h-2v-1h-1z"/>
+  <path fill="#fff" d="M15 14h1v2h-1zM12 27h2v1h-2zm6 0h2v1h-2z"/>
+  <path fill="#34294f" d="M10 19h2v4h-2zm10 0h2v4h-2zm-8 4h1v1h2v-2h2v2h2v-1h1v2h-1v1h-2v-1h-2v1h-2v-1h-1z"/>
+  <path fill="#fff" d="M10 19h1v1h-1zm10 0h1v1h-1z"/>
+  <path fill="#ff67a4" d="M7 23h3v1H7zm15 0h3v1h-3zm-7-2h2v2h-2z"/>
+  <path fill="#ea8bf5" d="M3 11h1v2h2v1H4v2H3v-2H1v-1h2zm25 0h2v2h2v1h-2v2h-2v-2h-2v-1h2z"/>
+</svg>

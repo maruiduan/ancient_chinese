@@ -265,3 +265,41 @@ fieldset button[aria-pressed=true] { background:var(--jade); color:var(--surface
     font-size:clamp(.8rem,4vw,.92rem); padding-inline:2px
   }
 }
+
+/* Side views fill the whole canvas. The rotating mechanisms leave headroom
+   for the instruments and view controls, including on a portrait tablet. */
+.viewport[data-renderer=flat] { height:clamp(420px,81cqw,72vh) }
+.viewport[data-renderer=solid] {
+  height:max(82cqw,clamp(350px,75cqw + 126px,575px),var(--view-height,58vh))
+}
+.bench:has([data-renderer=flat],[data-renderer=solid]) fieldset { gap:8px }
+.bench:has([data-renderer=flat],[data-renderer=solid]) fieldset > button {
+  flex:1 1 auto; padding-inline:10px; line-height:1.6
+}
+.bench:has([data-renderer=flat],[data-renderer=solid]) .slider { flex-basis:100% }
+.bench:has([data-model=force_cart],[data-model=rail_brake],[data-model=motor_dynamo],[data-model=falling_race]) fieldset {
+  display:grid; grid-template-columns:repeat(6,minmax(0,1fr))
+}
+.bench:has([data-model=force_cart],[data-model=rail_brake],[data-model=motor_dynamo],[data-model=falling_race]) fieldset > button {
+  grid-column:span 2; padding-inline:4px
+}
+.bench:has([data-model=force_cart],[data-model=rail_brake],[data-model=motor_dynamo],[data-model=falling_race]) .slider {
+  grid-column:1/-1
+}
+.bench:has([data-model=force_cart],[data-model=falling_race]) button:nth-last-child(-n+2),
+.bench:has([data-model=rail_brake]) button:is([name=slow],[name=fast]) { grid-column:span 3 }
+.bench:has([data-model=screw_jack]) label { flex:auto; gap:6px }
+.bench:has([data-model=screw_jack]) select { padding-inline:6px; flex:auto }
+@media(max-width:740px) {
+  .viewport[data-renderer=flat] { height:max(320px,80cqw,43svh) }
+  .viewport[data-renderer=solid] { --view-height:47svh }
+  .bench:has([data-renderer=flat],[data-renderer=solid]) :is(p,fieldset) {
+    padding:8px 10px; font-size:.94rem
+  }
+  .bench:has([data-renderer=flat],[data-renderer=solid]) p { padding-bottom:0 }
+  .bench:has([data-renderer=flat],[data-renderer=solid]) fieldset { gap:6px }
+  .bench:has([data-renderer=flat],[data-renderer=solid]) fieldset > button { padding-inline:7px }
+}
+@container (max-width:440px) {
+  .viewport[data-renderer=solid] + .camera #reset span { display:none }
+}

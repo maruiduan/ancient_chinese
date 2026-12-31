@@ -1,0 +1,37 @@
+/* Fourteen stations fit in two rows on wide screens. On smaller screens
+   the topic row keeps the stage clear and every experiment a tap away. */
+#topics { display: none }
+nav {
+  display: grid;
+  grid-template-columns: repeat(7,minmax(0,1fr));
+  margin: 8px auto 10px;
+  gap: 4px;
+}
+nav button { font-size: 1rem; gap: .48em; padding: 4px; height: 100% }
+nav svg { width: 34px; height: 32px }
+#guide a { display: inline; color: var(--deep); text-decoration: underline; text-underline-offset: .18em }
+@media (min-width:1051px) {
+  header { min-height: 64px }
+  #stage { height: clamp(455px,100svh - 322px,765px) }
+  #controls { padding: 14px 0 18px }
+  summary { min-height: 50px }
+}
+@media (max-width:1050px) {
+  #topics { display: flex; justify-content: center; gap: 24px }
+  #topics button { padding: 0 6px; color: var(--muted); border-bottom: 2px solid transparent }
+  #topics [aria-pressed=true] { color: var(--deep); border-color: var(--green) }
+  nav { display: flex; margin: 6px auto 8px; gap: 3px }
+  nav button { flex: 1; max-width: 25%; height: auto; min-width: 0 }
+  nav button:not([data-current]) { display: none }
+}
+@media (max-width:760px) {
+  #topics { gap: 14px; font-size: .9rem }
+  nav button { padding: 4px 0; gap: 2px; font-size: clamp(.75rem,3.35vw,.94rem); text-wrap: balance }
+  nav button:lang(en) { font-size: clamp(.73rem,3.2vw,.94rem) }
+  nav svg { width: 32px; height: 29px }
+  #controls button { padding-inline: 10px }
+}
+@media (max-width:370px) {
+  #topics { gap: 6px; font-size: .82rem }
+  #controls button { padding-inline: 6px }
+}

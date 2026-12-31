@@ -40,10 +40,24 @@ MODULE_ASSETS = {
     'astrophysics': (
         'app.js', 'styles.css', 'physics-core.js', 'draw.js', 'i18n.js', 'ui.js', 'audio.js', 'space.js',
         'labs/orbits.js', 'labs/stars.js', 'labs/black-hole.js', 'labs/eclipses-seasons.js', 'labs/cosmic-scale.js',
+        'missions.js', 'missions.css', 'labs/falcon.js', 'labs/starship.js', 'labs/nightsky-stars.js',
     ),
-    'subjects': ('app.js', 'style.css', 'data/physics.js', 'scenes/rgbe.js', 'assets/env/studio_small_09_256.hdr'),
-    'cs': ('app.js', 'style.css', 'cs-core.js', 'data.js'),
+    'subjects': ('app.js', 'style.css', 'data/physics.js', 'scenes/flat-stage.js', 'scenes/rgbe.js',
+                 'assets/env/studio_small_09_256.hdr'),
+    'cs': ('app.js', 'style.css', 'cs-core.js', 'data.js', 'stations.js', 'stations.css', 'station-icons.js'),
     'phonics': ('app.js', 'style.css', 'audio.js', 'data.js', 'stage3d.js'),
+    'writing': (
+        'app.js', 'styles.css', 'lessons.js', 'strokes.js', 'pad.js', 'ink.js', 'match.js', 'audio.js',
+        'ARPHICPL.TXT',
+    ),
+    'drill': (
+        'app.js', 'style.css', 'stars.css', 'parent.css', 'engine/learning.js', 'engine/questions.js',
+        'engine/stars.js', 'engine/world.js', 'packs/registry.js', 'packs/pinyin.json', 'pinyin-rules.js',
+    ),
+    'phonics-rules': (
+        'app.js', 'style.css', 'curriculum.js', 'english.js', 'engine.js', 'world.js', 'exam.js', 'exam.css',
+        'stars.js', 'stars.css', 'speech/index.js', 'speech/phones0.mp3', 'packs/phonics-rules.json',
+    ),
     'math': (
         'app.js', 'styles.css', 'math-core.js', 'ui.js', 'draw.js', 'number-blocks.js', 'studio.js',
         'labs/balance.js', 'labs/number-theory.js', 'labs/number-line.js', 'labs/integral.js',
@@ -61,6 +75,7 @@ MODULE_ASSETS = {
         'app.js', 'styles.css', 'biology-core.js', 'audio.js', 'studio.js', 'shapes.js', 'canvas.js', 'specimens.js',
         'sunlight.svg', 'grain.svg', 'labs/tree-of-life.js', 'labs/cell-factory.js', 'labs/dna-heredity.js',
         'labs/virus-immune.js', 'assets/models/cell.glb', 'assets/models/dna.glb', 'assets/models/virus.glb',
+        'field.js', 'field.css', 'han.css', 'assets/archaeopteryx.jpg',
     ),
     'civics': (
         'app.js', 'styles.css', 'audio.js', 'civics-core.js', 'studio.js', 'toys.js', 'canvas.js',
@@ -78,16 +93,17 @@ MODULE_ASSETS = {
     'body': (
         'app.js', 'styles.css', 'body-core.js', 'audio.js', 'studio.js', 'model.js', 'canvas.js', 'anatomy.js',
         'stations/heart.js', 'stations/lungs.js', 'stations/eye.js', 'stations/motion.js',
-        'assets/models/heart.glb', 'assets/models/eye.glb', 'assets/models/lungs.glb',
+        'assets/models/heart.glb', 'assets/models/eye.glb', 'assets/models/lungs.glb', 'assets/models/brain.glb',
     ),
     'earth': (
         'styles.css', 'landscape.svg', 'app.js', 'studio.js', 'audio.js', 'craft.js',
         'stations/volcano.js', 'stations/quake.js', 'stations/rain.js', 'stations/fossils.js',
+        'catalog.js', 'catalog.css', 'diagram.js',
     ),
     'chemistry': (
         'app.js', 'styles.css', 'chemistry-core.js', 'audio.js', 'model.js', 'studio.js', 'canvas.js',
         'apparatus.js', 'workbench.webp', 'stations/build.js', 'stations/thermal.js', 'stations/acid.js',
-        'stations/flame.js',
+        'stations/flame.js', 'menu.js', 'menu.css', 'han.css', 'illustration.js',
     ),
     'optics': (
         'styles.css', 'app.js', 'audio.js', 'optics-core.js', 'studio.js', 'canvas.js', 'model.js',

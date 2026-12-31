@@ -98,6 +98,26 @@ def css_coverage(css, base):
     return coverage
 
 
+def check_local_han(missing, root=None):
+    """Count a supplemental Han slice only on pages that load it after print.css."""
+    root = (root or build_www_fonts.WWW).resolve()
+    coverage = defaultdict(set)
+    for page, sheet, font in build_www_fonts.local_han_sheets(root):
+        css = sheet.read_text(encoding="utf-8")
+        declared_points = css_coverage(css, sheet.parent)["Lucca Han"]
+        require(cmap(font), declared_points, sheet)
+        coverage[page].update(declared_points)
+    require(missing, set().union(*coverage.values()), "www")
+    # The staged reader under /guwen/ has its own font inventory.
+    for path in root.rglob("*"):
+        if path.is_relative_to(root / "guwen"):
+            continue
+        if path.suffix in (".html", ".js", ".json", ".svg"):
+            used = missing.intersection(map(ord, path.read_text(encoding="utf-8")))
+            page = path if path.suffix == ".html" else root / path.relative_to(root).parts[0] / "index.html"
+            require(used, coverage[page], path)
+
+
 def check_www(www=build_www_fonts.WWW):
     """Check the actual outlines in the sparse Unicode buckets, including dynamic labels."""
     shared = www / "shared"
@@ -126,7 +146,7 @@ def check_www(www=build_www_fonts.WWW):
     for role, family in (("title", "Lucca Title"), ("title-extra", "Lucca Title Extra")):
         require(set(map(ord, build_www_fonts.characters(role))), coverage[family], family)
     needed = set(map(ord, build_www_fonts.www_han()))
-    require(needed, coverage["Lucca Han"], "www")
+    check_local_han(needed - coverage["Lucca Han"], www)
     version = stamp_assets.digest(css.encode("utf-8"))
     for module in ("en", "ai"):
         for path in (www / module).rglob("index.html"):
