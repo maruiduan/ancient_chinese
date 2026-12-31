@@ -267,6 +267,15 @@
       try { y = Number(localStorage.getItem(historyKey() + ":y:" + id)); } catch (_) {}
     }
     if (!Number.isFinite(y) || y <= 0) return;
+    // A resume link can be followed while the catalog is still reloading.
+    // Chrome can replay the catalog offset after load, which rememberY would
+    // mistake for a reader scroll. Let this resume own that first frame only.
+    if (document.readyState !== "complete" && window.history && window.history.scrollRestoration === "auto") {
+      window.history.scrollRestoration = "manual";
+      window.addEventListener("load", function () {
+        requestAnimationFrame(function () { window.history.scrollRestoration = "auto"; });
+      }, { once: true });
+    }
     function restore() {
       if (pendingResume !== restore) return;
       pendingResume = null;

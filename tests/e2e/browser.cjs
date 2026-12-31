@@ -120,9 +120,15 @@ function controls(send) {
   return { evaluate, wait, click, navigate };
 }
 
+// The article faces load off-document. fonts.status can be "loaded" while
+// the reader is still showing fallback glyphs with different line breaks.
+const readerFontsReady = `document.querySelector('.body .py-ruby') && document.fonts.status === 'loaded' &&
+  ['Lucca Kai', 'Lucca Title', 'Lucca Pinyin'].every(name => Array.from(document.fonts)
+    .some(f => f.family.replaceAll('"', '') === name && f.status === 'loaded'))`;
+
 async function checkMobileReader(send) {
   const { evaluate, wait, click } = controls(send);
-  await wait(`document.fonts.status === 'loaded' && document.querySelector('#crumb a:last-child')
+  await wait(`${readerFontsReady} && document.querySelector('#crumb a:last-child')
     .getBoundingClientRect().right <= document.querySelector('.crumb').getBoundingClientRect().right + 1`);
   const contrast = await evaluate(`(() => {
     const style = selector => getComputedStyle(document.querySelector(selector));
@@ -222,18 +228,19 @@ async function exercise(send, guwen, www, mobile) {
   await wait('document.querySelector("main a[href^=\'#/read/z\']")');
   await click('main a[href="#/read/z01-01"]');
   await wait('document.querySelector(".reader .kicker")?.innerText.includes("1 / 690")');
-  if (mobile) {
-    await evaluate('scrollTo(0, 3200)');
-    await delay(500);
-  }
+  // A font swap preserves the visible character and can change its pixel offset.
+  await wait('document.querySelector(".reader .source-line") && ' + readerFontsReady);
+  await evaluate('scrollTo(0, 3200)');
+  await wait('scrollY === 3200 && localStorage.getItem("gwgz-history-v1:y:z01-01") === "3200"');
   await evaluate('location.hash = "#/"');
   await wait('document.querySelector(".resume[href=\'#/read/z01-01\']")');
   await evaluate('window.beforeReload = true');
   await send('Page.reload');
   await wait('!window.beforeReload && document.querySelector(".resume[href=\'#/read/z01-01\']")?.innerText.includes("0 / 690")');
+  await click('.resume');
+  await wait(`document.readyState === "complete" && history.scrollRestoration === "auto" &&
+    document.querySelector(".reader .source-line") && ${readerFontsReady} && scrollY === 3200`);
   if (mobile) {
-    await click('.resume');
-    await wait('document.querySelector(".reader .source-line") && document.fonts.status === "loaded" && scrollY === 3200');
     await click('.brand');
     await wait('document.querySelector(".book-row") && document.querySelector(".account-entry")');
     await click('.account-entry');
@@ -710,5 +717,5 @@ async function run(scenario = exercise, commandTimeout = 15000, extraFlags = [])
     }
   }
 }
-module.exports = { run, controls };
+module.exports = { run, controls, readerFontsReady };
 if (require.main === module) run().catch(error => { console.error(error); process.exitCode = 1; });
