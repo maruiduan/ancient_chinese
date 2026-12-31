@@ -27,6 +27,9 @@ async function directory(send, reader, www, mobile) {
     if (subject === 'home') {
       await wait('document.querySelectorAll("main section").length === 8');
       assert.equal(await evaluate('document.querySelectorAll("main .card").length'), 21);
+      // A generic UI font can swallow missing Chinese glyphs before fallback.
+      const family = await evaluate('getComputedStyle(document.querySelector("[data-lang=zh]")).fontFamily');
+      assert.match(family, /Lucca Han.*system-ui/);
     } else {
       const canvas = 'canvas[data-renderer="' + renderer + '"]';
       await wait(`[...document.querySelectorAll('${canvas}')].some(c => c.clientWidth > 100 && c.clientHeight > 100)`, 500);

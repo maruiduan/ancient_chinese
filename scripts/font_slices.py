@@ -187,7 +187,7 @@ def check(site=None):
                     if hashed not in checked:
                         require(packs[name], cmap(site / hashed), name)
                         checked.add(hashed)
-    print(f"font_slices: {www_count} www Han characters, {len(required)} site characters, {len(rare)} rare fallbacks, "
+    print(f"font_slices: {www_count} www CJK characters, {len(required)} site characters, {len(rare)} rare fallbacks, "
           f"{count} works in both scripts, 0 uncovered")
 
 

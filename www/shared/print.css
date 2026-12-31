@@ -23,10 +23,13 @@
   --ochre: #835118;
   --rule: #ddd6c7;
   --edge: #8b8170;
-  --sans: "PingFang SC", "Noto Sans CJK SC", "Noto Sans SC", "Microsoft YaHei", system-ui, "Lucca Han", sans-serif;
+  /* Some system-ui fonts return missing-glyph boxes before trying a later face. */
+  --zh-sans: "PingFang SC", "Noto Sans CJK SC", "Noto Sans SC", "Microsoft YaHei", "Lucca Han", system-ui, sans-serif;
+  --sans: var(--zh-sans);
   --song: "Songti SC", "Noto Serif CJK SC", "Noto Serif SC", "Source Han Serif SC", STSong, "Lucca Han", serif;
   --pinyin: "Lucca Pinyin", "Helvetica Neue", Roboto, "Segoe UI", Arial, var(--sans);
 }
+:root.print:lang(en) button[data-lang=zh] { font-family: var(--zh-sans) }
 @media (prefers-color-scheme: dark) {
   :root.print.auto-paper {
     --paper: #20201d;
@@ -80,7 +83,7 @@
 }
 
 /* Generated Chinese fallback slices. See scripts/build_www_fonts.py. */
-@font-face{font-family:"Lucca Han";src:url(fonts/han-00.3d67b8eaf756.woff2) format("woff2");font-weight:400;font-display:swap;unicode-range:U+2E80-2FFF,U+3005-3007,U+31C0-31EF,U+3400-4DFF,U+F900-FAFF,U+20000-323AF}
+@font-face{font-family:"Lucca Han";src:url(fonts/han-00.5582a455f50a.woff2) format("woff2");font-weight:400;font-display:swap;unicode-range:U+2E80-303F,U+31C0-31EF,U+3400-4DFF,U+F900-FAFF,U+FF01-FF60,U+20000-323AF}
 @font-face{font-family:"Lucca Han";src:url(fonts/han-09.3fad94144c49.woff2) format("woff2");font-weight:400;font-display:swap;unicode-range:U+4E00-4FFF}
 @font-face{font-family:"Lucca Han";src:url(fonts/han-0a.5ac939d6b613.woff2) format("woff2");font-weight:400;font-display:swap;unicode-range:U+5000-57FF}
 @font-face{font-family:"Lucca Han";src:url(fonts/han-0b.d390638b2c92.woff2) format("woff2");font-weight:400;font-display:swap;unicode-range:U+5800-5FFF}

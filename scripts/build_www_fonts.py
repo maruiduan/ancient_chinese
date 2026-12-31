@@ -54,7 +54,7 @@ def characters(role):
 
 def www_han():
     # Include dynamically constructed labels and canvas explanations.
-    han = re.compile(r"[\u2e80-\u2fff\u3005-\u3007\u31c0-\u31ef\u3400-\u9fff\uf900-\ufaff\U00020000-\U000323af]")
+    han = re.compile(r"[\u2e80-\u303f\u31c0-\u31ef\u3400-\u9fff\uf900-\ufaff\uff01-\uff60\U00020000-\U000323af]")
     chars = set()
     for path in WWW.rglob("*"):
         if path.suffix in (".html", ".js", ".json", ".svg"):
@@ -76,7 +76,7 @@ def build_han(path):
         names.add(name)
         start = max(0x4E00, group * 2048)
         unicode_range = (f"U+{start:X}-{(group+1)*2048-1:X}" if group else
-                         "U+2E80-2FFF,U+3005-3007,U+31C0-31EF,U+3400-4DFF,U+F900-FAFF,U+20000-323AF")
+                         "U+2E80-303F,U+31C0-31EF,U+3400-4DFF,U+F900-FAFF,U+FF01-FF60,U+20000-323AF")
         faces.append(f'@font-face{{font-family:"Lucca Han";src:url(fonts/{name}) format("woff2");'
                      f'font-weight:400;font-display:swap;unicode-range:{unicode_range}}}')
     css = SHARED / "print.css"

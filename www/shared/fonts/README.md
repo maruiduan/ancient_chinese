@@ -5,7 +5,8 @@ The accompanying copyright and license texts are in licenses/.
   (c) 2017-2024 Adobe (http://www.adobe.com/), instantiated at 400.
   Lucca Title Extra covers the remaining directory headings and links.
   Lucca Han uses the same Noto Serif SC source. It supplies missing Han
-  characters after the system fonts in the shared stacks. Each WOFF2 file
+  characters and CJK punctuation after named Chinese fonts and before
+  generic system fonts in the shared stacks. Each WOFF2 file
   contains only the used characters in its Unicode range. The basic CJK block
   is split every 2,048 codepoints. Rare characters share one smaller file.
   The browser requests a range only if a glyph is needed.

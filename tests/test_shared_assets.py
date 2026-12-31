@@ -16,6 +16,9 @@ from publish_shared import REQUIRED, shared_names
 
 
 class SharedAssetsTests(unittest.TestCase):
+    def test_www_inventory_includes_chinese_punctuation(self):
+        self.assertLessEqual(set('，。！？、：《》（）「」'), build_www_fonts.www_han())
+
     def test_title_font_covers_homepage_labels(self):
         shared = ROOT / 'www/shared'
         css = (shared / 'print.css').read_text(encoding='utf-8')
