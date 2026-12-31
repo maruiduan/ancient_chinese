@@ -5,40 +5,45 @@ const fs = require('node:fs');
 const path = require('node:path');
 const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 
-test('首页恰有十七张卡片，包含社会与政治沙盘、汉字与拼音工坊、3D 机械工程工坊和人体与感官工坊', () => {
+test('首页按学科排列全部学习入口，名称和地址一一对应', () => {
   const html = read('www/index.html');
-  const cards = [...html.matchAll(/<a class="card [^"]+" href="([^"]+)".*?class="name(?: [^"]+)?">([^<]+)/g)];
+  const cards = [...html.matchAll(/<a\b[^>]*class="card live(?: [^"]+)?"[^>]*>[\s\S]*?<\/a>/g)];
   assert.deepEqual(
-    cards.map((m) => [m[2], m[1]]),
+    cards.map(([link]) => [
+      link.match(/class="name(?: [^"]+)?"[^>]*>([^<]+)/)?.[1].trim(),
+      link.match(/href="([^"]+)"/)?.[1],
+    ]),
     [
+      ['汉字与拼音', '/hanzi/index.html'],
       ['古文', 'https://guwen.lucca.top/'],
-      ['英语', 'https://en.lucca.top/'],
-      ['AI', 'https://ai.lucca.top/'],
-      ['天文', '/astro/index.html'],
-      ['天体物理实验室', '/astrophysics/index.html'],
-      ['时间长河', '/history/index.html'],
-      ['学科馆', '/subjects/index.html'],
-      ['计算机启蒙馆', '/cs/index.html'],
+      ['历史长河', '/history/index.html'],
       ['自然拼读', '/phonics/index.html'],
-      ['数学启蒙', '/math/index.html'],
-      ['音乐与节拍数学馆', '/music/index.html'],
-      ['几何图形馆', '/geometry/index.html'],
-      ['生命与生物馆', '/biology/index.html'],
-      ['社会与政治沙盘', '/civics/index.html'],
-      ['汉字与拼音工坊', '/hanzi/index.html'],
-      ['3D 机械工程工坊', '/engineering/index.html'],
-      ['人体与感官工坊', '/body/index.html'],
+      ['英语跟读', 'https://en.lucca.top/'],
+      ['数学实验', '/math/index.html'],
+      ['几何图形', '/geometry/index.html'],
+      ['音乐与节拍', '/music/index.html'],
+      ['基础物理', '/subjects/index.html'],
+      ['机械与桥梁', '/engineering/index.html'],
+      ['光影与视觉', '/optics/index.html'],
+      ['飞行与航海', '/flight/index.html'],
+      ['分子与化学', '/chemistry/index.html'],
+      ['细胞与遗传', '/biology/index.html'],
+      ['人体与感官', '/body/index.html'],
+      ['星空天文', '/astro/index.html'],
+      ['天体物理', '/astrophysics/index.html'],
+      ['地质与气象', '/earth/index.html'],
+      ['计算机原理', '/cs/index.html'],
+      ['社会与规则', '/civics/index.html'],
+      ['AI 专题', 'https://ai.lucca.top/'],
     ],
   );
-  const labels = cards.map(m => m[2]).join('、');
-  assert.ok(html.includes('lucca · ' + labels + '</title>'));
+  assert.ok(html.includes('lucca · 学科目录</title>'));
   for (const field of ['og:title', 'twitter:title']) {
-    assert.ok(html.includes(`${field}" content="lucca · ${labels}"`), field);
+    assert.ok(html.includes(`${field}" content="lucca · 学科目录"`), field);
   }
-  assert.doesNotMatch(html, /href=["'][^"']*\/pinyin/);
 });
 
-test('天文馆的 3D 模块、样式与许可都在本地', () => {
+test('星空天文的模型模块、样式与许可都在本地', () => {
   for (const file of [
     'index.html',
     'app.js',
@@ -79,7 +84,7 @@ test('天文馆的 3D 模块、样式与许可都在本地', () => {
     );
   }
   assert.match(read('www/astro/index.html'), /\/shared\/three\/three.module.js/);
-  assert.match(read('scripts/publish_homepage.py'), /'astro'\).rglob\('\*'\)/);
+  assert.match(read('scripts/publish_homepage.py'), /'astro': \(/);
   assert.match(read('.github/workflows/publish-www.yml'), /www\/astro\/\*\*/);
 });
 
@@ -145,7 +150,7 @@ test('行星、月相和题库数据', async () => {
   }
 });
 
-test('天文馆资源清单、大小和无内嵌图片的 glTF 2.0 网格', async () => {
+test('星空天文资源清单、大小和无内嵌图片的 glTF 2.0 网格', async () => {
   const { maps, models, modelFile, textureFile, surfaces, shapes } = await import(
     '../www/astro/assets.js'
   );

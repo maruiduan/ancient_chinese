@@ -16,7 +16,8 @@ export async function studio(stage) {
     stage.drawNow();
   }
 
-  if (new URLSearchParams(location.search).get('renderer') === '2d') return paper();
+  // Planar labs never request WebGL, even if a solids context already exists.
+  if (!stage.build || new URLSearchParams(location.search).get('renderer') === '2d') return paper();
   if (!shared) {
     const canvas = stage.canvas.dataset.renderer ? document.createElement('canvas') : stage.canvas;
     // Remain interactive while the optional local modules load.

@@ -34,6 +34,7 @@ function watchCanvas() {
     this.canvas.polys = [];
     this.canvas.handles = [];
     this.canvas.dashes = [];
+    this.canvas.arcs = [];
     return clearRect.apply(this,args);
   };
   proto.fillText = function (text,x,y,...args) {
@@ -63,6 +64,7 @@ function watchCanvas() {
     return stroke.apply(this,args);
   };
   proto.arc = function (x,y,r,...args) {
+    this.canvas.arcs?.push({ x,y,r,angle:args[0],end:args[1] });
     if (r>=7 && args[0]===0) this.canvas.handles?.push({ x,y,r });
     return arc.call(this,x,y,r,...args);
   };
@@ -144,17 +146,18 @@ function inspectLab(paper) {
     if (strings.some(s=>/\p{Script=Han}/u.test(s))) issues.push('Chinese text in English');
   }
   if (performance.getEntriesByType('resource').some(r => new URL(r.name).origin!==location.origin)) issues.push('external asset');
-  if (paper) {
+  if (paper || document.getElementById('lab').dataset.mode!=='polyhedra') {
     const canvas = document.querySelector('#stage canvas[data-renderer="2d"]');
     if (!canvas || document.querySelectorAll('#stage canvas').length!==1) return [...issues,'missing paper canvas'];
+    if (getComputedStyle(canvas).touchAction!=='none') issues.push('canvas cannot drag');
     const ratio = Math.min(2,devicePixelRatio);
     if (!canvas.ariaLabel || canvas.width!==Math.round(canvas.clientWidth*ratio) ||
         canvas.height!==Math.round(canvas.clientHeight*ratio)) issues.push('canvas resolution or label');
     const c = canvas.getContext('2d');
     const rgba = c.getImageData(0,0,canvas.width,canvas.height).data;
-    let colored = 0;
-    for (let i=0; i<rgba.length; i+=64) if (rgba[i+3] && Math.abs(rgba[i]-rgba[i+2])>40) colored++;
-    if (colored<12) issues.push('blank canvas');
+    let ink = 0;
+    for (let i=0; i<rgba.length; i+=64) if (rgba[i+3]>100 && rgba[i]+rgba[i+1]+rgba[i+2]<535) ink++;
+    if (ink<12) issues.push('blank canvas');
     for (const [i,a] of (canvas.labels||[]).entries()) {
       if (a.left<0 || a.top<0 || a.right>canvas.clientWidth || a.bottom>canvas.clientHeight)
         issues.push('clipped ' + a.text);
@@ -169,27 +172,12 @@ function inspectLab(paper) {
   if (contexts.size!==1 || renderers.size!==1 || !canvas || canvas!==view.canvas ||
       document.querySelectorAll('#stage canvas').length!==1) issues.push('WebGL renderer changed');
   if (canvas) {
-    const tapOnly = ['tessellation','pizza'].includes(view.mode);
-    if (getComputedStyle(canvas).touchAction!==(tapOnly?'pan-y':'none')) issues.push('wrong touch action');
+    if (getComputedStyle(canvas).touchAction!=='none') issues.push('wrong touch action');
     const gl = canvas.getContext('webgl2');
     if (gl.isContextLost() || gl.getError()!==gl.NO_ERROR) issues.push('WebGL error');
     const ratio = Math.min(2,devicePixelRatio);
     if (canvas.width!==Math.floor(canvas.clientWidth*ratio) || canvas.height!==Math.floor(canvas.clientHeight*ratio) ||
         !canvas.ariaLabel) issues.push('canvas resolution or label');
-  }
-  if (view.mode==='area' || view.mode==='shapes') {
-    const name = view.mode==='area' ? 'offcut' : 'folding-flap';
-    view.obj(name).traverse(o => {
-      if (!o.isMesh) return;
-      const vertices = o.geometry.attributes.position, p = o.position.clone();
-      for (let i=0; i<vertices.count; i++) {
-        p.fromBufferAttribute(vertices,i).applyMatrix4(o.matrixWorld).project(view.camera);
-        if (Math.max(Math.abs(p.x),Math.abs(p.y))>=1) {
-          issues.push(name+' clipped');
-          break;
-        }
-      }
-    });
   }
   if (view.mode==='polyhedra' && view.obj('section-handle')) {
     const glass = view.obj('section-handle').parent;
@@ -224,7 +212,7 @@ async function geometry(send, site, www, mobile) {
   const { navigate, evaluate, wait, click } = controls(send);
   const { identifier } = await send('Page.addScriptToEvaluateOnNewDocument',{ source:'('+watchPage+')();('+watchCanvas+')()' });
   const page = www+'/geometry/index.html';
-  const width = mobile?390:1440, height = mobile?844:900;
+  const width = mobile?390:1280, height = mobile?844:800;
   const reduced = value => send('Emulation.setEmulatedMedia',{
     features:[{ name:'prefers-reduced-motion', value:value?'reduce':'no-preference' }],
   });
@@ -298,11 +286,10 @@ async function geometry(send, site, www, mobile) {
     assert.equal(status.properties.find(p=>p.name==='live').value.value,'polite');
     assert.equal(status.properties.find(p=>p.name==='atomic').value.value,true);
   }
-  async function asymmetricFold(isPaper) {
+  async function asymmetricFold() {
     await click('#shape-square');
     await paint();
-    const axes = await evaluate(isPaper ? 'document.querySelector("#stage canvas").dashes.length' :
-      'view.obj("mirror-0").parent.children.filter(o=>o.name.startsWith("mirror-")).length');
+    const axes = await evaluate('document.querySelector("#stage canvas").dashes.length');
     assert.equal(axes,4,'show all four mirrors');
     await click('#shape-triangle');
     await focusCanvas();
@@ -319,17 +306,18 @@ async function geometry(send, site, www, mobile) {
     await keyboard('ArrowLeft','ArrowLeft');
     await instructions(/Corner 3 of 3.*4 left, 2 down.*Angle\s*90°/);
     await click('#fold');
-    await check('asymmetric trial fold',false,isPaper);
-    if (isPaper) {
-      const flap = (await panels())[1];
-      assert.ok(flap.every(([x,y])=>x>0 && y>0));
-    } else assert.ok(await evaluate('view.obj("folding-flap").children.length>0'));
+    await check('asymmetric trial fold');
+    const flap = (await panels())[1];
+    assert.ok(flap.every(([x,y])=>x>0 && y>0));
     await click('#shape-triangle');
     await paint();
   }
   const paper = name => check(name,false,true);
   const handles = () => evaluate('document.querySelector("#stage canvas").handles');
   const panels = () => evaluate('document.querySelector("#stage canvas").polys.map(p=>p.points)');
+  const xy = ({x,y})=>[x,y];
+  const arcs = () => evaluate('document.querySelector("#stage canvas").arcs');
+  const grip = async () => xy((await handles())[0]);
   const middle = p => [0,1].map(k=>p.reduce((sum,q)=>sum+q[k],0)/p.length);
   async function paperPeg() {
     const [{x,y}] = await handles();
@@ -391,7 +379,8 @@ async function geometry(send, site, www, mobile) {
         return context.call(this,type,...args);
       };` });
     await navigate(page+'?lang=zh');
-    await wait('window.noGL && document.fonts.status==="loaded"');
+    await wait('document.querySelector("canvas[data-renderer=\'2d\']") && document.fonts.status==="loaded"');
+    assert.ok(await evaluate('!window.noGL'));
     await paper('Chinese paper shapes');
     await instructions(/空格键.*方向键/);
     await paperPeg();
@@ -404,7 +393,7 @@ async function geometry(send, site, www, mobile) {
       assert.equal(vertices.length,12);
       const {x,y} = vertices[i], opposite = vertices[(i+6)%12];
       await drag([x,y],[x+2,y+1]);
-      assert.deepEqual((await handles())[i],vertices[i],'tap moved corner '+i);
+      assert.deepEqual(xy((await handles())[i]),xy(vertices[i]),'tap moved corner '+i);
       await drag([x,y],[x+(x-opposite.x)*.1,y+(y-opposite.y)*.1]);
       const moved = (await handles())[i];
       assert.ok(Math.hypot(moved.x-x,moved.y-y)>7,'stuck corner '+i);
@@ -418,7 +407,7 @@ async function geometry(send, site, www, mobile) {
     await click('#fold');
     await paper('trial fold');
     assert.notDeepEqual(await panels(),unfolded);
-    await asymmetricFold(true);
+    await asymmetricFold();
     await lab('area');
     await paper('paper offcut');
     const [{x,y}] = await handles();
@@ -432,6 +421,7 @@ async function geometry(send, site, www, mobile) {
       await wait('document.querySelector("#slide").value==="100"');
     }
     await lab('polyhedra');
+    await wait('window.noGL');
     await paper('paper solids');
     await instructions(/arrow keys to orbit/);
     const before = await panels();
@@ -533,25 +523,20 @@ async function geometry(send, site, www, mobile) {
     await wait('document.querySelector(\'canvas[data-renderer="2d"]\')');
     await paper('idle context loss');
     assert.ok(await evaluate('document.activeElement===document.querySelector("#stage canvas")'));
-    await instructions(/空格键.*方向键/);
+    await instructions(/方向键/);
     await lab('area');
     await lab('shapes');
     await paperPeg();
     await lab('circle-pi');
     await paperWheel(async () => {
-      // Switch projections while the wheel is still held. Releasing on
-      // the new canvas must neither finish the old drag nor start a new one.
+      // Restore the offscreen solid while dragging a planar object.
       await evaluate('gpu.restoreContext()');
-      await wait('document.querySelector("canvas[data-renderer=webgl]") && view.mode==="roll"');
+      await wait('!view.canvas.getContext("webgl2").isContextLost()');
     });
-    await check('restored wheel');
+    await check('wheel after context restoration');
     assert.ok(Math.abs(+await value('roll')-50)<=1,'restoration reset the wheel');
-    // The local x-axis of the wheel is reversed after half a turn.
-    await drag(await point('wheel'),await point('wheel',[Math.PI*.51,0,0]));
-    assert.equal(await value('roll'),'0');
-    await lab('shapes');
-    await click('#reset');
-    await check('restored shapes');
+    await lab('polyhedra');
+    await check('restored solid');
     assert.deepEqual(await listeners(),initial,'shared resources retained listeners after context loss');
     for (let i=0; i<2; i++) {
       await evaluate('gpu.loseContext()');
@@ -569,23 +554,22 @@ async function geometry(send, site, www, mobile) {
   if (!mobile) await failedRenderer();
   await noWebGL();
   await navigate(page+'?lang=zh');
-  await wait('document.querySelector("#stage canvas[data-renderer=webgl]") && document.documentElement.lang==="zh-CN"');
-  await asyncEval('('+watchScene+')()');
-  await wait('window.paints && document.fonts.status==="loaded"');
+  await wait('document.querySelector("canvas[data-renderer=\'2d\']") && document.fonts.status==="loaded" && document.documentElement.lang==="zh-CN"');
   assert.equal(await evaluate('document.querySelector("details").open'),false);
   await check('Chinese shapes',true);
   await instructions(/空格键.*方向键/);
-  if (!mobile) await contextLoss();
-  const initial = await evaluate('[view.renderer.info.memory.geometries,view.renderer.info.memory.textures]');
-  const tip = await point('corner-0');
+  assert.match(await content('reading'),/面积 = 6 × 4 ÷ 2 = 12/);
+  const tip = await grip();
+  const unit = ((await handles())[1].y-tip[1])/4;
   // A touch drag need not grant transient media activation. Tap first.
   if (mobile) {
-    const tap = await evaluate('(()=>{const r=document.querySelector("#stage canvas").getBoundingClientRect();const [x,y]=view.point("corner-0");return {x:x+r.left,y:y+r.top}})()');
+    const tap = await evaluate('(()=>{const r=document.querySelector("#stage canvas").getBoundingClientRect();const {x,y}=document.querySelector("canvas").handles[0];return {x:x+r.left,y:y+r.top}})()');
     await send('Input.dispatchTouchEvent',{ type:'touchStart',touchPoints:[tap] });
     await send('Input.dispatchTouchEvent',{ type:'touchEnd',touchPoints:[] });
     await paint();
   }
-  await drag(tip,await point('corner-0',[1.05,0,0]));
+  await drag(tip,[tip[0]+unit,tip[1]+unit]);
+  assert.match(await content('reading'),/面积 = 6 × 3 ÷ 2 = 9/);
   assert.match(await content('reading'),/对称轴\s*0/);
   assert.ok(await evaluate('window.strikes>0'),'rubber snap');
   await click('#mirror');
@@ -601,35 +585,35 @@ async function geometry(send, site, www, mobile) {
     await click('#shape-'+kind);
     await check(kind);
     if (kind==='square') assert.match(await content('reading'),/Right\s*4/);
-    if (kind==='pentagon') assert.ok(await evaluate('!!view.obj("corner-4")'));
+    if (kind==='pentagon') assert.equal((await handles()).length,5);
   }
-  await asymmetricFold(false);
-  await drag(await point('corner-0'),await point('corner-0',[4,0,0]));
-  await drag(await point('corner-1'),await point('corner-1',[0,0,1]));
+  await asymmetricFold();
+  const [a,b] = (await handles()).map(xy);
+  await drag(a,[a[0]+4*unit,a[1]]);
+  await drag(b,[b[0],b[1]+unit]);
   assert.match(await content('reading'),/Angle\s*92°[\s\S]*Right\s*0/);
   await click('#shape-polygon');
   await paint();
-  const vertex = await point('corner-1');
+  const vertex = xy((await handles())[1]);
   await drag(vertex,[vertex[0]+2,vertex[1]+1]);
-  assert.deepEqual(await point('corner-1'),vertex,'tap snapped a regular vertex');
+  assert.deepEqual(xy((await handles())[1]),vertex,'tap snapped a regular vertex');
   assert.match(await content('reading'),/Mirrors\s*6/);
-  const unfolded = await evaluate('view.checksum');
+  const unfolded = await panels();
   await click('#fold');
   await paint();
-  assert.notEqual(await evaluate('view.checksum'),unfolded,'reduced-motion fold invisible');
+  assert.notDeepEqual(await panels(),unfolded,'reduced-motion fold invisible');
   await click('#fold');
   await paint();
-  assert.equal(await evaluate('view.checksum'),unfolded,'second tap should unfold');
+  assert.deepEqual(await panels(),unfolded,'second tap should unfold');
   await slide('sides',12);
   await check('12 sides');
-  const corner = await point('corner-1');
-  await drag(corner,await point('corner-1',[.23,0,-.39]));
-  const moved = await point('corner-1');
-  assert.ok(Math.hypot(moved[0]-corner[0],moved[1]-corner[1])>8,'stuck WebGL corner');
+  const corner = xy((await handles())[1]);
+  await drag(corner,[corner[0]+10,corner[1]-17]);
+  const moved = xy((await handles())[1]);
+  assert.ok(Math.hypot(moved[0]-corner[0],moved[1]-corner[1])>8,'stuck planar corner');
   assert.doesNotMatch(await content('reading'),/Mirrors\s*12/);
   await click('#reset');
   await check('Reset shapes',true);
-  assert.deepEqual(await evaluate('[view.renderer.info.memory.geometries,view.renderer.info.memory.textures]'),initial);
 
   await evaluate('document.querySelector("#stage canvas").focus()');
   await keyboard('ArrowRight','ArrowRight');
@@ -639,22 +623,24 @@ async function geometry(send, site, www, mobile) {
   console.log(width,'geoboard passed');
   await lab('area');
   await check('English area',true);
-  for (const progress of [15,21,89]) {
-    await slide('slide',progress);
-    await paint();
-    const [x,y] = await evaluate('view.obj("offcut").position.toArray()');
-    assert.ok(x<=4/3+1e-6 || y>.376,'interpenetrating offcut at '+progress+'%');
-  }
+  const [start,base] = (await handles()).map(xy);
+  await slide('slide',100);
+  await paint();
+  const slot = await grip(), step = (slot[0]-start[0])/6;
   await slide('slide',0);
   await paint();
-  const start = await point('offcut');
-  const slot = await point('offcut',[6,0,0]);
-  const midway = await point('offcut',[1.8,0,0]);
+  const midway = [start[0]+1.8*step,start[1]];
   await drag(start,midway);
-  const grip = await point('offcut');
-  assert.ok(Math.abs(grip[0]-midway[0])<2,'lift delayed the horizontal drag');
-  await drag(grip,slot);
-  assert.equal(await value('slide'),'100','direct block snap');
+  const halfGrip = await grip();
+  assert.ok(Math.abs(halfGrip[0]-midway[0])<2,'offcut did not follow the pointer');
+  await drag(halfGrip,slot);
+  assert.equal(await value('slide'),'100','direct offcut snap');
+  await drag(base,[base[0]+step,base[1]]);
+  assert.equal(await value('base'),'7');
+  assert.match(await content('reading'),/28 square/);
+  const h = xy((await handles())[2]);
+  await drag(h,[h[0],h[1]+step]);
+  assert.equal(await value('height'),'5');
   for (const proof of ['parallelogram','triangle','trapezoid']) {
     await click('#proof-'+proof);
     await slide('base',7);
@@ -664,16 +650,16 @@ async function geometry(send, site, www, mobile) {
     assert.match(reading,proof==='trapezoid'?/25 square/:proof==='triangle'?/17.5 square/:/35 square/);
     await slide('slide',61);
     await check(proof);
-    const middle = await evaluate('view.checksum');
+    const mid = await panels();
     await slide('slide',100);
     await paint();
     assert.equal(await content('reading'),reading);
-    assert.notEqual(await evaluate('view.checksum'),middle);
+    assert.notDeepEqual(await panels(),mid);
     if (proof!=='parallelogram') {
-      const target = await point('offcut');
+      const target = await grip();
       await slide('slide',0);
       await paint();
-      await drag(await point('offcut',[0,.53,0]),target);
+      await drag(await grip(),target);
       assert.equal(await value('slide'),'100',proof+' grip dragged to target');
     }
   }
@@ -694,9 +680,25 @@ async function geometry(send, site, www, mobile) {
   await language('zh');
   await check('Chinese trapezoid',true);
 
+  // No renderer, decoder or WebGL context needed for any planar lab.
+  for (const name of ['tessellation','circle-pi']) {
+    await lab(name);
+    await check(name+' before solids');
+  }
+  assert.ok(await evaluate('contexts.size===0 && !performance.getEntriesByType("resource").some(r=>r.name.includes("/three/"))'));
   console.log(width,'area passed');
   await lab('polyhedra');
+  await wait('document.querySelector("canvas[data-renderer=webgl]")');
+  await asyncEval('('+watchScene+')()');
+  await wait('window.paints && document.fonts.status==="loaded"');
   await check('Chinese cube',true);
+  const initial = await evaluate('[view.renderer.info.memory.geometries,view.renderer.info.memory.textures]');
+  if (!mobile) {
+    await contextLoss();
+    await lab('circle-pi');
+    await click('#reset');
+    await lab('polyhedra');
+  }
   const before = await evaluate('view.checksum');
   await drag([130,150],[196,189]);
   assert.notEqual(await evaluate('view.checksum'),before,'orbit did not move');
@@ -786,21 +788,22 @@ async function geometry(send, site, www, mobile) {
   await keyboard(' ','Space');
   await paint();
   assert.match(await content('reading'),/Large orange triangle/);
-  const position = await point('tan-0');
+  const position = middle((await panels()).at(-1));
   const beforeMove = (await accessible('#stage canvas')).description.value;
   await keyboard('ArrowLeft','ArrowLeft');
   assert.notEqual((await accessible('#stage canvas')).description.value,beforeMove);
   await instructions(/From centre, .*To reach the target/);
   await paint();
-  assert.ok((await point('tan-0'))[0]<position[0]);
+  assert.ok((middle((await panels()).at(-1)))[0]<position[0]);
   for (const puzzle of ['free','square','house','boat','swan','cat']) {
     await click('#puzzle-'+puzzle);
     await check(puzzle);
   }
+  const drawing = await panels(), pieces = drawing.slice(-7);
+  pieces.unshift(pieces.pop());
   for (let i=0; i<7; i++) {
-    const from = await point('tan-'+i);
-    const [x,y] = await point('slot-'+i);
-    const raised = () => evaluate('view.obj("tan-'+i+'").position.y>.35');
+    const from = middle(pieces[i]), [x,y] = middle(drawing[i]);
+    const raised = () => evaluate('document.querySelector("canvas").polys.at(-1).shadow>0');
     await drag(from,[x+3,y-2],async()=>{
       await paint();
       assert.ok(await raised(),'piece was not lifted');
@@ -823,21 +826,29 @@ async function geometry(send, site, www, mobile) {
     await click('#tile-'+n);
     await check('tiles '+n);
     assert.match(await content('reading'),n===5?/324° < 360°[\s\S]*36° gap/:/= 360°/);
-    assert.ok(await evaluate('!!view.obj("tile-2")'));
+    if (n===6) {
+      const [x,y] = middle((await panels()).at(-3));
+      await drag([x,y],[x+65,y-35]);
+      assert.match(await content('reading'),/2 × 120° = 240°[\s\S]*120° gap/);
+      await click('#fill');
+      await paint();
+      assert.match(await content('reading'),/3 × 120° = 360°/);
+    }
   }
 
   console.log(width,'tangram and tiles passed');
   await lab('circle-pi');
   await check('English wheel',true);
-  const axle = await point('wheel');
-  await drag(axle,await point('wheel',[Math.PI*.6,0,0]));
+  const [axle] = await handles();
+  await drag(xy(axle),[axle.x+1.2*Math.PI*axle.r,axle.y]);
   assert.ok(Math.abs(+await value('roll')-60)<2);
   for (const d of ['1','1.5','2.0']) {
     await click('[id="diameter-'+d+'"]');
     await slide('roll',45);
     await check('wheel '+d);
-    const [angle,length] = await evaluate('[-view.obj("wheel").rotation.z,view.obj("ribbon").scale.x]');
-    assert.ok(Math.abs(angle/2-length)<1e-7 && Math.abs(angle-Math.PI*.9)<1e-7);
+    const rim = (await arcs()).at(-2);
+    assert.ok(Math.abs(rim.angle-Math.PI*1.4)<1e-7);
+    assert.ok((await content('reading')).includes((Number(d)*Math.PI*.45).toFixed(2)));
     await slide('roll',100);
     assert.ok((await content('reading')).includes((Number(d)*Math.PI).toFixed(2)));
   }
@@ -845,17 +856,28 @@ async function geometry(send, site, www, mobile) {
   await check('Chinese wheel',true);
   await click('#mode-pizza');
   await check('Chinese sectors',true);
+  const handleR = await grip();
+  const r = (await arcs())[0].r;
+  await drag(handleR,[handleR[0],handleR[1]+r/2]);
+  assert.equal(await value('radius'),'2');
+  assert.match(await content('reading'),/π × 2² ≈ 12.57/);
+  await slide('radius',4);
+  await paint();
+  await drag([130,180],[280,180]);
+  assert.ok(+await value('interleave')>30);
+  await slide('interleave',0);
+  await paint();
   await checkTap(() => value('interleave'));
   await language('en');
   for (const n of [4,8,12,16,24]) {
     await click('#wedges-'+n);
     await slide('interleave',0);
     await paint();
-    const pie = await evaluate('view.checksum');
+    const pie = await arcs();
     await slide('interleave',100);
     await check('interlocked '+n);
-    assert.notEqual(await evaluate('view.checksum'),pie);
-    assert.ok(await evaluate('!!view.obj("sector-'+(n-1)+'") && !view.obj("sector-'+n+'")'));
+    assert.notDeepEqual(await arcs(),pie);
+    assert.equal((await arcs()).length,2*n);
   }
   await wait('location.search.includes("lang=en") && location.hash==="#circle-pi"');
   await click('#mode-roll');
@@ -871,6 +893,9 @@ async function geometry(send, site, www, mobile) {
   await reduced(true);
   await lab('shapes');
   await check('return to first bench');
+  await lab('polyhedra');
+  await click('#reset');
+  await check('solid remount');
   assert.deepEqual(await evaluate('[view.renderer.info.memory.geometries,view.renderer.info.memory.textures]'),initial);
   await resize(mobile?320:1180,820,mobile?3:1.25);
   await evaluate('document.documentElement.style.setProperty("--sans","DejaVu Sans, monospace")');
@@ -889,13 +914,13 @@ async function geometry(send, site, www, mobile) {
     const card = 'a[href="/geometry/index.html?lang=en"]';
     await wait('document.querySelector('+JSON.stringify(card)+')');
     await click(card);
-    await wait('document.querySelector("#title")?.innerText==="Shapes & Mirrors" && document.querySelector("canvas[data-renderer=webgl]")');
+    await wait('document.querySelector("#title")?.innerText==="Shapes & Mirrors" && document.querySelector("canvas[data-renderer=\'2d\']")');
     await navigate(page+'?lang=en#polyhedra');
     await wait('document.querySelector("#solid-prism") && document.querySelector("canvas[data-renderer=webgl]")');
     await drag([120,120],[170,155]);
     await wait('document.querySelector("#unfold").value==="75"');
     await send('Page.removeScriptToEvaluateOnNewDocument',block);
   }
-  console.log('Geometry Hall',width,height,'WebGL · 5 labs · zh + en passed');
+  console.log('Geometry',width,height,'4 planar labs + WebGL solids · zh + en passed');
 }
 run(geometry,30000).catch(error => { console.error(error); process.exitCode=1; });

@@ -14,11 +14,11 @@ const stage = studio($('#stage'), tap)
 const stations = {
   budget: {
     build: budgetStation, initial: () => ({levels: {...initialLevels}, event: null, next: 0}),
-    question: ['金币怎么分？', 'How to share?'], hint: ['点建筑分金币', 'Tap to move coins'],
+    question: ['金币怎么分？', 'How to share?'], hint: ['点建筑，分金币', 'Tap to move coins'],
   },
   decision: {
     build: decisionStation, initial: () => ({counts: shuffle(), round: 0, mode: 'vote', leader: 9}),
-    question: ['听谁的？', 'Who decides?'], hint: ['点小人拍板', 'Tap a decider'],
+    question: ['听谁的？', 'Who decides?'], hint: ['点一位小朋友做决定', 'Tap a child to choose'],
   },
   rules: {
     build: rulesStation, initial: () => ({rules: {...balanced}}),
@@ -26,7 +26,7 @@ const stations = {
   },
   trade: {
     build: tradeStation, initial: () => ({mode: 'wall', friction: 0}),
-    question: ['怎样过海？', 'How to cross?'], hint: ['点小岛试试', 'Tap an island'],
+    question: ['怎样过海？', 'How to cross?'], hint: ['点小岛，换种走法', 'Tap an island'],
   },
 }
 const states = {}
@@ -193,7 +193,7 @@ function draw() {
   const tab = stations[active]
   $('#question').textContent = t(...tab.question)
   $('#hint').textContent = t(...tab.hint)
-  label($('#stage canvas'), $('#question').textContent+' '+$('#hint').textContent)
+  label($('#stage canvas'), $('#question').textContent+' '+$('#hint').textContent+t('。拖动可旋转。', '. Drag to turn.'))
   reading.dataset.warn = false
   const displays = {budget: drawBudget, decision: drawDecision, rules: drawRules, trade: drawTrade}
   displays[active]()

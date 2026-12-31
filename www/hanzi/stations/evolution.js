@@ -134,10 +134,11 @@ function brush(root) {
 export function brushDesk({s,t,title,read,actions,pick},practice) {
   title(practice?'提按运笔':'宣纸落墨',practice?'Brush pressure':'Ink on paper','慢按快提','Press or glide',
     practice?'毛笔一按就铺开，轻轻一提就收尖，方块字也能像你一样跳舞！':'软软的毛笔能转弯，宣纸会吸住墨汁，画一条弯弯的小河吧！');
-  s.view(7.31,7.32,2.16,1.03,0);
-  // A tilted desk keeps pen coordinates in the same local XY plane as the texture.
+  // Square the orthographic camera to the paper in both renderers.
+  const pitch=1.017;
+  s.flat(7.31,7.52,2.13,pitch);
   const desk=group(s.root,0,2.13,0);
-  desk.rotation.x=-1.017;
+  desk.rotation.x=-pitch;
   box(desk,'walnut',0,0,-.25,6.423,5.67,.38,.122);
   box(desk,'jade',0,0,-.064,6.202,5.431,.036);
   box(desk,'paper',-.274,0,0,4.996,4.996,.074);

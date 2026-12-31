@@ -26,6 +26,17 @@ export function regularPolygon(sides, radius = 3) {
 const det = ([x, y], [u, v]) => x * v - y * u;
 const next = (p, i) => p[(i + 1) % p.length];
 export const area = p => Math.abs(p.reduce((sum, v, i) => sum + det(v, next(p, i)), 0)) / 2;
+// Use a grid-aligned base when there is one. A child can count these
+// lengths directly without projecting a sloping side onto an axis.
+export function gridBases(points) {
+  if (points.length > 4 || !points.flat().every(Number.isInteger)) return null;
+  const { top, height } = bounds(points);
+  const upper = points.filter(p => p[1] === top);
+  const lower = points.filter(p => p[1] === top + height);
+  if (upper.length + lower.length !== points.length) return null;
+  const widths = [bounds(lower).width, bounds(upper).width].filter(Boolean);
+  return { widths, height };
+}
 export const rightAngle = angle => Math.round(angle) === 90;
 function interiorAngle(points,i) {
   const u = sub(points.at(i-1),points[i]), w = sub(next(points,i),points[i]);
@@ -113,20 +124,8 @@ export function moveCorner(points, index, target, regular) {
   return distance(from,next[index])>1e-6 ? next : points;
 }
 
-// Only translate or turn while the bottom clears the base and its inlay.
-// The triangle and trapezoid copies start stacked on the base.
-export function blockPose(progress, cut) {
-  const start = cut ? .19 : 0, end = .91;
-  const travel = clamp((progress-start)/(end-start),0,1);
-  const lift = cut ? clamp((progress-.105)/(start-.105),0,1) : 1;
-  const lower = clamp((1-progress)/(1-end),0,1);
-  const rest = .021, stack = .375, rise = cut ? .24 : .61;
-  const bottom = rest+stack*lift*lower+rise*Math.sin(Math.PI*travel);
-  return { travel, bottom, start, end, peak:rest+stack+rise };
-}
-
 // A right triangle or right trapezoid and its half-turned twin form a
-// rectangle. Turn the raised copy around its centroid while sliding it,
+// rectangle. Turn the copy around its centroid while sliding it,
 // so a long base does not sweep the piece off the workbench.
 export function rearrange(kind, b, h, top, t) {
   if (kind === 'parallelogram') {
@@ -153,49 +152,25 @@ export function tiling(n) {
 export function rolling(d, t) {
   return { radius: d / 2, angle: t * TAU, length: t * Math.PI * d, circumference: Math.PI * d };
 }
-export function pizza(n, r, t) {
-  const half = Math.PI / n;
-  const step = r * Math.sin(half), height = r * Math.cos(half);
-  // Lift alternate sectors before opening the two fans. The tips follow
-  // arcs of increasing radius. In the straight limit their spacing within
-  // each row tends to one chord, with a half-chord offset between rows.
-  const open = clamp((t-.1)/.6,0,1);
-  const join = clamp((t-.75)/.25,0,1);
-  const bend = 1-open;
-  // Opposite fans already alternate when each has an odd number of
-  // sectors. With even counts, shift them a half-sector each way.
-  const stagger = n%4 === 0 ? bend : 0;
-  const offset = r*(.1*clamp(open*5,0,1) + .48*Math.sin(Math.PI*open)**2);
-  const wedges = Array.from({length:n},(_,i) => {
-    const sign = i%2 ? 1 : -1;
-    const col = Math.floor(i/2)-(n/2-1)/2;
-    const phase = half*(4*col-stagger);
-    const theta = bend*phase;
-    const angle = sign*(Math.PI/2-theta);
-    const span = step*open*phase/(2*half);
-    const x = span*(theta ? Math.sin(theta)/theta : 1) + sign*step*open/2;
-    const y = sign*(mix(offset,-height/2,join) - span*(theta ? 2*Math.sin(theta/2)**2/theta : 0));
-    return { tip:[x,y],angle,half,area:half*r*r };
-  });
-  return { wedges, width: n * step, height, area: Math.PI * r * r };
-}
-
-// On paper there is no lift. Open two contiguous semicircles on opposite
-// sides of the diameter, then use the same straight rows and join as in 3D.
-export function paperSectors(n,r,t) {
-  if (t>=.7) return pizza(n,r,t).wedges;
-  const open = t/.7, half = Math.PI/n, bend = half*(1-open);
+// Swing two semicircles into straight rows, then join their alternating
+// tips. Each piece retains its radius, angle and area throughout the move.
+export function sectors(n,r,t) {
+  const half = Math.PI/n, open = Math.min(1,t/.7), join = clamp((t-.75)/.25,0,1);
+  const step = r*Math.sin(half), height = r*Math.cos(half);
+  const bend = half*(1-open);
   // Adjacent tips lie on a circle with angular spacing 2*bend. Choose its
   // radius so adjacent arc endpoints meet on their common angle bisector.
-  const radius = r*Math.sin(half-bend)/Math.sin(bend);
+  const radius = bend ? r*Math.sin(half-bend)/Math.sin(bend) : 0;
   const edge = Math.cos((n/2-1)*bend);
-  return Array.from({length:n},(_,i) => {
+  const wedges = Array.from({length:n},(_,i) => {
     const sign = i%2 ? 1 : -1;
-    const theta = (2*Math.floor(i/2)-(n/2-1))*bend;
-    const x = radius*Math.sin(theta)+sign*r*Math.sin(half)*open/2;
-    const y = sign*(radius*(Math.cos(theta)-edge)+.1*r*open);
-    return { tip:[x,y],angle:sign*(Math.PI/2-theta),half };
+    const col = 2*Math.floor(i/2)-(n/2-1);
+    const theta = col*bend;
+    const x = (bend ? radius*Math.sin(theta) : col*step)+sign*step*open/2;
+    const y = sign*(radius*(Math.cos(theta)-edge)+mix(.1*r*open,-height/2,join));
+    return { tip:[x,y],angle:sign*(Math.PI/2-theta),half,area:half*r*r };
   });
+  return { wedges, width:n*step, height, area:Math.PI*r*r };
 }
 
 // Each pair gives a square's column and row on the unfolded sheet.

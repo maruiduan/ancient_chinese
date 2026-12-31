@@ -15,7 +15,8 @@ let state = select(), scene;
 
 function language() {
   document.documentElement.lang = tr('zh-CN', 'en');
-  document.title = tr('自然拼读 · 3D 机关工坊 · lucca.top', 'Phonics Workshop · lucca.top');
+  document.title = tr('自然拼读 · lucca.top', 'Phonics · lucca.top');
+  $('.brand a').setAttribute('href', tr('/', '/?lang=en'));
   $('meta[name=description]').content = tr('拖动磁铁，转动滚筒，听一听英语单词是怎么变的。',
     'Slide magnets and spin the drum to hear how words change.');
   for (const [el, zh] of labels) {
@@ -44,10 +45,21 @@ function fallbackTiles(view) {
   $('#fallback').replaceChildren(...tiles);
 }
 
+function hint(machine, active) {
+  if (stage.dataset.renderer === 'dom') return tr('点字母，听读音', 'Tap a letter');
+  if (machine === 'tumbler') return tr('上下拨滚筒', 'Spin the drum');
+  if (machine === 'vowel-teams') return active ?
+    tr('把元音拉开', 'Pull vowels apart') : tr('把元音推到一起', 'Slide vowels together');
+  const letter = machine === 'magic-e' ? 'e' : 'r';
+  return active ? tr('向右拉开 ' + letter, 'Slide ' + letter + ' right') :
+    tr('向左推 ' + letter, 'Slide ' + letter + ' left');
+}
+
 function render(reset = false) {
   const view = model(state);
   const { machine, index, active, word, facet } = view;
   Object.assign(stage.dataset, { machine, index, active, word, facet: facet ?? '' });
+  $('#hint').textContent = hint(machine, active);
   $('#read strong').textContent = word;
   $('#read').setAttribute('aria-label', tr('听读音 ', 'Listen to ') + word);
   const drum = machine === 'tumbler';
@@ -145,6 +157,7 @@ function fallback() {
   scene?.dispose();
   scene = null;
   stage.dataset.renderer = 'dom';
+  $('#hint').textContent = hint(state.machine, state.active);
   canvas.hidden = true;
   $('#fallback').hidden = false;
   fallbackTiles(model(state));
@@ -160,6 +173,7 @@ async function startStage() {
     $('#fallback').hidden = true;
     $('#fallback').replaceChildren();
     stage.dataset.renderer = 'webgl';
+    $('#hint').textContent = hint(state.machine, state.active);
   } catch { fallback(); }
 }
 

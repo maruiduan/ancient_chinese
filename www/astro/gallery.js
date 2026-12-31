@@ -82,7 +82,7 @@ export function skyPage() {
     'constellation-depth',
   );
   function paint() {
-    toggle.innerHTML = tr('<span>地球视角连线</span><span>3D 立体纵深视角</span>');
+    toggle.innerHTML = tr('<span>地球视角</span><span>看远近</span>');
     toggle.setAttribute('aria-pressed', state.depth);
   }
   paint();

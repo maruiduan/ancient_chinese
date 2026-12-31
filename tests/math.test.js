@@ -69,8 +69,8 @@ test('Every rectangle has one button per orientation and no duplicate square', (
 });
 
 test('Each small number has its own palette, including seven bands and three rows of slate', () => {
-  const colors = [null, '#d93829', '#e87d1e', '#ebc026', '#389948', '#2b78c5', '#7848b8',
-    '#4849a4', '#c2367c', '#8d969f', '#fffdf8'];
+  const colors = [null, '#a94835', '#db955e', '#dfbf70', '#437460', '#3f677d', '#745779',
+    '#434d70', '#934863', '#8d969f', '#fffdf8'];
   for (let n = 1; n <= 10; n++) {
     const tiles = Array.from({ length: n }, (_, i) => blockStyle(n, i));
     const expected = n === 7 ? [1,2,3,4,5,7,6].map(i => colors[i]) :

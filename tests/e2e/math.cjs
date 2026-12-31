@@ -74,9 +74,12 @@ function canvasIssues() {
   const figure = document.querySelector('figure').getBoundingClientRect();
   if (stage.bottom > figure.bottom || stage.top < figure.top || c.clientHeight < stage.height - 1)
     issues.push('stage clipped');
-  if (innerWidth === 390 && innerHeight === 844 &&
-      (stage.height < innerHeight*.6 || stage.bottom + scrollY > innerHeight))
-    issues.push('stage size or placement ' + JSON.stringify(stage));
+  if (innerWidth === 390 && innerHeight === 844) {
+    // Keep the model and its first controls together without scrolling.
+    const first = document.querySelector('#controls > :first-child').getBoundingClientRect();
+    if (stage.height < 320 || stage.bottom > first.top || first.bottom + scrollY > innerHeight)
+      issues.push('stage size or placement ' + JSON.stringify(stage));
+  }
   if (document.querySelector('main [style],style,script:not([src])')) issues.push('inline style or script');
   const nav = document.querySelector('#labs');
   const tabs = [...nav.children];
@@ -163,8 +166,8 @@ function blockGrid(rows, cols) {
   const xs = tiles.map(b => b.x), ys = tiles.map(b => b.y);
   const left = Math.min(...xs), top = Math.min(...ys);
   const dx = Math.max(...xs)-left || 1, dy = Math.max(...ys)-top || 1;
-  const palette = { r:'d93829', o:'e87d1e', y:'ebc026', g:'389948', b:'2b78c5', i:'4849a4',
-    v:'7848b8', m:'c2367c', l:'adb5bd', s:'8d969f', d:'6d757d', w:'fffdf8' };
+  const palette = { r:'a94835', o:'db955e', y:'dfbf70', g:'437460', b:'3f677d', i:'434d70',
+    v:'745779', m:'934863', l:'adb5bd', s:'8d969f', d:'6d757d', w:'fffdf8' };
   const grid = Array.from({ length: rows }, () => Array(cols).fill('.'));
   for (const { x, y } of tiles) {
     const row = Math.round((y-top)*(rows-1)/dy), col = Math.round((x-left)*(cols-1)/dx);
@@ -178,7 +181,7 @@ function blockGrid(rows, cols) {
       // Uppercase marks a lighter, rotated copy of the same staircase.
       else if (matches(pixel, rgb.map((v, j) => v*.63 + [255,253,248][j]*.37))) grid[row][col] = key.toUpperCase();
     }
-    if (grid[row][col] === 'w' && side >= 40 && !matches(at(.03,.5), [217,56,41]))
+    if (grid[row][col] === 'w' && side >= 40 && !matches(at(.03,.5), [169,72,53]))
       throw Error('Missing red trim on a ten');
   }
   return grid.map(row => row.join(''));
@@ -310,6 +313,7 @@ async function math(send, site, www, mobile) {
   }
 
   await wait('document.querySelector("#unit")');
+  assert.equal(await evaluate('document.querySelector("h1").textContent'), '数学实验');
   const pressed = id => evaluate('document.getElementById("' + id + '").ariaPressed');
   const speechCalls = () => evaluate('speechCalls.splice(0)');
   const stopped = async () => {
@@ -360,9 +364,9 @@ async function math(send, site, www, mobile) {
     await sample('balance after context restore');
   }
   // The visible drawer supplies real draggable meshes, even from a puzzle.
-  const leftPan = mobile ? [.196,.55] : [.269,.45];
+  const leftPan = mobile ? [.196,.49] : [.269,.45];
   const rightPan = [1-leftPan[0],leftPan[1]];
-  const five = mobile ? [.814,.89] : [.738,.847];
+  const five = mobile ? [.814,.86] : [.738,.847];
   await focus('mute');
   await key('Enter');
   assert.equal(await pressed('mute'),'true');
@@ -381,7 +385,7 @@ async function math(send, site, www, mobile) {
   await painted();
   await drag(leftPan,[.5,.91]);
   assert.equal(await reading(),'0<3','drag off to remove');
-  await drag(mobile ? [.186,.89] : [.261,.84],leftPan);
+  await drag(mobile ? [.186,.86] : [.261,.84],leftPan);
   assert.equal(await reading(),'x=3','drag the mystery box');
   await click('#puzzles-0');
   await focus('unit');
@@ -659,6 +663,8 @@ async function math(send, site, www, mobile) {
   await tab('integral');
   if (mobile) await metrics(320,640);
   const before = await sample('circle');
+  await drag([.25,.5],[.45,.5]);
+  assert.ok(await evaluate('document.querySelector("#unfold").value > 20 && document.querySelector("#unfold").value < 40'));
   await click('#unroll');
   await wait('document.querySelector("#unfold").value === "100"');
   assert.notEqual(await sample('unrolled'), before);
@@ -823,6 +829,7 @@ async function math(send, site, www, mobile) {
   await send('Emulation.setEmulatedMedia',{ features:[{name:'prefers-reduced-motion',value:'reduce'}] });
   await click('[data-lang=en]');
   assert.equal(await evaluate('localStorage.getItem("lucca-lang")'), 'en');
+  assert.equal(await evaluate('document.querySelector("h1").textContent'), 'Math Labs');
   await listen('en-US');
   await evaluate('spoken.at(-1).dispatchEvent(new Event("error"))');
   assert.equal(await pressed('speak'),'false');
@@ -930,7 +937,7 @@ async function math(send, site, www, mobile) {
   await send('Emulation.setEmulatedMedia',{ features:[] });
   await send('Page.removeScriptToEvaluateOnNewDocument',{ identifier });
   await wait('document.readyState === "complete"');
-  console.log(width, 'Math Ideas Hall passed');
+  console.log(width, 'Math Labs passed');
 }
 
 // SwiftShader can spend more than 15 seconds compiling its first program on a shared runner.

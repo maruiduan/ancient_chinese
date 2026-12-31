@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#fbf8f0">
   <meta name="color-scheme" content="light">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:">
-  <title data-en="Life &amp; Biology 3D Lab · lucca">生命与生物 3D 实验室 · lucca</title>
-  <meta name="description" content="转动生命树，探访细胞工厂，拼出 DNA，看看小猫的遗传与免疫细胞的合作。" data-en="Turn the tree of life, explore a cell, pair DNA bases, mix kitten traits and join the immune team.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' blob:">
+  <title data-en="Cells &amp; Genetics · lucca">细胞与遗传 · lucca</title>
+  <meta name="description" content="观察动植物细胞，给 DNA 碱基配对，看看抗体和白细胞怎样对付病毒。" data-en="Explore animal and plant cells, pair DNA bases and see how antibodies and white blood cells work together.">
   <link rel="canonical" href="https://www.lucca.top/biology/index.html">
   <link rel="icon" href="../favicon.ico">
-  <link rel="stylesheet" href="../shared/print.css?v=4dca22df64df">
+  <link rel="stylesheet" href="../shared/print.css?v=e2bfa61e3f5c">
   <link rel="stylesheet" href="./styles.css">
   <link rel="modulepreload" href="../shared/three/three.module.js">
   <script type="module" src="./app.js"></script>
@@ -85,22 +85,23 @@
   </svg>
   <header>
     <a href="/" id="home" aria-label="返回首页" data-label="Home"><span class="seal">L</span><span>lucca</span></a>
-    <h1 data-en="Life &amp; Biology 3D Lab">生命与生物 3D 实验室</h1>
+    <h1 data-en="Cells &amp; Genetics">细胞与遗传</h1>
     <div class="language" role="group" aria-label="语言" data-label="Language">
       <button data-lang="zh" lang="zh-CN">中文</button><button data-lang="en" lang="en">EN</button>
     </div>
     <button id="mute" aria-pressed="false" aria-label="静音" data-label="Mute"><svg aria-hidden="true"><use href="#speaker"/></svg></button>
   </header>
   <main>
-    <nav id="labs" aria-label="实验台" data-label="Stations">
-      <button data-lab="tree"><svg aria-hidden="true"><use href="#tree"/></svg><span data-en="Tree of Life">生物的种类</span></button>
-      <button data-lab="cell"><svg aria-hidden="true"><use href="#cell"/></svg><span data-en="Cell Factory">细胞工厂</span></button>
-      <button data-lab="dna"><svg aria-hidden="true"><use href="#dna"/></svg><span data-en="DNA &amp; Traits">DNA 与遗传</span></button>
-      <button data-lab="immune"><svg aria-hidden="true"><use href="#immune"/></svg><span data-en="Immunity">免疫大战</span></button>
+    <nav id="labs" aria-label="学习主题" data-label="Topics">
+      <button data-lab="cell"><svg aria-hidden="true"><use href="#cell"/></svg><span data-en="Inside cells">细胞结构</span></button>
+      <button data-lab="dna"><svg aria-hidden="true"><use href="#dna"/></svg><span data-en="DNA &amp; traits">DNA 与遗传</span></button>
+      <button data-lab="immune"><svg aria-hidden="true"><use href="#immune"/></svg><span data-en="Immunity">病毒与免疫</span></button>
+      <button data-lab="tree"><svg aria-hidden="true"><use href="#tree"/></svg><span data-en="Life forms">生物分类</span></button>
     </nav>
     <article id="lab" aria-labelledby="title">
       <div id="stage">
         <canvas></canvas>
+        <svg id="locator" aria-hidden="true"><path/><circle r="5"/></svg>
         <div class="caption">
           <div id="eyebrow"></div>
           <div class="title-row">
@@ -118,30 +119,39 @@
       <div id="controls"></div>
     </article>
     <details id="guide">
-      <summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg><span data-en="Parent Guide">爸爸共读资料</span></summary>
+      <summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg><span data-en="Read together">一起读一读</span></summary>
       <div class="chapters">
         <section>
-          <h3 data-en="01   What counts as life?">01　什么算生命？</h3>
-          <p data-en="Try finding two specimens with just one cell. E. coli has no membrane-bound nucleus. A paramecium has one. Both cells can feed and divide. Animals eat other organisms. Fungi absorb nutrients after digesting food outside their cells. Green plants use light to make sugars.">找找哪两件标本只有一个细胞。大肠杆菌没有核膜包住的细胞核，草履虫却有。它们都能获取营养、分裂繁殖。动物摄取食物，真菌在体外消化再吸收，绿色植物能利用光能制造糖。</p>
-          <p data-en="These five groups are a first look. Modern classifications also distinguish archaea, and protists span many branches. Some bacteria and protists make their own food. Badges and approximate lengths refer to these examples. The ruler steps by factors of ten.">这里按动物、植物、真菌、细菌和原生生物五组入门。现代分类还区分古菌，原生生物分属多个演化分支。有些细菌和原生生物也会自养。徽章和估算长度只指眼前的例子，标尺每大格相差十倍。</p>
-          <p data-en="A virus carries DNA or RNA in a protein coat but has no cell or working metabolism of its own. It evolves, yet it needs a living host cell to reproduce. That is why we put it at the edge of life.">病毒有遗传物质（DNA 或 RNA）和蛋白质外壳，却没有细胞结构，不能独立代谢。它能演化，复制却要依靠活的宿主细胞，所以我们把它放在生命边缘。</p>
-        </section>
-        <section>
-          <h3 data-en="02   Inside a cell">02　细胞里谁在忙？</h3>
+          <h3 data-en="01   Inside a cell">01　细胞里谁在忙？</h3>
           <p data-en="Compare a typical animal cell with a green leaf cell. Both have a membrane that controls exchange, cytoplasm where many reactions take place, and a nucleus containing most of the DNA. Ribosomes build proteins. Some sit on the rough endoplasmic reticulum (ER), which helps process and transport them.">把典型动物细胞和绿色叶肉细胞轮流打开。两者都有控制物质进出的细胞膜、发生许多反应的细胞质，以及保存大部分 DNA 的细胞核。核糖体合成蛋白质，有些附着在粗面内质网上，内质网帮助加工和运输。</p>
           <p data-en="Can you find mitochondria in both? Both use them to transfer energy from nutrients to ATP. A green leaf cell also has chloroplasts that use sunlight to make sugars, a cellulose wall outside the membrane and a large water-filled vacuole that helps keep the leaf firm.">两边都找得到线粒体吗？动植物细胞都用它把营养物质中的能量转到 ATP 中。绿色叶肉细胞还有利用光能制造糖的叶绿体，膜外有富含纤维素的细胞壁。中央大液泡储水，产生的膨压帮叶片挺立。</p>
         </section>
         <section>
-          <h3 data-en="03   From DNA to traits">03　从 DNA 到小猫</h3>
+          <h3 data-en="02   From DNA to traits">02　从 DNA 到小猫</h3>
           <p data-en="DNA winds around proteins to form chromatin. Before division, a copied chromosome can condense into an X with two sister chromatids. Unwind one to see the double helix. The two DNA strands pair through their bases, A with T and C with G. Genes are stretches of DNA.">DNA 缠绕在蛋白质上，构成染色质。细胞分裂时，已复制的染色体可凝缩成 X 形，两半是姐妹染色单体。展开其中一条，能看到 DNA 双螺旋。两条链通过碱基配对，A 配 T，C 配 G。基因是具有功能的 DNA 片段。</p>
           <p data-en="Our imaginary kittens have two independent traits with complete dominance. Each parent passes on one random copy per gene. B gives ginger fur, bb gives white. E gives pointed ears, ee gives folded ears. With Bb and Bb, each kitten has a one-in-four chance of bb. Real cat colours and ears follow more complex rules.">玩具小猫有两对独立遗传、完全显性的性状。每个基因都从双亲各随机得到一个版本。有 B 是橘毛，bb 是白毛。有 E 是尖耳，ee 是折耳。试试 Bb 和 Bb，每只宝宝都有四分之一的机会得到 bb。真实猫的毛色和耳形遗传要复杂得多。</p>
         </section>
         <section>
-          <h3 data-en="04   The immune team">04　免疫小队怎样合作？</h3>
+          <h3 data-en="03   The immune team">03　免疫细胞怎样合作？</h3>
           <p data-en="A virus can attach to a matching receptor on a cell. In this model its genetic material enters the cell and redirects cellular machinery to make viral parts. They assemble into new viruses that can leave and reach other cells.">病毒表面的结构可以与匹配的细胞受体结合。模型里，病毒的遗传物质进入细胞，借用细胞内的机器制造病毒部件，组装出的新病毒释放后可能到达其他细胞。</p>
-          <p data-en="Plasma cells derived from B cells make antibodies. Some antibodies cover viral binding sites, blocking entry into another cell. They can also tag particles for white blood cells such as macrophages to engulf and digest. The green glow shows fewer viruses outside. Infected cells may still need to be removed by other immune cells.">B 细胞分化成的浆细胞能分泌抗体。有些抗体遮住病毒的结合部位，阻止病毒进入下一个细胞。抗体也能给病毒做标记，方便巨噬细胞等白细胞吞噬和消化。绿光表示外面的病毒已被清除，已感染的细胞仍可能需要其他免疫细胞清除。</p>
+          <p data-en="Plasma cells derived from B cells make antibodies. Some antibodies cover viral binding sites, blocking entry into another cell. They can also tag particles for white blood cells such as macrophages to engulf and digest. Infected cells may still need to be removed by other immune cells.">B 细胞分化成的浆细胞能分泌抗体。有些抗体遮住病毒的结合部位，阻止病毒进入下一个细胞。抗体也能给病毒做标记，方便巨噬细胞等白细胞吞噬和消化。周围的病毒清除后，已感染的细胞仍可能需要其他免疫细胞清除。</p>
+        </section>
+        <section>
+          <h3 data-en="04   What counts as life?">04　什么算生命？</h3>
+          <p data-en="Try finding two specimens with just one cell. E. coli has no membrane-bound nucleus. A paramecium has one. Both cells can feed and divide. Animals eat other organisms. Fungi absorb nutrients after digesting food outside their cells. Green plants use light to make sugars.">找找哪两件标本只有一个细胞。大肠杆菌没有核膜包住的细胞核，草履虫却有。它们都能获取营养、分裂繁殖。动物摄取食物，真菌在体外消化再吸收，绿色植物能利用光能制造糖。</p>
+          <p data-en="These five groups are a first look. Modern classifications also distinguish archaea, and protists span many branches. Some bacteria and protists make their own food. Badges and approximate lengths refer to these examples. The ruler steps by factors of ten.">这里按动物、植物、真菌、细菌和原生生物五组入门。现代分类还区分古菌，原生生物分属多个演化分支。有些细菌和原生生物也会自养。徽章和估算长度只指眼前的例子，标尺每大格相差十倍。</p>
+          <p data-en="A virus carries DNA or RNA in a protein coat but has no cell or working metabolism of its own. It evolves, yet it needs a living host cell to reproduce. That is why we put it at the edge of life.">病毒有遗传物质（DNA 或 RNA）和蛋白质外壳，却没有细胞结构，不能独立代谢。它能演化，复制却要依靠活的宿主细胞，所以我们把它放在生命边缘。</p>
         </section>
       </div>
+      <footer id="credits">
+        <h3 data-en="Models from Sketchfab">模型来源 · Sketchfab</h3>
+        <ul lang="en">
+          <li><a href="https://sketchfab.com/3d-models/simple-animal-cell-model-839832a82ead4d9ea3a748f48fd5de88">Simple Animal Cell Model</a> · maryk</li>
+          <li><a href="https://sketchfab.com/3d-models/dna-ribbon-molecular-model-e3f82ab0c50a490bbace8d5ccc4698b8">DNA Ribbon Molecular Model</a> · S.Duce · PDB 1BNA</li>
+          <li><a href="https://sketchfab.com/3d-models/coronavirus-6d90f835a3bb45b0b46e44ceafd07524">Coronavirus</a> · Jeff</li>
+        </ul>
+        <p><a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · <span data-en="All three models are rescaled, reoriented and recoloured for display. Cell meshes are grouped by material. Shapes, sizes and processes are simplified for teaching.">三个模型均调整了显示比例、角度和配色，细胞模型按材质合并了网格。形状、大小和变化过程是教学示意。</span></p>
+      </footer>
     </details>
   </main>
 </body>

@@ -4,12 +4,12 @@ import * as T from '/shared/three/three.module.js'
 
 export const tau = Math.PI * 2
 export const C = {
-  cream: '#fff3d8', white: '#fffdf6', butter: '#ffda72', gold: '#ffb526', brass: '#d9953a',
-  brown: '#985637', oak: '#d98b49', dark: '#563428', navy: '#273e52', ink: '#30252a',
-  glass: '#66b6cb', blue: '#478acc', teal: '#12afac', mint: '#83d49f', grass: '#96cc64',
-  leaf: '#48a45e', pine: '#227961', sand: '#f1ca80', red: '#e74232', coral: '#ff805a',
-  orange: '#ff902d', pink: '#f6869c', plum: '#9955ce', stone: '#c7beaa', road: '#687584',
-  sea: '#43c7ce', foam: '#c4ffef', deep: '#238fa9',
+  cream: '#f6ecd9', white: '#fffdf6', butter: '#e8c889', gold: '#dbae55', brass: '#ac793b',
+  brown: '#895744', oak: '#bc8b5b', dark: '#573e30', navy: '#273e52', ink: '#30252a',
+  glass: '#7fa1a9', blue: '#507992', teal: '#49827c', mint: '#96b897', grass: '#a2b887',
+  leaf: '#507f5f', pine: '#375e4d', sand: '#d9be8d', red: '#b7372d', coral: '#c8755d',
+  orange: '#dc873c', pink: '#ca8580', plum: '#82569c', stone: '#c7beaa', road: '#646f79',
+  sea: '#78a8a7', foam: '#dbe7d9', deep: '#477b82',
 }
 const geometries = new Map(), paints = new Map()
 function shape(key, build) {
@@ -22,7 +22,7 @@ export function paint(color, finish = 'clay') {
   if (!paints.has(key)) {
     const metal = finish === 'metal', lit = finish === 'lit', clear = finish === 'glass'
     const material = new T.MeshStandardMaterial({
-      color, roughness : metal ? .28 : clear ? .15 : .62, metalness : metal ? .27 : 0,
+      color, roughness : metal ? .35 : clear ? .21 : .79, metalness : metal ? .27 : 0,
       emissive : lit ? color : 0, emissiveIntensity : .48,
       transparent : clear, opacity : clear ? .38 : 1, depthWrite : !clear,
     })
@@ -32,7 +32,7 @@ export function paint(color, finish = 'clay') {
   return paints.get(key)
 }
 export const gold = paint(C.gold, 'metal'), brass = paint(C.brass, 'metal')
-export const glow = paint('#ffcf43', 'lit')
+export const glow = paint('#e3b55d', 'lit')
 
 export function group(parent, x = 0, y = 0, z = 0, size = 1) {
   const g = new T.Group()
@@ -105,14 +105,14 @@ export function sea(root, width, depth) {
   water.scale.z = depth / width
   cyl(water, C.deep, 0, -.68, 0, width-.12, .32, width, 80)
   cyl(water, C.sea, 0, -.45, 0, width, .18, width-.06, 80)
-  ring(water, '#8aebe0', 0, -.38, 0, width-.08, .043)
+  ring(water, '#a8c8bd', 0, -.38, 0, width-.08, .043)
   const glints = []
   for (let i = 0; i < 84; i++) {
     const a = i * 2.4
     // Keep the reflections in the exposed sea between the beaches.
     const r = width < 7 ? width-.21-.45*(i%7)/7 : Math.sqrt((i+.5)/84) * (width-.28)
     const x = r*Math.cos(a), z = r*Math.sin(a)
-    const glint = ball(water, i%3 ? '#97ebe2' : C.foam, x, -.354, z, .12, .017, .039)
+    const glint = ball(water, i%3 ? '#b0c8bc' : C.foam, x, -.354, z, .12, .017, .039)
     glints.push(glint)
   }
   return time => {
@@ -127,13 +127,13 @@ export function island(root, x, z, radius, depth = radius) {
   const land = group(root, x, 0, z)
   const base = group(land)
   base.scale.z = depth/radius
-  cyl(base, '#97f0dc', 0, -.35, 0, radius+.23, .03, radius+.17, 72)
+  cyl(base, '#b9d6cb', 0, -.35, 0, radius+.23, .03, radius+.17, 72)
   cyl(base, C.sand, 0, -.245, 0, radius, .23, radius-.18, 72)
-  cyl(base, '#71af54', 0, -.095, 0, radius-.21, .15, radius-.27, 72)
+  cyl(base, '#6a8a5c', 0, -.095, 0, radius-.21, .15, radius-.27, 72)
   cyl(base, C.grass, 0, -.025, 0, radius-.25, .05, radius-.33, 72)
   for (let i = 0; i < 36; i++) {
     const r = radius-.16, a = i*2.4, size = .065+.08*(i%3)
-    ball(base, i%5 ? C.sand : '#ffdfa2', r*Math.cos(a), -.196, r*Math.sin(a), size, .072, size)
+    ball(base, i%5 ? C.sand : '#e9d5aa', r*Math.cos(a), -.196, r*Math.sin(a), size, .072, size)
   }
   return land
 }
@@ -143,12 +143,12 @@ export function tree(p, x, z, size = 1, kind = 'oak') {
   t.userData.shadow = .69
   cyl(t, C.brown, 0, .37, 0, .102, .74, .065, 10)
   if (kind === 'pine') {
-    for (let i = 0; i<3; i++) cyl(t, [C.pine, '#2e935a', '#66b659'][i], 0, .66+i*.31, 0, .46-.073*i, .77, .045, 10)
+    for (let i = 0; i<3; i++) cyl(t, [C.pine, '#497360', '#709365'][i], 0, .66+i*.31, 0, .46-.073*i, .77, .045, 10)
   } else {
     const bloom = kind === 'bloom'
     ball(t, bloom ? C.pink : C.leaf, 0, .89, 0, .45, .57, .44)
-    ball(t, bloom ? '#ffb3bb' : '#69ba4e', -.22, .87, .13, .32, .36, .32)
-    ball(t, bloom ? '#ffccd4' : '#96c94c', .09, 1.21, .07, .33, .34, .32)
+    ball(t, bloom ? '#e5ae9d' : '#728f58', -.22, .87, .13, .32, .36, .32)
+    ball(t, bloom ? '#f2cdbb' : '#8ea764', .09, 1.21, .07, .33, .34, .32)
     if (kind === 'apple' || kind === 'orange' || bloom) for (let i = 0; i<10; i++) {
       const a = i * 2.4
       ball(t, bloom ? C.cream : kind === 'apple' ? C.red : C.orange,

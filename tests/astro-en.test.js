@@ -7,7 +7,7 @@ const { execFileSync } = require('node:child_process');
 const root = path.resolve(__dirname, '../www/astro');
 const han = /\p{Script=Han}/u;
 
-test('Every museum string has a nonempty English translation', async () => {
+test('Every astronomy string has a nonempty English translation', async () => {
   const { default: catalog } = await import('../www/astro/english.js');
   const used = new Set();
   for (const name of fs.readdirSync(root)) {
@@ -19,7 +19,7 @@ test('Every museum string has a nonempty English translation', async () => {
       return '';
     });
     if (name !== 'boot.js') assert.doesNotMatch(code, han, name);
-    else assert.match(code, /The museum couldn’t load/);
+    else assert.match(code, /The sky couldn’t load/);
   }
   for (const [key, translation] of Object.entries(catalog)) {
     assert.ok(used.has(key), key);
@@ -86,4 +86,23 @@ test('URL overrides stored language, and denied storage still allows switching',
   assert.deepEqual(read('?lang=en', 'zh'), ['en', 'en']);
   assert.deepEqual(read('?lang=en', undefined, true), ['en', undefined]);
   assert.deepEqual(read('', undefined, true), ['zh-CN', undefined]);
+});
+
+test('English subject links keep station hashes and parameters without rewriting external links', () => {
+  const location = { href: 'https://www.lucca.top/?lang=en' };
+  const links = ['/', '/biology/index.html#tree', './flight/index.html?mode=boat', 'https://en.lucca.top/books/index.html']
+    .map(href => ({
+      href: new URL(href, location.href).href,
+      setAttribute(name, value) { this[name] = value; },
+    }));
+  const document = {
+    documentElement: {},
+    querySelector: () => null,
+    querySelectorAll: selector => selector.startsWith('a[') ? links : [],
+  };
+  require('node:vm').runInNewContext(fs.readFileSync(path.join(root, 'language.js'), 'utf8'), { URL, location, document });
+  assert.deepEqual(links.map(link => link.href), [
+    '/?lang=en', '/biology/index.html?lang=en#tree', '/flight/index.html?mode=boat&lang=en',
+    'https://en.lucca.top/books/index.html',
+  ]);
 });

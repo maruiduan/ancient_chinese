@@ -387,8 +387,8 @@ export function magnet(root,node,state,onChange) {
     locate()
   }
   locate()
-  return {darkStage:true,view:[7.26,4.75,.08,.015,1.28],portrait:[6.65,5.2,.14,0,1.8],
-    polarRange:[.24,1.25],hud,action,getGrabbables:()=>items.filter(i=>i.object.visible),
+  return {darkStage:true,fov:24,overhead:true,view:[6.95,4.85,.19],
+    polarRange:[0,1.25],hud,action,getGrabbables:()=>items.filter(i=>i.object.visible),
     update(dt) {
       for(let left=dt;left>0;left-=1/120) step(Math.min(left,1/120))
       locate()
@@ -399,6 +399,6 @@ export function magnet(root,node,state,onChange) {
       const same=near.l.q===near.r.q, pole=o=>o.q>0?'N':'S'
       hud.text=pole(near.l)+'  ·  '+pole(near.r)+'   '+(same?t('同极相斥','Like poles repel'):t('异极相吸','Opposites attract'))
       hud.hint=contact?t('咔嗒！','Clack!'):clips.some(o=>o.object.visible && o.pole)?
-        t('吸住啦！','Stuck!'):t('拖动磁铁','Drag a magnet')
+        t('吸住啦！','Stuck!'):''
     }}
 }

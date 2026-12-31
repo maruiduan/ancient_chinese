@@ -1,4 +1,4 @@
-import { clamp, distance, mix } from './geometry-core.js';
+import { clamp, mix } from './geometry-core.js';
 
 export const t = (zh, en) => document.documentElement.lang === 'en' ? en : zh;
 export const el = (tag, cls, ...children) => {
@@ -188,16 +188,6 @@ export function createStage(host, name) {
           action(e.key,arrows[e.key]);
         }
       },{ signal });
-    },
-    tap(action) {
-      let start;
-      const withinTap = p => start && distance(start,p)<8;
-      stage.drag(p => { start = p; }, p => {
-        if (!withinTap(p)) start = null;
-      }, (p,cancelled) => {
-        if (!cancelled && withinTap(p)) action();
-      });
-      stage.canvas.classList.add('tap');
     },
     drag(start, move, end) {
       // Bind once on the host. Changing projections cancels the old gesture.

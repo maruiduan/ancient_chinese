@@ -80,13 +80,13 @@ function galleryCard(item) {
   const name = t(item.name, item.nameEn)
   const link = item.exhibitId
   const tag = link ? 'a' : 'article'
-  const href = link ? `href="#hall/${item.hallId}/${link}" title="${t('3D 展厅观看 →','View in 3D →')}"` : ''
+  const href = link ? `href="#hall/${item.hallId}/${link}" title="${t('近看展品 →','Look closer →')}"` : ''
   return `<${tag} class="collection-card ${item.role ? 'figure' : 'artifact'}" ${href}>
     <div class="mount">${visual(item, name)}</div>
     <div class="caption"><h4>${name}</h4>
     ${item.role ? `<small>${t(item.role,item.roleEn)} · ${t(item.years,item.yearsEn)}</small>` : ''}
     <p>${t(item.blurb,item.blurbEn)}</p></div>
-    ${link ? `<b class="inspect">${t('3D 旋转观看 →','View in 3D →')}</b>` : ''}
+    ${link ? `<b class="inspect">${t('转一转 →','Look closer →')}</b>` : ''}
   </${tag}>`
 }
 
@@ -140,7 +140,7 @@ export function mount(root, ui, id) {
   root.className = 'dynasty'
   root.style.setProperty('--tone', dynasty.color)
   root.innerHTML = `<div class="dynasty-nav">
-    <a href="#river/${id}">${t('← 返回时间长河','← Back to River')}</a>
+    <a href="#river/${id}">${t('← 返回历史长河','← Back to River')}</a>
     ${neighbor(-1,t('← 上一朝','← Previous'))}${neighbor(1,t('下一朝 →','Next →'))}
     </div>
     <section class="dynasty-hero">

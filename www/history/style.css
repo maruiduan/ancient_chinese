@@ -734,12 +734,13 @@ input[type='range'] {
   border-top: 4px solid var(--tone);
 }
 .subject h2,
-.subject h3,
 .try b {
   color: var(--tone);
 }
 .subject h3 {
-  font-size: 20px;
+  font-size: 18px;
+  margin: 6px 0 12px;
+  color: var(--ink);
 }
 .subject p {
   margin: 6px 0;
@@ -758,10 +759,15 @@ input[type='range'] {
   border-radius: 12px;
   margin: 16px 0;
 }
-.subject .primary {
+.subject .actions {
   margin-top: auto;
-  background: var(--tone);
-  border-color: var(--tone);
+  padding-top: 8px;
+}
+.subject .primary {
+  flex: 1 1 auto;
+  text-align: center;
+  background: var(--jade);
+  border-color: var(--jade);
 }
 .game-modes,
 .sorting {

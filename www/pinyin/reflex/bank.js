@@ -17,16 +17,14 @@
   function accent(base,pos,tone) {
     return base.slice(0,pos)+rules.mark(base[pos],tone)+base.slice(pos+1);
   }
-  function diagnose(card,{base,pos,tone,split=false}) {
+  function diagnose(card,{base,tone,pos=position(base)}) {
     // 谁 has two standard readings in the same context.
     const target = card.char==='谁' && base==='shui' ? 'shui' : card.base;
     const a = rules.split(target), b = rules.split(base);
     if (base!==target && /^[jqxynl]/.test(target) && target.replace('ü','u')===base.replace('ü','u'))
       return ['ü 两点规则错',tips.去点];
-    if (rules.isWhole(target) && split && base===target)
-      return ['整体认读拆开写','整体直读，不拼。点「整体认读」一次选完整。'];
     if (rules.isWhole(target) && base!==target)
-      return ['整体认读音节错','听清整个音节，再选或输入完整的拼音。'];
+      return ['整体认读音节错','听清整个音节，再选完整的拼音。'];
     if (a.i!==b.i && a.f!==b.f) return ['综合错','听一遍，再找声母和韵母。'+tips.两拼];
     if (a.i!==b.i) return ['声母错','听开头的声音。'+tips.两拼];
     if (a.f!==b.f) return ['韵母错',rules.isSanpin(a.i,a.f)?tips.三拼:'听清后半段，韵母读响。'];
@@ -83,7 +81,7 @@
     return cards;
   }
   function makeTasks(cards) {
-    // Homophones share one reading, but have separate writing prompts.
+    // Homophones share one listening prompt but have separate character prompts.
     const readings=new Set(), tasks=[];
     for (const card of cards) {
       if (!readings.has(card.text)) {
@@ -143,7 +141,7 @@
   }
   function choicePool(audio,cards) {
     // The recording inventory follows Unihan kTGHZ2013 (see audio/CREDITS.txt).
-    // Keep only four-tone spellings supported by the exercise keyboard.
+    // Keep only four-tone syllables from the lesson inventory.
     const pool=cards.filter(c=>'iuü'.includes(c.base));
     for (const audioKey of audio.keys()) {
       if (!/^[a-z]+[1-4]$/.test(audioKey)) continue;
@@ -176,12 +174,20 @@
         const similar=a.i===b.i && (a.f[0]===b.f[0] || a.f.slice(1)===b.f.slice(1));
         rank=c.base===card.base?1:similar && tone?0:similar?2:a.f===b.f?3:tone?4:5;
       } else {
-        const close=(a.i===b.i && pair(a.f,b.f)) || (a.f===b.f && pair(a.i,b.i));
+        const umlaut=mode==='write' && a.f!==b.f && a.f.replace('ü','u')===b.f.replace('ü','u');
+        const close=(a.i===b.i && (pair(a.f,b.f)||umlaut)) || (a.f===b.f && pair(a.i,b.i));
         rank=mode==='tones' && c.base===card.base?0:
           close && tone?1:c.base===card.base?2:close?3:
           a.i===b.i || a.f===b.f ? (tone?4:5) : 6;
       }
       buckets[rank].push(c);
+    }
+    // Character prompts contrast both the tone and the spelling whenever possible.
+    if (mode==='write' && buckets[2].length) {
+      const tones=shuffle(buckets[2]);
+      buckets[0]=tones.splice(0,1);
+      buckets[2]=[];
+      buckets[5].push(...tones);
     }
     // Reserve one spot for each contrast, then fill from the remaining candidates.
     if (mode==='sanpin') {

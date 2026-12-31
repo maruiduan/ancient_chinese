@@ -10,7 +10,7 @@ const toggle = $('#lang-toggle')
 const search = $('#global-search')
 const results = $('#search-results')
 const labels = [
-  ['h1', "Lucca's River of Time"], ['.links a:first-child', 'Planetarium'], ['.links a:last-child', 'Home'],
+  ['h1', 'River of Time'], ['.links a:first-child', 'Astronomy'], ['.links a:last-child', 'Home'],
   ['#reference-year', 'LUCCA / River of Time · Dates relative to 2026'],
   ['#credits-open', 'Model credits'], ['#credits-title', 'Model credits'],
   ['#sketchfab-title', 'Sketchfab models'],
@@ -20,7 +20,7 @@ const labels = [
 ]
 const staticText = labels.map(([selector, en]) => [$(selector).firstChild, en])
 document.querySelectorAll('nav a').forEach((link, i) => staticText.push([link.lastChild,
-  ['River of Time', '3D Halls', 'Cosmic Calendar', 'History Games'][i]]))
+  ['River of Time', 'Exhibits', 'Cosmic Calendar', 'History Games'][i]]))
 const production = $('footer details p:last-child')
 staticText.push([production.firstChild, 'Scans optimized in Blender. Real-time rendering by '],
   [production.lastChild, '. Colors, sizes and motion are illustrations.'])
@@ -39,8 +39,8 @@ function renderHeader(data) {
   toggle.setAttribute('aria-pressed', String(isEn()))
   toggle.setAttribute('aria-label', t('Switch to English', 'Switch to Chinese'))
   search.placeholder = t('搜索人物、朝代或事件', 'Search the archive')
-  search.setAttribute('aria-label', t('搜索时间长河', 'Search the River of Time'))
-  $('nav').setAttribute('aria-label', t('时间长河导航', 'Museum navigation'))
+  search.setAttribute('aria-label', t('搜索历史长河', 'Search the River of Time'))
+  $('nav').setAttribute('aria-label', t('历史长河导航', 'History navigation'))
   $('#credits button').setAttribute('aria-label', t('关闭致谢', 'Close credits'))
   meter.setAttribute('aria-label', t('载入进度', 'Loading progress'))
 }

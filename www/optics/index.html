@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-CN" class="print museum">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#fbf8f0">
+  <meta name="color-scheme" content="light">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:">
+  <title data-en="Light &amp; Vision · lucca">光影与视觉 · lucca</title>
+  <meta name="description" content="用三色灯、镜子、日晷和针孔暗箱探索光的传播，转动模型看懂视错觉。" data-en="Explore light with colored lamps, mirrors, a sundial and a pinhole camera. Turn the models to see how illusions work.">
+  <link rel="canonical" href="https://www.lucca.top/optics/index.html">
+  <link rel="icon" href="/favicon.ico">
+  <link rel="stylesheet" href="/shared/print.css?v=e2bfa61e3f5c">
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="modulepreload" href="/shared/three/three.module.js">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+<header>
+  <a id="home" href="/" aria-label="返回首页" data-en-label="Back home">
+    <span class="seal" aria-hidden="true">L</span><span class="wordmark">lucca</span>
+  </a>
+  <div class="brand"><h1 data-en="Light &amp; Vision">光影与视觉</h1></div>
+  <button id="mute" aria-label="静音" data-en-label="Mute" aria-pressed="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3Z"/><path class="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14"/><path class="slash" d="m16 9 6 6m-6 0 6-6"/></svg>
+  </button>
+  <div class="language" role="group" aria-label="语言" data-en-label="Language">
+    <button data-lang="zh" lang="zh-CN">中文</button><span aria-hidden="true">/</span><button data-lang="en" lang="en">EN</button>
+  </div>
+</header>
+<main>
+  <nav aria-label="光学实验" data-en-label="Optics experiments">
+    <button data-station="lights">
+      <svg viewBox="0 0 48 44" aria-hidden="true">
+        <circle cx="24" cy="15" r="12" fill="#ea8167"/><circle cx="15" cy="28" r="12" fill="#69b591"/><circle cx="33" cy="28" r="12" fill="#7bb4e3"/>
+        <path fill="#f6d665" d="M12.1 16.4A12 12 0 0 1 24 20a12 12 0 0 0-2.9 6.7 12 12 0 0 1-9-10.3Z"/>
+        <path fill="#d29bc6" d="M35.9 16.4A12 12 0 0 0 24 20a12 12 0 0 1 2.9 6.7 12 12 0 0 0 9-10.3Z"/>
+        <path fill="#fdfbf4" d="M24 20q5.5 7 0 16-5.5-9 0-16Z"/>
+      </svg><span data-en="Shadows">彩色影子</span>
+    </button>
+    <button data-station="mirrors">
+      <svg viewBox="0 0 48 44" aria-hidden="true">
+        <path fill="#eab866" d="M4 29h13v8H4zM34 8q0-6 5-6t5 6l2 4H32z"/><path d="M36 13q3 6 6 0"/>
+        <path d="M17 33h7V9h8" stroke="#b33426" stroke-width="2.7"/>
+        <path fill="#acd5d6" d="m15 13 13-12 4 4-13 12zm1 24 13-12 4 4-13 12z"/>
+      </svg><span data-en="Mirrors">镜子迷宫</span>
+    </button>
+    <button data-station="sun">
+      <svg viewBox="0 0 48 44" aria-hidden="true">
+        <circle fill="#ffd378" cx="12" cy="12" r="6"/><path d="M12 2v2m10 8h-2M2 12h2m15-7-1 1M5 19l1-1M5 5l1 1m6 2"/>
+        <path fill="#d3995a" d="M4 31v3a20 8 0 0 0 40 0v-3"/><ellipse fill="#f8dfad" cx="24" cy="31" rx="20" ry="8"/>
+        <path d="M9 31h3m24 0h3m-15 4v2m-9-2 2-1m13 0 2 1"/><path fill="#b76c46" d="m18 31 11-20v20z"/>
+      </svg><span data-en="Sun &amp; Box">日晷与暗箱</span>
+    </button>
+    <button data-station="illusions">
+      <svg viewBox="0 0 48 44" aria-hidden="true">
+        <path fill="#e6a15f" fill-rule="evenodd" d="M2 34 20 3h9l17 31-5 7H7zm14-1h16l-8-14Z"/>
+        <path fill="#f6d38a" d="M2 34 20 3h9L11 34h21l5 7H7Z"/>
+        <path fill="#bb7048" d="m24 12 13 22H16l4-7h5l-5-8z"/>
+      </svg><span data-en="Illusions">视错觉</span>
+    </button>
+  </nav>
+  <article aria-labelledby="title">
+    <section id="stage">
+      <div class="heading">
+        <span id="number"></span><h2 id="title"></h2>
+        <button id="reset" aria-label="重来" data-en-label="Reset">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2 7M4 4v7h7"/></svg><span data-en="Reset">重来</span>
+        </button>
+      </div>
+      <div id="scene"><canvas></canvas></div>
+      <div class="cue">
+        <svg viewBox="0 0 28 24" aria-hidden="true"><path d="m2 7 4-3M2 7l4 3M2 7h6m18 0-4-3m4 3-4 3m4-3h-6M11 14V6a2 2 0 0 1 4 0v5q7 0 7 4l-2 6h-9l-5-7q-1-3 2-2Z"/></svg>
+        <span id="hint"></span>
+      </div>
+    </section>
+    <section id="controls" aria-labelledby="title">
+      <div id="modes"></div>
+      <div id="tools"></div>
+      <div id="reading" role="status"></div>
+    </section>
+  </article>
+  <details>
+    <summary>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5q5-2 10 1 5-3 10-1v15q-5-2-10 1-5-3-10-1zM12 6v15"/></svg>
+      <span data-en="Explore together">亲子共读</span>
+    </summary>
+    <aside>
+      <section data-notes="lights">
+        <h3 data-en="Why does a red lamp make a cyan shadow?">红灯怎么照出了青色影子？</h3>
+        <p data-en="Cover the red lamp with a finger in the air. Where the tower blocks red, green and blue still reach the screen. Together they make cyan. All three lights together look white.">用手指隔空挡住红灯。小塔挡住红光的地方，还有绿光和蓝光照到白幕上。它们合在一起就是青色。三种光都照到的地方看起来是白色的。</p>
+        <p data-en="Try the yellow filter. It lets red and green through and stops blue. Can you get the same colors by switching off just one lamp?">换上黄色滤片，它让红光和绿光通过，挡住蓝光。只关一盏灯，能得到一样的颜色吗？</p>
+      </section>
+      <section data-notes="mirrors">
+        <h3 data-en="Which way will the light turn?">光会拐向哪边？</h3>
+        <p data-en="The dashed line stands at a right angle to the mirror. The light arrives and leaves at equal angles to that line. Turn the mirror a little and the beam turns twice as far.">虚线垂直于镜面，叫法线。光线来时和去时与法线的夹角一样大。镜子转一点，反射光就转两倍那么多。</p>
+        <p data-en="Two parallel mirrors can carry light around a wall, just like a periscope. Trace the path backwards from the bell with your finger.">两面平行的镜子能把光送到墙的另一边，潜望镜就这样工作。试试用手指从铜铃往回走一遍光的路。</p>
+      </section>
+      <section data-notes="dial">
+        <h3 data-en="Where does the shadow go at noon?">正午，影子躲到哪里去了？</h3>
+        <p data-en="This horizontal dial models the equinox at 35° north. Its pin stands straight up. A low Sun makes a long shadow. At the horizon the shadow extends beyond the dial.">这是北纬 35° 春分或秋分那天的水平日晷模型，晷针竖直。太阳越低，影子越长。太阳到地平线上时，影子就伸到盘外很远了。</p>
+        <p data-en="We face south. At noon the shadow is shortest and points north. The angle is measured from north towards west. The time is local solar time.">我们面向南方。正午，影子最短，指向北方。影角从正北向西为正。这里读的是当地太阳时。</p>
+      </section>
+      <section data-notes="camera">
+        <h3 data-en="Why is the flame at the bottom?">小火苗怎么跑到下面去了？</h3>
+        <p data-en="Follow the ray from the flame through the hole. It ends low on the glass. The ray from the foot of the candle ends high. Moving the candle closer makes the inverted image bigger.">沿着火苗发出的光往前走，穿过小孔，它落到了玻璃下方。烛台底部的光却跑到上方。把蜡烛推近，倒像就变大了。</p>
+        <p data-en="A bigger hole admits more light from each point, spreading it over a wider patch. The image gets brighter and fuzzier. This ray model leaves out diffraction.">孔越大，从每一点进来的光就越多，摊开的光斑也越大。像变亮了，边缘却变模糊了。这里用直线光路演示，没有模拟衍射。</p>
+      </section>
+      <section data-notes="triangle">
+        <h3 data-en="Find the break in the triangle">找找三角形的断口</h3>
+        <p data-en="At the magic angle the two cut ends line up along your line of sight. One end is much farther away. Turn the model to see the gap in the Penrose triangle.">从神奇视角看，木条的两个断口正好在一条视线上，一个近，一个远。转一下，就能看见彭罗斯三角的缺口。</p>
+      </section>
+      <section data-notes="arrow">
+        <h3 data-en="Does the mirror turn the arrow around?">镜子把箭头转过来了吗？</h3>
+        <p data-en="This toy uses Kokichi Sugihara’s ambiguous shape idea. The carved top rises and dips. Two different outlines line up when you see it from opposite sides. Try a half-turn.">这件玩具借用了杉原厚吉的视错觉点子。木头顶面一起一伏。从前后两边看，轮廓能拼出两个方向相反的箭头。把它转半圈试试。</p>
+      </section>
+      <section data-notes="room">
+        <h3 data-en="Which little robot is taller?">哪个小机器人更高？</h3>
+        <p data-en="Both are the same size. The far corner of this Ames-style room is deeper and lower. Through the peephole, the sloping floor and crooked windows look straight, so the nearer robot looks huge.">两个机器人一样大。艾姆斯小屋的一角更远、更低。从小孔望去，斜地板和歪窗框看起来方方正正，近处的机器人就像个巨人。</p>
+      </section>
+    </aside>
+  </details>
+</main>
+</body>
+</html>

@@ -2,8 +2,8 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const {
-  add, area, blockPose, center, crossSection, cubeNets, distance, dot, foldPoint, matchingPose, measure,
-  movable, moveCorner, paperSectors, pizza, placePiece, polar, puzzles, rearrange, regularPolygon, rightAngle, rolling, scale,
+  add, area, gridBases, center, crossSection, cubeNets, distance, dot, foldPoint, matchingPose, measure,
+  movable, moveCorner, sectors, placePiece, polar, puzzles, rearrange, regularPolygon, rightAngle, rolling, scale,
   segments, silhouettes, solidFaces, splitPolygon, sub, tangramPieces, TAU, tiling,
 } = require('../www/geometry/geometry-core.js');
 
@@ -117,18 +117,32 @@ test('Cut proofs preserve each piece through the turn and fit exactly at the end
   }
 });
 
-test('Gold blocks clear the green inlay for the entire overlapping part of each slide', () => {
+test('The grid shows base and height only when they give the true area', () => {
+  for (const [shape,expected] of [
+    [[[0,-2],[3,2],[-3,2]], [6]],
+    [[[-1,-2],[3,-2],[1,2],[-3,2]], [4,4]],
+    [[[-2,-2],[2,-2],[3,2],[-3,2]], [6,4]],
+  ]) {
+    const { widths, height } = gridBases(shape);
+    assert.deepEqual(widths,expected);
+    near(sum(widths)*height/2,area(shape));
+  }
+  assert.equal(gridBases([[1,0],[3,1],[0,2]]),null);
+  assert.equal(gridBases(regularPolygon(5)),null);
+  assert.equal(gridBases([[0,.5],[2,2],[-3,2]]),null);
+});
+
+test('Every cut has a nonzero pointer path and preserves area under direct dragging', () => {
   for (const kind of ['parallelogram','triangle','trapezoid']) {
     for (let b=4; b<=9; b++) for (let h=2; h<=6; h++) {
       for (let top=1; top<=(kind==='trapezoid' ? Math.min(5,b-1) : 1); top++) {
+        const start = rearrange(kind,b,h,top,0), end = rearrange(kind,b,h,top,1);
+        const from = center(start.moving), path = sub(center(end.moving),from);
+        assert.ok(dot(path,path)>0);
         for (let i=0; i<=100; i++) {
-          const { travel, bottom } = blockPose(i/100,kind==='parallelogram');
-          const { fixed, moving } = rearrange(kind,b,h,top,travel);
-          if (!disjoint(fixed,moving)) assert.ok(bottom>.376,kind+' at '+i+'%');
-          if (i===100) {
-            near(travel,1);
-            near(bottom,.021);
-          }
+          const frame = rearrange(kind,b,h,top,i/100);
+          near(area(frame.fixed)+area(frame.moving),start.area*start.copies);
+          near(dot(sub(center(frame.moving),from),path)/dot(path,path),i/100);
         }
       }
     }
@@ -293,11 +307,15 @@ test('A failed Three import paints a fresh paper model whose face colors survive
   const original = { dataset:{} };
   const state = { kind:'cube', fold:.75, yaw:0, pitch:0 };
   const stage = {
-    signal:new AbortController().signal, canvas:original,
+    signal:new AbortController().signal, canvas:original, build() {},
     paper(c,w,h) { drawSolid(c,w,h,state,null); },
     replaceCanvas() { return this.canvas = { dataset:{} }; },
     drawNow() { this.paint(c,360,360); },
   };
+  const paper = { ...stage, build:undefined, drawNow() {} };
+  await studio(paper);
+  assert.equal(attempted,false,'a planar lab must never import Three');
+  assert.equal(paper.canvas.dataset.renderer,'2d');
   await studio(stage);
   assert.ok(attempted);
   assert.notEqual(stage.canvas,original);
@@ -349,12 +367,12 @@ test('Wheel rolls without slipping for every diameter', () => {
   }
 });
 
-test('Pizza keeps its area, adjacent slices touch, and the limiting sides approach πr and r', () => {
+test('The circle keeps its area, adjacent slices touch, and the limiting sides approach πr and r', () => {
   const r = 2.5;
   let width = 0, height = 0;
   for (let n=4; n<=32; n+=2) {
     for (const t of [0,.5,1]) {
-      const frame = pizza(n,r,t);
+      const frame = sectors(n,r,t);
       near(sum(frame.wedges.map(w=>w.area)),Math.PI*r*r);
       assert.equal(frame.wedges.length,n);
       if (t===0) {
@@ -379,10 +397,10 @@ test('Pizza keeps its area, adjacent slices touch, and the limiting sides approa
   near(height,r,.02);
 });
 
-test('Paper sectors stay visible throughout the opening and meet the 3D arrangement at the join', () => {
+test('Paper sectors stay visible throughout the opening and meet the straight rows at the join', () => {
   for (const n of [4,8,12,16,24]) {
     for (let percent=0; percent<=100; percent++) {
-      const t = percent/100, wedges = paperSectors(n,1,t);
+      const t = percent/100, { wedges } = sectors(n,1,t);
       assert.equal(wedges.length,n);
       const polys = wedges.map(({tip,angle,half}) => {
         near(half,Math.PI/n);
@@ -393,8 +411,8 @@ test('Paper sectors stay visible throughout the opening and meet the 3D arrangem
         for (let j=0; j<i; j++) assert.ok(disjoint(p,polys[j]),n+' sectors at '+percent+'%, '+i+' over '+j);
       }
     }
-    const straight = pizza(n,1,.7).wedges;
-    for (const [i,w] of paperSectors(n,1,.7-1e-9).entries()) {
+    const straight = sectors(n,1,.7).wedges;
+    for (const [i,w] of sectors(n,1,.7-1e-9).wedges.entries()) {
       near(distance(w.tip,straight[i].tip),0);
       near(w.angle,straight[i].angle);
     }

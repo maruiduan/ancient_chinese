@@ -40,7 +40,7 @@ function firehouse(plot, level) {
   const b = group(plot, 0, 0, 0, level === 1 ? .63 : 1)
   box(b, C.red, 0, .49, 0, 1.7, .98, 1.22)
   box(b, C.cream, 0, .956, 0, 1.8, .13, 1.29)
-  box(b, '#b63027', 0, 1.058, 0, 1.86, .112, 1.36)
+  box(b, '#963a2d', 0, 1.058, 0, 1.86, .112, 1.36)
   for (const x of [-.389, .389]) {
     box(b, C.cream, x, .39, .62, .69, .78, .05)
     box(b, C.navy, x, .36, .65, .596, .71, .03)
@@ -59,7 +59,7 @@ function firehouse(plot, level) {
   for (const s of [-1, 1]) for (const j of [-1, 1]) cyl(tower, C.cream, s*.256, h+.31, j*.254, .045, .66)
   cyl(tower, gold, 0, h+.275, .117, .205, .314, .091)
   ball(tower, glow, 0, h+.108, .117, .07)
-  cyl(tower, '#b93227', 0, h+.803, 0, .641, .398, .074, 4).rotation.y = Math.PI/4
+  cyl(tower, '#983929', 0, h+.803, 0, .641, .398, .074, 4).rotation.y = Math.PI/4
   ball(tower, gold, 0, h+1.024, 0, .074)
   if (level >= 4) {
     for (const x of [-1.13, -.69]) for (const z of [-.88, -.36]) cyl(b, C.brown, x, .64, z, .045, 1.28)
@@ -182,7 +182,7 @@ function incident(root) {
   const bugs = Array.from({length: 4}, (_, i) => {
     const bug = group(root, -1.59+i*.71, 1.53, .1)
     bug.userData.tap = 'hospital'
-    ball(bug, '#a7c92c', 0, 0, 0, .188)
+    ball(bug, '#91ad46', 0, 0, 0, .188)
     for (let j = 0; j<6; j++) ball(bug, C.leaf, Math.sin(j*1.047)*.198, Math.cos(j*1.047)*.198, 0, .051)
     for (const s of [-1, 1]) ball(bug, C.ink, s*.071, 0, .166, .026)
     return bug
@@ -263,7 +263,7 @@ export function budgetStation(root, s) {
         plot.userData.tap = key
         plot.userData.level = levels[key]
         if (key !== 'roads') {
-          const tile = box(plot, levels[key] ? (key === 'park' ? '#acda6c' : '#e5d7bb') : '#aad573', 0, .008, 0, 2.17, .039, 1.63)
+          const tile = box(plot, levels[key] ? (key === 'park' ? '#b2c18e' : '#e5d7bb') : '#9eb481', 0, .008, 0, 2.17, .039, 1.63)
           if (key === 'park') tile.scale.x = 2.82
         }
         const animate = builds[key](plot, levels[key])
@@ -273,7 +273,7 @@ export function budgetStation(root, s) {
       const feelings = moods(levels, event)
       people.forEach(({orb, smile}, i) => {
         const mood = feelings[i]
-        orb.material = paint({ happy: '#32c66e', unsure: '#ffa92e', worried: C.red }[mood], 'lit')
+        orb.material = paint({ happy: '#3da16a', unsure: '#d99539', worried: C.red }[mood], 'lit')
         smile.rotation.z = mood === 'worried' ? Math.PI : 0
         smile.visible = mood !== 'unsure'
       })

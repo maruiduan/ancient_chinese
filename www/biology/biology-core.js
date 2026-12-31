@@ -22,18 +22,18 @@ export const species = [
 ];
 
 export const organelles = [
-  { id: 'nucleus', name: ['细胞核', 'Nucleus'], role: ['总司令', 'Control room'],
+  { id: 'nucleus', name: ['细胞核', 'Nucleus'], role: ['保存 DNA', 'Stores DNA'],
     voice: ['细胞核保存着 DNA，细胞照着里面的指令工作。', 'The nucleus holds DNA with instructions for the cell.'] },
-  { id: 'mitochondria', name: ['线粒体', 'Mitochondria'], role: ['发电厂', 'Power plant'],
+  { id: 'mitochondria', name: ['线粒体', 'Mitochondria'], role: ['产生 ATP', 'Makes ATP'],
     voice: ['线粒体把食物里的能量装进叫 ATP 的小电池。', 'Mitochondria pack energy from food into tiny batteries called ATP.'] },
-  { id: 'ribosome', name: ['核糖体', 'Ribosomes'], role: ['内质网 · 加工车间', 'ER workshop'],
+  { id: 'ribosome', name: ['核糖体', 'Ribosomes'], role: ['合成蛋白质', 'Builds proteins'],
     voice: ['这些核糖体在内质网上把小积木串成蛋白质。', 'These ribosomes sit on the ER and string little building blocks into proteins.'] },
-  { id: 'membrane', name: ['细胞膜', 'Membrane'], role: ['安检门', 'Checkpoint'],
+  { id: 'membrane', name: ['细胞膜', 'Membrane'], role: ['控制物质进出', 'Controls entry and exit'],
     voice: ['细胞膜像一道门，让一些小分子通过，把另一些挡在外面。', 'The membrane lets some things pass and keeps others out.'] },
-  { id: 'chloroplast', plantOnly: true, name: ['叶绿体', 'Chloroplast'], role: ['太阳能板', 'Solar panel'],
+  { id: 'chloroplast', plantOnly: true, name: ['叶绿体', 'Chloroplast'], role: ['利用阳光做糖', 'Makes sugar in light'],
     voice: ['叶绿体接住阳光，帮植物做糖。', 'Chloroplasts catch sunlight to help the plant make sugar.'] },
   { id: 'vacuole', plantOnly: true, name: ['细胞壁和液泡', 'Wall & vacuole'], short: ['壁和液泡', 'Vacuole'],
-    role: ['城墙和水库', 'Wall & reservoir'],
+    role: ['支撑细胞', 'Supports the cell'],
     voice: ['大液泡吸水鼓起来，和外面的细胞壁一起撑住植物。', 'The big vacuole fills with water and presses against the wall to hold the plant up.'] },
 ];
 export function cellParts(kind) {
@@ -66,7 +66,7 @@ export const defense = [
     voice: ['病毒表面的突起，刚好能扣住细胞上的受体。', 'A spike on the virus fits a receptor on the cell like a key in a lock.'] },
   { id: 'invade', name: ['观察入侵', 'Watch invasion'], role: ['细胞被劫持', 'Cell hijacked'],
     voice: ['病毒把自己的指令送进细胞，借细胞里的机器造出更多病毒。', 'The virus sends in instructions that make the cell build more viruses.'] },
-  { id: 'antibody', name: ['发射抗体', 'Launch antibodies'], role: ['抗体锁定', 'Antibody lock'],
+  { id: 'antibody', name: ['结合抗体', 'Bind antibodies'], role: ['抗体锁定', 'Antibody lock'],
     voice: ['这些丫形抗体抱住病毒的突起，挡住它们去开下一扇门。', 'Y-shaped antibodies cover the spikes so the viruses can’t unlock another cell.'] },
   { id: 'macrophage', name: ['派出白细胞', 'Send white cell'], role: ['巨噬细胞', 'Macrophage'],
     voice: ['巨噬细胞是一种白细胞，能吞掉贴了抗体标签的病毒。', 'A macrophage is a white blood cell that gobbles up viruses tagged with antibodies.'] },

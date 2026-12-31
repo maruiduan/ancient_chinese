@@ -1,9 +1,9 @@
 import * as T from '../shared/three/three.module.js';
-import { ball, box, brass, bronze, cut, cylinder, disc, glow, group, material, mesh, pipe, ring,
+import { ball, box, brass, bronze, cut, cylinder, disc, group, material, mesh, pipe, ring,
   rod, screw, shade, star, teal, texture, wood } from './parts.js';
 
 const halfTurn = Math.PI;
-const cream = 0xfff0ce, red = 0xd6361f, amber = 0xffb31b, ink = 0x103d39;
+const cream = 0xf5edd7, red = 0xa23e2f, amber = 0xd4a65e, ink = 0x163c36;
 const { lerp, clamp } = T.MathUtils;
 const goldColor = new T.Color(amber), darkColor = new T.Color(0x77310a);
 
@@ -39,20 +39,12 @@ function arc(root) {
   const path = new T.CubicBezierCurve3(new T.Vector3(2.09, 2.966, .58),
     new T.Vector3(2, 3.99, 1.34), new T.Vector3(-.44, 4.01, 1.3), new T.Vector3(-.706, 3.21, .86));
   const trail = group(root);
-  const tubes = [[.094, 0xff9a00, .48], [.055, 0xffb900, 1], [.026, 0xfff9ae, 1]].map(([r, color, opacity]) => {
-    const tube = mesh(trail, new T.TubeGeometry(path, 64, r, 8), new T.MeshBasicMaterial({
-      color, transparent: true, opacity, depthWrite: false, toneMapped: false,
-    }));
-    tube.renderOrder = 2 - r;
-    return tube;
-  });
-  const spark = group(trail);
-  glow(spark, 0, 0, 0, .97, 0xffcf40);
-  star(spark, 0xfffdaa, 0, 0, .14, .172, 4);
+  const tube = mesh(trail, new T.TubeGeometry(path, 64, .035, 8), brass());
+  const spark = star(trail, 0xffedc7, 0, 0, 0, .142, 4);
   return (progress, time) => {
     trail.visible = progress > 0;
     if (!trail.visible) return;
-    for (const tube of tubes) tube.geometry.setDrawRange(0, Math.round(64 * progress) * 48);
+    tube.geometry.setDrawRange(0, Math.round(64 * progress) * 48);
     path.getPointAt(progress < 1 ? progress : time * .76 % 1, spark.position);
     spark.rotation.z = time * 4;
   };
@@ -70,7 +62,7 @@ function horseshoe(parent, gold) {
   shape.absarc(.03, 0, .32, -halfTurn / 2, halfTurn / 2, false);
   shape.lineTo(-.4, .32);
   shape.closePath();
-  const enamel = material(0xef3524, .2, .24);
+  const enamel = material(red, .2, .38);
   cut(magnet, enamel, shape, .77, .048);
   const silver = material(0xe2ebed, .78, .22);
   for (const y of [-.536, .536]) {
@@ -85,7 +77,7 @@ function horseshoe(parent, gold) {
 
 function magneticField(root) {
   const rings = [0, 1, 2].map(() => {
-    const mat = new T.MeshBasicMaterial({ color: 0xff7622, transparent: true, depthWrite: false, toneMapped: false });
+    const mat = new T.MeshBasicMaterial({ color: 0xc17843, transparent: true, depthWrite: false, toneMapped: false });
     const loop = ring(root, mat, 0, 2.13, 1.06, .58, .027);
     loop.rotation.y = 1.31;
     return loop;
@@ -171,7 +163,7 @@ function suspension(root, gold, green) {
 
 export function mechanism(scene, view, grain) {
   const root = group(scene), handles = [];
-  const gold = brass(), brown = bronze(), green = teal(), maple = wood(0xffb968, grain);
+  const gold = brass(), brown = bronze(), green = teal(), maple = wood(0xd2ab7d, grain);
   const hidden = new T.MeshBasicMaterial({ visible: false });
   function grip(parent, name, w, h, d, x = 0, y = 0, z = 0) {
     const target = mesh(parent, new T.BoxGeometry(w, h, d), hidden, x, y, z);
@@ -194,8 +186,6 @@ export function mechanism(scene, view, grain) {
   const spread = Math.min(1, 6.53 / (total + travel));
   const row = group(root);
   row.scale.x = spread;
-  const light = new T.PointLight(0xffad26, 0, 3.8);
-  root.add(light);
   const drawArc = rail && arc(row);
   const field = boss && magneticField(row);
   if (!boss && !rail) suspension(root, gold, green);
@@ -219,19 +209,18 @@ export function mechanism(scene, view, grain) {
       grip(pivot, isE ? 'e' : magnet ? 'r' : leader ? 'first' : 'second', w + .105, 2.01, 1.32);
     }
     if (magnet) return { slide, pivot };
-    const faceColor = isE ? amber : leader ? red : follower ? 0x16887e : cream;
-    const panel = material(faceColor, .04, .28);
+    const faceColor = isE ? amber : leader ? red : follower ? 0x396a62 : cream;
+    const panel = material(faceColor, .04, .47);
     const body = isE ? gold : maple;
     box(pivot, body, w, 1.535, 1.086, 0, 0, 0, .149);
-    box(pivot, isE ? brown : 0xc8793d, w - .099, 1.423, .172, 0, 0, .487, .084);
+    box(pivot, isE ? brown : 0x9d724c, w - .099, 1.423, .172, 0, 0, .487, .084);
     box(pivot, panel, w - .137, 1.378, .178, 0, 0, .514, .088);
     const type = letter(pivot, text, leader || follower ? 0xfff9e4 : isE ? 0x703009 : ink, w - .214, 1.213, .61);
-    const halo = glow(pivot, 0, .27, -.48, 3.15);
     if (isE || rail && leader) {
       cylinder(pivot, brown, 0, .77, .04, .173, .057);
       ball(pivot, gold, 0, .8, .04, .126, .106, .126);
     }
-    return { slide, pivot, panel, type, halo, base: panel.color.clone() };
+    return { slide, pivot, panel, type, base: panel.color.clone() };
   });
   const hint = group(row, centers[mover] - travel / 2, 2.046, 1.031);
   if (rail) {
@@ -241,7 +230,6 @@ export function mechanism(scene, view, grain) {
   } else if (!boss) {
     for (const s of [-1, 1]) chevron(hint, s * .19, 0, 0, s > 0 ? 0 : halfTurn, .43, gold);
   }
-  const sparks = [0, 1, 2].map(i => star(row, gold, 0, 0, 0, [.16, .095, .109][i], 4));
   const warm = new T.Color(0xfff9e4);
   function pose({ position, energy, time, arcProgress, held }) {
     const p = clamp(position, 0, 1), opened = travel * (1 - p);
@@ -250,7 +238,7 @@ export function mechanism(scene, view, grain) {
     // Hold the three short-word blocks still under the finger. Recentre the
     // joined row only after the spark reaches the vowel.
     if (rail) row.position.x = Math.min(.102, (clamp(energy, 0, 1) - p) * travel / 2);
-    blocks.forEach(({ slide, pivot, panel, base, type, halo }, i) => {
+    blocks.forEach(({ slide, pivot, panel, base, type }, i) => {
       const leader = i === first, partner = !rail && !boss && i === next;
       const lightUp = leader || partner && twins;
       const side = i < mover ? -1 : 1;
@@ -261,21 +249,17 @@ export function mechanism(scene, view, grain) {
       pivot.position.z = 0;
       if (panel) {
         panel.color.copy(base);
-        panel.emissive.setHex(0xff9900);
+        panel.emissive.setHex(0xd5a765);
         panel.emissiveIntensity = 0;
-        halo.material.opacity = 0;
       }
       if (lightUp) {
         const lift = energy * (boss ? .055 : twins ? .132 : .234);
         pivot.scale.y = 1 + lift;
         pivot.position.y += lift * .793;
         pivot.position.z = energy * (rail ? .08 : .156);
-        pivot.rotation.z = boss ? -.153 * pull : (partner ? .035 : -.044) * energy;
-        pivot.rotation.y = -.081 * energy;
         panel.color.lerp(goldColor, clamp(energy, 0, 1));
-        panel.emissiveIntensity = .174 * Math.max(0, energy);
+        panel.emissiveIntensity = .1 * Math.max(0, energy);
         type.color.copy(warm).lerp(darkColor, clamp(energy, 0, 1));
-        halo.material.opacity = .74 * Math.max(0, energy);
       } else if (partner) {
         pivot.scale.set(1 - .124 * energy, 1 - .218 * energy, 1);
         pivot.position.y -= .164 * energy;
@@ -283,25 +267,15 @@ export function mechanism(scene, view, grain) {
         panel.color.multiplyScalar(1 - .5 * energy);
         type.color.copy(warm).multiplyScalar(1 - .38 * energy);
       } else if (rail && i === mover) {
-        panel.emissiveIntensity = .21 + .065 * Math.sin(time * 4) + (held ? .164 : 0);
-        halo.material.opacity = .55 + .09 * Math.sin(time * 3);
+        panel.emissiveIntensity = held ? .13 : 0;
       }
     });
     hint.visible = p < .5;
     hint.position.x = (blocks[mover - 1].slide.position.x + blocks[mover].slide.position.x) / 2;
     hint.scale.setScalar(1 - p);
     const a = blocks[first].slide.position.x, b = blocks[mover].slide.position.x;
-    light.position.set(row.position.x + (rail ? b : a) * spread, 3.19, .99);
-    light.intensity = (rail ? .51 : 0) + Math.max(0, energy) * .85;
     if (field) field(b - .7, a + .55, time, p);
     if (drawArc) drawArc(arcProgress, time);
-    sparks.forEach((spark, i) => {
-      spark.visible = rail || energy > .12;
-      spark.position.set((rail && energy < .24 ? b : a) + [-.55, .52, .31][i],
-        [3.21, 3.26, 3.59][i] + .08 * Math.sin(time * 3 + i) + .23 * energy, .68);
-      spark.rotation.z = .18 * Math.sin(time * 3 + i);
-      spark.scale.setScalar((rail ? 1 : energy) * (.89 + .23 * Math.cos(time * 4 + i)));
-    });
   }
   return { root, handles, travel: travel * spread, pose };
 }

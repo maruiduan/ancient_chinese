@@ -5,7 +5,7 @@ import { rect, dot, line, path, label, paint, ink, paper, jade, gold, red } from
 const { rows, ball, peg, pitch } = board;
 const width = 10.5, height = 14, top = 2.23, gutter = top + rows*pitch, bottom = 12.78;
 const leverX = 3.11, leverY = 1.39, travel = 2.02;
-const colors = ['#cf3929','#108c77','#f5a01f','#3879bf','#ab4281','#74a73b'];
+const colors = ['#a34532','#316d61','#b77a2f','#395c77','#874862','#6d7843'];
 const counts = pascal(rows), chances = binomial(rows);
 const pegs = [];
 for (let j = 0; j < rows; j++) for (let i = 0; i <= j; i++) pegs.push([i-j/2, top+j*pitch]);
@@ -142,7 +142,7 @@ function paintBoard(ctx, layout, state, pack, pull, flashes) {
     const y = py + (4.37-py)*i/11;
     line(ctx,leverX-.222,y,leverX+.222,y+.07,'#dda356',.075);
   }
-  sphere(leverX,py,.49,'#d84329');
+  sphere(leverX,py,.49,'#a33c27');
   glass(ctx,state,pack);
   ctx.restore();
 }
@@ -153,8 +153,8 @@ function cabinet({ scene, camera, frame, draw, renderer, contact }) {
   renderer.shadowMap.enabled = false;
   const root = group(scene,0,height);
   const frameGroup = group(root);
-  const walnut = wood('#743a1f','#341208'), oak = wood('#a75a2d','#622406');
-  const brass = material(0xedb95f,{metalness:.77,roughness:.22});
+  const walnut = wood('#644331','#362116'), oak = wood('#987252','#56412c');
+  const brass = material(0xd7af70,{metalness:.74,roughness:.33});
   const trim = material(0x245c4c,{roughness:.32});
   box(frameGroup,walnut,width,height,.67,0,-7,-.32,.23);
   box(frameGroup,brass,10.11,13.77,.19,0,-7,.011,.09);
@@ -196,7 +196,7 @@ function cabinet({ scene, camera, frame, draw, renderer, contact }) {
   mesh(frameGroup,new THREE.CylinderGeometry(.095,.095,3.08,18),brass,leverX,-2.8,.46);
   const knob = group(frameGroup,leverX,-leverY,.55);
   mesh(knob,new THREE.CylinderGeometry(.514,.514,.211,36),brass).rotation.x = Math.PI/2;
-  mesh(knob,new THREE.SphereGeometry(.458,32,18),material(0xcd3523,{roughness:.21}),0,0,.077).scale.z = .75;
+  mesh(knob,new THREE.SphereGeometry(.458,32,18),material(0xa33c27,{roughness:.35}),0,0,.077).scale.z = .75;
   mesh(knob,new THREE.TorusGeometry(.27,.029,8,32),brass,0,0,.358);
   const matrix = new THREE.Matrix4();
   function pool(n,mat) {
@@ -208,7 +208,8 @@ function cabinet({ scene, camera, frame, draw, renderer, contact }) {
   const pins = pool(pegs.length,material(0xffffff,{metalness:.71,roughness:.22}));
   const balls = pool(1300,material(0xffffff,{roughness:.17,metalness:.16}));
   const tint = new THREE.Color();
-  camera.position.set(0,11.7,32);
+  // Keep the pull knob, pins and printed paths on the same screen coordinates.
+  camera.position.set(0,7,32);
   camera.lookAt(0,7,0);
 
   return {
@@ -229,7 +230,7 @@ function cabinet({ scene, camera, frame, draw, renderer, contact }) {
       pegs.forEach(([x,y],i) => {
         const r = peg*(1+flashes[i]*.51);
         pins.setMatrixAt(i,matrix.makeScale(r,r,.22).setPosition(x*dx,-y,.399));
-        pins.setColorAt(i,tint.set(0xf0af4a).multiplyScalar(1+flashes[i]*5));
+        pins.setColorAt(i,tint.set(0xd4a565).multiplyScalar(1+flashes[i]*5));
       });
       pins.instanceMatrix.needsUpdate = pins.instanceColor.needsUpdate = true;
       let k = 0;

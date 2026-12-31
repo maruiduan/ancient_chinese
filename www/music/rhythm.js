@@ -1,119 +1,150 @@
-import { grooves, point, polygon, fraction, stepTime } from './music-core.js';
+import { grooves, fraction, stepTime } from './music-core.js';
 import { $, all, t, reduced, press, svg, glide, playButton } from './ui.js';
-import { audioRunning, percussion, sequence, silence, startAudio } from './audio.js';
+import { percussion, sequence, silence, sweep } from './audio.js';
+import { mount, present, release, wake } from './stage3d.js';
+import { tracks, drumWheel, largePegs } from './drum-wheel.js';
 
-const tracks = ['drum', 'block'];
-const name = track => track === 'drum' ? t('鼓', 'Drum') : t('木鱼', 'Block');
-const radius = track => track === 'drum' ? 140 : 91;
-let preset = 'eight', pattern = structuredClone(grooves[preset]);
-let playing = false, cursor = 0;
+const names = {
+  drum: ['大鼓', 'Kick'], snare: ['军鼓', 'Snare'], block: ['木鱼', 'Woodblock'], chime: ['铜铃', 'Chime'],
+};
+const groove = id => ({ snare: [], chime: [], ...structuredClone(grooves[id]) });
+let preset = 'eight', pattern = groove(preset);
+let playing = false, cursor = 0, hand = 0, selected = 'drum', instrument, reschedule;
+const wheel = $('#wheel'), rings = $('#rings');
 
-function sector(i, slices, r) {
-  const outer = r + 24, inner = r - 24;
-  const a = i - .5, b = i + .5;
-  return `M${point(a, slices, outer)} A${outer} ${outer} 0 0 1 ${point(b, slices, outer)}
-    L${point(b, slices, inner)} A${inner} ${inner} 0 0 0 ${point(a, slices, inner)}Z`;
+// Only consecutive taps on the wheel can refer to a peg's old location.
+// Include keyboard activation, slider edits and taps on the numbered strip.
+for (const type of ['pointerdown', 'click', 'input']) {
+  document.addEventListener(type, event => {
+    if (!wheel.contains(event.target)) instrument?.cancelRepeat();
+  }, true);
 }
 
-function trace() {
-  const chords = $('#chords');
-  chords.replaceChildren();
-  for (const track of tracks) {
-    const vertices = polygon(pattern[track], pattern.slices, radius(track));
-    if (!vertices.length) continue;
-    const points = vertices.join(' ');
-    chords.append(svg('polygon', { points, class: 'backing' }), svg('polygon', { points, class: track }));
-    for (const [cx, cy] of vertices) chords.append(svg('circle', { cx, cy, r: 4.3, class: track }));
-  }
-}
-
-function update() {
+function update(patternChanged = true) {
   const { slices, bpm } = pattern;
   press('[data-groove]', button => button.dataset.groove === preset);
   press('[data-slices]', button => Number(button.dataset.slices) === slices);
+  $('#slice-select').value = slices;
+  press('[data-voice]', button => button.dataset.voice === selected);
   $('#tempo').value = bpm;
   $('#speed').textContent = bpm + ' BPM';
   const share = fraction(pattern.drum, slices);
-  $('#unit').textContent = t(`每格是 1/${slices} 圈。外圈亮了 ${pattern.drum.length} 格，占 ${share}。滑过几格，看看连线变成什么形状。`,
-    `Each slice is 1/${slices} of a turn. The drum covers ${share} of the wheel. Slide across a few slices. What shape do you see?`);
-  for (const track of tracks) {
-    $('#' + track + '-fraction').textContent = fraction(pattern[track], slices);
+  $('#unit').textContent = t(`每格是 1/${slices} 圈。大鼓敲了 ${pattern.drum.length} 下，占 ${share}。试试三对四，看看三角形和正方形在哪一拍相遇。`,
+    `Each step is 1/${slices} of a turn. The kick plays on ${share} of the steps. Try the 3:4 rhythm. Where do the triangle and square meet?`);
+  for (const track of tracks) $('#' + track + '-fraction').textContent = fraction(pattern[track], slices);
+  rings.className = selected;
+  rings.setAttribute('aria-label', t(...names[selected]));
+  for (const [i, pad] of [...rings.children].entries()) {
+    pad.dataset.track = selected;
+    pad.setAttribute('aria-label', t(...names[selected]) + ' ' + (i + 1));
+    pad.setAttribute('aria-pressed', pattern[selected].includes(i));
   }
-  press('[data-track]', pad => pattern[pad.dataset.track].includes(Number(pad.dataset.index)));
-  trace();
+  if (patternChanged) wheel.dataset.polygons = JSON.stringify(instrument.update(pattern));
+  else wake();
 }
 
-function toggle(pad, previous) {
-  // Start on an empty slice to paint, or a filled one to erase. Going
-  // back over a slice in the same stroke must not undo the edit.
-  if (previous && previous.getAttribute('aria-pressed') === pad.getAttribute('aria-pressed')) return;
-  const { track, index } = pad.dataset;
+function selectTrack(track) {
+  selected = track;
+  update(false);
+}
+
+// Both the pegs and the numbered strip paint with the first contact's
+// intent. Another finger can change the visible track during this stroke.
+function paintStep(track, index, stroke) {
   const active = pattern[track];
-  const i = active.indexOf(Number(index));
-  if (i === -1) active.push(Number(index));
+  const i = active.indexOf(index);
+  if (!stroke.track) {
+    stroke.track = selected = track;
+    stroke.paint = i === -1;
+    stroke.trace = true;
+  }
+  if (track !== stroke.track || stroke.paint === (i !== -1)) return;
+  if (i === -1) active.push(index);
   else active.splice(i, 1);
-  if (!previous || audioRunning()) percussion(track, startAudio(), i === -1 ? 1 : .25);
+  if (playing) reschedule(index);
+  else sweep(stroke, .024, time => percussion(track, time, stroke.paint ? 1 : .25),
+    onset => instrument.strike(track, onset));
   preset = null;
   update();
 }
 
-glide($('#rings'), '[data-track]', toggle);
+// The numbered strip mirrors one entire ring at a time. Even the innermost
+// twelve pegs have full-size buttons and ordinary keyboard activation.
+const cancelPads = glide(rings, '[data-track]', (pad, previous, stroke) => {
+  paintStep(stroke.track ?? pad.dataset.track, Number(pad.dataset.index), stroke);
+});
+for (const button of all('[data-voice]')) button.addEventListener('click', () => {
+  selectTrack(button.dataset.voice);
+});
 
 function refresh() {
   const { slices } = pattern;
-  const rings = $('#rings');
-  rings.replaceChildren();
-  for (const track of tracks) {
-    const r = radius(track);
-    for (let i = 0; i < slices; i++) {
-      const pad = svg('path', {
-        class: track, d: sector(i, slices, r), tabindex: 0, role: 'button',
-        'data-track': track, 'data-index': i, 'aria-label': name(track) + ' ' + (i + 1),
-      });
-      pad.addEventListener('keydown', event => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          if (!event.repeat) toggle(pad);
-        }
-      });
-      const [cx, cy] = point(i, slices, r);
-      rings.append(pad, svg('circle', { cx, cy, r: 8, 'aria-hidden': true }));
-    }
+  if (instrument?.slices !== slices || instrument.roomy !== largePegs.matches) {
+    if (instrument) release(instrument.root);
+    instrument = drumWheel(slices, paintStep, () => selected, selectTrack);
+  }
+  if (rings.childElementCount !== slices) {
+    rings.replaceChildren(...Array.from({ length: slices }, (_, i) => {
+      const pad = document.createElement('button');
+      pad.dataset.index = i;
+      pad.textContent = i + 1;
+      return pad;
+    }));
   }
   update();
-  moveHand(0);
-  playButton('#play-rhythm', false);
+  moveHand(hand);
+  mount(wheel, instrument);
+  playButton('#play-rhythm', playing);
 }
 
+largePegs.addEventListener('change', () => {
+  if (!$('#rhythm').hidden) refresh();
+});
+
 function moveHand(step) {
-  $('#hand').setAttribute('transform', 'rotate(' + step * 360 / pattern.slices + ')');
+  hand = step;
+  wheel.dataset.angle = step * 360 / pattern.slices;
+  instrument.move(step);
 }
 
 function play() {
-  playing = true;
-  playButton('#play-rhythm', true);
+  silence();
   const start = cursor;
-  let lastStep;
-  sequence((index, time) => {
+  let lastStep, lastEvent;
+  reschedule = sequence(index => {
     const { slices, bpm } = pattern;
-    const step = (start + index) % slices;
-    for (const track of tracks) {
-      if (pattern[track].includes(step)) percussion(track, time);
+    const beat = (start + index) % slices;
+    const hits = tracks.filter(track => pattern[track].includes(beat));
+    return {
+      beat, tracks: hits, duration: stepTime(slices, bpm),
+      play: time => hits.flatMap(track => percussion(track, time)),
+    };
+  }, (event, progress, onset) => {
+    const { beat } = event;
+    cursor = (beat + 1) % pattern.slices;
+    if (lastEvent !== event) {
+      lastEvent = event;
+      for (const track of event.tracks) instrument.strike(track, onset);
+      for (const pad of rings.children) pad.classList.toggle('current', Number(pad.dataset.index) === beat);
     }
-    return stepTime(slices, bpm);
-  }, (index, progress) => {
-    cursor = (start + index + 1) % pattern.slices;
-    const step = (start + index) % pattern.slices + (reduced.matches ? 0 : progress);
+    const step = beat + (reduced.matches ? 0 : progress);
     if (step === lastStep) return;
     lastStep = step;
     moveHand(step);
+    present();
   });
+  playing = true;
+  playButton('#play-rhythm', true);
 }
 
 function stop() {
+  cancelPads();
+  instrument.cancelRepeat();
+  reschedule = null;
   playing = false;
   playButton('#play-rhythm', false);
   cursor = 0;
+  for (const pad of rings.children) pad.classList.remove('current');
   moveHand(0);
 }
 
@@ -131,40 +162,45 @@ $('#play-rhythm').addEventListener('click', () => {
   if (!playing) return play();
   silence();
   playing = false;
+  reschedule = null;
   playButton('#play-rhythm', false);
 });
 $('#clear').addEventListener('click', () => {
   stop();
-  change({ ...pattern, drum: [], block: [] });
+  change({ ...pattern, drum: [], snare: [], block: [], chime: [] });
 });
 $('#tempo').addEventListener('input', event => {
   pattern.bpm = Number(event.target.value);
   $('#speed').textContent = pattern.bpm + ' BPM';
 });
-for (const button of all('[data-slices]')) button.addEventListener('click', () => {
-  const slices = Number(button.dataset.slices);
+function divide(slices) {
   if (slices === pattern.slices) return;
-  // Snap existing hits to the nearest new slot and merge coincident hits.
   const snap = i => Math.round(i * slices / pattern.slices) % slices;
-  const resample = track => [...new Set(pattern[track].map(snap))];
-  change({ slices, bpm: pattern.bpm, drum: resample('drum'), block: resample('block') });
-});
+  const next = { slices, bpm: pattern.bpm };
+  for (const track of tracks) next[track] = [...new Set(pattern[track].map(snap))];
+  change(next);
+}
+for (const button of all('[data-slices]')) {
+  const { slices } = button.dataset;
+  $('#slice-select').append(new Option(slices, slices));
+  button.addEventListener('click', () => divide(Number(slices)));
+}
+$('#slice-select').addEventListener('change', event => divide(Number(event.target.value)));
 for (const button of all('[data-groove]')) {
   const id = button.dataset.groove;
-  const groove = grooves[id];
-  // Read the two rings left to right on the preset buttons.
+  const { drum, block, slices } = grooves[id];
   const preview = svg('svg', { viewBox: '0 0 120 22', 'aria-hidden': true });
-  tracks.forEach((track, row) => {
-    for (let i = 0; i < groove.slices; i++) {
-      const hit = groove[track].includes(i);
+  [drum, block].forEach((row, j) => {
+    for (let i = 0; i < slices; i++) {
+      const hit = row.includes(i);
       preview.append(svg('circle', {
-        cx: (i + .5) * 120 / groove.slices, cy: 6 + 10 * row,
-        class: hit ? track : 'rest', r: hit ? 4.4 : 2,
+        cx: (i + .5) * 120 / slices, cy: 6 + 10 * j,
+        class: hit ? j === 0 ? 'drum' : 'block' : 'rest', r: hit ? 4.4 : 2,
       }));
     }
   });
   button.prepend(preview);
-  button.addEventListener('click', () => change(structuredClone(groove), id));
+  button.addEventListener('click', () => change(groove(id), id));
 }
 
 export const rhythm = { refresh, stop };

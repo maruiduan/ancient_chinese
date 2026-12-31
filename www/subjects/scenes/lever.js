@@ -62,8 +62,8 @@ export function lever(root,node) {
       },
     }
   })
-  return {boutique:true,view:[6.55,3.65,.86,0,.31],
-    portrait:[5.64,4.55,.92,0,.49],hud,action,getGrabbables:()=>items,
+  return {boutique:true,fov:22,view:[6.55,3.65,.86,0,.135],
+    portrait:[5.84,4.55,.92,0,.135],hud,action,getGrabbables:()=>items,
     update(dt,time){
       const x=pivot.position.x, sides=[[],[]], sums=[0,0]
       let torque=0,inertia=.65

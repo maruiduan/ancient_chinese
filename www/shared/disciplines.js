@@ -1,8 +1,24 @@
 // Shared discipline catalogue. Keep the standalone history copy in sync.
+const activities = {
+  math: '/math/index.html',
+  physics: '/subjects/index.html#physics',
+  chemistry: '/chemistry/index.html',
+  biology: '/biology/index.html',
+  medicine: '/body/index.html#heart',
+  astronomy: '/astro/index.html',
+  geography: '/earth/index.html#rain',
+  engineering: '/engineering/index.html#bridges',
+  language: '/hanzi/index.html',
+  history: '/history/index.html#river',
+  philosophy: '/civics/index.html#decision',
+  art: '/music/index.html',
+  economics: '/civics/index.html#budget',
+}
+
 function subject(id, name, shortName, color, icon, grade1Map, hook, whatItStudies, howItChangedHistory, todayUse) {
   return {
     id, name, shortName, color, icon, grade1Map, hook, whatItStudies, howItChangedHistory, todayUse,
-    futureUrl: '/subjects/index.html#' + id, futureAvailable: id === 'physics' || id === 'chemistry',
+    futureUrl: activities[id], futureAvailable: !!activities[id],
   }
 }
 

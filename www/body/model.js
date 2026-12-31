@@ -1,13 +1,14 @@
-// Use the same ceramic, brass and glass primitives as the Biology hall.
-import { T, group, mesh, rod, shade, vec, tau, sample, brass } from '../biology/shapes.js';
-export { T, group, mesh, rod, vec, tau, sample, brass };
+// Share the geometry primitives with Biology.
+import { T, group, mesh, rod, shade, vec, tau, sample } from '../biology/shapes.js';
+export { T, group, mesh, rod, vec, tau, sample };
 export { glass, lit, halo, dispose } from '../biology/shapes.js';
 
-export const gold={color:0xffcb6e,roughness:.24,metalness:.56};
-export const bronze={color:0x9f5e2c,roughness:.34,metalness:.62};
-export const bone={color:0xffedcd,roughness:.34};
-export const jade={color:0x215c54,roughness:.35,metalness:.16};
-export const vein=0x3776a7, artery=0xc72e39;
+export const brass={color:0xb59965,roughness:.46,metalness:.54};
+export const gold={color:0xdbb878,roughness:.41,metalness:.50};
+export const bronze={color:0x916143,roughness:.47,metalness:.62};
+export const bone={color:0xf6eddb,roughness:.52};
+export const jade={color:0x435e5c,roughness:.56,metalness:.16};
+export const vein=0x487590, artery=0xb54d45;
 export const clear=(color,opacity)=>new T.MeshBasicMaterial({
   color,transparent:true,opacity,depthWrite:false,toneMapped:false,side:T.DoubleSide,
 });
@@ -38,7 +39,7 @@ export function walnut() {
     }
   });
   map.wrapS=map.wrapT=T.RepeatWrapping;
-  return {color:0x995639,roughness:.44,map};
+  return {color:0x8c674f,roughness:.56,map};
 }
 
 // Scale tessellation to the size of the part. The many tiny rivets and
@@ -145,7 +146,7 @@ export function base(g,y,width,depth=2.55) {
   };
   shade(mount,[.15,-.5,0],width*1.66,depth*2.7,.46);
   shade(mount,[0,-.49,0],width*1.28,depth*1.91,.65);
-  layer(0x4e2b20,-.385,width-.1,depth-.14,.1,.39);
+  layer(0x553e32,-.385,width-.1,depth-.14,.1,.39);
   layer(brass,-.32,width,depth,.048,.4);
   layer(wood,-.189,width-.13,depth-.1,.205,.36);
   layer(bronze,-.064,width-.03,depth,.05,.4);

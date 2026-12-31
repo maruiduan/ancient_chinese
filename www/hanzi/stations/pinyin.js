@@ -3,14 +3,15 @@ import { sound, glide, speak } from '../audio.js';
 import { prop } from '../props.js';
 import { workbench } from './radicals.js';
 
-export const pinyin=[
-  ['fanqie','古代反切','Fanqie',fanqie],
-  ['tones','四声过山车','Tone ride',tones],
-];
 const examples=[
   ['德','d','红','óng','东','dōng'],
   ['古','g','忽','ū','姑','gū'],
   ['徒','t','红','óng','同','tóng'],
+];
+const cubeFaces=[['马','mǎ'],['妈','mā'],['山','shān']];
+export const pinyin=[
+  ['fanqie','古代反切','Fanqie',fanqie,examples.map(([a,,b,,result])=>a+b+result).join('')],
+  ['tones','四声过山车','Tone ride',tones,cubeFaces.map(([char])=>char).join('')],
 ];
 function fanqie(ui) {
   const {t,title,actions,pick}=ui;
@@ -32,7 +33,6 @@ const families=[
   ['b + a',['bā','bá','bǎ','bà'],'八拔靶爸'],
   ['sh + i',['shī','shí','shǐ','shì'],'狮石矢柿'],
 ];
-const cubeFaces=[['马','mǎ'],['妈','mā'],['山','shān']];
 const contours=[
   ()=>1,
   f=>.27+.73*f,
@@ -41,7 +41,7 @@ const contours=[
 ];
 function tones({s,t,title,pick,actions,read}) {
   title('四声过山车','Ride the tones','推小球','Push the ball','小球走平路、爬上坡、先下再上、冲下坡，声音也跟着变，同一个音就能变出四个意思！');
-  s.view(7.68,7.41,2.16,.238,-.058);
+  s.flat(7.68,7.41,2.16);
   bench(s.root,6.844,2.76);
   let family=0,tone=2,side=0,unlocked=false,track,model,badge;
   let markTone;
@@ -164,8 +164,7 @@ function tones({s,t,title,pick,actions,read}) {
       button.setAttribute('aria-label',(i+1)+t(' 声 ',' tone ')+button.textContent);
     }
   }
-  actions(['launch',t('发射','Launch'),()=>launch(),true]);
-  const buttons=actions(['cube',t('转字块','Spin cube'),spin],['map','',unlock]);
-  actions(['reason',t('为什么要有拼音','Why pinyin?'),()=>speak('拼音是汉字的声音地图，有了它，你能读新书里的生字、查字典，还能在电脑上打字！')]);
+  const buttons=actions(['launch',t('发射','Launch'),()=>launch(),true],
+    ['cube',t('转字块','Spin cube'),spin],['map','',unlock]);
   map();updateTones();refresh();
 }

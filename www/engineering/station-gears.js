@@ -79,7 +79,7 @@ function gear(parent, parts, teeth, finish, x, y) {
   disk(wheel, iron, .124, .12, 0, 0, .33, 6);
   screw(wheel, 0, 0, .39, .075);
   // A single ivory timing mark makes complete turns easy to count.
-  disk(wheel, 0xffedb6, .048, 0.014, 0, rim + .12, .241);
+  disk(wheel, 0xfff8e2, .048, 0.014, 0, rim + .12, .241);
   return wheel;
 }
 
@@ -87,13 +87,13 @@ function board(root, parts, w, h, a, b) {
   const { oak, walnut, maple, wood, brass, bronze, iron, box, bar, screw, decal } = parts;
   const back = group(root, -w / 2, .39, 0);
   box(back, walnut, w, h, .37, w / 2, h / 2, -.22, .095);
-  box(back, wood(0xcc8750), w - .26, h - .26, .08, w / 2, h / 2, -.04, .036);
+  box(back, wood(0xd2b48c), w - .26, h - .26, .08, w / 2, h / 2, -.04, .036);
   decal(back, w - .45, h - .45, w / 2, h / 2, .003, (ctx, width, height) => {
     const spacing = width * .42 / (w - .45);
     for (let x = width / 2 % spacing; x < width; x += spacing) {
       for (let y = height / 2 % spacing; y < height; y += spacing) {
         if (x < 7 || y < 7 || width - x < 7 || height - y < 7) continue;
-        for (const [dy, color] of [[.05, '#ffdc8d'], [0, '#5a321c']]) {
+        for (const [dy, color] of [[.05, '#ffebc780'], [0, '#603f258f']]) {
           ctx.fillStyle = color;
           ctx.beginPath();
           ctx.arc(x, y + dy * spacing, spacing * .097, 0, tau);
@@ -218,7 +218,7 @@ export function gears({ $, pressed, transport }) {
     screw(handle, 0, 0, .08, .099);
     disk(handle, bronze, .098, .48, arm, 0, .29);
     disk(handle, gold, .155, .08, arm, 0, .391);
-    const knob = ball(handle, material(0xb43115, { roughness: .23 }), .205, arm, 0, .61);
+    const knob = ball(handle, material(0x8d3827, { roughness: .23 }), .205, arm, 0, .61);
     knob.scale.z = .29;
     disk(handle, gold, .1, .053, arm, 0, .878);
 
@@ -273,7 +273,7 @@ export function gears({ $, pressed, transport }) {
     }
     return {
       view: { w: w + (compact ? 1.1 : 2.9), h: h + 1.46, y: h / 2 + .13,
-        top: compact ? 77 : 0, bottom: compact ? 52 : 0, yaw: compact ? -.12 : -.24, pitch: .19 },
+        top: compact ? 77 : 0, bottom: compact ? 52 : 0, yaw: 0, pitch: .09 },
       refresh, depth: 1.24,
       grab(p) {
         const x = a.x - w / 2, y = a.y + .39;

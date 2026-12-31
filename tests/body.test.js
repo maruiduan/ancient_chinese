@@ -134,3 +134,26 @@ test('the hammer strikes before the sensory signal, synapse, motor signal and ki
   assert.equal(reflex(3).ms,22);
   close(reflex(3).kick,0);
 });
+
+test('anatomy files are self-contained mobile GLBs with credits in each folded note', () => {
+  const fs=require('node:fs'), path=require('node:path');
+  const base=path.join(__dirname,'../www/body');
+  const html=fs.readFileSync(path.join(base,'index.html'),'utf8');
+  const notes=html.split('<details id="notes">')[1].split('</details>')[0];
+  for (const id of ['heart','lungs','eye']) {
+    const glb=fs.readFileSync(path.join(base,'assets/models',id+'.glb'));
+    assert.ok(glb.length<5*1024*1024);
+    assert.equal(glb.toString('ascii',0,4),'glTF');
+    assert.equal(glb.readUInt32LE(4),2);
+    assert.equal(glb.readUInt32LE(8),glb.length);
+    const gltf=JSON.parse(glb.toString('utf8',20,20+glb.readUInt32LE(12)));
+    assert.ok(gltf.meshes.length>0);
+    for (const file of gltf.buffers.concat(gltf.images||[])) assert.equal(file.uri,undefined);
+    const {author,title,license,source}=gltf.asset.extras;
+    assert.match(license,/^CC-BY-4\.0\b/);
+    const credit=notes.split('id="'+id+'-notes"')[1].split('</section>')[0];
+    for (const field of [title,author.split(' (')[0],source,'https://creativecommons.org/licenses/by/4.0/']) {
+      assert.ok(credit.includes(field),id+' needs attribution for '+field);
+    }
+  }
+});

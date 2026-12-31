@@ -204,11 +204,11 @@ test('Four bilingual stations have matching panels and the parent guide starts c
   assert.deepEqual(ids('decision'), ['single', 'vote', 'reps', 'consensus'])
   assert.deepEqual(ids('rule'), Object.keys(balanced))
   assert.deepEqual(ids('route'), ['wall', 'boats', 'bridge'])
-  assert.match(html,/<h1 data-en="Civics Sandbox">社会与政治沙盘<\/h1>/)
+  assert.match(html,/<h1 data-en="Civics">社会与规则<\/h1>/)
   assert.deepEqual(ids('lang'), ['zh', 'en'])
   assert.equal(html.match(/<nav[\s\S]*?<\/nav>/)[0].match(/data-en="/g).length,4)
   const guide = html.match(/<details class="parent-guide">([\s\S]+)<\/details>\s*<\/main>/)[1]
-  assert.match(guide,/<summary data-en="[^"]+">爸爸共读资料 · 什么是政治？<\/summary>/)
+  assert.match(guide,/<summary data-en="[^"]+">一起读一读<\/summary>/)
   assert.equal(guide.match(/<h3 data-en=/g).length,4)
   assert.equal(guide.match(/<p data-en=/g).length,8)
 })

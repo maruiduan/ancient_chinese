@@ -2,10 +2,11 @@
 'use strict';
 const assert = require('node:assert/strict');
 const { run, controls } = require('./browser.cjs');
+const { inspectText } = require('./layout-overlaps.cjs');
 
 async function workshop(send, site, www, mobile) {
   const { navigate, wait, evaluate, click } = controls(send);
-  const width = mobile ? 390 : 1280, height = mobile ? 844 : 900;
+  const width = mobile ? 390 : 1280, height = mobile ? 844 : 800;
   await send('Emulation.setDeviceMetricsOverride', { width, height, mobile, deviceScaleFactor: mobile ? 2 : 1 });
   await send('Emulation.setTouchEmulationEnabled', { enabled: mobile, maxTouchPoints: 5 });
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
@@ -15,8 +16,14 @@ async function workshop(send, site, www, mobile) {
   const canvas = 'document.querySelector("#stage canvas")';
   const output = text => wait(read + '.includes(' + JSON.stringify(text) + ')');
   const pick = (key, value) => click('[data-group="' + key + '"] [data-value="' + value + '"]');
-  const mode = name => pick('mode', name);
-  const tab = station => click('nav [data-station="' + station + '"]');
+  const mode = async name => {
+    await pick('mode', name);
+    await wait('document.querySelector("article").dataset.mode===' + JSON.stringify(name));
+  };
+  const tab = async station => {
+    await click('nav [data-station="' + station + '"]');
+    await wait('document.querySelector("article").dataset.station===' + JSON.stringify(station));
+  };
   const injection = await send('Page.addScriptToEvaluateOnNewDocument', { source:`
     window.words=[];
     Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{
@@ -29,9 +36,11 @@ async function workshop(send, site, www, mobile) {
       const c=${canvas}, box=c.getBoundingClientRect();
       return [box.height >= innerHeight*.6, box.bottom <= innerHeight,
         document.documentElement.scrollWidth <= innerWidth, !!c.ariaLabel,
-        !document.querySelector('details').open, document.querySelectorAll('nav button').length];
+        !document.querySelector('#notes').open, document.querySelectorAll('nav button').length];
     })()`);
     assert.deepEqual(layout,[true,true,true,true,true,5]);
+    assert.equal(await evaluate('document.querySelector("h1").textContent'),'汉字与拼音');
+    assert.deepEqual(await evaluate('('+inspectText+')()'),[]);
     if (renderer==='webgl') {
       const gl=canvas+'.getContext("webgl2")';
       assert.equal(await evaluate(gl+'.isContextLost() || '+gl+'.getError()'),0);
@@ -95,6 +104,7 @@ async function workshop(send, site, www, mobile) {
   await click('#listen');
   await wait(heard+'[1].includes("快")');
   await mode('brush');
+  assert.ok(await evaluate('document.querySelector("#reset").hidden'));
   await drag(.39,.49,.65,.54);
   await output('铭 · 1 笔');
   await click('#clean');
@@ -107,20 +117,45 @@ async function workshop(send, site, www, mobile) {
   await wait(heard+'[0]==="en-US" && '+heard+'[1]==="coffee"');
   await output('咖啡');
   await tab('pinyin');
+  await click('#practice summary');
+  assert.deepEqual(await evaluate('[...document.querySelectorAll("#practice[open] a")].map(a=>a.pathname)'),
+    ['/pinyin/index.html','/pinyin/reflex/index.html','/pinyin-fluency/index.html']);
+  await click('#practice summary');
   await click('#merge');
   await output('东 · dōng');
   await mode('tones');
+  assert.deepEqual(await evaluate('('+inspectText+')()'),[]);
   await click('#cube');
   await click('#map');
   await wait(heard+'[1]==="妈"');
   await pick('tone',2);
   await wait(heard+'[1]==="马"');
+  // Simulate a cold Han slice even on hosts with CJK fonts. The type tray
+  // is a canvas texture, so a later DOM font swap cannot repair its ink.
+  await evaluate(`(()=>{
+    const sheet=[...document.styleSheets].find(s=>s.href?.includes('/shared/print.css'));
+    const rule=[...sheet.cssRules].find(r=>r.style?.src?.includes('han-13.'));
+    const path=rule.style.src.split('"')[1];
+    const font=new FontFace('Songti SC','url('+new URL(path,sheet.href)+'?tray)',{unicodeRange:'U+9A6C',weight:'700'});
+    document.fonts.add(font);
+    const proto=CanvasRenderingContext2D.prototype, fill=proto.fillText;
+    proto.fillText=function(text,...args) {
+      if (text==='马') {
+        window.trayFont=font.status;
+        proto.fillText=fill;
+      }
+      return fill.call(this,text,...args);
+    };
+  })()`);
   await tab('printing');
+  assert.equal(await evaluate('window.trayFont'),'loaded');
+  assert.ok(await evaluate('document.querySelector("#practice").hidden'));
   await click('#ink');
   await output('已上墨');
   await click('#press');
   await output('山水日月');
   await mode('seal');
+  assert.ok(await evaluate('!document.querySelector("#reset").hidden'));
   await click('#flip');
   await wait('document.querySelector("#flip").ariaPressed==="true"');
   await stamp(1);
@@ -211,9 +246,13 @@ async function workshop(send, site, www, mobile) {
   await pick('pressType','movable');
   await pick('slot',2);
   await pick('stock','龙');
-  await drag(mobile ? .10 : .20,.51,.9,.51);
+  // The fixed printing plane scales to whichever side of the desk fits first.
+  const desk=await evaluate(canvas+'.getBoundingClientRect().toJSON()');
+  const unit=Math.max(7.64/desk.width,7.95/desk.height);
+  const roller=.5-3.04/(desk.width*unit), row=.5+.296/(desk.height*unit);
+  await drag(roller,row,1-roller,row);
   await output('已上墨');
-  await drag(.5,mobile ? .34 : .27,.5,.52);
+  await drag(.5,.5-1.778/(desk.height*unit),.5,row);
   await output('马铭龙水');
   await mode('seal');
   // Use the unmarked sheet as a baseline. Depending on the aspect ratio,
@@ -233,8 +272,8 @@ async function workshop(send, site, www, mobile) {
   await wait(pixels+'>'+(blank+80));
   await click('#clean');
   await wait('Math.abs('+pixels+'-'+blank+')<10');
-  await click('summary');
-  await wait('document.querySelector("details").open && document.querySelector("aside").innerText.includes("古胡切")');
+  await click('#notes summary');
+  await wait('document.querySelector("#notes").open && document.querySelector("aside").innerText.includes("古胡切")');
   await evaluate('void Object.defineProperty(window,"speechSynthesis",{value:null})');
   await click('#listen');
   await wait('!document.querySelector("#subtitle").hidden');
@@ -247,6 +286,7 @@ async function workshop(send, site, www, mobile) {
     await wait('document.querySelector('+JSON.stringify(card)+')');
     await click(card);
     await wait('document.querySelector("#title")?.textContent==="Memory knots"');
+    assert.equal(await evaluate('document.querySelector("h1").textContent'),'Chinese Writing');
     assert.equal(await evaluate('document.querySelector("#home").getAttribute("href")'),'/?lang=en');
   }
   await wait('true');

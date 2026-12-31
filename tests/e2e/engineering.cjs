@@ -2,6 +2,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const { run, controls } = require('./browser.cjs');
+const { inspectText } = require('./layout-overlaps.cjs');
 
 function inspect() {
   const problems = [];
@@ -12,6 +13,9 @@ function inspect() {
   if (canvas.width !== Math.floor(canvas.clientWidth * Math.min(devicePixelRatio, 2))) problems.push('pixel ratio');
   if (document.documentElement.scrollWidth > innerWidth) problems.push('page width');
   const strokes = document.querySelector('#strokes');
+  const guides = document.querySelectorAll('[data-guide]:not([hidden])');
+  if (guides.length !== 1 || guides[0].dataset.guide !== document.querySelector('#lab').dataset.active)
+    problems.push('wrong station guide');
   if (document.querySelector('#lab').dataset.active === 'engine') {
     const bounds = strokes.getBoundingClientRect(), stage = canvas.getBoundingClientRect();
     if (bounds.left < stage.left || bounds.right > stage.right) problems.push('clipped strokes');
@@ -41,11 +45,12 @@ async function engineering(send, site, www, mobile) {
   await send('Emulation.setTouchEmulationEnabled', { enabled: mobile, maxTouchPoints: 5 });
   await navigate(www + '/?lang=en');
   const entry = 'a.card[href="/engineering/index.html?lang=en"]';
-  await wait('document.querySelector(\'' + entry + ' .name\')?.textContent === "Engineering Workshop"');
+  await wait('document.querySelector(\'' + entry + ' .name\')?.textContent === "Machines & Bridges"');
   assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'));
   await click(entry);
   await wait('document.querySelector("canvas[data-renderer=webgl]") && document.querySelector("#motor").ariaPressed === "false"');
   assert.equal(await evaluate('document.documentElement.lang'), 'en');
+  assert.equal(await evaluate('document.querySelector("h1").textContent'), 'Machines & Bridges');
   await click('[data-lang=zh]');
   await evaluate('void (window.workshopCanvas = document.querySelector("canvas"))');
   const text = selector => evaluate('document.querySelector(' + JSON.stringify(selector) + ').textContent');
@@ -57,7 +62,7 @@ async function engineering(send, site, www, mobile) {
       awaitPromise: true
     });
     assert.ok(!check.exceptionDetails);
-    assert.deepEqual(await evaluate('(' + inspect + ')()'), []);
+    assert.deepEqual(await evaluate('[...(' + inspect + ')(), ...(' + inspectText + ')()]'), []);
     await wait('true');
   }
   async function gesture(from, to) {
@@ -80,6 +85,7 @@ async function engineering(send, site, www, mobile) {
   })()`);
 
   await layout();
+  assert.equal(await text('h1'), '机械与桥梁');
   assert.equal(await evaluate('document.querySelector("details").open'), false);
   await click('#mute');
   assert.equal(await active('#mute'), 'true');
@@ -202,7 +208,7 @@ async function engineering(send, site, www, mobile) {
   await layout();
   for (const name of ['engine', 'gears', 'bridges', 'catapult', 'gears']) await select(name);
   await layout();
-  console.log('Engineering Workshop passed on ' + width + ' × ' + height);
+  console.log('Machines & Bridges passed on ' + width + ' × ' + height);
 }
 
 run(engineering, 45000).catch(error => { console.error(error); process.exitCode = 1; });

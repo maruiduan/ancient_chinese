@@ -1,10 +1,10 @@
 import * as T from '../shared/three/three.module.js';
 
-export const material = (color, metalness = 0, roughness = .43) =>
+export const material = (color, metalness = 0, roughness = .58) =>
   new T.MeshStandardMaterial({ color, metalness, roughness });
-export const brass = () => material(0xf8b245, .77, .24);
-export const bronze = () => material(0x9b5020, .62, .37);
-export const teal = () => material(0x087569, .19, .26);
+export const brass = () => material(0xc9a66b, .73, .36);
+export const bronze = () => material(0x80583d, .62, .42);
+export const teal = () => material(0x345f58, .19, .41);
 
 export function group(parent, x = 0, y = 0, z = 0) {
   const item = new T.Group();

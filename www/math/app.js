@@ -51,15 +51,15 @@ speak.addEventListener('click', () => {
 let current, stage, announcement;
 const labs = {
   balance: [['代数', 'Algebra'], ['天平解方程', 'Balance equations'], [balance]],
-  'number-theory': [['方块数论', 'Number theory'], ['拼数工坊', 'Number Blocks'], [rectangles, pairUp, figurate],
+  'number-theory': [['方块数论', 'Number theory'], ['拼数与分组', 'Number Blocks'], [rectangles, pairUp, figurate],
     [['因数矩形', 'Rectangles'], ['奇与偶', 'Odd & even'], ['形状数', 'Shapes']]],
-  'number-line': [['数与位置', 'Numbers'], ['魔法数轴', 'Magic number line'], [crossing, fractions, equationJumps],
-    [['穿过零点', 'Cross zero'], ['分数放大镜', 'Fractions'], ['方程跳一跳', 'Jumps']]],
+  'number-line': [['数与位置', 'Numbers'], ['数轴上的数', 'Number line'], [crossing, fractions, equationJumps],
+    [['穿过零点', 'Cross zero'], ['分数放大镜', 'Fractions'], ['方程跳跃', 'Jumps']]],
   integral: [['微积分 · 积分', 'Calculus · Integral'], ['切细再拼起来', 'Slice and fit'], [circle, hill],
     [['切圆拼图', 'Circle slices'], ['山坡面积', 'Hill area']]],
   derivative: [['微积分 · 导数', 'Calculus · Derivative'], ['山坡小车与切线', 'Cart and tangent'], [derivative]],
   geometry: [['几何', 'Geometry'], ['立体与平面', 'Exploring shapes'], [blocks, pythagoras, triangle],
-    [['3D 积木', '3D blocks'], ['勾股拼图', 'Pythagoras'], ['三角形变形', 'Triangles']]],
+    [['积木体积', 'Volume'], ['勾股拼图', 'Pythagoras'], ['三角形变形', 'Triangles']]],
   galton: [['概率', 'Probability'], ['弹珠高尔顿板', 'Galton board'], [galton]],
 };
 

@@ -1,17 +1,17 @@
 import { dot, label, line, path, rect, ink, paper } from './draw.js';
 
-const red = '#d93829';
+const red = '#a94835';
 // The main enamel and its cut edge. Seven and nine vary across a single figure.
 const palette = [
   null,
-  [red, '#9b2e22'],
-  ['#e87d1e', '#a55113'],
-  ['#ebc026', '#735217'],
-  ['#389948', '#206332'],
-  ['#2b78c5', '#194f8d'],
-  ['#7848b8', '#4d2c82'],
-  ['#4849a4', '#333676'],
-  ['#c2367c', '#862053'],
+  [red, '#733b2e'],
+  ['#db955e', '#844e2c'],
+  ['#dfbf70', '#735217'],
+  ['#437460', '#2d493d'],
+  ['#3f677d', '#294555'],
+  ['#745779', '#49374b'],
+  ['#434d70', '#2b3348'],
+  ['#934863', '#582f3e'],
   ['#8d969f', '#4f5963'],
   [paper, red],
 ];
@@ -106,7 +106,7 @@ export function numberBadge(ctx, x, y, n, size) {
 
 export function tile(ctx, x, y, size, piece, settled) {
   const { kind, fill, edge } = piece.style;
-  const side = size*.945, r = side*.14;
+  const side = size*.945, r = side*.09;
   const inset = kind === 10 ? Math.max(.9, side*.058) : Math.max(.55, side*.021);
   const bevel = side*(kind === 10 ? .028 : .064);
   x += (size-side)/2;
@@ -114,8 +114,8 @@ export function tile(ctx, x, y, size, piece, settled) {
   ctx.save();
   if (size > 17) {
     ctx.shadowColor = '#39231552';
-    ctx.shadowOffsetY = side*.064;
-    ctx.shadowBlur = side*.08;
+    ctx.shadowOffsetY = side*.04;
+    ctx.shadowBlur = side*.05;
   }
   rect(ctx, x, y, side, side, r, edge);
   ctx.restore();
@@ -124,7 +124,7 @@ export function tile(ctx, x, y, size, piece, settled) {
     // Reflections on the rounded shoulders leave the flat enamel in its
     // original persona colour, including white tens and the rainbow seven.
     const glaze = ctx.createLinearGradient(x,y,x,y+side);
-    for (const [p,c] of [[0,'#ffffffc7'],[.14,'#ffffff00'],[.49,'#ffffff00'],[.86,'#55250c27'],[1,'#42180869']]) {
+    for (const [p,c] of [[0,'#ffffff8c'],[.14,'#ffffff00'],[.49,'#ffffff00'],[.86,'#55250c27'],[1,'#4218083b']]) {
       glaze.addColorStop(p,c);
     }
     const face = side-2*inset;

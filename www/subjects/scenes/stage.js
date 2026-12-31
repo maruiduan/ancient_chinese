@@ -2,10 +2,6 @@ import * as T from '/shared/three/three.module.js'
 import { OrbitControls } from '/shared/three/addons/controls/OrbitControls.js'
 import { loadGLB, prefetchGLB, releaseObject, setMaxAnisotropy } from '/shared/three-loader.js'
 import { exhibitAsset as asset } from '../assets.js'
-import { EffectComposer } from '/shared/three/addons/postprocessing/EffectComposer.js'
-import { RenderPass } from '/shared/three/addons/postprocessing/RenderPass.js'
-import { UnrealBloomPass } from '/shared/three/addons/postprocessing/UnrealBloomPass.js'
-import { OutputPass } from '/shared/three/addons/postprocessing/OutputPass.js'
 import { readRGBE } from './rgbe.js'
 import { bindDrag } from './drag.js'
 import { framing } from './framing.js'
@@ -23,15 +19,7 @@ async function panorama() {
 
 function studio(dark) {
   const scene=new T.Scene()
-  const paper=document.createElement('canvas')
-  paper.width=paper.height=512
-  const ctx=paper.getContext('2d'), wash=ctx.createRadialGradient(256,230,0,256,230,300)
-  wash.addColorStop(0,dark?'#1b2336':'#fffdf6')
-  wash.addColorStop(1,dark?'#0a0e18':'#e8dfca')
-  ctx.fillStyle=wash
-  ctx.fillRect(0,0,512,512)
-  scene.background=new T.CanvasTexture(paper)
-  scene.background.colorSpace=T.SRGBColorSpace
+  scene.background=new T.Color(dark?0x19212b:0xf0eadd)
   const key=new T.DirectionalLight(0xfff2db,1.72)
   key.position.set(-3,5,4)
   key.castShadow=true
@@ -47,6 +35,10 @@ function studio(dark) {
 }
 
 function upgrade(root) {
+  // The coloured handles, magnets and weights retain their identifying hues.
+  // Only refinish the named hardware, leaving spectrum and reaction colours alone.
+  const enamel={D31F19:0xb9392c,'1444BF':0x2e5b99,WeightCrimson:0xb24738,
+    WeightCobalt:0x3d6997,WeightEmerald:0x377862,HandleAmber:0xdea43e}
   const glass={PrismGlassMat:[.96,1.526,.4],BorosilicateGlass:[.94,1.47,.022],
     AmberGlass:[.32,1.34,.18],BeakerLiquidMat:[.38,1.333,.52]}
   root.traverse(o=>{
@@ -55,6 +47,12 @@ function upgrade(root) {
       m.color.convertSRGBToLinear()
       m.userData.graded=true
     }
+    if (Object.hasOwn(enamel,m?.name)) {
+      m.color.setHex(enamel[m.name])
+      m.roughness=.44
+      m.metalness=.24
+    }
+    if (/Brass|D5933C|FFCC73/.test(m?.name)) m.roughness=.36
     if(!params) return
     const [transmission,ior,thickness]=params
     o.material=new T.MeshPhysicalMaterial({name:m.name,color:transmission>.9?0xf2fbff:m.color,
@@ -86,7 +84,7 @@ export function openStage(createScene,host,id,next,state,progress,onChange) {
   controls.enablePan=false
   controls.minPolarAngle=.24
   controls.maxPolarAngle=Math.PI/2-.055
-  let root, scene, activeScene, composer, frame, observer, unbind, disposed=false
+  let root, scene, activeScene, frame, observer, unbind, disposed=false
   let elapsed=0,last=0,width,height,frames=0,total=0
   let ratio=software?1:Math.min(devicePixelRatio,2), home, focusAmount, labels
   function reframe(reset=false) {
@@ -118,8 +116,6 @@ export function openStage(createScene,host,id,next,state,progress,onChange) {
   function resolution() {
     renderer.setPixelRatio(ratio)
     renderer.setSize(width,height,false)
-    composer?.setPixelRatio(ratio)
-    composer?.setSize(width,height)
   }
   function resize() {
     labels?.measure()
@@ -167,8 +163,7 @@ export function openStage(createScene,host,id,next,state,progress,onChange) {
       camera.updateMatrixWorld()
       labels.arrange(camera,width,height)
     }
-    if(composer) composer.render(dt)
-    else renderer.render(scene,camera)
+    renderer.render(scene,camera)
     frame=requestAnimationFrame(animate)
   }
   const meters=[]
@@ -182,23 +177,11 @@ export function openStage(createScene,host,id,next,state,progress,onChange) {
     if(disposed) return activeScene.dispose?.()
     if(activeScene.fov) camera.fov=activeScene.fov
     if(activeScene.polarRange) [controls.minPolarAngle,controls.maxPolarAngle]=activeScene.polarRange
-    scene=studio(activeScene.boutique || activeScene.darkStage)
+    scene=studio(activeScene.darkStage || id==='flame_colors')
     scene.environment=map
     scene.environmentIntensity=activeScene.boutique?.16:.22
     finishes(root)
     scene.add(root)
-    if(activeScene.boutique) {
-      renderer.setPixelRatio(1)
-      const target=new T.WebGLRenderTarget(64,64,{type:hdr?T.HalfFloatType:T.UnsignedByteType,
-        samples:software?0:Math.min(4,renderer.capabilities.maxSamples)})
-      composer=new EffectComposer(renderer,target)
-      composer.addPass(new RenderPass(scene,camera))
-      const bloom=new UnrealBloomPass(new T.Vector2(64,64),.28,.45,1.08)
-      if(!hdr) for(const rt of [bloom.renderTargetBright,...bloom.renderTargetsHorizontal,...bloom.renderTargetsVertical])
-        rt.texture.type=T.UnsignedByteType
-      composer.addPass(bloom)
-      composer.addPass(new OutputPass())
-    }
     if(activeScene.getGrabbables) unbind=bindDrag({canvas,camera,controls,getGrabbables:activeScene.getGrabbables})
     observer=new ResizeObserver(resize)
     if(activeScene.hud) {
@@ -246,10 +229,7 @@ export function openStage(createScene,host,id,next,state,progress,onChange) {
       unbind?.()
       controls.dispose()
       activeScene?.dispose?.()
-      composer?.passes.forEach(pass=>pass.dispose())
-      composer?.dispose()
       scene?.traverse(o=>o.shadow?.dispose())
-      scene?.background?.dispose()
       releaseObject(root)
       renderer.renderLists.dispose()
       host.replaceChildren()

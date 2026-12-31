@@ -46,7 +46,7 @@ async function island(storage = new Map()) {
   };
   vm.runInNewContext(src.slice(0, src.indexOf("\nrenderHUD();")) + `
     world = new IslandWorld(THREE);
-    globalThis.app = { world, UI, showPage, closePanel, setModalOpen, exportSave, importSave, validSave,
+    globalThis.app = { world, UI, AudioEngine, showPage, closePanel, setModalOpen, exportSave, importSave, validSave,
       setLanguage, flStart, flReveal, flRecord, get round() { return flRun; } };
   `, context);
   context.download = (name, text) => downloads.push({ name, data: JSON.parse(text) });
@@ -140,6 +140,84 @@ test("only the last wrong choice is marked, and only the example uses Pinyin in 
   await click({ act: "ruleAnswer", index: options.findIndex(o => o.correct) });
   assert.doesNotMatch(get("#modal").innerHTML, /\bwrong\b/);
   assert.match(get("#modal").innerHTML, /class="feedback success">✓ <span class="py">[^<]+<\/span> · /);
+});
+
+test("phonics, tone marks and blending use single taps on complete choices", async () => {
+  const storage = new Map(), { UI, AudioEngine, document, get, validSave } = await island(storage);
+  const click = dataset => document.listeners.click({ target: { closest: () => ({ dataset }) } });
+  const save = () => JSON.parse(storage.get("dragonword-isles-v1"));
+  AudioEngine.material = async () => true;
+  for (const [skill, mech, id, answer, dimension] of [
+    ["en_sh", "dictate", "enw_171", "ship", "spelling"],
+    ["py_mark", "dictate", "pys_578", "shuǐ", "spelling"],
+    ["py_mark", "dictate", "pys_72", "ma", "spelling"],
+    ["py_words", "dictate", "pyw_935", "nǐ hǎo", "spelling"],
+    ["en_sh", "order", "enw_171", "sh · i · p", "blending"],
+    ["py_three", "order", "pys_31", "b · i · ān", "blending"],
+  ]) {
+    await click({ act: "practiceMaterial", skill, mech, id });
+    const choices = UI.task.wordChoices, index = choices.indexOf(answer);
+    assert.equal(new Set(choices).size, 4);
+    assert.ok(index >= 0);
+    if (answer === "shuǐ") assert.ok(choices.includes("shǔi"));
+    if (answer === "ship") assert.ok(choices.every(o => o.length >= 3 && o.length <= 5));
+    if (answer === "sh · i · p") assert.ok(choices.includes("i · sh · p"));
+    const panel = get("#modal").innerHTML;
+    assert.doesNotMatch(panel, /<input|<textarea|contenteditable|keyboard|键盘|data-act="(tile|key|backspace|checkTask)"/i);
+    assert.equal(panel.match(/data-act="chooseSpelling"/g).length, 4);
+    assert.ok(validSave(save()));
+    assert.ok(!("typed" in save().active.task));
+    const retry = answer === "shuǐ";
+    if (retry) {
+      await click({ act: "chooseSpelling", index: choices.indexOf("shǔi") });
+      assert.match(get("#modal").innerHTML, /class="option wrong"/);
+      assert.equal(UI.task.solved, false);
+      assert.equal(UI.task.errors[0], "error_mark");
+    }
+    await click({ act: "chooseSpelling", index });
+    assert.equal(UI.task.solved, true);
+    assert.equal(UI.task.result, retry ? "hinted" : "independent");
+    assert.equal(save().attempts.at(-1).dimension, dimension);
+    assert.ok(validSave(save()));
+  }
+});
+
+test("legacy unfinished spelling and tile tasks resume as choices without losing mistakes or progress", async () => {
+  const g = await island();
+  const click = dataset => g.document.listeners.click({ target: { closest: () => ({ dataset }) } });
+  g.AudioEngine.material = async () => true;
+  for (const mech of ["order", "dictate"]) {
+    await click({ act: "practiceMaterial", skill: "en_sh", mech, id: "enw_171" });
+    const answer = mech === "order" ? "sh · i · p" : "ship";
+    await click({ act: "chooseSpelling", index: g.UI.task.wordChoices.findIndex(o => o !== answer) });
+    g.exportSave();
+    const save = g.downloads.at(-1).data, task = save.active.task;
+    const corrupt = structuredClone(save);
+    delete corrupt.active.task.selected;
+    assert.equal(g.validSave(corrupt), false);
+    corrupt.active.task.selected = [];
+    corrupt.active.task.wordChoices.fill("invalid");
+    assert.equal(g.validSave(corrupt), false);
+    delete task.wordChoices;
+    task.typed = mech === "order" ? "" : "shi";
+    if (mech === "order") {
+      task.bank = task.parts.map((text, id) => ({ text, id }));
+      task.selected = [0];
+    }
+    assert.ok(g.validSave(save));
+    await g.importSave(new Blob([JSON.stringify(save)]));
+    await click({ act: "resume" });
+    const t = g.UI.task;
+    assert.equal(t.id, task.id);
+    assert.ok(!("typed" in t) && !("bank" in t));
+    assert.equal(t.wordChoices.length, 4);
+    assert.equal(t.tries, 1);
+    assert.equal(t.errors.length, 1);
+    await click({ act: "chooseSpelling", index: t.wordChoices.indexOf(answer) });
+    assert.equal(t.result, "hinted");
+    g.exportSave();
+    assert.ok(g.validSave(g.downloads.at(-1).data));
+  }
 });
 
 test("atlas navigation and close cancel search and ignore stale callbacks", async () => {

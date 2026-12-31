@@ -60,7 +60,7 @@ function photosphere(scene) {
 
 function telescope(scene) {
   const scope = group(scene);
-  const alloy = finish(0xd8e5f2,.64), white = finish(0xf7f6ed,.22), gold = finish(0xffbd43,.59);
+  const alloy = finish(0xd8e5f2,.64), white = finish(0xf7f6ed,.22), gold = finish(0xd5aa61,.59);
   const carbon = finish(0x182439,.45), glass = finish(0x113871,.5,.15);
   drum(scope,.56,.54,.58,gold,0,-.39,0,8);
   drum(scope,.54,.54,.19,carbon,0,-.77,0,8);
@@ -80,16 +80,16 @@ function telescope(scene) {
   const ping = glow(scope,0x65f3ff,1.6,0,1.51,.26);
   const cells = texture(192,384,(c,w,h) => {
     const g = c.createLinearGradient(0,0,w,h);
-    g.addColorStop(0,'#173473');
-    g.addColorStop(.42,'#448cf1');
-    g.addColorStop(.6,'#2558b4');
-    g.addColorStop(1,'#0d1e64');
+    g.addColorStop(0,'#263452');
+    g.addColorStop(.42,'#64819f');
+    g.addColorStop(.6,'#345477');
+    g.addColorStop(1,'#192841');
     c.fillStyle = g;
     c.fillRect(0,0,w,h);
     for (let i=0;i<=6;i++) line(c,i*w/6,0,i*w/6,h,'#b3defd',2);
     for (let i=0;i<=12;i++) line(c,0,i*h/12,w,i*h/12,'#b3defd',2);
   });
-  const solar = finish(0xffffff,.15,.46,{map:cells,emissive:0x102e71});
+  const solar = finish(0xffffff,.15,.46,{map:cells,emissive:0x111e38});
   for (const side of [-1,1]) {
     box(scope,1,.09,.09,alloy,side*.76,-.42);
     const wing = group(scope,side*1.43,-.42);

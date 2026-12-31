@@ -1,4 +1,5 @@
 import { studio } from './studio.js';
+import { loadSpecimen } from './anatomy.js';
 import { mute, unlock, sound } from './audio.js';
 import { heart } from './stations/heart.js';
 import { lungs } from './stations/lungs.js';
@@ -8,7 +9,9 @@ import { motion } from './stations/motion.js';
 const $=selector=>document.querySelector(selector);
 const all=selector=>document.querySelectorAll(selector);
 const labs={heart,lungs,eye,motion};
-const states=new Map();
+const states=new Map(), specimens=new Map();
+const mechanism={heart:['看血流','Flow'], lungs:['做实验','Experiment'], eye:['看对焦','Focus']};
+const toggle=$('#specimen');
 const stage=studio($('#stage'));
 const lab=$('#lab');
 let lang=new URL(location.href).searchParams.get('lang'), muted=true;
@@ -40,23 +43,43 @@ function key(...entries) {
 function mount(reset=false) {
   const hash=location.hash.slice(1);
   const id=Object.hasOwn(labs,hash)?hash:'heart';
-  if (!states.has(id) || reset) states.set(id,{mode:states.get(id)?.mode||'arm'});
+  if (!states.has(id) || reset) states.set(id,{
+    mode:states.get(id)?.mode||'arm', anatomy:states.get(id)?.anatomy??(id==='heart'),
+  });
   const state=states.get(id);
   const mode=id==='motion'?state.mode:id;
   for (const b of all('[data-lab]')) pressed(b,b.dataset.lab===id);
   for (const b of all('button[data-mode]')) pressed(b,b.dataset.mode===mode);
-  for (const row of all('#controls > div')) row.hidden=row.id!==id+'-controls';
   for (const n of all('#notes section')) n.hidden=n.id!==mode+'-notes';
   $('#pause-heart').hidden=id!=='heart';
   $('#trace').toggleAttribute('hidden',id!=='heart');
-  $('#projection')?.remove();
   $('#arm-controls').hidden=mode!=='arm';
   $('#hammer').hidden=mode!=='reflex';
   $('#number').textContent='0'+(Object.keys(labs).indexOf(id)+1);
   lab.dataset.active=id;
   lab.dataset.mode=mode;
-  key();
-  stage.mount(view=>labs[id]({...view,$,t,s:state,pressed,caption,reading,key,sound}));
+  toggle.onclick=()=>{ state.anatomy=!state.anatomy; mount(); };
+  stage.mount(view=>{
+    const available=view.webgl && specimens.has(id);
+    const specimen=available && state.anatomy ? specimens.get(id).clone() : null;
+    if (view.webgl && !available) loadSpecimen(id)?.then(model=>{
+      if (!model || specimens.has(id)) return;
+      specimens.set(id,model);
+      if (lab.dataset.active!==id || $('#stage canvas').dataset.renderer!=='webgl') return;
+      if (states.get(id).anatomy) mount();
+      else toggle.hidden=false;
+    });
+    toggle.hidden=!available;
+    toggle.textContent=specimen?t(...mechanism[id]):t('看结构','Anatomy');
+    lab.toggleAttribute('data-anatomy',!!specimen);
+    const eyeView=specimen && id==='eye';
+    const controls=eyeView?'eye-angles':id+'-controls';
+    for (const row of all('#controls > div')) row.hidden=row.id!==controls;
+    $('.instruments').hidden=!!eyeView;
+    $('#projection')?.remove();
+    key();
+    return labs[id]({...view,$,t,s:state,pressed,caption,reading,key,sound,specimen});
+  });
 }
 function language(next) {
   lang=next==='en'?'en':'zh';

@@ -14,7 +14,7 @@ function matrix(b, parent, x, y, z, pitch) {
     new T.BoxGeometry(.88 * pitch, .88 * pitch, .24 * pitch), sites);
   const off = new T.Color(0x113340), sky = new T.Color(0x007b84);
   const yellow = new T.Color(0xffc016).multiplyScalar(2.35);
-  const coral = new T.Color(0xff3219).multiplyScalar(2.1);
+  const coral = new T.Color(0xcd452e).multiplyScalar(2.1);
   let picture, count;
   return (name, n = 64) => {
     if (name === picture && n === count) return;
@@ -326,8 +326,8 @@ function lanes(b, g, dark) {
   const sites = Array.from({ length: 64 }, (_, i) => [(i % 8 - 3.5) * .351, (3.5 - (i >> 3)) * .351, .387]);
   b.instances(g, b.teal, new T.BoxGeometry(.307, .307, .149), sites);
   const cells = b.instances(g, b.finish(0xffffff), new T.BoxGeometry(.218, .218, .179), sites);
-  const on = new T.Color(0x15ffcd).multiplyScalar(2.264), off = new T.Color(0x1cb3a6);
-  const spark = b.halo(g, 0, 0, .537, 4.287, 0x00ffc3);
+  const on = new T.Color(0x79d4b9).multiplyScalar(2.264), off = new T.Color(0x538078);
+  const spark = b.halo(g, 0, 0, .537, 4.287, 0x98d6bb);
   return (parallel, running, count, elapsed) => {
     const active = running && (parallel ? elapsed < 740 : count < 16);
     spark.visible = active;
@@ -375,7 +375,7 @@ export function race(b) {
   b.pitch = portrait ? .212 : .329;
   b.base(portrait ? 7.675 : 11.936, portrait ? 10.192 : 7.734);
   const dark = b.finish(0x142d3a, { metalness: .341 });
-  const teal = b.finish(0x10b3a3, { metalness: .286, roughness: .215 });
+  const teal = b.finish(0x468d83, { metalness: .286, roughness: .215 });
   const x = portrait ? 2.217 : 3.632, y = portrait ? -.877 : -.935;
   const size = portrait ? .746 : .943;
   const engines = [], screens = [], cars = [];

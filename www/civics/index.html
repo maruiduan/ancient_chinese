@@ -6,11 +6,11 @@
   <meta name="theme-color" content="#fbf8f0">
   <meta name="color-scheme" content="light">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:">
-  <title data-en="Civics Sandbox · lucca">社会与政治沙盘 · lucca</title>
-  <meta name="description" content="什么是政治？在立体小镇里分金币、一起做决定、调平规则天平，和邻岛搭桥。" data-en="What is politics? Share coins, make decisions, balance the rules and build a bridge in a little 3D town.">
+  <title data-en="Civics · lucca">社会与规则 · lucca</title>
+  <meta name="description" content="在小镇里分金币、投票、订规则，和邻岛搭桥。" data-en="Share coins, vote, set the rules and build a bridge between islands.">
   <link rel="canonical" href="https://www.lucca.top/civics/index.html">
   <link rel="icon" href="/favicon.ico">
-  <link rel="stylesheet" href="/shared/print.css?v=4dca22df64df">
+  <link rel="stylesheet" href="/shared/print.css?v=e2bfa61e3f5c">
   <link rel="stylesheet" href="./styles.css">
   <link rel="modulepreload" href="/shared/three/three.module.js">
   <script type="module" src="./app.js"></script>
@@ -19,7 +19,7 @@
 <header>
   <div class="brand">
     <span class="seal" aria-hidden="true">L</span><span class="wordmark">lucca</span>
-    <h1 data-en="Civics Sandbox">社会与政治沙盘</h1>
+    <h1 data-en="Civics">社会与规则</h1>
   </div>
   <div class="links">
     <a id="home" href="/" aria-label="返回首页" data-en-label="Back home">
@@ -32,7 +32,7 @@
   </div>
 </header>
 <main>
-  <nav aria-label="沙盘" data-en-label="Stations">
+  <nav aria-label="社会与规则" data-en-label="Stations">
     <button data-station="budget">
       <svg viewBox="0 0 48 40" aria-hidden="true">
         <path class="mint" d="M3 30q2-7 14-8t21 4l7 5q-18 8-42-1Z"/><path d="M3 35h9m21 2h8"/>
@@ -81,7 +81,7 @@
         </button>
         <div class="cue">
           <svg viewBox="0 0 28 24" aria-hidden="true"><path d="m2 7 4-3M2 7l4 3M2 7h6m18 0-4-3m4 3-4 3m4-3h-6M11 14V6a2 2 0 0 1 4 0v5q7 0 7 4l-2 6h-9l-5-7q0-3 2-2Z"/></svg>
-          <span data-en="Drag to turn">拖动旋转</span><i></i><span id="hint"></span>
+          <span id="hint"></span>
         </div>
       </div>
       <div id="controls">
@@ -120,8 +120,8 @@
             </div>
           </div>
           <div class="actions">
-            <button class="primary" id="test-event"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2 4 14h7l-1 8 10-12h-7Z"/></svg><span data-en="Test event">测试突发事件</span></button>
-            <button id="calm" hidden data-en="Clear">恢复平静</button>
+            <button class="primary" id="test-event"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2 4 14h7l-1 8 10-12h-7Z"/></svg><span data-en="Test event">突发事件</span></button>
+            <button id="calm" hidden data-en="Clear">结束</button>
           </div>
         </section>
         <section data-panel="decision" hidden>
@@ -130,12 +130,12 @@
             <div><span data-en="Library">图书馆</span><b></b></div>
             <div><span data-en="Pool">游泳池</span><b></b></div>
           </div>
-          <button id="shuffle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6c8 0 10 12 18 12l-4-4m0 8 4-4M3 18q4 0 7-4m4-5q4-4 7-3l-4-4m0 8 4-4"/></svg><span data-en="New ideas">换一换想法</span></button>
+          <button id="shuffle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6c8 0 10 12 18 12l-4-4m0 8 4-4M3 18q4 0 7-4m4-5q4-4 7-3l-4-4m0 8 4-4"/></svg><span data-en="New ideas">换想法</span></button>
           <div class="choices">
-            <button data-decision="single"><svg viewBox="0 0 28 28" aria-hidden="true"><path class="gold" d="m3 7 6 5 5-8 5 8 6-5-3 15H6Z"/><path d="M6 18h16"/></svg><span data-en="One decides">一人拍板</span></button>
+            <button data-decision="single"><svg viewBox="0 0 28 28" aria-hidden="true"><path class="gold" d="m3 7 6 5 5-8 5 8 6-5-3 15H6Z"/><path d="M6 18h16"/></svg><span data-en="One decides">一人决定</span></button>
             <button data-decision="vote"><svg viewBox="0 0 28 28" aria-hidden="true"><path class="blue" d="M3 12h22v12H3z"/><path class="ivory" d="m7 5 12-3 3 11H9Z"/><path d="M6 14h16M11 8l3 2 3-4"/></svg><span data-en="Vote">举手投票</span></button>
             <button data-decision="reps"><svg viewBox="0 0 28 28" aria-hidden="true"><circle class="mint" cx="6" cy="10" r="4"/><circle class="blue" cx="22" cy="10" r="4"/><circle class="gold" cx="14" cy="6" r="4"/><ellipse cx="14" cy="19" rx="11" ry="5"/></svg><span data-en="Elect reps">选代表</span></button>
-            <button data-decision="consensus"><svg viewBox="0 0 28 28" aria-hidden="true"><path class="mint" d="M2 5h19v12H9l-5 4v-4H2Z"/><path class="gold" d="M12 12h14v10h-2v3l-5-3h-7Z"/></svg><span data-en="Agree together">协商折中</span></button>
+            <button data-decision="consensus"><svg viewBox="0 0 28 28" aria-hidden="true"><path class="mint" d="M2 5h19v12H9l-5 4v-4H2Z"/><path class="gold" d="M12 12h14v10h-2v3l-5-3h-7Z"/></svg><span data-en="Agree">协商折中</span></button>
           </div>
           <div class="meters">
             <label><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M10 2h4M12 13l4-4"/></svg><span data-en="Speed">速度</span><progress id="speed" max="100"></progress></label>
@@ -174,7 +174,7 @@
     </div>
   </article>
   <details class="parent-guide">
-    <summary data-en="Read with Dad · What is politics?">爸爸共读资料 · 什么是政治？</summary>
+    <summary data-en="Read together">一起读一读</summary>
     <aside>
       <section>
         <h3 data-en="1 · What is politics?">一 · 什么是政治？</h3>
@@ -189,7 +189,7 @@
       <section>
         <h3 data-en="3 · Four ways to decide">三 · 集体决策的四种方式</h3>
         <p data-en="One person can decide quickly but may miss other needs. A vote gives everyone one choice. Here the most votes win. Five votes out of twelve win against four and three, even though seven people preferred something else.">一人拍板很快，也可能漏掉别人的需要。投票时每人一票，这里约定得票最多的方案胜出。五票能赢过四票和三票，可还有七个人另有所爱。能为他们做点什么？</p>
-        <p data-en="Representatives can meet in a small group, but need to listen and report back. Here each group picks one speaker. Seeking consensus takes time and may mean smaller versions of each idea. Try a different mix of votes. The meters describe this story and can change with different rules.">代议让少数代表坐下来讨论，代表要先听大家的意见，再回来说明决定。这里每组推一人。协商共识要花时间，可能要把各自的乐园缩小一点。换一换想法再试，三条仪表是这次故事的设定，换个约定，结果也会变。</p>
+        <p data-en="Representatives can meet in a small group, but need to listen and report back. Here each group picks one speaker. Seeking consensus takes time and may mean smaller versions of each idea. Try a different mix of votes. The meters describe this story and can change with different rules.">代议让少数代表坐下来讨论，代表要先听大家的意见，再回来说明决定。这里每组推一人。协商共识要花时间，可能要把各自的乐园缩小一点。换想法再试，三条仪表是这次故事的设定，换个约定，结果也会变。</p>
       </section>
       <section>
         <h3 data-en="4 · Checks, rules and neighbours">四 · 规则、分工制衡与邻里合作</h3>

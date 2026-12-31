@@ -1,58 +1,42 @@
 import { notes, scales, barLength, songs, frequency } from './music-core.js';
 import { $, all, t, reduced, press, svg, glide, playButton } from './ui.js';
-import { audioRunning, mallet, sequence, silence, startAudio } from './audio.js';
+import { mallet, sequence, silence, sweep } from './audio.js';
+import { mount, present, release } from './stage3d.js';
+import { marimba, stains } from './marimba.js';
 
+let instrument, layout;
 const keys = $('#keys');
+const narrow = matchMedia('(max-width: 374px)');
 let scale = 'major', song = songs.star, position = 0, played = 1;
 let listening = false, heard = -1;
 
-function slat(note, longest) {
-  const height = 84 * barLength(note) / longest;
-  const bar = svg('svg', { class: 'slat', height: height + '%', 'aria-hidden': true });
-  // Grain lines stretch along each bar. The brass pins stay round.
-  const grain = svg('svg', { viewBox: '0 0 80 290', preserveAspectRatio: 'none' });
-  const pattern = svg('g', { transform: note % 2 ? 'rotate(180 40 145)' : '' });
-  for (let i = 0; i < 18; i++) {
-    const x = (i * 19 + note * note) % 80;
-    const bend = 2 + 4 * Math.sin(i + note);
-    const y = i * 43 % 150 - 140;
-    pattern.append(svg('path', {
-      d: `M${x} ${y}q${bend} 47 0 109t0 90t0 130t0 95`,
-      stroke: i % 3 ? '#542307' : '#fffad8', opacity: i % 3 ? .09 : .2,
-      'stroke-width': i % 4 ? .65 : 1.2, fill: 'none',
-    }));
-  }
-  grain.append(pattern);
-  bar.append(grain);
-  for (const y of ['22%', '78%']) {
-    const pin = svg('use', { href: '#pin', x: '50%', y });
-    bar.append(pin);
-  }
-  return bar;
-}
-
 function makeKeys() {
   const degrees = song?.keys ?? scales[scale];
-  const longest = barLength(degrees[0]);
-  const buttons = degrees.map(degree => {
+  const split = narrow.matches && degrees.length > 6;
+  if (layout !== degrees || instrument.split !== split) {
+    if (instrument) release(instrument.root);
+    layout = degrees;
+    instrument = marimba(degrees, strike, split);
+  }
+  const buttons = degrees.map((degree, index) => {
     const note = notes[degree];
     const key = document.createElement('button');
     key.dataset.note = degree;
     key.className = 'key';
     key.setAttribute('aria-label', pitchName(degree));
-    const name = document.createElement('span');
-    name.className = 'key-label';
-    name.textContent = note.name;
+    key.setAttribute('aria-keyshortcuts', String(index + 1));
+    key.textContent = note.name;
     const subtitle = scale === 'major' ? t(note.zh, '') : t(note.pentatonic, note.pentatonicEn);
     if (subtitle) {
       const small = document.createElement('small');
       small.textContent = subtitle;
-      name.append(small);
+      key.append(small);
     }
-    key.append(slat(degree, longest), name);
+    key.style.setProperty('--pigment', stains[degree]);
     return key;
   });
   keys.replaceChildren(...buttons);
+  mount($('#marimba'), instrument);
 }
 
 function pitchName(degree) {
@@ -69,11 +53,14 @@ function read(degree) {
   const [n, d] = notes[degree].ratio;
   const label = pitchName(degree);
   $('#ratio').textContent = `${notes[degree].name} = ${n}:${d}`;
+  $('#pitch').textContent = frequency(degree).toFixed(1) + ' Hz';
+  $('#length').textContent = Math.round(100 * barLength(degree)) + '%';
+  $('#length').setAttribute('aria-label', t('琴条相对长度', 'Relative bar length') + ' ' + $('#length').textContent);
   let hint;
   if (degree === 1) {
     hint = keys.querySelector('[data-note="8"]')
       ? t('Do 振动一次，高音 Do 就振动两次。试试两根琴条一起敲。', 'High Do vibrates twice for every vibration of Do. Try both bars together.')
-      : t('两条波形都表示 Do，所以一模一样。', 'Both waves show Do, so they match.');
+      : t('Do 的琴条长度是我们量其他琴条的标准。', 'Use the length of the Do bar to measure all the others.');
   } else if (degree === 8) {
     hint = t('振动快一倍，琴条约是 Do 的七成那么长。', 'High Do vibrates twice as fast as Do. Its bar is about 70% as long.');
   } else {
@@ -116,6 +103,7 @@ function showScore(index) {
 function guide() {
   const index = listening ? Math.max(heard, 0) : position;
   const note = song?.steps[index]?.note;
+  instrument.cue(note);
   for (const key of keys.children) {
     const active = Number(key.dataset.note) === note;
     key.classList.toggle('cued', active);
@@ -133,7 +121,8 @@ function guide() {
   showScore(index);
 }
 
-function flash(note) {
+function flash(note, onset) {
+  instrument.hit(note, onset);
   const key = keys.querySelector(`[data-note="${note}"]`);
   key.getAnimations().forEach(animation => animation.cancel());
   key.animate({
@@ -163,6 +152,7 @@ function refresh() {
 
 function select(nextSong, nextScale) {
   silence();
+  cancelKeys();
   stop();
   song = nextSong;
   scale = nextScale;
@@ -180,47 +170,57 @@ $('#free').addEventListener('click', () => select(null, scale));
 $('#restart-song').addEventListener('click', () => select(song, scale));
 $('#listen').addEventListener('click', () => {
   silence();
-  if (listening) return stop();
-  listening = true;
-  guide();
-  sequence((i, time) => {
+  const wasListening = listening;
+  stop();
+  if (wasListening) return;
+  sequence(i => {
     const step = song.steps[i];
-    if (!step) return 0;
-    mallet(frequency(step.note), time, step.beats);
-    return (step.beats + step.rest) * 60 / song.bpm;
-  }, i => {
+    if (!step) return;
+    return {
+      duration: (step.beats + step.rest) * 60 / song.bpm,
+      play: time => mallet(frequency(step.note), time, step.beats),
+    };
+  }, ({ index: i }, progress, onset) => {
     if (heard === i) return;
     heard = i;
-    flash(song.steps[i].note);
+    flash(song.steps[i].note, onset);
     guide();
+    present();
   }, stop);
+  listening = true;
+  guide();
 });
 
-function strike(key, delay = 0) {
+function strike(note, stroke = {}) {
   if (listening) {
     silence();
     stop();
   }
-  const note = Number(key.dataset.note);
+  stroke.trace = true;
   const step = song?.steps[position];
-  const match = step?.note === note;
-  mallet(frequency(note), startAudio() + delay, match ? step.beats : 1);
-  flash(note);
-  if (match) {
-    position++;
-    guide();
-  }
+  const beats = step?.note === note ? step.beats : 1;
+  sweep(stroke, .014, time => mallet(frequency(note), time, beats), onset => flash(note, onset), () => {
+    if (song?.steps[position]?.note === note) {
+      position++;
+      guide();
+    }
+  });
 }
 
-// Sound skipped bars on fast glissandi, but never queue a burst of notes
-// while waiting for the browser to unlock the audio clock.
-glide(keys, '.key', (key, previous) => {
-  if (!previous) return strike(key);
-  if (!audioRunning()) return;
-  const list = [...keys.children];
-  const from = list.indexOf(previous), to = list.indexOf(key);
-  const direction = Math.sign(to - from);
-  for (let i = from; i !== to; i += direction) strike(list[i + direction], .014 * Math.abs(i - from));
+const cancelKeys = glide(keys, '.key', (key, previous, stroke) =>
+  strike(Number(key.dataset.note), stroke));
+narrow.addEventListener('change', () => {
+  if ($('#xylophone').hidden) return;
+  cancelKeys();
+  refresh();
+});
+keys.addEventListener('keydown', event => {
+  if ($('#xylophone').hidden || event.repeat || event.ctrlKey || event.altKey || event.metaKey ||
+      event.defaultPrevented || event.isComposing || event.target.isContentEditable) return;
+  if (/^[1-8]$/.test(event.key)) {
+    const key = keys.children[Number(event.key) - 1];
+    if (key) strike(Number(key.dataset.note));
+  }
 });
 
-export const xylophone = { refresh, stop };
+export const xylophone = { refresh, stop() { cancelKeys(); stop(); } };

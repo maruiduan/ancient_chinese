@@ -25,12 +25,12 @@ function turned(parent, mat, profile, x = 0, y = 0) {
 }
 
 function makeScale({ scene, assets }) {
-  const brass = material(0xe5a446, { metalness: .8, roughness: .245 });
-  const bright = material(0xf3c775, { metalness: .64, roughness: .26 });
-  const bronze = material(0x784522, { metalness: .62, roughness: .39 });
+  const brass = material(0xc7995b, { metalness: .8, roughness: .245 });
+  const bright = material(0xe9c888, { metalness: .64, roughness: .26 });
+  const bronze = material(0x785033, { metalness: .62, roughness: .39 });
   const enamel = material(0x174639, { metalness: .32, roughness: .36 });
-  const oak = wood('#bb7140', '#522514'), walnut = wood('#744025', '#2a130b');
-  const maple = wood('#f0b567', '#8f4c18');
+  const oak = wood('#98653f', '#522514'), walnut = wood('#67432c', '#2a130b');
+  const maple = wood('#d4b382', '#8f4c18');
   const axle = (p, mat, x, y, z, radius, depth) => {
     const m = mesh(p, new THREE.CylinderGeometry(radius, radius, depth, 48), mat, x, y, z);
     m.rotation.x = Math.PI / 2;
@@ -107,7 +107,7 @@ function makeScale({ scene, assets }) {
   function badge(parent, key, size, y, z) {
     if (!faces.has(key)) {
       const map = texture(c => {
-        c.fillStyle = key === 'x' ? '#a3351f' : '#fce1a0';
+        c.fillStyle = key === 'x' ? '#873827' : '#f3deb4';
         c.fillRect(0, 0, 256, 256);
         c.fillStyle = key === 'x' ? '#fff6e2' : '#452812';
         c.textAlign = 'center';
@@ -185,7 +185,7 @@ function makeScale({ scene, assets }) {
       [1.89,.14],[1.81,.15],[1.62,.025],[1.5,0],[0,0]]);
     const rim = ring(tray, bright, 0, .135, 0, 1.86, .065);
     rim.rotation.x = Math.PI / 2;
-    const ready = material(0x24b680, { emissive: 0x008653 });
+    const ready = material(0x399975, { emissive: 0x008653 });
     assets.add(ready); // Detached from the rim between drags.
     const riser = box(tray, walnut, 3.02, .83, .89, 0, .41, -.57, .08);
     ring(tray, bronze, 0, -.237, 0, 1.075, .038).rotation.x = Math.PI / 2;

@@ -55,31 +55,6 @@ export function lamps(b) {
   };
 }
 
-export function pixels(b) {
-  const { root, state } = b;
-  b.pitch = .17;
-  b.base(7.69, 7.43);
-  b.box(root, b.brass, 0, 0, .04, 6.63, 6.68, .1, .22);
-  b.box(root, b.teal, 0, 0, .09, 6.51, 6.56, .084, .17);
-  const rows = Array.from({ length: 8 }, (_, row) => {
-    const y = (3.5 - row) * .79;
-    const led = lightPeg(b, root, -3.52, y, .01, .105, 0xffac22);
-    b.label(root, row + 1, 3.54, y, .02, .27, .32, '#fff4d3');
-    const pegs = Array.from({ length: 8 }, (_, col) => {
-      const x = (col - 3.5) * .79;
-      const peg = lightPeg(b, root, x, y, .13, .348);
-      b.target('draw:' + (row * 8 + col), root, x, y, .295, .79, .79, { cursor: 'crosshair' });
-      return peg;
-    });
-    return () => {
-      led(row === state.row);
-      pegs.forEach((set, i) => set(state.pixels[row] & (128 >> i)));
-    };
-  });
-  b.sync = () => rows.forEach(update => update());
-  b.sync();
-}
-
 export function gates(b) {
   const { root, portrait, state } = b;
   const unary = state.gate === 'not', half = state.gate === 'half';

@@ -145,15 +145,15 @@ export function kit(software) {
     return link(box(p, m, width, 1, depth, 0, 0, 0, bevel), a, b);
   }
   function rod(p, m, r, a, b) { return link(cyl(p, m, r, 1, 0, 0, 0, 12), a, b); }
-  const brass = material(0xffbc53, { metalness: .79, roughness: .26 });
-  const gold = material(0xffd582, { metalness: .73, roughness: .25 });
-  const bronze = material(0xa7632f, { metalness: .65, roughness: .38 });
-  const steel = material(0xdce4ec, { metalness: .76, roughness: .29 });
+  const brass = material(0xcaa46c, { metalness: .76, roughness: .34 });
+  const gold = material(0xf1d398, { metalness: .69, roughness: .33 });
+  const bronze = material(0x936441, { metalness: .65, roughness: .38 });
+  const steel = material(0xc3ccd2, { metalness: .76, roughness: .29 });
   const iron = material(0x374044, { metalness: .58, roughness: .36 });
   const grain = own(texture(768, 384, woodGrain));
-  const wood = color => material(color, { map: grain, bumpMap: grain, bumpScale: .021, roughness: .44 });
-  const oak = wood(0xe8a664), walnut = wood(0x965735), maple = wood(0xffd593);
-  const red = wood(0xdc5030), teal = wood(0x259187);
+  const wood = color => material(color, { map: grain, bumpMap: grain, bumpScale: .016, roughness: .58 });
+  const oak = wood(0xc49a77), walnut = wood(0x704937), maple = wood(0xefd7aa);
+  const red = wood(0xab5a46), teal = wood(0x476d65);
   const haze = own(texture(96, 96, feather));
   function shadow(p, w, d, x, y, z, opacity = .48) {
     const m = own(new T.MeshBasicMaterial({map: haze, color: 0x442210, opacity, transparent: true, depthWrite: false}));
@@ -188,7 +188,7 @@ export function kit(software) {
 // The bench is common to the two tabletop mechanisms. Keep its ends clear on phones.
 export function bench(p, kit, width, compact) {
   const { box, cyl, ring, rod, disk, shadow, wood, maple, oak, brass, iron, red, teal, decal } = kit;
-  const board = wood(0xffd293);
+  const board = wood(0xe4cfb1);
   for (let i = 0; i < 9; i++) {
     box(p, board, 60, .22, 2.48, i % 2 ? 6 : -5, -.11, -5 + i * 2.48, .014);
   }
@@ -200,7 +200,7 @@ export function bench(p, kit, width, compact) {
   cyl(cup, teal, .53, 1.46, 0, .74, 0, 48, .57);
   cyl(cup, 0x4c361f, .54, .012, 0, 1.475, 0);
   for (const y of [.08, 1.47]) ring(cup, brass, y > 1 ? .57 : .54, .035, 0, y, 0).rotation.x = Math.PI / 2;
-  [red, maple, iron, 0xe8a42f, teal, oak].forEach((m, i) => {
+  [red, maple, iron, 0xd0a257, teal, oak].forEach((m, i) => {
     const stick = group(cup, (i - 2.5) * .14, 1.42, Math.sin(i * 3.7) * .24);
     stick.rotation.z = .32 - i * .14;
     const h = .94 + (i * 1.618 % .7);
@@ -210,7 +210,7 @@ export function bench(p, kit, width, compact) {
   });
   const plans = group(p, edge + 2.5, .018, .75);
   plans.rotation.y = .43;
-  box(plans, 0xffedbf, 3.6, .03, 2.6, .14, 0, 0, 0).rotation.y = -.14;
+  box(plans, 0xeee2cd, 3.6, .03, 2.6, .14, 0, 0, 0).rotation.y = -.14;
   box(plans, 0xfcf4d9, 3.6, .018, 2.6, 0, .03, 0, 0);
   decal(plans, 3.48, 2.5, 0, .041, 0, (ctx, w, h) => {
     ctx.strokeStyle = '#668a9255';
@@ -259,7 +259,7 @@ export function landscape(root, parts, horizon) {
     hill(x + .48, horizon + 3.58 + Math.cos(x), -11, .49, .33, .4, cream);
   }
   for (let j = 0; j < 3; j++) {
-    const m = tint([0xcedfd0, 0xbacfb2, 0x9aba91][j]);
+    const m = tint([0xd6ded9, 0xbacbbc, 0x9dae9e][j]);
     for (let i = -3; i <= 3; i++) {
       hill(i * 6 + j * 2, horizon - 3.8 - j * .34, -10 + 2 * j, 5.6, 4 + .86 * Math.sin(i * 7 + j * 2), 1.5, m);
     }
@@ -269,7 +269,7 @@ export function landscape(root, parts, horizon) {
     trunk.scale.setScalar(size);
     cyl(trunk, 0x774528, .075, .56, 0, .28, 0, 8);
     for (let i = 0; i < 3; i++) {
-      cyl(trunk, [0x37654b, 0x4c885c, 0x78a35a][i], .39 - i * .07, .71, 0, .63 + i * .236, 0, 9, .03);
+      cyl(trunk, [0x355047, 0x527464, 0x82947a][i], .39 - i * .07, .71, 0, .63 + i * .236, 0, 9, .03);
     }
     shadow(trunk, 1.3, .9, 0, .005, 0);
   };

@@ -65,11 +65,11 @@ function scale(root) {
       beam.rotation.z += h*velocity
     }
     for (const pan of pans) pan.rotation.z = -beam.rotation.z
-    indicator.material = paint(Math.abs(beam.rotation.z)<.018 ? '#3fda87' : Math.abs(tilt)>.22 ? C.red : C.gold, 'lit')
+    indicator.material = paint(Math.abs(beam.rotation.z)<.018 ? '#4aaf79' : Math.abs(tilt)>.22 ? C.red : C.gold, 'lit')
     for (const {key, knob, handle} of levers) {
       const target = rules[key] ? -.586 : .828
       knob.rotation.x += (target-knob.rotation.x)*(1-Math.exp(-dt*12))
-      handle.material = paint(rules[key] ? '#139b70' : C.red)
+      handle.material = paint(rules[key] ? '#357c5e' : C.red)
     }
   }
 }

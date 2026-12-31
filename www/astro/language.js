@@ -36,12 +36,14 @@
   function localize() {
     translate(document);
     if (english) {
-      for (const link of document.querySelectorAll('a[href="/"], a[href="/astro/index.html"], a[href="/astrophysics/index.html"], ' +
-        'a[href="/history/index.html"], a[href="/phonics/index.html"], a[href="/math/index.html"], ' +
-        'a[href="/music/index.html"], a[href="/geometry/index.html"], ' +
-        'a[href="/biology/index.html"], a[href="/civics/index.html"], ' +
-        'a[href="/hanzi/index.html"], a[href="/engineering/index.html"], a[href="/body/index.html"]'))
-        link.setAttribute('href', link.pathname + '?lang=en');
+      // Keep every local subject link in English, even when storage is blocked.
+      // Preserve deep links, but leave section anchors and external sites alone.
+      for (const link of document.querySelectorAll('a[href="/"], a[href*="/index.html"]')) {
+        const next = new URL(link.href);
+        if (next.origin !== url.origin || !/^\/(?:[\w-]+\/index\.html)?$/.test(next.pathname)) continue;
+        next.searchParams.set('lang', 'en');
+        link.setAttribute('href', next.pathname + next.search + next.hash);
+      }
     }
     for (const button of document.querySelectorAll('[data-lang]')) {
       const active = (button.dataset.lang === 'en') === english;
