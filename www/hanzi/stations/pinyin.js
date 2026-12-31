@@ -3,14 +3,15 @@ import { sound, glide, speak } from '../audio.js';
 import { prop } from '../props.js';
 import { workbench } from './radicals.js';
 
-export const pinyin=[
-  ['fanqie','古代反切','Fanqie',fanqie],
-  ['tones','四声过山车','Tone ride',tones],
-];
 const examples=[
   ['德','d','红','óng','东','dōng'],
   ['古','g','忽','ū','姑','gū'],
   ['徒','t','红','óng','同','tóng'],
+];
+const cubeFaces=[['马','mǎ'],['妈','mā'],['山','shān']];
+export const pinyin=[
+  ['fanqie','古代反切','Fanqie',fanqie,examples.map(([a,,b,,result])=>a+b+result).join('')],
+  ['tones','四声过山车','Tone ride',tones,cubeFaces.map(([char])=>char).join('')],
 ];
 function fanqie(ui) {
   const {t,title,actions,pick}=ui;
@@ -32,7 +33,6 @@ const families=[
   ['b + a',['bā','bá','bǎ','bà'],'八拔靶爸'],
   ['sh + i',['shī','shí','shǐ','shì'],'狮石矢柿'],
 ];
-const cubeFaces=[['马','mǎ'],['妈','mā'],['山','shān']];
 const contours=[
   ()=>1,
   f=>.27+.73*f,

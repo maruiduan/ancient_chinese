@@ -1,14 +1,15 @@
-import { v, group, box, ball, ring, drum, lathe, tube, bench, shell, face, sheet,
+import { v, group, box, ball, ring, drum, lathe, tube, bench, shell, face, sheet, font,
   dispose, tau, spring, ease, clamp } from '../model.js';
 import { sound } from '../audio.js';
 import { glyph, oracle } from '../glyphs.js';
 import { brushDesk } from './evolution.js';
 
+const poem=['白日依山尽','黄河入海流','欲穷千里目','更上一层楼'];
 export const origins=[
   ['rope','结绳','Rope',rope],
   ['pot','陶罐','Clay',pot],
   ['shell','甲骨','Bone',bone],
-  ['scroll','简帛','Scroll',scroll],
+  ['scroll','简帛','Scroll',scroll,poem.join('')],
   ['brush','宣纸','Paper',ui=>brushDesk(ui,false)],
 ];
 
@@ -280,7 +281,6 @@ function scroll({s,t,title,read,actions,pick,range}) {
     }
     return bar;
   });
-  const poem=['白日依山尽','黄河入海流','欲穷千里目','更上一层楼'];
   let spread=.51,silk=false,parts=[],slider;
   function update(value) {
     spread=clamp(value);
@@ -309,7 +309,7 @@ function scroll({s,t,title,read,actions,pick,range}) {
     const c=sheet(1040,700);
     c.fillStyle='#3e2417';
     c.textAlign='center';
-    c.font='bold 91px "STKaiti","KaiTi","Noto Serif CJK SC","Lucca Han",serif';
+    c.font='bold 91px "STKaiti","KaiTi",'+font;
     poem.forEach((line,i)=>[...line].forEach((char,j)=>c.fillText(char,910-i*260,160+j*110)));
     if (silk) {
       c.strokeStyle='#ae6c39';c.lineWidth=6;c.strokeRect(16,18,1008,664);

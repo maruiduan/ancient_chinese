@@ -1,4 +1,5 @@
 import { Studio } from './studio.js';
+import { font, sheet } from './model.js';
 import { sound, speak, quiet } from './audio.js';
 import { origins } from './stations/origins.js';
 import { evolution } from './stations/evolution.js';
@@ -78,14 +79,28 @@ const ui={
   },
 };
 
-function mount(station,mode=selected[station] || stations[station][0][0]) {
+let selection=0;
+async function mount(station,mode=selected[station] || stations[station][0][0]) {
+  const ticket=++selection;
+  const modes=stations[station];
+  const [,,,build,letters]=modes.find(([id])=>id===mode);
+  // The textures and raised type are made once. Shape the lesson text first
+  // so the browser requests only slices missing from the local font stack.
+  if (letters) {
+    const probe=sheet(1);
+    probe.font='bold 32px '+font;
+    probe.measureText(letters);
+    if (document.fonts.status==='loading') {
+      await document.fonts.ready;
+      if (ticket!==selection) return;
+    }
+  }
   selected[station]=mode;
   quiet();
   studio.clear();
   const article=$('article');
   article.dataset.station=station;
   article.dataset.mode=mode;
-  const modes=stations[station];
   for (const tab of document.querySelectorAll('[data-station]:is(button)')) {
     tab.setAttribute('aria-pressed',tab.dataset.station===station);
   }
@@ -96,7 +111,6 @@ function mount(station,mode=selected[station] || stations[station][0][0]) {
   const first=station==='origins';
   pick($('#modes'),'mode',modes,mode,next=>mount(station,next),first?'tiles':'',
     first?t('换个载体','Choose a surface'):null);
-  const build=modes.find(([id])=>id===mode)[3];
   build(ui);
 }
 for (const tab of document.querySelectorAll('nav button')) tab.onclick=()=>{

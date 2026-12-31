@@ -23,9 +23,10 @@ const loans=[
 ];
 
 export const radicals=[
-  ['meaning','会意','Ideas',ideograms],
-  ['phonetic','形声','Sound',phonetic],
-  ['loan','音译','Loans',loan],
+  ['meaning','会意','Ideas',ideograms,meanings.map(([a,b,c])=>a+b+c).join('')],
+  ['phonetic','形声','Sound',phonetic,Object.entries(phonetics).map(([key,rows])=>
+    key+rows.map(([radical,result])=>radical+result).join('')).join('')],
+  ['loan','音译','Loans',loan,loans.map(([,word])=>word).join('')],
 ];
 
 function horn(parent) {

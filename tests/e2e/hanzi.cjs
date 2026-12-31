@@ -16,8 +16,14 @@ async function workshop(send, site, www, mobile) {
   const canvas = 'document.querySelector("#stage canvas")';
   const output = text => wait(read + '.includes(' + JSON.stringify(text) + ')');
   const pick = (key, value) => click('[data-group="' + key + '"] [data-value="' + value + '"]');
-  const mode = name => pick('mode', name);
-  const tab = station => click('nav [data-station="' + station + '"]');
+  const mode = async name => {
+    await pick('mode', name);
+    await wait('document.querySelector("article").dataset.mode===' + JSON.stringify(name));
+  };
+  const tab = async station => {
+    await click('nav [data-station="' + station + '"]');
+    await wait('document.querySelector("article").dataset.station===' + JSON.stringify(station));
+  };
   const injection = await send('Page.addScriptToEvaluateOnNewDocument', { source:`
     window.words=[];
     Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{
@@ -124,7 +130,25 @@ async function workshop(send, site, www, mobile) {
   await wait(heard+'[1]==="妈"');
   await pick('tone',2);
   await wait(heard+'[1]==="马"');
+  // Simulate a cold Han slice even on hosts with CJK fonts. The type tray
+  // is a canvas texture, so a later DOM font swap cannot repair its ink.
+  await evaluate(`(()=>{
+    const sheet=[...document.styleSheets].find(s=>s.href?.includes('/shared/print.css'));
+    const rule=[...sheet.cssRules].find(r=>r.style?.src?.includes('han-13.'));
+    const path=rule.style.src.split('"')[1];
+    const font=new FontFace('Songti SC','url('+new URL(path,sheet.href)+'?tray)',{unicodeRange:'U+9A6C',weight:'700'});
+    document.fonts.add(font);
+    const proto=CanvasRenderingContext2D.prototype, fill=proto.fillText;
+    proto.fillText=function(text,...args) {
+      if (text==='马') {
+        window.trayFont=font.status;
+        proto.fillText=fill;
+      }
+      return fill.call(this,text,...args);
+    };
+  })()`);
   await tab('printing');
+  assert.equal(await evaluate('window.trayFont'),'loaded');
   assert.ok(await evaluate('document.querySelector("#practice").hidden'));
   await click('#ink');
   await output('已上墨');
