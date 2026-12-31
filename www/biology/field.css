@@ -1,0 +1,88 @@
+/* A single strip of illustrated tabs on a wide screen, a grid on a phone.
+   All of the activities are reachable without a sideways scroll. */
+header h1, #stage h2 { line-height:1.5 }
+#labs {
+  display:grid; grid-template-columns:repeat(8,minmax(0,1fr));
+  gap:4px; margin:8px auto 10px;
+}
+#labs:has([data-lab=seed]) { grid-template-columns:repeat(12,minmax(0,1fr)) }
+#labs button {
+  font-size:clamp(.84rem,1.18vw,1rem); line-height:1.25; white-space:nowrap;
+  padding:6px 2px; min-height:54px; height:100%; gap:6px; border-radius:16px;
+}
+#labs:has([data-lab=seed]) button { flex-direction:column; gap:4px; padding-block:5px }
+#labs svg { width:31px; height:31px }
+#labs button:lang(en) { font-size:.88rem }
+#guide[data-field]:not([open]), #notes[data-field]:not([open]) { margin:0 }
+details[data-field] > :not(summary,.field-note) { display:none }
+summary [hidden], #lab [hidden] { display:none }
+.field-note { max-width:46rem; margin:8px auto 32px; line-height:1.75 }
+.field-note h3 { line-height:1.55; text-wrap:balance }
+.field-note .credit { padding-top:10px; border-top:1px solid var(--rule); font-size:.91rem }
+.field-note a { color:var(--green); text-decoration:underline; display:inline; overflow-wrap:anywhere }
+#stage[data-plate] {
+  display:grid; grid-template-rows:auto minmax(0,1fr) auto;
+  padding:19px 0 14px; gap:6px; overflow:hidden;
+}
+#stage[data-plate] > canvas:not(#plate) { display:none }
+#stage[data-plate] .caption {
+  position:static; grid-row:1; margin:0 88px 0 28px;
+}
+#stage[data-plate] .tools { top:20px }
+#stage[data-plate] .title-row { margin-top:0 }
+#stage[data-plate] #hint { margin:2px 0 0; max-width:none }
+#stage[data-plate] h2 { max-width:none; font-size:clamp(1.35rem,2.3vw,2rem) }
+#stage #plate {
+  width:100%; height:100%; min-height:0; min-width:0; grid-row:2;
+  display:block; cursor:grab; border-radius:0; touch-action:none;
+}
+#stage #plate:active { cursor:grabbing }
+#result {
+  grid-row:3; justify-self:center; max-width:94%; text-align:center;
+  font-size:1rem; line-height:1.4; color:#224d3d; background:#fffdf5;
+  padding:7px 18px; border:1px solid #d9d1bb; border-radius:22px; font-weight:600;
+}
+#controls .field-controls {
+  width:100%; display:flex; flex-wrap:wrap; gap:12px; justify-content:center;
+  align-items:center; font-weight:600; color:#403829;
+}
+#controls .field-controls button { min-height:52px; padding:6px 22px }
+#controls .field-controls button:disabled { opacity:.54; cursor:default }
+#controls .field-controls > input[type=range] {
+  width:32vw; max-width:380px; min-width:112px; height:44px; margin:0;
+  cursor:pointer; touch-action:none; accent-color:var(--green)
+}
+@media (max-width:1020px) {
+  #labs button { font-size:.88rem; flex-direction:column; gap:3px }
+  #labs:has([data-lab=seed]) { grid-template-columns:repeat(6,minmax(0,1fr)) }
+  #labs:has([data-lab=seed]) button { flex-direction:row; min-height:44px }
+}
+@media (max-width:750px) {
+  #labs, #labs:has([data-lab=seed]) { grid-template-columns:repeat(4,minmax(0,1fr)); gap:2px; margin:6px 0 }
+  #labs button, #labs:has([data-lab=seed]) button {
+    flex-direction:row; gap:3px; padding:3px 0; min-height:46px;
+    border-radius:12px; font-size:clamp(.725rem,3.18vw,.89rem);
+  }
+  #labs svg { width:clamp(19px,6vw,27px); height:clamp(19px,6vw,27px) }
+  #labs button:lang(en), #labs:has([data-lab=seed]) button:lang(en) {
+    flex-direction:column; gap:1px; font-size:.76rem;
+  }
+  #stage[data-plate] { height:clamp(400px,58svh,620px); min-height:0; padding:13px 0 12px; gap:5px }
+  #stage[data-plate] .caption { margin:0 62px 0 15px }
+  #stage[data-plate] .tools { top:12px }
+  #stage[data-plate] #hint, #stage[data-plate] #eyebrow { font-size:.8rem; letter-spacing:0 }
+  #stage[data-plate] h2 { font-size:1.32rem }
+  #stage[data-plate] h2:lang(en) { font-size:1.17rem }
+  #result { font-size:.85rem; padding:6px 12px }
+  #lab[data-active=teeth] #controls { padding-bottom:12px }
+  #lab #controls .field-controls { gap:7px; font-size:.88rem; min-height:0 }
+  #lab #controls .field-controls button { min-height:46px; font-size:.88rem; min-width:0; padding:5px 12px; border-radius:12px }
+  #lab #controls .field-controls button:lang(en) { font-size:.84rem; padding-inline:10px }
+  #lab #controls .field-controls > input[type=range] { flex:1 1 115px }
+}
+@media (max-width:360px) {
+  #labs button, #labs:has([data-lab=seed]) button { flex-direction:column }
+  #labs button:lang(en) { font-size:.72rem }
+  #labs svg { width:18px; height:18px }
+  #lab #controls .field-controls button { padding-inline:9px }
+}

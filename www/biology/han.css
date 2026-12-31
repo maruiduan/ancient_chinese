@@ -1,0 +1,11 @@
+/* Noto Serif SC 2.003, (c) 2017-2024 Adobe (http://www.adobe.com/).
+   SIL OFL 1.1, see ../shared/fonts/licenses/notoserifsc/OFL.txt.
+   Subset at weight 400 using scripts/build_www_fonts.py for the characters
+   in biology and body that are missing from the shared Lucca Han slices. */
+@font-face {
+  font-family: "Lucca Han";
+  src: url(fonts/life-han.93fa1d743a84.woff2) format("woff2");
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+6A31,U+809B,U+80C3,U+80F0,U+817A,U+86F9,U+874C,U+8E7C,U+96CC;
+}

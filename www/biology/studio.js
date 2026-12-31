@@ -99,7 +99,7 @@ export function studio(host, onLayout) {
     const narrow=width/height<1.32;
     if (portrait!==undefined && portrait!==narrow) {
       portrait=narrow;
-      onLayout();
+      if (current) onLayout();
       return;
     }
     portrait=narrow;
@@ -232,6 +232,7 @@ export function studio(host, onLayout) {
       locatePart(null);
       delete canvas.dataset.model;
       if (root) dispose(root);
+      if (!build) { root=current=null; return; }
       yaw=pitch=target=tilt=velocity=0;
       root=group(scene);
       current=build({ root,portrait,front,specimen,locatePart });

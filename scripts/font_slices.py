@@ -98,6 +98,31 @@ def css_coverage(css, base):
     return coverage
 
 
+def check_local_han(missing):
+    """Count a supplemental Han slice only on pages that load it after print.css."""
+    root = build_www_fonts.WWW
+    coverage = defaultdict(set)
+    for page in root.glob("*/index.html"):
+        links = page.read_text(encoding="utf-8").partition("/shared/print.css")[2]
+        for href in re.findall(r'<link rel="stylesheet" href="((?:[\w.-]+/)*han\.css)">', links):
+            sheet = (page.parent / href).resolve()
+            if not sheet.is_relative_to(root):
+                raise ValueError(f"Expected a local stylesheet: {href}")
+            css = sheet.read_text(encoding="utf-8")
+            for url in stamp_assets.FONT_URL.finditer(css):
+                path = sheet.parent / url[0][4:-1]
+                match = stamp_assets.HASHED_NAME.fullmatch(path.name)
+                if not match or stamp_assets.digest(path.read_bytes()) != match["digest"]:
+                    raise ValueError(f"Stale www font hash: {path}")
+            coverage[page].update(css_coverage(css, sheet.parent)["Lucca Han"])
+    require(missing, set().union(*coverage.values()), "www")
+    for path in root.rglob("*"):
+        if path.suffix in (".html", ".js", ".json", ".svg"):
+            used = missing.intersection(map(ord, path.read_text(encoding="utf-8")))
+            page = path if path.suffix == ".html" else root / path.relative_to(root).parts[0] / "index.html"
+            require(used, coverage[page], path)
+
+
 def check_www():
     """Check the actual outlines in the sparse Unicode buckets, including dynamic labels."""
     shared = build_www_fonts.SHARED
@@ -126,7 +151,7 @@ def check_www():
     for role, family in (("title", "Lucca Title"), ("title-extra", "Lucca Title Extra")):
         require(set(map(ord, build_www_fonts.characters(role))), coverage[family], family)
     needed = set(map(ord, build_www_fonts.www_han()))
-    require(needed, coverage["Lucca Han"], "www")
+    check_local_han(needed - coverage["Lucca Han"])
     return len(needed)
 
 
