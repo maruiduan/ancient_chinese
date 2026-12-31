@@ -400,29 +400,51 @@ test('late lesson fonts balance prose and anchor the character reached after the
   assert.equal(t.window.scrollY, 418);
 });
 
-test('resuming during reload suppresses the catalog scroll until the frame after load', () => {
-  for (const [readyState, mode] of [['interactive', 'auto'], ['complete', 'auto'], ['interactive', 'manual']]) {
-    const t = reader(), frames = [];
-    const id = 'z01-01';
-    t.context.document.readyState = readyState;
-    t.window.history = { scrollRestoration: mode };
+function readerWithResume(readyState, mode, requested) {
+  const t = catalogReader();
+  t.context.document.readyState = readyState;
+  t.window.history = { scrollRestoration: mode };
+  t.window.scrollTo = (x, y) => { t.window.scrollY = y; };
+  t.localStorage.setItem('gwgz-history-v1:y:z01-01', '3200');
+  t.context.sessionStorage.setItem('gwgz-resume', requested);
+  t.context.location.hash = '#/read/z01-01';
+  t.context.fetch = async () => ({ ok: true, json: async () => ({ id: 'z01-01', volume: 1 }) });
+  return t;
+}
+
+test('resume suppresses catalog scrolling whether load fires before or after the article arrives', async () => {
+  for (const loadFirst of [true, false]) {
+    const t = readerWithResume('interactive', 'auto', 'z01-01'), frames = [];
     t.context.requestAnimationFrame = fn => frames.push(fn);
-    t.window.scrollTo = (x, y) => { t.window.scrollY = y; };
-    t.localStorage.setItem('gwgz-history-v1:y:' + id, '3200');
-    t.context.sessionStorage.setItem('gwgz-resume', id);
-    Object.assign(t.app.state, { view: 'article', article: { id } });
-    t.app.beginReading();
-    if (readyState === 'interactive' && mode === 'auto') {
+    const opening = t.app.route();
+    assert.equal(t.app.state.article, null);
+    assert.equal(t.context.sessionStorage.getItem('gwgz-resume'), 'z01-01');
+    function finishLoad() {
       assert.equal(t.window.history.scrollRestoration, 'manual');
       t.context.document.readyState = 'complete';
       t.window.listeners.load();
       // Chrome can replay the previous page's scroll after the load handler returns.
       assert.equal(t.window.history.scrollRestoration, 'manual');
-    } else {
-      assert.equal(t.window.listeners.load, undefined);
     }
+    if (loadFirst) finishLoad();
+    await opening;
+    t.app.beginReading();
+    if (!loadFirst) finishLoad();
     while (frames.length) frames.shift()();
     assert.equal(t.window.scrollY, 3200);
+    assert.equal(t.window.history.scrollRestoration, 'auto');
+  }
+});
+
+test('resume leaves completed loads, manual restoration and unrelated routes alone', async () => {
+  for (const [readyState, mode, requested] of [
+    ['complete', 'auto', 'z01-01'], ['interactive', 'manual', 'z01-01'], ['interactive', 'auto', 'z01-02'],
+  ]) {
+    const t = readerWithResume(readyState, mode, requested);
+    await t.app.route();
+    t.app.beginReading();
+    assert.equal(t.window.scrollY, requested === 'z01-01' ? 3200 : 0);
+    assert.equal(t.window.listeners.load, undefined);
     assert.equal(t.window.history.scrollRestoration, mode);
   }
 });

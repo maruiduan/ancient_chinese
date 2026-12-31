@@ -254,10 +254,24 @@
     });
   }
 
+  function requestedResume() {
+    try { return sessionStorage.getItem(RESUME_KEY); } catch (_) { return null; }
+  }
+
+  function guardResumeScroll(hash) {
+    // Load can fire while the article is still in flight. Suppress Chrome's
+    // catalog scroll on the destination entry before it can look like user input.
+    if (document.readyState === "complete" || !window.history || window.history.scrollRestoration !== "auto") return;
+    const id = requestedResume();
+    if (!id || historyHref(id) !== hash) return;
+    window.history.scrollRestoration = "manual";
+    window.addEventListener("load", function () {
+      requestAnimationFrame(function () { window.history.scrollRestoration = "auto"; });
+    }, { once: true });
+  }
+
   function takeResume(id) {
-    let resume = "";
-    try { resume = sessionStorage.getItem(RESUME_KEY) || ""; } catch (_) { return; }
-    if (resume !== id) return;
+    if (requestedResume() !== id) return;
     try { sessionStorage.removeItem(RESUME_KEY); } catch (_) {}
     let y;
     if (HISTORY_SCOPE.test(id)) {
@@ -267,15 +281,6 @@
       try { y = Number(localStorage.getItem(historyKey() + ":y:" + id)); } catch (_) {}
     }
     if (!Number.isFinite(y) || y <= 0) return;
-    // A resume link can be followed while the catalog is still reloading.
-    // Chrome can replay the catalog offset after load, which rememberY would
-    // mistake for a reader scroll. Let this resume own that first frame only.
-    if (document.readyState !== "complete" && window.history && window.history.scrollRestoration === "auto") {
-      window.history.scrollRestoration = "manual";
-      window.addEventListener("load", function () {
-        requestAnimationFrame(function () { window.history.scrollRestoration = "auto"; });
-      }, { once: true });
-    }
     function restore() {
       if (pendingResume !== restore) return;
       pendingResume = null;
