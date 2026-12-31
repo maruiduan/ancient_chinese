@@ -12,6 +12,9 @@ const { createState, loadState, saveState, importState, exportState, applyOverri
 const { beginRound, nextItem, record, weakItems, needsPlacement, isSkipped, levelFor } =
   require('../www/drill/engine/learning.js');
 
+const { instructions, chooseMode, questionFor } = require('../www/drill/engine/questions.js');
+const { newRun, reward, report } = require('../www/drill/engine/quest.js');
+
 const baseTime = Date.UTC(2026, 11, 31);
 const day = 86_400_000;
 const readPack = id => require(`../www/drill/packs/${id}.json`);
@@ -20,14 +23,13 @@ const readPack = id => require(`../www/drill/packs/${id}.json`);
 function facts(columns = [2, 3], rows = 5) {
   return {
     id: 'times', name: '乘法口诀', lang: 'zh-CN', targetMs: 3000,
-    modes: ['read', 'type', 'choice', 'tiles', 'contrast'],
+    modes: ['read', 'choice', 'contrast'],
     groups: columns.map(n => ({ id: 'by' + n, level: 0, name: n + ' 的口诀', focus: [String(n)] })),
     items: columns.flatMap(n => Array.from({ length: rows }, (_, i) => {
       const value = n * (i + 1), answer = String(value);
       return {
         id: `${n}x${i + 1}`, group: 'by' + n, difficulty: 1, tags: ['multiply'],
-        prompt: { text: `${n} × ${i + 1}` }, answer, keys: answer,
-        tiles: [...answer].map(c => [c, c === '0' ? '1' : '0']),
+        prompt: { text: `${n} × ${i + 1}` }, answer,
         choices: [2, 3, 4].map(x => `${n} × ${i + x}`),
         decoys: [1, 2, 3].map(x => String(value + x)),
       };
@@ -40,11 +42,11 @@ function seeded(seed = 42) {
 }
 
 function start(pack, state, options) {
-  return beginRound(pack, state, { mode: 'type', now: baseTime, random: seeded(), ...options });
+  return beginRound(pack, state, { mode: 'choice', now: baseTime, random: seeded(), ...options });
 }
 
 function answer(round, item, overrides) {
-  record(round, item, { now: baseTime, mode: 'type', ms: 800, correct: true, ...overrides });
+  record(round, item, { now: baseTime, mode: 'choice', ms: 800, correct: true, ...overrides });
 }
 
 test('registry loads the bundled packs and a new JSON pack with no engine changes', async () => {
@@ -72,7 +74,16 @@ test('validator rejects invalid content and inconsistent references', () => {
     p => p.groups.push(p.groups[0]),
     p => p.items[0].group = 'missing',
     p => p.items[0].prompt.audio = '//outside.invalid/audio.mp3',
-    p => p.items[0].tiles = [['x', 'y']],
+    p => p.modes.push('type'),
+    p => p.labels = { oral: '读一读' },
+    p => p.keyMap = { ü: 'v' },
+    p => p.items[0].keys = 'nv',
+    p => p.items[0].numbered = 'nv3',
+    p => p.items[0].tiles = [['2', '3']],
+    p => delete p.items[0].choices,
+    p => p.items[0].prompt.text = p.items[0].answer,
+    p => p.modes = ['rule'],
+    p => p.items[0].rule = { question: '辨音', answer: 'dog', decoys: ['dog', 'big', 'log'] },
     p => p.items[0].decoys[1] = p.items[0].answer,
     p => p.items[0].choices[0] = p.items[0].choices[1],
     p => p.items[0].difficulty = 0,
@@ -87,23 +98,26 @@ test('validator rejects invalid content and inconsistent references', () => {
   }
 });
 
-test('pinyin has correct marks, IME letters, recordings, all whole syllables and major contrasts', () => {
+const pronunciation = item => item.id.split('-')[0];
+
+test('pinyin has correct marks, recordings, all whole syllables and major contrasts', () => {
   const { items } = readPack('pinyin');
   const core = items.filter(i => !i.transfer);
-  assert.ok(new Set(core.map(i => i.prompt.text + '/' + i.numbered)).size >= 300);
+  assert.ok(new Set(core.map(i => i.prompt.text + '/' + pronunciation(i))).size >= 300);
   assert.ok(items.some(i => i.transfer === 'unseen'));
   const seen = new Set(core.flatMap(i => [i.answer, i.prompt.text, ...i.choices, ...i.decoys]));
-  const readings = new Set(items.map(i => i.prompt.text + '/' + i.numbered));
-  for (const { id, prompt, answer, keys, numbered, transfer, tiles, choices } of items) {
+  const readings = new Set(items.map(i => i.prompt.text + '/' + pronunciation(i)));
+  assert.equal(items.length, 432);
+  for (const item of items) {
+    const { id, prompt, answer, transfer, choices } = item;
+    const numbered = pronunciation(item);
+    const base = numbered.slice(0, -1);
     if (transfer) assert.ok(!seen.has(answer) && !seen.has(prompt.text), id);
     assert.ok(!choices.some(c => readings.has(c + '/' + numbered)), 'ambiguous choices for ' + id);
     assert.match(numbered, /^[a-z]+[1-5]$/, id);
-    assert.equal(keys, numbered.slice(0, -1), id);
-    assert.doesNotMatch(keys, /^[jqxy]v/, id);
+    assert.doesNotMatch(base, /^[jqxy]v/, id);
     const tone = Number(numbered.at(-1));
-    assert.equal(answer, rules.mark(keys, tone === 5 ? 0 : tone), id);
-    const assembled = tiles.map(row => row[0]).join('');
-    assert.ok(assembled === answer || assembled.replaceAll('ü', 'v') === numbered, id);
+    assert.equal(answer, rules.mark(base, tone === 5 ? 0 : tone), id);
     if (tone === 5) {
       assert.ok(prompt.speech || prompt.context, id);
     } else {
@@ -113,7 +127,7 @@ test('pinyin has correct marks, IME letters, recordings, all whole syllables and
       assert.ok(fs.statSync(path.join(__dirname, '../www', url)).size > 0, id);
     }
   }
-  const bases = new Set(core.map(i => i.keys));
+  const bases = new Set(core.map(i => pronunciation(i).slice(0, -1)));
   const parts = [...bases].map(rules.split);
   for (const key of [...rules.WHOLE, 'er', 'nv', 'lv', 'ju', 'qu', 'xu']) assert.ok(bases.has(key), key);
   for (const initial of 'b d p q n l f h zh ch sh z c s'.split(' ')) {
@@ -125,34 +139,94 @@ test('pinyin has correct marks, IME letters, recordings, all whole syllables and
   for (const re of [/^[jqxy]un$/, /^[^jqxy]+un$/, /^[nl]ve$/]) {
     assert.ok([...bases].some(k => re.test(k)), String(re));
   }
-  assert.deepEqual(new Set(core.map(i => i.numbered.at(-1))), new Set('12345'));
+  assert.deepEqual(new Set(core.map(i => pronunciation(i).at(-1))), new Set('12345'));
 });
 
-test('phonics tiles spell the target, with real and pseudo words held back for transfer', () => {
+test('phonics tests spelling and sounds without revealing the reserved words', () => {
   const { items } = readPack('phonics');
-  const words = new Set(items.filter(i => !i.transfer).flatMap(i => [i.answer, ...i.choices, ...i.decoys]));
+  const words = new Set(items.filter(i => !i.transfer)
+    .flatMap(i => [i.answer, ...i.decoys, i.rule.answer, ...i.rule.decoys]));
+  assert.equal(items.length, 52);
   for (const kind of ['unseen', 'pseudo']) assert.ok(items.some(i => i.transfer === kind));
-  for (const { answer, keys, tiles, transfer } of items) {
+  for (const { answer, rule, transfer } of items) {
     assert.match(answer, /^[a-z]+$/);
-    assert.equal(answer, keys);
-    assert.equal(tiles.map(row => row[0]).join(''), answer);
-    for (const tile of tiles.flat()) {
-      assert.match(tile, /^(?:[a-z]|sh|ch|th|wh|ck|ng|ai|ay|ee|ea|oa|ow|oo|ar|or|er|ir|ur|ou|ey)$/);
-    }
+    assert.ok(rule.question);
+    assert.ok(![rule.answer, ...rule.decoys].includes(answer));
     if (transfer) assert.ok(!words.has(answer), answer);
+  }
+  for (const [target, ...alternatives] of [['bed', 'bid', 'bad'], ['cape', 'cap'], ['ship', 'chip']]) {
+    const card = items.find(i => i.answer === target);
+    assert.ok(alternatives.every(word => card.decoys.includes(word)));
   }
 });
 
-test('IME mode accepts v and optional tones, and backspace does not erase typing errors', () => {
-  const { keyboardTarget, createInput } = require('../www/drill/engine/questions.js');
-  const card = readPack('pinyin').items.find(i => i.numbered === 'nv3');
-  assert.equal(keyboardTarget(card), 'nv');
-  assert.equal(keyboardTarget(card, true), 'nv3');
-  const word = readPack('phonics').items[0];
-  assert.equal(keyboardTarget(word, true), word.keys);
-  const input = createInput('nv3');
-  for (const key of ['n', 'u', 'Backspace', 'v', '3']) input.press(key);
-  assert.deepEqual([input.value, input.hits, input.keys], ['nv3', 3, 4]);
+test('the page has no keyboard, editable field, or physical answer shortcuts', () => {
+  const dir = path.join(__dirname, '../www/drill');
+  const source = fs.readdirSync(dir, { recursive: true })
+    .filter(f => /\.(?:js|css|html)$/.test(f))
+    .map(f => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n');
+  assert.doesNotMatch(source, /<input\b|<kbd\b|textarea|contenteditable|textbox|qwerty|keyboard|keyrow|data-key\b|keydown|keyup|keypress|beforeinput/i);
+  // A detached file chooser is used only for local JSON import.
+  assert.doesNotMatch(source.replace(/const file = el\('input'\);\s*file\.type = 'file';/g, ''),
+    /['"](?:input|kbd)['"]/i);
+});
+
+test('every item and every mode presents exactly four different recognition choices', () => {
+  const modes = ['read', 'choice', 'listen', 'hear', 'contrast', 'rule'];
+  assert.deepEqual(readPack('schema').$defs.mode.enum, modes);
+  assert.deepEqual(Object.keys(instructions), modes);
+  for (const { id } of registry) {
+    const pack = readPack(id);
+    for (const mode of pack.modes) {
+      assert.ok(modes.includes(mode));
+      for (const item of pack.items) {
+        const q = questionFor(item, mode);
+        const reverse = mode === 'hear' || mode === 'read';
+        const audioOnly = ['hear', 'listen'].includes(mode) || (mode === 'contrast' && id === 'phonics');
+        assert.equal(q.audioOnly, audioOnly);
+        assert.equal(q.stimulus, audioOnly ? '' : reverse || mode === 'rule' ? item.answer : item.prompt.text);
+        assert.equal(q.answer, reverse ? item.prompt.text : mode === 'rule' ? item.rule.answer : item.answer);
+        assert.ok(![q.answer, ...q.decoys].includes(q.stimulus));
+        assert.equal(new Set([q.answer, ...q.decoys]).size, 4);
+      }
+    }
+  }
+});
+
+test('placement alternates directions and retries preserve the missed task', () => {
+  for (const { id } of registry) {
+    const pack = readPack(id), state = createState(pack);
+    const round = beginRound(pack, state, { kind: 'placement', now: baseTime });
+    const first = nextItem(round, baseTime);
+    assert.equal(chooseMode(round, first), pack.modes[0]);
+    answer(round, first, { mode: pack.modes[0] });
+    assert.equal(chooseMode(round, nextItem(round, baseTime)), pack.modes[1]);
+    const daily = beginRound(pack, state);
+    Object.assign(daily, { retry: true, retryMode: 'listen' });
+    assert.equal(chooseMode(daily, first), 'listen');
+  }
+});
+
+test('only independent, correct taps strictly below target earn a streak', () => {
+  const pack = facts(), state = createState(pack), round = start(pack, state);
+  const run = newRun();
+  for (const [ms, correct, assisted, fast] of [
+    [2999, true, false, true], [3000, true, false, false], [501, false, false, false], [500, true, true, false],
+  ]) {
+    const item = nextItem(round, baseTime);
+    const result = { ms, correct, assisted };
+    const stat = record(round, item, { ...result, now: baseTime });
+    reward(run, state, result);
+    assert.equal(stat.ms, ms);
+    assert.equal(stat.weak, !fast);
+    assert.equal(stat.fastStreak, Number(fast));
+    assert.equal(run.combo, Number(fast));
+  }
+  const stats = report(run, round);
+  assert.equal(stats.median, 1750);
+  assert.equal(stats.cpm, 3 / (7000 / 60000));
+  assert.equal(stats.correct, 3);
+  assert.ok(!('keys' in stats) && !('typingMinutes' in stats));
 });
 
 test('placement samples every group, skips fast passes and periodically rechecks', () => {
@@ -163,7 +237,7 @@ test('placement samples every group, skips fast passes and periodically rechecks
   for (let item; (item = nextItem(round, baseTime));) {
     assert.ok(state.progress.turn < 12, 'placement did not end');
     seen.add(item.group);
-    answer(round, item, { ms: item.group === 'by2' ? 750 : 5000, mode: round.probe === 1 ? 'read' : 'type' });
+    answer(round, item, { ms: item.group === 'by2' ? 750 : 5000, mode: round.probe === 1 ? 'read' : 'choice' });
   }
   assert.equal(seen.size, pack.groups.length);
   assert.ok(!needsPlacement(pack, state, baseTime));
@@ -255,7 +329,7 @@ test('mastery requires three fast answers, delayed checks, and ≥95% recent acc
 
 test('group mastery requires all of its items, with evidence in both directions', () => {
   const pack = facts([2], 2);
-  for (const firstMode of ['type', 'read']) {
+  for (const firstMode of ['choice', 'read']) {
     const state = createState(pack);
     for (const d of [0, 0, 0, 1, 4, 11]) {
       const now = baseTime + d * day;
@@ -285,12 +359,12 @@ test('daily mix favors weak items, then due, then new when all three pools are a
 
 test('contrast pairs put a confusable initial next to its counterpart', () => {
   const pack = readPack('pinyin');
-  const items = ['ba4', 'ba1', 'da4'].map(k => pack.items.find(i => i.numbered === k));
+  const items = ['ba4', 'ba1', 'da4'].map(k => pack.items.find(i => pronunciation(i) === k));
   const round = start({ ...pack, items }, createState(pack), { kind: 'contrast', random: () => 0 });
   const first = nextItem(round, baseTime);
-  assert.equal(first.numbered, 'ba4');
+  assert.equal(pronunciation(first), 'ba4');
   answer(round, first);
-  assert.equal(nextItem(round, baseTime).numbered, 'da4');
+  assert.equal(pronunciation(nextItem(round, baseTime)), 'da4');
 });
 
 test('group and item overrides bias selection, skipped items receive rare spot checks', () => {
@@ -336,7 +410,7 @@ test('a manual skip cannot block a transfer check or level progression, or award
   function retain(item, offset) {
     for (const d of [0, 0, 0, 1, 4, 11]) {
       const now = baseTime + (offset + d) * day;
-      answer(start(pack, state, { now }), item, { now, mode: d ? 'type' : 'read' });
+      answer(start(pack, state, { now }), item, { now, mode: d ? 'choice' : 'read' });
     }
   }
   retain(core, 0);
@@ -360,11 +434,11 @@ test('unseen transfer items stay out of ordinary rounds and first attempts are p
         answer(round, item);
       }
     }
-    const transfer = start(pack, state, { kind: 'transfer', mode: 'oral' });
+    const transfer = start(pack, state, { kind: 'transfer', mode: 'listen' });
     const item = nextItem(transfer, baseTime);
     assert.ok(item.transfer);
-    answer(transfer, item, { mode: 'oral', correct: false });
-    answer(transfer, item, { mode: 'oral' });
+    answer(transfer, item, { mode: 'listen', correct: false });
+    answer(transfer, item, { mode: 'listen' });
     assert.equal(state.progress.items[item.id].firstFast, false);
   }
 });
@@ -375,10 +449,10 @@ test('persistence keeps records, custom items, parent settings, quest and histor
   state.overrides.custom.push(custom);
   state.overrides.groups.by2 = 'focus';
   state.overrides.items['3x1'] = 'skip';
-  Object.assign(state.settings, { length: 25, targetMs: 2800, tone: true });
+  Object.assign(state.settings, { length: 25, targetMs: 2800 });
   state.quest.xp = 42;
-  state.history.push({ date: baseTime, kind: 'daily', mode: 'type', count: 1, correct: 0,
-    median: 2000, cpm: 0, minutes: 1 / 30, keys: 2, keyHits: 1 });
+  state.history.push({ date: baseTime, kind: 'daily', mode: 'choice', count: 1, correct: 0,
+    median: 2000, cpm: 0, minutes: 1 / 30 });
   const merged = applyOverrides(pack, state);
   assert.equal(merged.items.length, pack.items.length + 1);
   answer(start(merged, state), custom, { correct: false });
@@ -395,7 +469,7 @@ test('persistence keeps records, custom items, parent settings, quest and histor
   for (const change of [
     data => data.settings.length = -1,
     data => data.overrides.items['2x1'] = 'unknown',
-    data => data.overrides.custom[0].tiles = [],
+    data => data.overrides.custom[0].decoys = [],
     data => data.progress.items[custom.id].errors = 'oops',
   ]) {
     const bad = JSON.parse(json);
@@ -404,4 +478,42 @@ test('persistence keeps records, custom items, parent settings, quest and histor
   }
   assert.deepEqual(loadState(pack, { getItem: () => '{' }), createState(pack));
   assert.equal(saveState(pack, state, { setItem() { throw Error('quota'); } }), false);
+});
+
+test('previous saves retain review dates, progress, custom items and retries with tap modes', () => {
+  for (const { id } of registry) {
+    const pack = readPack(id), old = JSON.parse(exportState(pack, createState(pack)));
+    old.settings.tone = false;
+    const custom = { ...pack.items[0], id: 'custom-1', keys: 'a', tiles: [['a', 'b']] };
+    delete custom.rule;
+    old.overrides.custom = [custom];
+    old.progress.items[custom.id] = { typed: true, weak: true, retryAt: 3, retryMode: 'type', due: baseTime };
+    old.history.push({ date: baseTime, kind: 'daily', mode: 'type', count: 1, correct: 1,
+      median: 900, cpm: 60, minutes: .015, keys: 4, keyHits: 4, typingMinutes: .015 });
+    const state = importState(pack, JSON.stringify(old));
+    assert.deepEqual(state.progress.items[custom.id], {
+      matched: true, weak: true, retryAt: 3, retryMode: id === 'pinyin' ? 'choice' : 'listen', due: baseTime,
+    });
+    const merged = applyOverrides(pack, state);
+    assert.deepEqual(validatePack(merged), []);
+    assert.equal(chooseMode(start(merged, state, { mode: pack.modes[0] }), merged.items.at(-1)),
+      id === 'pinyin' ? 'read' : 'listen');
+    const updated = exportState(pack, state);
+    assert.doesNotMatch(updated, /"(keys|numbered|tiles|typed|type|tone|keyHits|typingMinutes)"/);
+    assert.deepEqual(importState(pack, updated), state);
+  }
+});
+
+test('legacy custom cards with identical faces use audio instead of exposing the answer', () => {
+  const pack = readPack('pinyin'), old = JSON.parse(exportState(pack, createState(pack)));
+  old.settings.tone = false;
+  const item = { ...pack.items[0], id: 'custom-sound', keys: 'a', tiles: [['a', 'b']], answer: '阿' };
+  old.overrides.custom.push(item);
+  const state = importState(pack, JSON.stringify(old));
+  const card = state.overrides.custom[0];
+  for (const mode of ['read', 'choice']) {
+    const selected = chooseMode(start(pack, state, { mode }), card);
+    assert.equal(selected, mode === 'read' ? 'hear' : 'listen');
+    assert.equal(questionFor(card, selected).stimulus, '');
+  }
 });

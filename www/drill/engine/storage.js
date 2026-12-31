@@ -7,7 +7,7 @@ const key = pack => `lucca.drill.v${version}.${pack.id}`;
 export function createState(pack) {
   return {
     progress: createProgress(),
-    settings: { length: 30, targetMs: pack.targetMs, tone: false, sound: true },
+    settings: { length: 30, targetMs: pack.targetMs, sound: true },
     overrides: { groups: {}, items: {}, custom: [] },
     quest: { xp: 0 },
     history: [],
@@ -43,7 +43,7 @@ const fields = {
   attempts: count, correct: count, errors: count, streak: count, fastStreak: count,
   ms: number, due: number, box: value => count(value) && value <= 4,
   history: value => typeof value === 'string' && /^[01]{0,20}$/.test(value),
-  mastered: bool, weak: bool, known: bool, read: bool, typed: bool, firstFast: bool,
+  mastered: bool, weak: bool, known: bool, read: bool, matched: bool, firstFast: bool,
   retryAt: count, retryMode: id, placedAt: number, probe: id, placedWeak: bool,
 };
 const validRecord = record => object(record) && Object.entries(record)
@@ -52,9 +52,38 @@ const validRecord = record => object(record) && Object.entries(record)
 function validRound(round) {
   return object(round) && count(round.date) && id(round.mode) && id(round.kind) &&
     count(round.count) && count(round.correct) && round.correct <= round.count &&
-    count(round.keys) && count(round.keyHits) && round.keyHits <= round.keys &&
-    number(round.median) && number(round.cpm) && number(round.minutes) &&
-    (round.typingMinutes === undefined || number(round.typingMinutes));
+    number(round.median) && number(round.cpm) && number(round.minutes);
+}
+
+// Earlier v1 saves always included the tone switch. Keep the same storage key
+// so pending reviews, placement and custom questions survive the transition.
+function migrateLegacy(pack, { settings, overrides, progress, history }) {
+  delete settings.tone;
+  function equivalent(mode) {
+    if (mode === 'mixed') return mode;
+    if (mode === 'oral') mode = 'read';
+    else if (mode === 'choice' && pack.modes.includes('listen')) mode = 'listen';
+    else if (mode === 'type' || mode === 'tiles') mode = pack.modes.includes('choice') ? 'choice' : 'listen';
+    return pack.modes.includes(mode) ? mode : pack.modes[0];
+  }
+  for (const item of overrides.custom) {
+    delete item.keys;
+    delete item.numbered;
+    delete item.tiles;
+  }
+  for (const records of [progress.items, progress.groups]) {
+    for (const stat of Object.values(records)) {
+      if ('typed' in stat) stat.matched = stat.typed;
+      delete stat.typed;
+      if (id(stat.retryMode)) stat.retryMode = equivalent(stat.retryMode);
+    }
+  }
+  for (const round of history) {
+    round.mode = equivalent(round.mode);
+    delete round.keys;
+    delete round.keyHits;
+    delete round.typingMinutes;
+  }
 }
 
 // Keep the original id and progress if a parent commits a custom item to the pack.
@@ -79,19 +108,23 @@ export function importState(pack, json) {
   const { settings, overrides, progress, quest, history } = data;
   if (!object(settings) || !count(settings.length) || settings.length < 1 || settings.length > 100 ||
       !count(settings.targetMs) || settings.targetMs < 100 || settings.targetMs > 60000 ||
-      !bool(settings.tone) || !bool(settings.sound)) throw new Error('练习设置有误');
+      !bool(settings.sound) || ('tone' in settings && !bool(settings.tone))) throw new Error('练习设置有误');
   const flag = value => ['normal', 'skip', 'focus'].includes(value);
   if (!object(overrides) || !table(overrides.groups, flag) || !table(overrides.items, flag) ||
-      !Array.isArray(overrides.custom)) throw new Error('题目设置有误');
+      !Array.isArray(overrides.custom) || !overrides.custom.every(object)) throw new Error('题目设置有误');
+  if (!object(progress) || !count(progress.turn) || !object(quest) || !count(quest.xp) ||
+      !Array.isArray(history) || !history.every(validRound)) throw new Error('练习记录有误');
+  if ('tone' in settings) {
+    if (!table(progress.items, object) || !table(progress.groups, object)) throw new Error('练习记录有误');
+    migrateLegacy(pack, data);
+  }
+  if (!table(progress.items, validRecord) || !table(progress.groups, validRecord)) throw new Error('练习记录有误');
   if (overrides.custom.length) {
     const builtIn = new Map(pack.items.map(item => [item.id, item]));
     overrides.custom = overrides.custom.filter(item => !sameItem(builtIn.get(item?.id), item));
     const errors = validatePack(applyOverrides(pack, data));
     if (errors.length) throw new Error(`请检查自定义题目（${errors[0]}）`);
   }
-  if (!object(progress) || !count(progress.turn) || !table(progress.items, validRecord) ||
-      !table(progress.groups, validRecord) || !object(quest) || !count(quest.xp) ||
-      !Array.isArray(history) || !history.every(validRound)) throw new Error('练习记录有误');
   return { settings, overrides, progress, quest, history: history.slice(-100) };
 }
 

@@ -5,12 +5,12 @@
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
-.drill-parent :is(h3, p, form) { margin: 0; }
+.drill-parent :is(h3, p) { margin: 0; }
 .drill-parent h3 { margin-top: 20px; font-size: 17px; }
 .drill-parent h3:first-child { margin-top: 0; }
 .drill-parent p, .drill-parent small { color: var(--muted); font-size: 14px; }
 .drill-parent small { display: block; }
-.drill-parent :is(button, input, select, textarea) {
+.drill-parent :is(button, select) {
   min-width: 0;
   min-height: 44px;
   border: 1px solid var(--line);
@@ -31,6 +31,7 @@
   border-color: var(--green);
 }
 .drill-parent .pf-link {
+  width: 100%;
   padding: 5px 0;
   color: var(--green);
   text-align: left;
@@ -73,25 +74,14 @@
 .drill-parent .pf-trend { font-size: 14px; }
 .drill-parent .pf-trend span:last-child { text-align: right; }
 .drill-parent progress { flex: 2; min-width: 0; accent-color: var(--green); }
-.drill-parent :is(table, input, label select, textarea) { width: 100%; }
+.drill-parent :is(table, label select) { width: 100%; }
 .drill-parent table { border-collapse: collapse; font-size: 14px; }
 .drill-parent :is(th, td) { padding: 6px 2px; text-align: right; border-bottom: 1px solid var(--line); }
 .drill-parent tr > :first-child { text-align: left; }
 .drill-parent .pf-item { margin: 0; padding: 9px 0; border-bottom: 1px solid var(--line); }
-.drill-parent :is(input, textarea, select) { font-size: 16px; }
+.drill-parent select { font-size: 16px; }
 .drill-parent label { display: block; font-size: 14px; }
-.drill-parent label :is(input, select, textarea) { display: block; margin-top: 3px; }
-.drill-parent input[type="checkbox"] {
-  width: 23px;
-  height: 23px;
-  min-height: 0;
-  margin: 0;
-  accent-color: var(--green);
-}
-.drill-parent :is(summary, label[for]) { cursor: pointer; padding: 11px 0; }
-.drill-parent summary { font-weight: 650; color: var(--green); }
-.drill-parent details { margin-top: 9px; }
-.drill-parent details > label { margin: 10px 0; }
+.drill-parent label select { display: block; margin-top: 3px; }
 .drill-parent .pf-note:not(:empty) { margin: 12px 0; padding: 10px; background: var(--cream); border-radius: 9px; color: var(--ink); }
 @media (min-width: 680px) {
   .drill-parent .pf-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }

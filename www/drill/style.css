@@ -25,7 +25,7 @@ body {
   min-height: 100svh;
   padding: 22px 0 max(34px, env(safe-area-inset-bottom));
 }
-button, input, textarea, select { font: inherit; color: inherit; }
+button, select { font: inherit; color: inherit; }
 button {
   min-width: 0;
   min-height: 44px;
@@ -55,7 +55,7 @@ svg { flex: none; }
 .pixel { width: 26px; height: 26px; }
 #app { margin: auto; width: min(1120px, 93vw); }
 .topbar, .topbar h1, nav, .topbar button, #map, .hud, .combo, .tool, .experience,
-.round-bar, .challenge, .time, .replay, .face, .submit, .action, .actions, .layer-title {
+.round-bar, .challenge, .time, .replay, .face, .action, .actions, .layer-title {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -165,9 +165,8 @@ main {
 [data-status=correct] .context { color: var(--green); }
 [data-status=wrong] .context { color: #a13e23; }
 .reveal { text-decoration: underline; }
-.response { margin-top: 4px; }
-.answers { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 20px 16px; }
-.option, .tile, .key, .secondary {
+.answers { margin-top: 4px; display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 20px 16px; }
+.option, .secondary {
   background: #fbfaf3;
   border: 2px solid #d9daca;
   box-shadow: 0 4px 0 #dddecd;
@@ -176,62 +175,15 @@ main {
   align-items: center;
   justify-content: center;
   font: 700 49px/1.25 var(--pinyin);
-  position: relative;
   min-height: clamp(94px, 13.8svh, 128px);
   padding: 8px;
   overflow-wrap: anywhere;
 }
-.option kbd {
-  position: absolute;
-  left: 12px;
-  top: 12px;
-  width: 24px;
-  font: 650 14px/24px system-ui, sans-serif;
-  color: #6b776b;
-  border-radius: 6px;
-  background: #e9ecdf;
-}
-.option .long { font-size: .7em; }
-[data-mode=choice] .option, [data-mode=contrast] .option { font-size: clamp(30px, 3vw, 44px); padding-inline: 22px; }
+.option .long { font-size: .82em; }
+#question:not([data-mode=read], [data-mode=hear]) .option { font-size: clamp(32px, 3.3vw, 44px); }
 .option.right { background: #ddf5da; border-color: #63b873; box-shadow: 0 4px 0 #549e6a; color: #176044; }
 .option.miss { background: #ffebe1; border-color: #dc9375; box-shadow: 0 4px 0 #d08464; color: #9b3c22; }
-[data-mode=type] .hero, [data-mode=listen] .hero { padding-block: 16px; }
-[data-mode=type] .stimulus { font-size: clamp(60px, 6.4vw, 88px); }
-.entry { display: flex; align-items: stretch; gap: 12px; margin: 0 0 18px; }
-.entry output {
-  flex: 1;
-  min-width: 0;
-  white-space: nowrap;
-  overflow-x: auto;
-  padding: 4px;
-  border: 2px solid #68a88a;
-  background: #f7fdf7;
-  border-radius: 14px;
-  font: 700 34px/1.35 var(--pinyin);
-  color: var(--green);
-}
-.placeholder { font: 600 17px/1.4 var(--sans); color: #5c7269; vertical-align: middle; }
-.submit, .action { background: var(--green); color: #fff; padding: 10px 20px; font-size: 19px; border-radius: 14px; }
-.keyrow { display: flex; justify-content: center; gap: 1%; }
-.keyrow + .keyrow { margin-top: 9px; }
-.key {
-  width: 9.1%;
-  min-height: 50px;
-  padding: 0;
-  font: 700 24px/1.4 var(--pinyin);
-  box-shadow: 0 3px 0 #dddecd;
-  border-width: 1px;
-  border-radius: 10px;
-}
-.key[data-key=Backspace] { width: 14%; background: #ecefe2; }
-.keyrow:first-child:nth-last-child(4) .key { background: #e4f1e9; }
-.pieces, .tile-row { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
-.pieces span { border-bottom: 3px solid #b2c4ac; min-width: 46px; font: 700 30px/1.45 var(--pinyin); }
-.next-tile, .undo:disabled { color: #859681; }
-.undo { width: 46px; background: var(--cream); }
-.tile { flex: 1; font-size: 32px; min-height: 88px; }
-[data-mode=oral] .response, .actions { display: flex; justify-content: center; gap: 12px; margin-bottom: 22px; }
-
+.action { background: var(--green); color: #fff; padding: 10px 20px; font-size: 19px; border-radius: 14px; }
 #summary { justify-content: center; align-items: center; gap: 20px; }
 #summary h2 { font-size: 30px; }
 .won { color: var(--gold); font: 850 40px/1.2 system-ui, sans-serif; }
@@ -281,9 +233,9 @@ dialog h2 { font-size: 22px; }
 .empty { color: var(--muted); padding-bottom: 10px; }
 
 @media (hover: hover) {
-  .option:enabled:hover, .key:enabled:hover, .tile:enabled:hover, .secondary:hover { border-color: #6ea78c; background: #edf8ee; }
+  .option:enabled:hover, .secondary:hover { border-color: #6ea78c; background: #edf8ee; }
   .topbar nav button:hover, #modes:hover, #sound:hover, .replay:enabled:hover { background: #d3ebd9; }
-  .action:hover, .submit:enabled:hover { background: #165b43; }
+  .action:hover { background: #165b43; }
 }
 @media (prefers-reduced-motion: no-preference) {
   #progress, #gauge::before { transition: width .25s ease-out; }
@@ -292,7 +244,6 @@ dialog h2 { font-size: 22px; }
   #board { padding: 22px 23px 30px; }
   main { gap: 16px; grid-template-columns: 42% minmax(0,1fr); }
   .hud { gap: 12px; padding-inline: 14px; }
-  .option kbd { display: none; }
   .round-bar { gap: 10px; }
   .experience { gap: 7px; }
 }
@@ -317,15 +268,15 @@ dialog h2 { font-size: 22px; }
   .topbar button, #modes { font-size: 14px; padding-inline: 6px; gap: 2px; }
   .topbar nav { gap: 2px; }
   #parent .icon, #mistakes .icon { display: none; }
-  #modes { min-height: 36px; border-radius: 10px; }
+  #modes { min-height: 44px; border-radius: 10px; }
   #modes .icon { width: 14px; }
-  #sound { width: 38px; min-height: 38px; }
+  #sound, #parent { min-width: 44px; }
   #badge { right: -3px; top: -3px; font-size: 10px; line-height: 16px; min-width: 16px; }
   main { gap: 16px; }
   .scene { height: clamp(138px, 23.1svh, 240px); }
-  #map { left: 10px; top: 10px; min-height: 34px; font-size: 14px; padding: 0 8px; gap: 4px; }
+  #map { left: 10px; top: 10px; min-height: 44px; font-size: 14px; padding: 0 8px; gap: 4px; }
   #map .pixel { width: 20px; height: 20px; }
-  #hearts { right: 14px; top: 16px; gap: 3px; }
+  #hearts { right: 14px; top: 21px; gap: 3px; }
   #hearts .pixel { width: 21px; height: 21px; }
   .hud { height: 44px; font-size: 14px; gap: 11px; padding: 0 15px; }
   .combo, .tool { gap: 5px; }
@@ -341,28 +292,14 @@ dialog h2 { font-size: 22px; }
   .time { margin-left: 0; min-width: 65px; gap: 3px; }
   .hero { padding: 14px 0 4px; }
   .instruction { font-size: 17px; }
-  .face { gap: 10px; }
-  [data-mode=type] .face { margin: 10px 0; }
+  .face { gap: 10px; margin-block: 10px; }
   .stimulus { font-size: clamp(64px, 20vw, 92px); }
-  .stimulus.long { font-size: 46px; }
+  .stimulus.long { font-size: clamp(38px, 12vw, 54px); }
   .context { font-size: 17px; min-height: 25px; }
   .replay { width: 44px; height: 44px; }
   .replay .icon { width: 22px; height: 22px; }
   .answers { gap: 15px 12px; }
   .option { font-size: 43px; min-height: clamp(76px, 11.6svh, 116px); border-radius: 15px; }
-  [data-mode=choice] .option, [data-mode=contrast] .option { padding-inline: 4px; }
-  #board:has(:is(.keyboard, .tile-row)) { padding-inline: 6px; }
-  #board:has(:is(.keyboard, .tile-row)) .round-bar { padding-inline: 10px; }
-  [data-mode=type] .hero, [data-mode=listen] .hero { padding-block: 4px; }
-  [data-mode=type] .stimulus { font-size: 51px; }
-  .entry { margin: 0 8px 14px; gap: 8px; }
-  .entry output { font-size: 25px; padding: 6px; }
-  .placeholder { font-size: 14px; }
-  .submit { font-size: 16px; padding: 5px 12px; }
-  .key { min-height: 45px; font-size: 21px; border-radius: 7px; }
-  .keyrow + .keyrow { margin-top: 8px; }
-  .tile-row { gap: 6px; margin: 14px 4px 0; }
-  .tile { border-radius: 12px; font-size: 24px; min-height: 72px; padding: 4px; }
   dialog header { padding: 10px 14px 10px 18px; }
   #panel-body { padding: 18px 15px 24px; }
   .secondary, .special { font-size: 15px; padding-inline: 8px; }
@@ -377,7 +314,6 @@ dialog h2 { font-size: 22px; }
   .topbar img { width: 24px; }
   #modes .icon { display: none; }
   .topbar button, #modes { padding-inline: 5px; font-size: 13px; }
-  #sound { width: 34px; min-height: 34px; }
   .round-bar { gap: 5px; }
 }
 @media (max-height: 760px) and (max-width: 600px) {
@@ -385,16 +321,11 @@ dialog h2 { font-size: 22px; }
   .topbar { margin-bottom: 6px; }
   .scene { height: clamp(110px, 20svh, 153px); }
   main { gap: 12px; }
-  main:has(.keyboard) .scene { height: clamp(96px, 16svh, 132px); }
   .hud { height: 38px; }
-  .key { min-height: 40px; }
   .hero { padding-block: 5px; }
   .face { margin-block: 10px; }
   .replay.hear { margin-block: 4px; height: 58px; }
-  .keyrow + .keyrow { margin-top: 6px; }
-  [data-mode=type] .stimulus { font-size: 42px; }
   .stimulus { font-size: 56px; }
-  .entry { margin-bottom: 8px; }
   .option { min-height: 75px; }
   #board { min-height: 385px; padding-block: 10px 17px; }
 }

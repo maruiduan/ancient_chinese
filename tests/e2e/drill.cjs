@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { run, controls } = require('./browser.cjs');
 const { inspectText } = require('./layout-overlaps.cjs');
-const { items } = require('../../www/drill/packs/pinyin.json');
+const pinyin = require('../../www/drill/packs/pinyin.json');
 const phonics = require('../../www/drill/packs/phonics.json');
 
 // Read pixels from the actual composited screenshot. A mobile WebGL canvas
@@ -28,27 +28,52 @@ async function minePixels(png) {
   return colors.size;
 }
 
-// Round-trip the actual parent download through a file input, without leaving
-// a download on the machine. Flip the preference first to prove it is restored.
+// Catch even short-lived fields, including in overlays and between cards.
+function watchPage() {
+  const forbidden = 'input, textarea, [contenteditable], [role=textbox], kbd, .keyboard, .keyrow, [data-key]';
+  window.fields = [];
+  window.answers = [];
+  new MutationObserver(changes => {
+    for (const { addedNodes, attributeName, target } of changes) {
+      for (const node of addedNodes) {
+        if (node.nodeType !== Node.ELEMENT_NODE) continue;
+        const field = node.matches(forbidden) ? node : node.querySelector(forbidden);
+        if (field) window.fields.push(field.outerHTML);
+      }
+      if (attributeName === 'data-status' && target.id === 'question' &&
+          ['correct', 'wrong'].includes(target.dataset.status)) {
+        window.answers.push({ ...target.dataset, context: target.querySelector('.context').innerText,
+          right: target.querySelector('.right')?.dataset.answer,
+          disabled: [...target.querySelectorAll('button')].every(b => b.disabled) });
+      }
+    }
+  }).observe(document, { subtree: true, childList: true, attributeFilter: ['data-status'] });
+}
+
+// Exercise the actual download and detached file chooser without writing a file.
 async function backupRoundTrip() {
-  let url;
-  const anchor = HTMLAnchorElement.prototype, click = anchor.click;
+  let url, file;
+  const anchor = HTMLAnchorElement.prototype, download = anchor.click;
+  const input = HTMLInputElement.prototype, pick = input.click;
   const confirm = window.confirm;
   try {
     anchor.click = function () { url = this.href; };
     document.querySelector('#drill-export').click();
     const bank = await (await fetch(url)).blob();
-    document.querySelector('input[name=tone]').click();
-    document.querySelector('#drill-settings').requestSubmit();
-    const file = document.querySelector('input[name=backup]');
+    document.querySelector('select[name=length]').value = 8;
+    document.querySelector('#drill-settings button').click();
+    input.click = function () { file = this; };
+    document.querySelector('#drill-import').click();
+    if (file.isConnected || file.type !== 'file') return false;
     const files = new DataTransfer();
     files.items.add(new File([bank], 'progress.json', { type: 'application/json' }));
     file.files = files.files;
     window.confirm = () => true;
     await file.onchange();
-    return !file.isConnected;
+    return document.querySelector('[data-parent=stats]').getAttribute('aria-pressed') === 'true';
   } finally {
-    anchor.click = click;
+    anchor.click = download;
+    input.click = pick;
     window.confirm = confirm;
   }
 }
@@ -60,23 +85,44 @@ async function drill(send, _site, www, mobile) {
   await send('Emulation.setDeviceMetricsOverride', { width, height, mobile, deviceScaleFactor: 1 });
   await send('Emulation.setTouchEmulationEnabled', { enabled: mobile, maxTouchPoints: 5 });
   await send('Storage.clearDataForOrigin', { origin: www, storageTypes: 'all' });
+  const script = await send('Page.addScriptToEvaluateOnNewDocument', { source: '(' + watchPage + ')()' });
   await navigate(url);
+  await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: script.identifier });
 
   // controls.wait also fails on any page exception, console/log error, failed
   // resource request or HTTP error observed by the shared browser harness.
   const find = selector => 'document.querySelector(' + JSON.stringify(selector) + ')';
   const visible = selector => wait(find(selector) + '?.checkVisibility()');
   const question = find('#question');
+  let pack = pinyin;
+  const choice = value => '#question [data-answer="' + value + '"]';
   async function ready(mode) {
     await visible('#question[data-status=ready]' + (mode ? '[data-mode=' + mode + ']' : ''));
-    const state = await evaluate(`({ ...${question}.dataset })`);
-    const item = items.find(item => item.id === state.id);
-    assert.ok(item, 'Unrecognized item ' + state.id);
-    return { item, mode: state.mode };
+    const card = await evaluate(`(() => {
+      const q = ${question};
+      return { ...q.dataset, text: q.querySelector('.stimulus')?.innerText || '',
+        buttons: [...q.querySelectorAll('.option')].map(b => {
+          const { width, height } = b.getBoundingClientRect();
+          return { value: b.dataset.answer, width, height };
+        }) };
+    })()`);
+    const item = pack.items.find(i => i.id === card.id);
+    assert.ok(item, 'Unrecognized item ' + card.id);
+    const reverse = ['read', 'hear'].includes(card.mode);
+    const rule = card.mode === 'rule';
+    const listening = ['listen', 'hear'].includes(card.mode) || (pack === phonics && card.mode === 'contrast');
+    const answer = rule ? item.rule.answer : reverse ? item.prompt.text : item.answer;
+    const decoys = rule ? item.rule.decoys : reverse ? item.choices : item.decoys;
+    assert.equal(card.text, listening ? '' : reverse || rule ? item.answer : item.prompt.text);
+    assert.deepEqual(card.buttons.map(b => b.value).sort(), [answer, ...decoys].sort());
+    assert.ok(card.buttons.every(b => b.width >= 100 && b.height >= 72), 'Small tap target');
+    return { item, mode: card.mode, answer, decoys };
   }
   async function layout() {
     await wait('document.fonts.status === "loaded"');
-    assert.equal(await evaluate('document.documentElement.scrollWidth'), width);
+    assert.deepEqual(await evaluate('window.fields'), []);
+    const size = await evaluate('[document.documentElement.scrollWidth, document.documentElement.scrollHeight]');
+    assert.deepEqual(size, [width, height], 'Viewport overflow');
     if (await evaluate('!document.querySelector("dialog[open]")')) {
       assert.deepEqual(await evaluate('(' + inspectText + ')()'), []);
     } else {
@@ -106,19 +152,22 @@ async function drill(send, _site, www, mobile) {
         await send('Input.dispatchMouseEvent', { type, ...point, button: 'left', clickCount: 1 });
     }
   }
-  async function typeAnswer(keys) {
-    for (const key of [...keys, 'Enter']) {
-      if (mobile) await tap('[data-key="' + key + '"]');
-      else {
-        const code = key === 'Enter' ? key : /\d/.test(key) ? 'Digit' + key : 'Key' + key.toUpperCase();
-        for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', {
-          type, code, key, windowsVirtualKeyCode: key === 'Enter' ? 13 : key.toUpperCase().charCodeAt(0),
-        });
-      }
-    }
+  let answered = 0;
+  async function respond(card, correct = true) {
+    await tap(choice(correct ? card.answer : card.decoys[0]));
+    await wait('window.answers.length === ' + ++answered);
+    const result = await evaluate('window.answers.at(-1)');
+    assert.equal(result.id, card.item.id);
+    assert.equal(result.status, correct ? 'correct' : 'wrong');
+    assert.equal(result.right, card.answer);
+    assert.ok(result.disabled && result.context.includes(card.answer));
+    const stat = await evaluate(`JSON.parse(localStorage.getItem('lucca.drill.v1.${pack.id}')).progress.items['${card.item.id}']`);
+    assert.ok(stat.ms > 0);
+    return stat;
   }
 
-  const { item: missed } = await ready('read');
+  const first = await ready('read');
+  const missed = first.item;
   assert.equal(await evaluate('location.href'), url);
   assert.equal(await evaluate('performance.getEntriesByType("navigation")[0].responseStatus'), 200);
   await visible('#world[data-renderer=webgl]');
@@ -129,22 +178,17 @@ async function drill(send, _site, www, mobile) {
   });
   assert.ok(pixels.result.value > 32, pixels.exceptionDetails?.exception?.description || 'Missing or blank WebGL mine');
 
-  const choice = value => '#question [data-answer="' + value + '"]';
-  await tap(choice(missed.choices[0]));
-  await visible('#question[data-status=wrong]');
-  assert.ok(await evaluate(find('#question .context') + '.innerText.includes(' + JSON.stringify(missed.prompt.text) + ')'));
+  await respond(first, false);
   const between = [];
   for (;;) {
-    const { item, mode } = await ready();
-    if (item.id === missed.id) {
-      assert.equal(mode, 'read');
+    const card = await ready();
+    if (card.item.id === missed.id) {
+      assert.equal(card.mode, 'read');
       break;
     }
-    between.push(item.id);
+    between.push(card.item.id);
     assert.ok(between.length <= 4, 'Missed item did not return in time');
-    if (mode === 'type') await typeAnswer(item.keys);
-    else await tap(choice(mode === 'read' ? item.prompt.text : item.answer));
-    await visible('#question[data-status=correct]');
+    await respond(card);
   }
   assert.ok(between.length >= 2, 'Missed item returned too soon');
   await tap('#mistakes');
@@ -156,57 +200,64 @@ async function drill(send, _site, www, mobile) {
   await wait('!document.querySelector("dialog[open]")');
   assert.equal((await ready()).item.id, missed.id);
 
+  await tap('#map');
+  await visible('.map-row');
+  await layout();
+  await tap('#close');
   await tap('#parent');
-  await visible('[data-parent=settings]');
-  await click('[data-parent=settings]');
-  await visible('input[name=tone]');
-  await click('input[name=tone]');
-  await evaluate('document.querySelector("input[name=length]").value = 1');
-  await click('#drill-settings button[type=submit]');
-  if (!mobile) {
-    const result = await send('Runtime.evaluate', {
-      expression: '(' + backupRoundTrip + ')()', awaitPromise: true, returnByValue: true,
-    });
-    assert.ok(result.result.value, result.exceptionDetails?.exception?.description || 'Import failed');
-    await click('[data-parent=settings]');
-    assert.ok(await evaluate('document.querySelector("input[name=tone]").checked'));
+  for (const tab of ['stats', 'groups', 'custom', 'settings']) {
+    await visible('[data-parent=' + tab + ']');
+    await tap('[data-parent=' + tab + ']');
+    await visible('[data-parent=' + tab + '][aria-pressed=true]');
+    await layout();
   }
-  await click('#close');
+  await evaluate('document.querySelector("select[name=length]").value = 1');
+  await tap('#drill-settings button');
+  const result = await send('Runtime.evaluate', {
+    expression: '(' + backupRoundTrip + ')()', awaitPromise: true, returnByValue: true,
+  });
+  assert.ok(result.result.value, result.exceptionDetails?.exception?.description || 'Import failed');
+  await tap('[data-parent=settings]');
+  await visible('select[name=length]');
+  assert.equal(await evaluate('document.querySelector("select[name=length]").value'), '1');
+  await tap('#close');
   async function switchTo(selector) {
     await tap('#modes');
     await visible('#panel ' + selector);
-    await click('#panel ' + selector);
+    await layout();
+    await tap('#panel ' + selector);
+    await wait('!document.querySelector("dialog[open]")');
   }
-  await switchTo('[data-mode=type]');
-  const { item } = await ready('type');
-  await layout();
-  if (process.env.DRILL_SHOTS) await screenshot(mobile ? 'mobile-typing' : 'desktop-typing');
-  assert.ok(item.numbered);
-  await typeAnswer(item.numbered);
-  await visible('#question[data-status=correct]');
-  await visible('#summary');
-  assert.ok(await evaluate(find('#summary') + '.innerText.includes("100%")'));
-  await layout();
+  const device = mobile ? 'mobile' : 'desktop';
+  for (const mode of pinyin.modes) {
+    await switchTo('[data-mode=' + mode + ']');
+    const card = await ready(mode);
+    await layout();
+    if (mode === 'choice' && process.env.DRILL_SHOTS) await screenshot(device + '-choice');
+    if (mode === 'read') await tap('#question .replay');
+    const stat = await respond(card);
+    if (mode === 'read') assert.equal(stat.fastStreak, 0, 'Hint counted as independent');
+    await visible('#summary');
+    assert.ok(await evaluate(find('#summary') + '.innerText.includes("100%")'));
+    await layout();
+  }
 
-  await switchTo('[data-mode=tiles]');
-  const { item: tileItem } = await ready('tiles');
-  for (const [answer] of tileItem.tiles) {
-    const labels = await evaluate('[...document.querySelectorAll(".tile")].map(b => b.innerText)');
-    const index = labels.indexOf(answer);
-    assert.notEqual(index, -1);
-    await tap('.tile:nth-child(' + (index + 1) + ')');
-  }
-  await visible('#question[data-status=correct]');
-  await visible('#summary');
+  pack = phonics;
   await switchTo('[data-pack=phonics]');
-  await visible('#question[data-status=ready]');
-  await layout();
-  const word = await evaluate(question + '.dataset.id');
-  assert.ok(phonics.items.some(item => item.id === word));
+  await ready('rule');
+  for (const mode of phonics.modes) {
+    await switchTo('[data-mode=' + mode + ']');
+    const card = await ready(mode);
+    await layout();
+    if (mode !== 'contrast' && process.env.DRILL_SHOTS) await screenshot(device + '-phonics-' + mode);
+    await respond(card);
+  }
+  await wait('window.fields.length === 0');
   console.log({
     width, height, http: 200, webglColors: pixels.result.value,
-    retryAfter: between.length, input: mobile ? 'touch' : 'physical',
+    retryAfter: between.length, taps: answered, modes: pinyin.modes.length + phonics.modes.length,
+    pointer: mobile ? 'touch' : 'mouse', errors: 0, overflow: 0,
   });
 }
 
-run(drill, 30000).catch(error => { console.error(error); process.exitCode = 1; });
+run(drill, 60000).catch(error => { console.error(error); process.exitCode = 1; });

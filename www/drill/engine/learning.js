@@ -26,8 +26,8 @@ function fluent(stat) {
 }
 
 function groupReady(pack, stat) {
-  const twoWay = pack.modes?.includes('read') && pack.modes.includes('type');
-  return fluent(stat) && (!twoWay || (stat.read && stat.typed));
+  const twoWay = pack.modes?.includes('read') && pack.modes.includes('choice');
+  return fluent(stat) && (!twoWay || (stat.read && stat.matched));
 }
 
 export function levelFor(pack, state) {
@@ -141,7 +141,8 @@ function partner(pool, round) {
   const pairedTags = peers.filter(i => last.tags[1] && i.tags[1] === last.tags[1]);
   const matches = pairedTags.length ? pairedTags : peers;
   // Prefer minimal pairs that differ only in the pack's tagged grapheme.
-  const rest = i => i.keys.replace(i.tags[0], '');
+  const rest = i => i.answer.normalize('NFD').replace(/[\u0300\u0301\u0304\u030c]/g, '')
+    .normalize('NFC').replace(i.tags[0], '');
   const close = matches.filter(i => rest(i) === rest(last));
   return weighted(close.length ? close : matches, round);
 }
@@ -236,7 +237,7 @@ export function nextItem(round, now = Date.now()) {
 function advance(previous, { correct, ms, fast, mode, now }) {
   const stat = {
     attempts: 0, correct: 0, errors: 0, streak: 0, fastStreak: 0, box: 0, due: 0,
-    history: '', weak: false, known: false, read: false, typed: false, ...previous,
+    history: '', weak: false, known: false, read: false, matched: false, ...previous,
   };
   stat.attempts++;
   stat.correct += Number(correct);
@@ -251,8 +252,8 @@ function advance(previous, { correct, ms, fast, mode, now }) {
     stat.known = false;
     stat.weak = true;
   } else {
-    if (['read', 'choice', 'oral', 'contrast'].includes(mode)) stat.read = true;
-    if (['type', 'listen', 'tiles'].includes(mode)) stat.typed = true;
+    if (mode === 'read') stat.read = true;
+    if (mode === 'choice' || mode === 'contrast') stat.matched = true;
     if (stat.fastStreak >= 3) {
       stat.weak = false;
       // Early practice never earns a delayed check or postpones the next one.

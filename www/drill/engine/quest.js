@@ -9,17 +9,12 @@ export const names = {
 };
 
 export function newRun() {
-  return { hearts: 3, combo: 0, gain: 0, correct: 0, times: [], keys: 0, hits: 0, typingMs: 0 };
+  return { hearts: 3, combo: 0, gain: 0, correct: 0, times: [] };
 }
 
 export function reward(run, state, result, boss) {
-  const { ms, correct, keys, hits, assisted } = result;
+  const { ms, correct, assisted } = result;
   run.times.push(ms);
-  if (keys) {
-    run.keys += keys;
-    run.hits += hits;
-    run.typingMs += ms;
-  }
   if (!correct) {
     run.hearts = Math.max(0, run.hearts - 1);
     run.combo = 0;
@@ -40,7 +35,7 @@ export function report(run, round) {
   const minutes = run.times.reduce((sum, ms) => sum + ms, 0) / 60000;
   return {
     date: Date.now(), mode: round.mode, kind: round.kind, count, correct: run.correct, median,
-    cpm: run.correct / minutes, minutes, keys: run.keys, keyHits: run.hits, typingMinutes: run.typingMs / 60000,
+    cpm: run.correct / minutes, minutes,
   };
 }
 

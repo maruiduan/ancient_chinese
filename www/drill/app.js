@@ -1,7 +1,7 @@
 import { registry, loadPack } from './engine/packs.js';
 import { applyOverrides, loadState, saveState } from './engine/storage.js';
 import { beginRound, needsPlacement, nextItem, record, weakItems } from './engine/learning.js';
-import { renderQuestion, instructions } from './engine/questions.js';
+import { renderQuestion, chooseMode, instructions } from './engine/questions.js';
 import { renderParent } from './engine/parent.js';
 import { element, button, icon } from './engine/ui.js';
 import { layers, names, newRun, questView, report, reward } from './engine/quest.js';
@@ -9,7 +9,7 @@ import { effect, speak, silence, unlock } from './engine/audio.js';
 
 const $ = selector => document.querySelector(selector);
 const panel = $('#panel'), body = $('#panel-body'), question = $('#question'), summary = $('#summary');
-let base, pack, state, round, item, run, world, onKey;
+let base, pack, state, round, item, run, world;
 let advance, restart = false, waiting = false, loading = false;
 let startTime = 0, elapsedBefore = 0, paused = true;
 const elapsed = () => Math.max(1, Math.round(elapsedBefore + (paused ? 0 : performance.now() - startTime)));
@@ -32,11 +32,7 @@ function resume() {
   }
 }
 document.addEventListener('visibilitychange', () => document.hidden ? pause() : resume());
-document.addEventListener('keydown', event => {
-  if (!paused && !document.hidden && !panel.open) onKey?.(event);
-});
 document.addEventListener('pointerdown', unlock, { once: true });
-document.addEventListener('keydown', unlock, { once: true });
 setInterval(() => { if (!paused) updateClock(); }, 100);
 
 function warn(text) {
@@ -65,20 +61,6 @@ function hud() {
   $('#sound').setAttribute('aria-label', state.settings.sound ? '关闭音效' : '打开音效');
 }
 
-function chooseMode() {
-  if (round.mode !== 'mixed') return round.mode;
-  if (round.retry && pack.modes.includes(round.retryMode)) return round.retryMode;
-  const has = name => pack.modes.includes(name);
-  if (item.transfer && !state.progress.items[item.id]?.attempts && has('oral')) {
-    return has('read') && has('type') && round.count % 2 ? 'type' : 'oral';
-  }
-  const index = round.probe ? round.probe - 1 : round.count % 2;
-  // When the accent is itself a tile, asking for plain keys would hide the distinction.
-  if (item.numbered && item.tiles.map(row => row[0]).join('') === item.answer && has('choice') && has('tiles'))
-    return index ? 'tiles' : 'choice';
-  return pack.modes[index] ?? pack.modes[0];
-}
-
 function ask() {
   waiting = true;
   if (panel.open || document.hidden || loading) return;
@@ -87,16 +69,15 @@ function ask() {
   item = nextItem(round);
   hud();
   if (!item) return finish();
-  const mode = chooseMode();
+  const mode = chooseMode(round, item);
   const number = round.count + 1;
   $('#step').textContent = number + ' / ' + round.length;
   $('#progress').style.width = (100 * number / round.length) + '%';
   $('#quest').textContent = round.retry ? '再试一次' : names[round.kind];
   const play = fallback => speak(item, pack.lang, fallback);
-  onKey = renderQuestion(question, {
-    pack, item, mode, settings: state.settings, play, elapsed,
+  renderQuestion(question, {
+    pack, item, mode, play, elapsed,
     done(result) {
-      result.ms ??= elapsed();
       pause();
       elapsedBefore = result.ms;
       updateClock();
@@ -153,10 +134,6 @@ function finish() {
     metric('正确率', Math.round(100 * r.correct / r.count) + '%');
     metric('用时中位数', (r.median / 1000).toFixed(1) + ' 秒');
     metric('每分钟答对', Math.round(r.cpm) + ' 题');
-    if (r.keys) {
-      metric('按键准确率', Math.round(100 * r.keyHits / r.keys) + '%');
-      metric('每分钟打对', Math.round(r.keyHits / r.typingMinutes) + ' 字符');
-    }
     summary.append(stats);
   } else {
     summary.append(element('h2', '', round.kind === 'transfer' ? '这组新题已经练完了' : '暂时没有待练题目'));
