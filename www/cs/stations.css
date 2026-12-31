@@ -1,0 +1,95 @@
+/* Keep the seven original shortcuts within reach, with an eighth for the index. */
+#labs { grid-template-columns: repeat(8, auto) }
+#labs button { padding-inline: clamp(6px, .55vw, 13px) }
+#labs #all-stations { color: var(--jade); background: #e6eee5; border-radius: 10px }
+#station-menu {
+  color: var(--ink);
+  width: min(760px, 96vw);
+  max-width: 96vw;
+  max-height: 94dvh;
+  padding: 0 clamp(12px, 2vw, 24px) 22px;
+  border: 1px solid #d7cab2;
+  border-radius: 20px;
+  background: var(--paper);
+  box-shadow: 0 14px 44px #35230729;
+  overscroll-behavior: contain;
+}
+#station-menu::backdrop { background: #39200c52 }
+#station-menu header {
+  position: sticky;
+  top: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: var(--paper);
+  padding: 12px 1px;
+  z-index: 2;
+}
+#station-menu h2 { font: 400 1.45rem/1.4 Georgia, var(--song) }
+#station-menu header button { padding: 0 }
+.station-groups { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 24px }
+.station-groups section {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: 9px;
+  border-top: 1px solid var(--rule);
+}
+.station-groups h3 { grid-column: 1 / -1; font-size: 16px; padding: 8px 0 1px }
+.station-groups button { min-height: 54px; padding: 4px 10px; justify-content: start; white-space: normal; text-align: start }
+.station-groups button:lang(en) { font-size: .92rem; line-height: 1.18 }
+.station-groups button[aria-pressed=true] { background: #efe5ce; border-color: #b28c59; color: var(--seal) }
+.station-groups button:hover { border-color: var(--jade) }
+
+body[data-station] { height: 100vh; height: 100dvh }
+body[data-station] main { min-height: 500px }
+body[data-station] :is(#tools, #stage, #dock, #live-status, #articles),
+body:not([data-station]) #station-reading { display: none }
+.cs-station { width: 100%; flex: 1; min-height: 500px; min-width: 0; font-variant-numeric: tabular-nums }
+#station-reading p + p { margin-top: .75em }
+body[data-station] #labs {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+}
+body[data-station] #labs button { flex-direction: row; border-radius: 10px; min-height: 44px; min-width: 44px; gap: 6px }
+body[data-station] #labs #all-stations { padding: 0 14px; margin-right: 12px }
+#all-stations + [data-go] .icon { transform: rotate(180deg) }
+#labs [data-go]:hover { background: var(--tint) }
+#station-title { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 19px; font-weight: 700; min-width: 9em }
+body[data-station] footer { padding: 8px 12px 10px }
+body[data-station] #hint { color: var(--soft); line-height: 1.45 }
+@media (max-width: 1320px) {
+  .mast { padding-inline: 14px; gap: 10px }
+}
+@media (max-width: 820px) {
+  #labs { grid-template-columns: repeat(8, minmax(0, 1fr)) }
+  #labs button { padding-inline: 0 }
+}
+@media (max-width: 720px) {
+  .station-groups { grid-template-columns: 1fr; gap: 14px }
+  .station-groups section { gap: 7px }
+  .station-groups h3 { padding: 6px 0 0; font-size: 15px }
+  .station-groups button { min-height: 46px; padding: 3px 7px }
+  #station-menu header { padding: 8px 0 }
+  #station-menu h2 { font-size: 1.25rem }
+}
+@media (max-width: 640px) {
+  .mast { padding-inline: 10px; column-gap: 3px }
+  #labs button:lang(en) { font-size: clamp(10px, 2.74vw, 13px) }
+  body[data-station] #labs { gap: 2px; justify-content: space-between; padding-block: 3px }
+  body[data-station] #labs #all-stations { font-size: 14px; padding: 0 9px; margin: 0 }
+  #station-title { min-width: 0; gap: 6px; font-size: 17px; text-align: center; line-height: 1.15 }
+  #station-title:lang(en) { font-size: 15px }
+  body[data-station] footer { gap: 9px; padding: 5px 10px }
+  body[data-station] #guide { flex-shrink: 0; gap: 6px }
+}
+@media (max-width: 370px) {
+  #station-title .mini { display: none }
+  .station-groups button { font-size: 14px }
+}
+@media (max-height: 680px) and (max-width: 640px) {
+  body[data-station] .mast { padding-block: 6px 0; row-gap: 6px }
+  body[data-station] footer { padding-block: 2px }
+}

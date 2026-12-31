@@ -1,0 +1,240 @@
+.cs-adder {
+  container-type: size;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  --a: #246052;
+  --b: #355879;
+  --carry: #a43c19;
+  --trace: #847a65;
+  --metal: #cdad75;
+}
+
+.cs-adder .housing {
+  --unit: clamp(45px, 10.8cqh, 90px);
+  width: min(calc(100% - 24px), 117cqh, 830px);
+  border-radius: clamp(19px, 4vw, 32px);
+  border: 3px solid #573820;
+  background-color: #915637;
+  padding: 0 clamp(9px, 2vw, 21px) clamp(9px, 2vw, 21px);
+  box-shadow: inset 0 2px #c18856, inset 0 0 0 4px #814a2c, 0 5px #60361d, 0 12px 15px #51301b26;
+}
+
+.cs-adder .readout {
+  width: 100%;
+  height: var(--unit);
+  gap: clamp(6px, 2.5vw, 22px);
+  color: #fff5ce;
+  font: 700 clamp(21px, min(4.5cqh, 8vw), 40px)/1 var(--mono);
+}
+.cs-adder .readout b {
+  text-align: center;
+  line-height: 1.23;
+  width: 2.05em;
+  color: #ffe196;
+  background-color: #352e22;
+  border-radius: 6px;
+  border: 2px solid #3c2717;
+  box-shadow: inset 0 2px #231b0d, 0 1px #ebc58d;
+}
+.cs-adder .readout :is(.x, .y) { color: #fff8e4 }
+.cs-adder .readout .x { background-color: var(--a) }
+.cs-adder .readout .y { background-color: var(--b) }
+.cs-adder .readout::before,
+.cs-adder .readout::after {
+  content: '';
+  width: 14%;
+  height: 6px;
+  border-block: 2px solid #d8a569;
+  border-radius: 4px;
+}
+
+.cs-adder .plate {
+  background-color: #f4e9cf;
+  border-radius: clamp(12px, 3vw, 20px);
+  border: 2px solid #67442a;
+  padding: 1.8cqh 1.2% 1.4cqh;
+  box-shadow: inset 0 0 0 3px var(--metal), inset 0 6px 3px #65482133;
+}
+.cs-adder .circuit {
+  position: relative;
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  height: calc(4.72 * var(--unit));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-rows: 100fr 100fr 38fr 96fr 8fr 98fr 32fr;
+  font: bold clamp(24px, 4.8cqh, 38px)/1 var(--mono);
+}
+.cs-adder .tracks {
+  position: absolute;
+  top: 0;
+  width: 20%;
+  height: 93.22%;
+  stroke: var(--trace);
+  fill: none;
+  stroke-linejoin: round;
+}
+.cs-adder .tracks path { vector-effect: non-scaling-stroke; stroke-width: clamp(3px, .5vw, 5px) }
+.cs-adder .tracks path.high { stroke: var(--a) }
+.cs-adder .tracks path.high:nth-child(2) { stroke: var(--b) }
+.cs-adder [data-wire="3"] { left: 20% }
+.cs-adder [data-wire="2"] { left: 40% }
+.cs-adder [data-wire="1"] { left: 60% }
+.cs-adder [data-wire="0"] { left: 80% }
+
+.cs-adder .x { color: var(--a) }
+.cs-adder .y { color: var(--b) }
+.cs-adder .operand {
+  font-size: .83em;
+  border: 2px solid;
+  width: 1.55em;
+  height: 1.55em;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.cs-adder .key {
+  position: relative;
+  width: min(68%, 88px);
+  height: 77%;
+  min-height: 38px;
+  min-width: 39px;
+  padding: 0;
+  border: 2px solid #5b5040;
+  border-radius: 9px;
+  background: #fffdf3;
+  box-shadow: 0 4px #6b5c4b, 0 6px 4px #6f492a50, inset 0 -3px #e2d8bc;
+  font: inherit;
+  color: #635c50;
+  touch-action: none;
+}
+.cs-adder .key[aria-pressed=true] {
+  transform: translateY(2px);
+  box-shadow: 0 2px #5b4e3d, inset 0 3px #00000030, inset 0 -2px #ffffff25;
+  background-color: var(--a);
+  color: #fffdf1;
+  border-color: #243635;
+}
+.cs-adder .key[aria-pressed=true][data-row=y] { background-color: var(--b) }
+.cs-adder .key:active { transform: translateY(4px) }
+.cs-adder .key:hover { border-color: #bd6527 }
+
+.cs-adder .bend {
+  width: 100%;
+  height: 100%;
+  grid-row: 4;
+  position: relative;
+}
+.cs-adder .bend::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: calc(50% - 2px);
+  height: 105%;
+  border-left: 4px solid var(--trace);
+}
+.cs-adder .bend.high::after { border-color: var(--carry) }
+.cs-adder .unit {
+  grid-row: 4;
+  width: 100%;
+  height: 100%;
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.cs-adder [data-chip] {
+  width: min(72%, 82px);
+  height: 100%;
+  min-height: 38px;
+  min-width: 39px;
+  position: relative;
+  padding: 0;
+  color: #fffae7;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  z-index: 1;
+}
+.cs-adder [data-chip] svg { width: 100%; height: 100%; filter: drop-shadow(0 3px 1px #69482033) }
+.cs-adder .case { fill: #40534c }
+.cs-adder [data-chip][aria-pressed=true] { color: #45341b }
+.cs-adder [data-chip][aria-pressed=true] .case { fill: #f7c057 }
+.cs-adder [data-chip]:hover .case { stroke: #c97f2d; stroke-width: 3px }
+.cs-adder .link {
+  position: absolute;
+  width: 100%;
+  top: calc(50% - 2px);
+  left: -50%;
+  color: var(--trace);
+  background: currentColor;
+  height: 4px;
+}
+.cs-adder .link b {
+  position: absolute;
+  bottom: 9px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #645b51;
+  font-size: clamp(16px, 3.3cqh, 26px);
+}
+.cs-adder .link i {
+  border: 6px solid transparent;
+  border-left: 0;
+  border-right: 9px solid currentColor;
+  position: absolute;
+  top: -4px;
+  left: calc(50% - 7px);
+}
+.cs-adder .link[data-bit="1"],
+.cs-adder .link[data-bit="1"] b { color: var(--carry) }
+.cs-adder .lamp {
+  grid-row: 6;
+  position: relative;
+  width: min(69%, 77px);
+  height: 76%;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  color: #faf7df;
+  background: #36483f;
+  border: 3px solid #463a2a;
+  box-shadow: inset 0 3px #0003, 0 2px #fff7;
+}
+.cs-adder .lamp[data-bit="1"] { color: #402707; background: #f9c154; box-shadow: inset 0 3px #ffe095, 0 2px #fff7 }
+.cs-adder .weight { grid-row: 7; font-size: .65em; color: #654e31 }
+
+.cs-adder .inspector {
+  margin-block: 3.2cqh 2.6cqh;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: clamp(4px, 1.4vw, 18px);
+  font-weight: bold;
+}
+.cs-adder .inspector span {
+  font-size: clamp(12px, 3.4vw, 17px);
+  text-align: center;
+}
+.cs-adder .inspector b,
+.cs-adder .inspector i {
+  display: block;
+  font: bold clamp(20px, min(4.3cqh, 7vw), 32px)/1.3 var(--mono);
+}
+.cs-adder .inspector b {
+  min-width: 1.7em;
+  border-top: 2px solid;
+  margin-top: 3px;
+}
+.cs-adder .inspector .icon { margin: 0 2px 1cqh }
+.cs-adder .inspector :is(.next, .carry) { color: var(--carry) }
+.cs-adder .keys { display: flex; gap: clamp(6px, 2vw, 14px) }
+.cs-adder .keys button { padding-inline: clamp(9px, 3vw, 19px) }
+.cs-adder [data-run] { min-width: 7em }
+.cs-adder .keys button:active { box-shadow: none; transform: translateY(2px) }
+@media (max-width: 370px) {
+  .cs-adder .housing { width: calc(100% - 14px) }
+  .cs-adder .keys button { font-size: 14px; gap: 3px; padding: 0 9px }
+  .cs-adder .inspector { gap: 3px }
+}

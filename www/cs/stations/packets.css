@@ -1,0 +1,78 @@
+.cs-packets {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  padding: 12px clamp(8px, 2vw, 24px) 2px;
+  gap: clamp(10px, 2vh, 22px);
+}
+.cs-packets .atlas { position: relative }
+.cs-packets .chart {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%,-50%);
+  border-radius: 20px;
+  box-shadow: 0 0 0 1px #a0a180, 0 3px 0 #c6c2a8;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.cs-packets .drawing svg {
+  width: 100%;
+  height: auto;
+  border-radius: 20px;
+  fill: #263331;
+  text-anchor: middle;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  font-weight: bold;
+  font-family: var(--sans);
+}
+.cs-packets [data-flight] { pointer-events: none }
+.cs-packets :is([data-wire], [data-launch]) { cursor: pointer; touch-action: manipulation }
+.cs-packets .off .link { stroke-dasharray: 3 16; stroke: #746f61 }
+.cs-packets .off .flow { display: none }
+.cs-packets .off g { filter: grayscale(1) }
+.cs-packets [data-route] {
+  position: absolute;
+  transform: translate(-50%,-50%);
+  font-family: var(--mono);
+  font-size: 19px;
+  font-weight: bold;
+  color: var(--wire);
+  padding: 0 12px;
+  border: 1.5px solid var(--wire);
+  box-shadow: 0 2px 0 var(--wire);
+}
+.cs-packets [data-route] span {
+  position: relative;
+  background: #857c69;
+  width: 42px;
+  height: 25px;
+  border-radius: 16px;
+}
+.cs-packets [data-route] span::after {
+  content: '';
+  position: absolute;
+  inset: 3px auto auto 3px;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: #fffcee;
+}
+.cs-packets [data-route][aria-pressed=true] span { background: var(--wire) }
+.cs-packets [data-route][aria-pressed=true] span::after { left: 20px }
+.cs-packets .actions { display: flex; justify-content: center; align-items: center; gap: 12px }
+.cs-packets .choices button { min-height: 44px; padding: 0 14px }
+.cs-packets .choices .icon { width: 25px; height: 25px }
+.cs-packets [data-reset] { padding: 0 }
+.cs-packets [data-send] { min-width: 112px }
+.cs-packets .actions button:active { transform: translateY(2px) }
+@media (max-width: 600px) {
+  .cs-packets .choices button { padding: 0 }
+  .cs-packets [data-send] { min-width: 96px; padding: 0 7px }
+  .cs-packets .actions { gap: 6px }
+}
+@media (max-width: 340px) {
+  .cs-packets .actions { gap: 4px }
+  .cs-packets .choices { padding: 1px }
+  .cs-packets [data-send] { min-width: 84px; font-size: 14px; gap: 4px }
+  .cs-packets [data-route] { padding: 0 6px }
+}

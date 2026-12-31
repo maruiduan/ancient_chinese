@@ -1,0 +1,197 @@
+.cs-loops {
+  --gap: clamp(5px, 1.6vw, 10px);
+  display: grid;
+  grid-template-areas:
+    "drawing samples"
+    "drawing program"
+    "drawing playback";
+  grid-template-columns: minmax(0, 1fr) clamp(356px, 37vw, 450px);
+  grid-template-rows: 1fr auto 1fr;
+  gap: clamp(16px, 4vh, 48px) clamp(18px, 4vw, 68px);
+  padding: clamp(10px, 4vh, 48px) clamp(14px, 3vw, 40px);
+  max-width: 1210px;
+  margin-inline: auto;
+  font-weight: 700;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.cs-loops button {
+  padding-inline: 0;
+  gap: 4px;
+}
+.cs-loops button:active:enabled {
+  box-shadow: inset 0 2px 1px #60421e25;
+  transform: translateY(2px);
+}
+.cs-loops .sketch {
+  grid-area: drawing;
+  align-self: stretch;
+  min-height: 0;
+  position: relative;
+  margin: 0 0 7px;
+  background: #9a5837;
+  border: 2px solid #734529;
+  border-radius: 20px;
+  padding: 13px;
+  box-shadow: inset 0 3px #c98959, inset 0 0 0 5px #ad6943, 0 4px #683922, 0 9px 13px #67452220;
+}
+.cs-loops .paper {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background-color: #fffdf6;
+  box-shadow: 0 2px #d1c4a6, 0 4px #fff9ea, 0 6px 3px #5e331c75;
+  border-radius: 8px;
+  touch-action: none;
+  cursor: ew-resize;
+}
+.cs-loops .sketch::before,
+.cs-loops .sketch::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  width: clamp(40px, 9%, 54px);
+  height: 14px;
+  border: 1.5px solid #69461f;
+  border-radius: 3px 3px 6px 6px;
+  background-color: #dba650;
+  box-shadow: inset 0 2px #f2d58b, inset 0 -3px #ba8034, 0 2px 3px #5b372a44;
+  pointer-events: none;
+}
+.cs-loops .sketch::before { left: 15% }
+.cs-loops .sketch::after { right: 15% }
+
+.cs-loops .samples {
+  grid-area: samples;
+  align-self: end;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: var(--gap);
+}
+.cs-loops .samples button {
+  display: flex;
+  flex-direction: column;
+  color: #524834;
+  padding-block: 8px;
+  font-size: 15px;
+}
+.cs-loops .samples button[aria-pressed=true] {
+  background: #f3e6ca;
+  color: var(--seal);
+  border-color: #ac8251;
+  box-shadow: inset 0 2px 1px #80511e15;
+}
+.cs-loops .samples svg { width: 32px; height: 32px }
+.cs-loops .program { grid-area: program }
+.cs-loops .repeat {
+  background-color: #efbf69;
+  border: 2px solid #a16730;
+  color: #4d3217;
+  border-radius: 20px;
+  box-shadow: inset 0 3px #ffda8a, 0 3px #8c5d35;
+  padding: 10px 12px 13px;
+}
+.cs-loops .counter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 19px;
+  margin-bottom: 10px;
+}
+.cs-loops .counter > .icon { width: 27px; height: 27px; stroke-width: 2.5px }
+.cs-loops .times { width: 2ch; text-align: center; font: 700 25px var(--mono) }
+.cs-loops .counter button {
+  border: 1px solid #b38037;
+  color: #4e331a;
+  background: #fff5dc;
+  box-shadow: 0 2px #b27a33;
+}
+.cs-loops .lap { margin-left: auto; font: 700 16px var(--sans) }
+.cs-loops .blocks {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 5px;
+  position: relative;
+  border-radius: 12px;
+  touch-action: none;
+}
+.cs-loops .slot {
+  min-height: 70px;
+  border-radius: 10px;
+  background-color: #ffdfa0;
+  border: 1.5px dashed #a96f2e;
+}
+.cs-loops [data-op=go] { --face: #d2eee1; --outline: #256d59; --text: #104b3d }
+.cs-loops [data-op=left] { --face: #dae8f9; --outline: #407399; --text: #21496d }
+.cs-loops [data-op=right] { --face: #fae0d7; --outline: #ad573d; --text: #823825 }
+.cs-loops [data-op] {
+  color: var(--text);
+  border-color: var(--outline);
+  background: var(--face);
+  box-shadow: inset 0 2px #fff7, 0 2px var(--outline);
+}
+.cs-loops [data-block] {
+  min-height: 70px;
+  min-width: 0;
+  touch-action: none;
+  cursor: grab;
+  flex-direction: column;
+  font: 700 clamp(15px, 1.5vw, 20px)/1.18 var(--sans);
+}
+.cs-loops [data-block] .icon { width: 25px; height: 25px; stroke-width: 2.6px }
+.cs-loops [data-block].moving { cursor: grabbing; z-index: 2; box-shadow: 0 6px 12px #4c321954 }
+.cs-loops [data-block].current {
+  background: var(--text);
+  color: #fff;
+  border-color: var(--text);
+  box-shadow: inset 0 0 0 2px white, 0 2px var(--text);
+}
+.cs-loops .palette {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) 48px;
+  align-items: stretch;
+  gap: var(--gap);
+  margin-top: 20px;
+}
+.cs-loops .palette [data-op] { font-size: 16px; gap: 3px }
+.cs-loops .palette [data-op] .icon:first-child { width: 15px; stroke-width: 2.7px }
+.cs-loops .playback {
+  grid-area: playback;
+  align-self: start;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 80px 100px;
+  gap: var(--gap);
+}
+.cs-loops input { margin-inline: 4px; accent-color: var(--jade); min-width: 0; cursor: ew-resize }
+@media (max-width: 759px) {
+  .cs-loops {
+    grid-template-areas: "samples" "drawing" "program" "playback";
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    max-width: 530px;
+    gap: 13px;
+    padding: 5px 13px 7px;
+  }
+  .cs-loops .samples button { padding-block: 4px; gap: 0; font-size: 13px }
+  .cs-loops .samples svg { width: 24px; height: 24px }
+  .cs-loops .sketch { padding: 10px; margin-bottom: 3px }
+  .cs-loops .repeat { padding: 6px 9px 10px }
+  .cs-loops .counter { font-size: 17px; margin-bottom: 6px; gap: 6px }
+  .cs-loops .counter button { min-width: 40px; min-height: 40px }
+  .cs-loops .times { font-size: 21px }
+  .cs-loops [data-block], .cs-loops .slot { min-height: 58px; gap: 2px }
+  .cs-loops .palette { margin-top: 12px }
+  .cs-loops .palette [data-op] { font-size: 14px; gap: 2px }
+  .cs-loops .playback { grid-template-columns: 44px minmax(0, 1fr) 74px 90px }
+}
+@media (max-width: 365px) {
+  .cs-loops { padding-inline: 8px; gap: 10px }
+  .cs-loops .samples button { font-size: 12px }
+  .cs-loops .counter { gap: 4px; font-size: 16px }
+  .cs-loops .lap { font-size: 14px }
+  .cs-loops .blocks { gap: 3px }
+  .cs-loops [data-block] { font-size: 14px }
+  .cs-loops .palette [data-op] { font-size: 13px }
+  .cs-loops .palette [data-op] .icon:first-child { width: 11px }
+  .cs-loops .palette [data-op] .icon:not(:first-child) { width: 16px }
+}

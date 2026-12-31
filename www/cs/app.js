@@ -1,5 +1,6 @@
 import { icon, miniature } from './icons.js';
 import { audible, closeAudio, play, silence, toggleSound, unlock } from './audio.js';
+import { createStations, requestedLab } from './stations.js';
 
 const C = window.CSCore;
 const $ = selector => document.querySelector(selector);
@@ -18,7 +19,7 @@ const cards = { heart: [10, 31, 14, 4], diamond: [4, 14, 14, 4], clear: [0, 0, 0
 const secretDoor = () => Math.floor(Math.random() * 16) + 1;
 let secret = secretDoor();
 const s = {
-  lab: 'binary', mode: 'lamps', number: 21, target: 0,
+  lab: requestedLab(), mode: 'lamps', number: 21, target: 0,
   pixels: C.draw([], 'heart'), row: 1, picture: 'heart',
   gate: 'and', inputs: [0, 0], outputs: [0],
   era: 'abacus', digits: [0, 0, 0, 0], card: cards.heart, pattern: 'heart', feed: 0,
@@ -31,6 +32,7 @@ const s = {
 const machine = () => ({ binary: s.mode, origins: s.era, silicon: s.silicon, machine: s.computer })[s.lab] || s.lab;
 const feeding = () => s.feed > 0 && s.feed < 5;
 let studio, timer, lastScreen, celebration;
+const stations = createStations({ t, play, pause, select: id => dispatch('lab:' + id) });
 
 const button = (action, content, attrs = '') =>
   `<button type="button" data-act="${action}" ${attrs}>${content}</button>`;
@@ -55,9 +57,9 @@ function header() {
     silicon: t('晶体管', 'Silicon'), chip: t('芯片', 'Chip'), machine: t('整机', 'PC'),
   };
   $('#labs').ariaLabel = t('实验台', 'Machines');
-  $('#labs').innerHTML = Object.entries(names).map(([id, label]) =>
+  $('#labs').innerHTML = stations.navigation(s.lab, Object.entries(names).map(([id, label]) =>
     button('lab:' + id, miniature(id) + (id === 'binary' ? t('<span><span class="wide">开关</span>灯板</span>', label) : label),
-      `data-lab="${id}" data-testid="tab-${id}" aria-pressed="${id === s.lab}"`)).join('');
+      `data-lab="${id}" data-testid="tab-${id}" aria-pressed="${id === s.lab}"`)).join(''));
   const sound = $('#sound');
   sound.innerHTML = icon(audible() ? 'sound' : 'muted');
   sound.ariaLabel = t('声音', 'Sound');
@@ -452,6 +454,10 @@ function actionHint(id) {
 }
 
 function render(action) {
+  if (stations.show(s.lab)) {
+    lastScreen = undefined;
+    return;
+  }
   const screen = machine();
   stage.dataset.machine = screen;
   $('#hint').textContent = actionHint(screen);
@@ -462,6 +468,7 @@ function render(action) {
       (action === 'language' && ['gates', 'transistor', 'signal', 'chip', 'boot', 'race'].includes(screen))) studio?.build(screen);
   else studio?.sync(action);
   lastScreen = screen;
+  if (!context && stage.dataset.view === 'loading') startStudio();
 }
 
 function celebrate() {
@@ -543,7 +550,10 @@ function dispatch(id, value) {
     case 'task':
       stop();
       s[action] = arg;
-      if (action === 'lab') header();
+      if (action === 'lab') {
+        if (requestedLab() !== s.lab) history.pushState(null, '', '#' + s.lab);
+        header();
+      }
       if (action === 'task') s.race = C.race(s.task, 0);
       break;
     case 'bit':
@@ -802,6 +812,7 @@ document.addEventListener('click', event => {
     el.ariaExpanded = 'true';
   } else if (el.id === 'close') library.close();
   else if (el.dataset.lang) {
+    url.hash = location.hash;
     url.searchParams.set('lang', el.dataset.lang);
     history.replaceState(null, '', url);
     translate(el.dataset.lang);
@@ -817,9 +828,6 @@ library.addEventListener('click', event => {
   if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) library.close();
 });
 library.addEventListener('close', () => { $('#guide').ariaExpanded = 'false'; });
-
-translate(lang === 'en' ? 'en' : 'zh');
-render();
 
 let context, retired = false;
 function releaseStudio() {
@@ -851,7 +859,7 @@ async function startStudio() {
     if (context !== gl) return;
     if (gl.isContextLost()) return fallback();
     studio = openStudio(canvas, gl, s, dispatch);
-    studio.build(machine());
+    if (!stations.active) studio.build(machine());
     stage.dataset.view = '3d';
   } catch (error) {
     if (context !== gl) return;
@@ -876,11 +884,11 @@ function restore(event) {
   canvas.replaceWith(canvas.cloneNode(false));
   stage.dataset.view = 'loading';
   render('stop');
-  startStudio();
 }
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && !retired) pause();
 });
 window.addEventListener('pagehide', retire);
 window.addEventListener('pageshow', restore);
-startStudio();
+translate(lang === 'en' ? 'en' : 'zh');
+render();

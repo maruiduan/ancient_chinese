@@ -1,0 +1,176 @@
+.cs-sort {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  padding: 9px 12px;
+  gap: clamp(8px, 1.35svh, 16px);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.cs-sort :is(.sort-controls, .sort-tools, .sort-status, .sort-counts) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(8px, 1.3vw, 19px);
+}
+.cs-sort [data-sort=reset] { width: 46px; padding: 0; color: var(--soft) }
+.cs-sort .choices [data-sort-method] { min-height: 42px }
+.cs-sort [data-sort=play] { min-width: 116px }
+.cs-sort .sort-status { min-height: 43px; font-size: clamp(16px, 2vw, 21px); font-weight: 600 }
+.cs-sort .sort-status strong { font: 800 clamp(23px, 3vw, 35px)/1.1 var(--mono); color: var(--jade) }
+.cs-sort .sort-counts { gap: 9px; font-size: 16px; font-weight: 600; color: var(--soft) }
+.cs-sort .sort-counts strong { font: 700 22px/1.2 var(--mono); color: var(--jade); min-width: 1.25em }
+.cs-sort .sort-counts span:nth-child(3) { margin-left: 10px; padding-left: 18px; border-left: 1px solid var(--edge) }
+
+.cs-sort .sort-track {
+  position: relative;
+  width: min(100%, 920px);
+  align-self: center;
+  height: min(100%, 560px);
+  --wheel: clamp(16px, 4.3vw, 35px);
+  --wagon: clamp(63px, 9vw, 96px);
+  --peg: clamp(11px, 2.5vw, 21px);
+  --rail: clamp(18px, 3.7vw, 27px);
+  --flags: 38px;
+}
+.cs-sort .sort-row, .cs-sort .sort-signals {
+  position: absolute;
+  inset-inline: 2%;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.cs-sort .sort-row { top: 0; bottom: calc(var(--rail) + var(--flags)); touch-action: none }
+.cs-sort .sort-row button {
+  position: relative;
+  cursor: grab;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  padding: 0;
+  min-width: 0;
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+}
+.cs-sort .sort-row .sort-held { cursor: grabbing; z-index: 3 }
+.cs-sort .sort-car {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+.cs-sort .sort-pin {
+  width: 21%;
+  height: var(--peg);
+  background: #d4a06a;
+  border: 1px solid #84502c;
+  border-radius: 42% 42% 0 0;
+  box-shadow: inset 2px 2px 0 #f9d7a0, inset -3px -1px 0 #a87241;
+  margin-bottom: -2px;
+}
+.cs-sort .sort-ring {
+  width: 81%;
+  height: calc((100% - var(--wagon) - var(--peg) - 32px) / 6);
+  max-height: 64px;
+}
+.cs-sort .sort-ring:nth-child(odd) path:last-child { transform: scaleX(-1); transform-origin: center }
+.cs-sort .sort-chassis {
+  position: relative;
+  width: 100%;
+  height: var(--wagon);
+  display: grid;
+  place-items: start center;
+}
+.cs-sort .sort-chassis::before {
+  content: "";
+  position: absolute;
+  inset: 32% 0 auto;
+  height: 13%;
+  border-radius: 3px;
+  background: #544036;
+  box-shadow: inset 0 2px #a7714c, 0 2px #3b251d;
+}
+.cs-sort .sort-wheel {
+  width: var(--wheel);
+  position: absolute;
+  bottom: 0;
+  left: 11%;
+}
+.cs-sort .sort-wheel:nth-child(2) { left: auto; right: 11% }
+.cs-sort .sort-plate {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 92%;
+  height: calc(100% - var(--wheel) * .7);
+  color: #3a261d;
+  font: bold clamp(25px, 4.6vw, 39px)/1 var(--mono);
+  border: 2px solid #805132;
+  border-radius: clamp(6px, 1vw, 10px);
+  background: #f6dfae;
+  box-shadow: inset 0 0 0 3px #ba7845, inset 0 0 0 4px #e2b77a, 0 2px #5f3821;
+}
+.cs-sort .sort-plate::before, .cs-sort .sort-plate::after {
+  content: "";
+  position: absolute;
+  width: clamp(4px, .8vw, 8px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #9c6832;
+  box-shadow: inset 0 1px 1px #ffdb86, 0 1px #603819;
+  left: 12%;
+}
+.cs-sort .sort-plate::after { left: auto; right: 12% }
+.cs-sort .sort-rail {
+  position: absolute;
+  inset: auto 0 var(--flags);
+  height: var(--rail);
+  background: #bd8152;
+  border-radius: 6px;
+  border: 1px solid #794a28;
+  box-shadow: inset 0 4px #f5c681, inset 0 6px #995834, inset 0 -3px #985b36, 0 2px #744227, 0 6px 8px #6440251c;
+  pointer-events: none;
+}
+.cs-sort .sort-rail::before {
+  content: "";
+  position: absolute;
+  inset: 43% 1% 25%;
+  background: #dfb17c;
+  opacity: .58;
+  clip-path: polygon(0 15%, 15% 38%, 38% 0, 44% 14%, 74% 28%, 100% 0, 94% 41%, 65% 65%, 30% 41%, 12% 72%);
+}
+.cs-sort .sort-signals {
+  height: var(--flags);
+  bottom: 0;
+  place-items: center;
+  color: var(--jade);
+  font: 800 21px/1 var(--sans);
+}
+.cs-sort .sort-signals span { padding-top: 6px }
+.cs-sort .sort-row .sort-active .sort-plate {
+  background: #ffcf6e;
+  color: #321908;
+  border-color: #823b1b;
+  box-shadow: inset 0 0 0 3px #b9591a, inset 0 0 0 4px #fbe8be, 0 2px #632c1b;
+}
+.cs-sort .sort-row .sort-active .sort-car { transform: translateY(-9px) }
+.cs-sort .sort-row .sort-held .sort-car { filter: drop-shadow(1px 5px 3px #472e1840) }
+@media (hover:hover) {
+  .cs-sort .sort-row button:not(.sort-active):hover .sort-car { transform: translateY(-4px) }
+}
+@media (max-width: 640px) {
+  .cs-sort .sort-tools { gap: 7px }
+  .cs-sort .sort-tools button { padding: 0 11px; font-size: 14px; gap: 4px }
+  .cs-sort [data-sort=shuffle] { padding: 0 9px }
+  .cs-sort .sort-plate::before, .cs-sort .sort-plate::after { display: none }
+  .cs-sort .sort-status:lang(en) { font-size: 15px }
+}
+@media (max-width: 369px) {
+  .cs-sort { padding-inline: 6px }
+  .cs-sort .sort-tools button { padding: 0 6px }
+  .cs-sort .sort-tools:lang(en) button { font-size: 13px }
+}

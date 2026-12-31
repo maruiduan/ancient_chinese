@@ -1,0 +1,73 @@
+.cs-robot {
+  display: grid;
+  grid-template-rows: auto minmax(0,1fr) auto;
+  justify-items: center;
+  gap: clamp(6px, 1.7vh, 18px);
+  padding: 8px clamp(8px, 2vw, 30px);
+  font-variant-numeric: tabular-nums;
+}
+.cs-robot .course {
+  position: relative;
+  width: min(100%, 1170px);
+}
+.cs-robot .track {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.cs-robot [role=slider] { cursor: grab; touch-action: none }
+.cs-robot [role=slider]:focus:not(:focus-visible) { outline: none }
+.cs-robot [role=slider]:active { cursor: grabbing }
+.cs-robot .logic, .cs-robot .dashboard, .cs-robot .drive, .cs-robot label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cs-robot .logic {
+  gap: clamp(4px, 3vw, 40px);
+  line-height: 1.25;
+  font-size: clamp(14px, 1.8vw, 17px);
+  text-align: center;
+  color: var(--soft);
+}
+.cs-robot .logic div { width: clamp(78px, 12vw, 130px) }
+.cs-robot .logic strong { font: 700 clamp(21px, 4vw, 32px)/1 var(--mono); color: var(--muted) }
+.cs-robot .logic b {
+  display: block;
+  margin-top: 3px;
+  font: bold clamp(20px, 3vw, 30px)/1.2 var(--mono);
+  color: #145565;
+}
+.cs-robot .logic .command { font-family: var(--sans); font-size: clamp(17px, 2vw, 25px) }
+.cs-robot .logic .wanted, .cs-robot label b { color: var(--ochre) }
+.cs-robot .dashboard { width: 100%; gap: clamp(18px, 5vw, 80px) }
+.cs-robot .drive { gap: 10px }
+.cs-robot .restart { padding: 0; width: 46px }
+.cs-robot .follow { min-width: 122px }
+.cs-robot label { font-weight: 700; gap: 12px }
+.cs-robot input {
+  width: clamp(130px, 22vw, 310px);
+  height: 44px;
+  margin: 0;
+  cursor: pointer;
+  accent-color: var(--ochre);
+  touch-action: none;
+}
+.cs-robot label b { min-width: 5ch; font: 700 18px/1 var(--mono); text-align: right }
+@media (max-width: 760px) {
+  .cs-robot { gap: 6px; padding: 5px 8px }
+  .cs-robot .dashboard { flex-direction: column; gap: 4px }
+  .cs-robot .logic { gap: clamp(4px, 2vw, 14px) }
+  .cs-robot label { gap: 9px; font-size: 15px; width: min(100%, 400px) }
+  .cs-robot input { flex: 1; min-width: 70px }
+}
+@media (max-width: 350px) {
+  .cs-robot .logic { gap: 4px }
+  .cs-robot .logic div { width: 76px }
+  .cs-robot .logic b { font-size: 19px }
+  .cs-robot .logic .command { font-size: 16px }
+}
