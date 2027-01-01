@@ -5,12 +5,13 @@ const crypto = require('node:crypto');
 const HASH = /\.([0-9a-f]{12})\.[A-Za-z0-9]+$/;
 const digest = bytes => crypto.createHash('sha256').update(bytes).digest('hex').slice(0, 12);
 
-async function previousRelease(baseUrl, output, fetchImpl = fetch) {
+async function previousRelease(baseUrl, output, fetchImpl = fetch, staged) {
   const base = new URL(baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`);
   if (base.protocol !== 'https:') throw new Error('Previous release must use public HTTPS');
   const resolve = rel => {
     const url = new URL(rel, base);
-    if (url.origin !== base.origin || !url.pathname.startsWith(base.pathname) || rel.includes('..')) {
+    if (url.origin !== base.origin || !url.pathname.startsWith(base.pathname) ||
+        rel.includes('..') || rel.startsWith('/') || rel.includes('\\') || url.href !== base.href + rel) {
       throw new Error(`Unsafe previous asset URL: ${rel}`);
     }
     return url.href;
@@ -67,7 +68,22 @@ async function previousRelease(baseUrl, output, fetchImpl = fetch) {
   catch (error) { if (error.code !== 'ENOENT') throw error; }
   await fs.mkdir(path.dirname(absolute), { recursive: true });
   const temp = await fs.mkdtemp(path.join(path.dirname(absolute), '.previous-'));
-  let cursor = 0;
+  let cursor = 0, reused = 0;
+  // A freshly staged immutable copy is also valid for an old tab. Only
+  // download hashes that disappeared from this build. Verify both below.
+  async function assetBytes(rel) {
+    if (rel === mapRef) return mapBytes;
+    if (staged) {
+      try {
+        const bytes = await fs.readFile(path.join(staged, rel));
+        reused++;
+        return bytes;
+      } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
+      }
+    }
+    return read(rel, true);
+  }
   const write = async (rel, bytes) => {
     const dest = path.resolve(temp, rel);
     if (!dest.startsWith(`${temp}${path.sep}`)) throw new Error(`Unsafe file path: ${rel}`);
@@ -78,7 +94,7 @@ async function previousRelease(baseUrl, output, fetchImpl = fetch) {
     const workers = Array.from({ length: Math.min(8, assets.length) }, async () => {
       while (cursor < assets.length) {
         const rel = assets[cursor++];
-        let bytes = rel === mapRef ? mapBytes : await read(rel, true);
+        let bytes = await assetBytes(rel);
         if (bytes === null) {
           const canonical = canonicalByRef.get(rel);
           if (!canonical) throw new Error(`Previous release HTTP 404: ${rel}`);
@@ -101,7 +117,7 @@ async function previousRelease(baseUrl, output, fetchImpl = fetch) {
     await write('index.html', indexBytes);
     await write('js/asset-urls.js', mapBytes);
     await fs.rename(temp, absolute);
-    console.log(`Verified previous public build ${version.build}: ${assets.length} hashed assets`);
+    console.log(`Verified previous public build ${version.build}: ${assets.length} hashed assets, ${reused} reused locally`);
     return true;
   } finally {
     await fs.rm(temp, { recursive: true, force: true });
@@ -110,6 +126,6 @@ async function previousRelease(baseUrl, output, fetchImpl = fetch) {
 
 module.exports = previousRelease;
 if (require.main === module) {
-  if (process.argv.length !== 4) { console.error('Usage: node scripts/previous_release.cjs <public-pages-url> <new-output>'); process.exitCode = 2; }
-  else previousRelease(process.argv[2], process.argv[3]).catch(error => { console.error(error.message); process.exitCode = 1; });
+  if (![4, 5].includes(process.argv.length)) { console.error('Usage: node scripts/previous_release.cjs <public-pages-url> <new-output> [staged-reader]'); process.exitCode = 2; }
+  else previousRelease(process.argv[2], process.argv[3], fetch, process.argv[4]).catch(error => { console.error(error.message); process.exitCode = 1; });
 }

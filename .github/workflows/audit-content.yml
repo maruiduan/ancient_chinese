@@ -15,14 +15,12 @@ permissions:
   contents: read
 
 jobs:
-  audit:
-    # A new audit can start while the previous release finishes publishing.
+  checks:
+    # Run the full suite alongside staging and Chrome. Both jobs gate publishing.
     concurrency:
-      group: site-audit-${{ github.ref }}
+      group: site-checks-${{ github.ref }}
       cancel-in-progress: true
     runs-on: ubuntu-latest
-    outputs:
-      artifact-id: ${{ steps.site.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -46,26 +44,40 @@ jobs:
           python3 scripts/audit_content.py
           python3 scripts/verify_sources.py
           python3 scripts/verify_glosses.py
-      - name: Read the previous public OSS release without credentials
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master' && !inputs.reset-compatibility
-        run: |
-          set -euo pipefail
-          # Live OSS can change while this download runs. Wait until version.json
-          # and the entry stay on one build, then publish the audited artifact.
-          for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do
-            rm -rf .previous-site
-            if node scripts/previous_release.cjs https://lucca-www.oss-cn-hongkong.aliyuncs.com/guwen/ .previous-site; then
-              exit 0
-            fi
-            echo "Public OSS changed during download (attempt ${attempt}); waiting for a stable release"
-            sleep 15
-          done
-          echo "Previous public OSS release never became stable"
-          exit 1
+
+  audit:
+    # A new audit can start while the previous release finishes publishing.
+    concurrency:
+      group: site-audit-${{ github.ref }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    outputs:
+      artifact-id: ${{ steps.site.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        id: python
+        with:
+          python-version: '3.12.16'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22.17.0'
+      - run: python3 -m pip install -r scripts/requirements-fonts.txt
+      - name: Reuse reader fonts, including unchanged works after a text edit
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/reader-fonts
+          key: reader-fonts-v1-${{ steps.python.outputs.python-version }}-${{ hashFiles('scripts/reader_fonts.py', 'scripts/requirements-fonts.txt', 'sources/fonts/*.woff2', 'data/articles/*.json', 'data/tang.json', 'data/songci.json', 'data/ke.json') }}
+          restore-keys: reader-fonts-v1-
       - name: Stage and validate this commit
+        env:
+          LUCCA_FONT_CACHE: ${{ runner.temp }}/reader-fonts
+          KEEP_PREVIOUS: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/master' && !inputs.reset-compatibility }}
         run: |
-          if [ -d .previous-site ]; then
-            python3 scripts/stage_site.py site --unified --previous-site .previous-site
+          if [ "$KEEP_PREVIOUS" = true ]; then
+            python3 scripts/stage_site.py site --unified --previous-url https://lucca-www.oss-cn-hongkong.aliyuncs.com/guwen/
           else
             python3 scripts/stage_site.py site --unified
           fi
@@ -73,18 +85,22 @@ jobs:
         run: node tests/e2e/browser.cjs site
       - name: Open the directory and learning pages on mobile and desktop
         run: node tests/e2e/directory.cjs
+      # Adjacent canonical and hashed copies can share a compression window.
+      - name: Pack the audited tree
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+        run: tar --sort=name -I 'zstd -T0' -cf site.tar.zst site
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         id: site
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
         with:
           name: site-${{ github.sha }}
-          path: site/
-          include-hidden-files: true
+          path: site.tar.zst
+          compression-level: 0
           if-no-files-found: error
           retention-days: 7
 
   oss:
-    needs: audit
+    needs: [audit, checks]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
     uses: ./.github/workflows/publish-www.yml
     with:

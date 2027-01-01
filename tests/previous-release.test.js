@@ -82,6 +82,26 @@ test('verified volume indexes retain each shared font exactly once', async t => 
   assert.equal(f.requests.filter(rel => rel === s).length, 1);
   assert.equal(await fs.readFile(path.join(output, title), 'utf8'), 'title');
 });
+test('reuse staged hashes, traverse local indexes and fetch only previous-only faces', async t => {
+  const s = `css/fonts/kai/s001-s.${hash('body')}.woff2`, title = `css/fonts/title/s0-0.${hash('old')}.woff2`;
+  const f = release({ s, t: s, title }), output = await directory(t), staged = output + '-staged';
+  for (const [name, data] of [[s, 'body'], [f.asset, f.files[f.asset]]]) {
+    await fs.mkdir(path.dirname(path.join(staged, name)), { recursive: true });
+    await fs.writeFile(path.join(staged, name), data);
+  }
+  f.files[title] = 'old';
+  await download('https://example.test/site/', output, f.fetchImpl, staged);
+  assert.deepEqual(f.requests, ['version.json', 'index.html', f.mapRef, title, 'version.json', 'index.html']);
+  assert.equal(await fs.readFile(path.join(output, title), 'utf8'), 'old');
+  assert.equal(await fs.readFile(path.join(output, s), 'utf8'), 'body');
+});
+test('a local filename alone is insufficient evidence for a previous hash', async t => {
+  const f = release(), output = await directory(t), staged = output + '-staged';
+  await fs.mkdir(path.join(staged, 'data'), { recursive: true });
+  await fs.writeFile(path.join(staged, f.asset), 'corrupt');
+  await assert.rejects(download('https://example.test/site/', output, f.fetchImpl, staged), /hash disagrees/);
+  await assert.rejects(fs.access(output));
+});
 test('font indexes cannot cause previous release to read unrelated paths', async t => {
   const f = release({ s: '../other.0123456789ab.woff2', t: '', title: '' });
   await assert.rejects(download('https://example.test/site/', await directory(t), f.fetchImpl), /Unsafe font/);

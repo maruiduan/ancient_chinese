@@ -3,9 +3,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shutil
+import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 import bundle_reader
@@ -102,11 +105,24 @@ def active_hashes(previous: Path) -> tuple[str | None, dict[str, bytes]]:
     return build, assets
 
 
-def stage(output: Path, previous_site: Path | None = None) -> None:
+def previous_public_site(url: str, site: Path) -> Path:
+    """A concurrent publish can change the public index/version during a read."""
+    previous = site.parent / "previous"
+    for attempt in range(4):
+        try:
+            subprocess.run(["node", ROOT / "scripts/previous_release.cjs", url, previous, site], check=True)
+            # The downloader leaves no directory only for a first deployment.
+            return previous if previous.is_dir() else ROOT
+        except subprocess.CalledProcessError:
+            if attempt == 3:
+                raise
+            time.sleep(2 ** (attempt + 1))
+
+
+def stage(output: Path, previous_site: Path | None = None, *, previous_url: str | None = None) -> None:
     output = output.resolve()
     if output.exists():
         raise ValueError(f"Output already exists; choose a new directory: {output}")
-    previous_build, previous_assets = active_hashes(previous_site or ROOT)
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".site-stage-", dir=output.parent) as temp:
         site = Path(temp) / "site"
@@ -122,13 +138,19 @@ def stage(output: Path, previous_site: Path | None = None) -> None:
         split_reader_data.generate(site)
         if (ROOT / "sources/fonts").is_dir():
             import reader_fonts
-            reader_fonts.generate(site, ROOT / "sources/fonts")
+            cache = os.environ.get("LUCCA_FONT_CACHE")
+            reader_fonts.generate(site, ROOT / "sources/fonts", Path(cache) if cache else None)
         if stamp_assets.main([str(site)]) != 0:
             raise ValueError("Asset stamping failed")
+        if previous_url:
+            previous_site = previous_public_site(previous_url, site)
+        previous_build, previous_assets = active_hashes(previous_site or ROOT)
         for rel, data in previous_assets.items():
             target = site / rel
-            if target.exists() and target.read_bytes() != data:
-                raise ValueError(f"Content-hash collision: {rel}")
+            if target.exists():
+                if target.read_bytes() != data:
+                    raise ValueError(f"Content-hash collision: {rel}")
+                continue
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
         (site / "compatibility.json").write_text(json.dumps({
@@ -140,7 +162,7 @@ def stage(output: Path, previous_site: Path | None = None) -> None:
     print(f"Validated site: {output}")
 
 
-def stage_unified(output: Path, previous_site: Path | None = None) -> None:
+def stage_unified(output: Path, previous_site: Path | None = None, *, previous_url: str | None = None) -> None:
     """Stage the same one-origin tree for local previews, Chrome and OSS."""
     import publish_homepage
     import publish_pinyin
@@ -160,7 +182,7 @@ def stage_unified(output: Path, previous_site: Path | None = None) -> None:
         if previous_site and (previous_site / "guwen").is_dir():
             previous_site = previous_site / "guwen"
         # Python annotation sources are already compiled into data/articles.
-        stage(site / "guwen", previous_site)
+        stage(site / "guwen", previous_site, previous_url=previous_url)
         site.rename(output)
     print(f"Validated unified site: {output}")
 
@@ -169,6 +191,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--unified", action="store_true", help="stage lucca.top with the reader under guwen/")
-    parser.add_argument("--previous-site", type=Path, help="previous successful public OSS artifact; retain its active hashes")
+    previous = parser.add_mutually_exclusive_group()
+    previous.add_argument("--previous-site", type=Path, help="previous successful public OSS artifact; retain its active hashes")
+    previous.add_argument("--previous-url", help="public reader URL; download only previous hashes absent from this build")
     args = parser.parse_args()
-    (stage_unified if args.unified else stage)(args.output, args.previous_site)
+    (stage_unified if args.unified else stage)(args.output, args.previous_site, previous_url=args.previous_url)

@@ -13,7 +13,7 @@ class WorkflowSecurityTests(unittest.TestCase):
                 if match and not match[1].startswith('./'):
                     self.assertRegex(match[1], r'^actions/[a-z-]+@[0-9a-f]{40}$', str(path))
             checkouts = re.findall(r'uses: actions/checkout@[^\n]+\n((?:\s{8,}[^\n]*\n)*)', text)
-            self.assertEqual(len(checkouts), 1, str(path))
+            self.assertEqual(len(checkouts), 2 if path.name == 'audit-content.yml' else 1, str(path))
             for config in checkouts:
                 self.assertIn('persist-credentials: false', config, str(path))
 

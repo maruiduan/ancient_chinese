@@ -96,7 +96,7 @@ class PublishWorkflowTests(unittest.TestCase):
         self.assertIn('group: site-audit-${{ github.ref }}\n      cancel-in-progress: true', audit)
         self.assertNotIn('lucca-www-publish', audit)
         self.assertIn("""  oss:
-    needs: audit
+    needs: [audit, checks]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
     uses: ./.github/workflows/publish-www.yml""", audit)
 
@@ -112,6 +112,7 @@ class PublishWorkflowTests(unittest.TestCase):
         self.assertEqual(check.VERSION, 'https://lucca-www.oss-cn-hongkong.aliyuncs.com/guwen/version.json')
         deploy = (WORKFLOWS / 'publish-www.yml').read_text()
         self.assertIn('fetch-depth: 0', deploy)
+        self.assertIn('sparse-checkout: scripts', deploy)
         self.assertNotIn('guwen-lucca', deploy)
         guard, steps = deploy.split('run: python3 scripts/check_publish_freshness.py site/guwen/version.json')
         self.assertIn('id: reader', guard)

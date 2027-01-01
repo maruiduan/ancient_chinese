@@ -1,6 +1,7 @@
 import hashlib
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -229,6 +230,23 @@ class ReleaseTests(unittest.TestCase):
                 stage_site.stage(output, self.site)
         self.assertFalse(output.exists())
 
+    def test_public_previous_read_uses_stamped_tree_and_fails_closed_after_retries(self):
+        source = fixture(Path(self.temp.name) / "source")
+        output = Path(self.temp.name) / "release"
+
+        def unavailable(command, check):
+            self.assertTrue(check)
+            self.assertTrue((command[-1] / "version.json").is_file())
+            raise subprocess.CalledProcessError(1, command)
+
+        with (patch.object(stage_site, "ROOT", source),
+              patch.object(stage_site.subprocess, "run", side_effect=unavailable) as download,
+              patch.object(stage_site.time, "sleep")):
+            with self.assertRaises(subprocess.CalledProcessError):
+                stage_site.stage(output, previous_url="https://example.test/guwen/")
+        self.assertGreater(download.call_count, 1)
+        self.assertFalse(output.exists())
+
     def test_previous_path_traversal_is_rejected(self):
         path = self.site / "js/asset-urls.js"
         path.write_text('window.ASSET_URLS = {"bad":"../outside.0123456789ab.js"};\n')
@@ -261,10 +279,11 @@ class ReleaseTests(unittest.TestCase):
     def test_only_audited_artifact_can_reach_deploy_workflows(self):
         root = Path(__file__).resolve().parents[1]
         workflow = (root / ".github/workflows/audit-content.yml").read_text()
-        self.assertEqual(workflow.count("    needs: audit"), 1)
+        self.assertIn("    needs: [audit, checks]", workflow)
         self.assertEqual(workflow.count("artifact-id: ${{ needs.audit.outputs.artifact-id }}"), 1)
-        self.assertIn("for attempt in 1 2 3 4 5 6 7 8 9 10 11 12", workflow)
-        self.assertEqual(workflow.count("node scripts/previous_release.cjs https://lucca-www.oss-cn-hongkong.aliyuncs.com/guwen/ .previous-site"), 1)
+        self.assertIn("github.event_name != 'pull_request' && github.ref == 'refs/heads/master' && !inputs.reset-compatibility", workflow)
+        self.assertIn("--previous-url https://lucca-www.oss-cn-hongkong.aliyuncs.com/guwen/", workflow)
+        self.assertIn("path: site.tar.zst", workflow)
         self.assertNotIn("maruiduan.github.io", workflow)
         self.assertFalse((root / ".github/workflows/deploy-pages.yml").exists())
         self.assertIn("python3 scripts/stage_site.py site --unified", workflow)
@@ -277,6 +296,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertNotIn("git push", text)
         self.assertNotIn("stamp_assets.py", text)
         self.assertIn("artifact-ids: ${{ inputs.artifact-id }}", text)
+        self.assertIn("tar --zstd -xf site.tar.zst", text)
         self.assertIn("scripts/publish_homepage.py site", text)
         self.assertNotIn("exit 0", text)
 
