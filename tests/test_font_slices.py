@@ -14,6 +14,41 @@ from fontTools.ttLib import TTFont
 
 
 class FontSliceCoverage(unittest.TestCase):
+    def test_cache_only_reuses_intact_faces_for_the_planned_glyphs_and_master(self):
+        base = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        sources, cache = base / "sources", base / "cache"
+        sources.mkdir()
+        for face in ("kai", "title"):
+            (sources / f"{face}.woff2").write_bytes(face.encode())
+
+        def pack(jobs, sources):
+            for path, points in jobs:
+                path.write_bytes((sources / f"{path.parent.name}.woff2").read_bytes() + bytes(sorted(points)))
+
+        def build(name, glyphs, count):
+            root = base / name
+            body = root / "kai/work.woff2"
+            title = root / "title/group.woff2"
+            for path in (body, title):
+                path.parent.mkdir(parents=True)
+            jobs = [(body, glyphs), (title, {65})]
+            self.assertEqual(reader_fonts.pack_cached(root, sources, jobs, cache), count)
+            self.assertEqual(body.read_bytes(), b"kai" + bytes(sorted(glyphs)))
+            self.assertEqual(title.read_bytes(), (sources / "title.woff2").read_bytes() + b"A")
+            self.assertFalse((root / "kai/removed.woff2").exists())
+
+        with patch.object(reader_fonts, "pack_missing", pack):
+            build("cold", {65}, 2)
+            (cache / "kai/removed.woff2").write_bytes(b"obsolete")
+            build("warm", {65}, 0)
+            build("edit", {66}, 1)
+            (sources / "title.woff2").write_bytes(b"new title master")
+            build("master", {66}, 1)
+            (cache / "kai/work.woff2").write_bytes(b"damaged")
+            build("repair", {66}, 1)
+            (cache / "checksums.json").write_text("{")
+            build("bad-manifest", {66}, 2)
+
     def test_chemistry_fallback_only_covers_the_page_that_loads_it(self):
         local = build_www_fonts.local_han()
         self.assertIn("𫟷", local[ROOT / "www/chemistry"])

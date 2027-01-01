@@ -54,7 +54,7 @@ node tests/e2e/reader-fonts.cjs /tmp/dianji-preview
 
 ## 验证和发布
 
-工作流 `audit-content.yml` 生成一份可直接在本地预览的静态站点。PR 只做检查。`master` 通过检查后调用 `publish-www.yml`，由 `scripts/publish_homepage.py site` 发布同一份产物到阿里云 OSS 的 `lucca-www` 桶。同一分支的新审计会取代旧审计。发布时只允许一个任务写入 OSS，新任务替换排队中的旧任务，正在上传的任务会继续完成。新版已经发布时跳过旧任务。各栏目没有独立的推送触发器。
+工作流 `audit-content.yml` 并行执行两组检查。`checks` 跑回归测试和内容审计，`audit` 构建站点并用 Chrome 检查手机和桌面页面。PR 只做检查。`master` 的两组检查都通过后，`publish-www.yml` 解开同一份 `site.tar.zst`，由 `scripts/publish_homepage.py site` 发布到阿里云 OSS 的 `lucca-www` 桶。同一分支的新检查会取代旧检查。发布时只允许一个任务写入 OSS，新任务替换排队中的旧任务，正在上传的任务会继续完成。新版已经发布时跳过旧任务。各栏目没有独立的推送触发器。
 
 ```bash
 python3 -m pip install -r requirements-dev.txt
@@ -73,9 +73,10 @@ node tests/e2e/directory.cjs
 
 - `--unified` 将 `www/` 放到站点根目录。英语的逐词时间戳保留在源码，发布时只去掉播放器不用的逐词数组，保留句子时间、词汇和原声。五篇演讲可以自选录音回听，完成练习只需点选。AI 页面通过外部脚本运行互动。安全响应头按路径设置，见 `scripts/oss_headers.py`。
 - `scripts/stage_site.py` 在 `guwen/` 下组装阅读器。它按 `js/app.js` 的顺序合并 `js/reader/`，拆分逐篇正文与注释，生成字体和资源哈希，校验目录、正文、资源映射和录音清单。`annotations/` 是生成文章数据的 Python 源码。阅读器数据和音频在 Git 中只保留一份。省略 `--unified` 可单独构建阅读器。
+- CI 缓存按篇生成的字体。每次构建仍从正文计算字集，逐份核对源字体、生成脚本、工具版本、字集和缓存文件的摘要，重建缺失或不匹配的子集，再生成全部字体索引。首次构建或缓存过期时需要完整打包。本地可给 `LUCCA_FONT_CACHE` 指定独立于站点输出的缓存目录。
 - `scripts/deploy_oss.py` 将审计产物中每个文件的 SHA-256 和响应头策略与桶内的 `.deploy/manifest.json` 比较。首次缺少清单时全量上传，之后只上传新增或有变化的对象。最多 32 个线程并行上传资源，所有资源成功后再发布嵌套页面、栏目入口、阅读器入口及其 `guwen/version.json`，最后发布首页。旧哈希文件继续保留。
 - 发布时从 OSS 公开地址核对有变化的 HTML、首页、古文和拼音入口及版本文件。根目录 `version.json` 记录已核验的提交和 UTC 发布时间，最后才写入新清单。`.deploy/pending.json` 记录本次可能覆盖的旧对象，发布中断后下次会重传这些对象，即使内容已回退。单独发布阅读器、拼音或共享资源也使用同一桶内的清单。
-- 阅读器从公开的 `guwen/` 前缀读取上一版活动哈希并校验，首次发布使用仓库中可验证的资源。`guwen/compatibility.json` 记录兼容清单。若上一版公开资源无法恢复，手动发布时可选 `reset-compatibility`。本地可用 `python3 scripts/stage_site.py /tmp/next --unified --previous-site site` 检查相邻两版。浏览器本地进度按来源隔离，旧子域名的访客记录不会自动转移到主站。
+- 发布构建用 `--previous-url` 匿名读取公开的 `guwen/` 版本、入口和资源表。上一版引用的文件（含卷内字体）优先从新构建中按哈希匹配，只下载新构建缺少的旧文件。校验通过且前后版本一致才生成 `guwen/compatibility.json`。首次发布使用仓库中可验证的资源。若上一版公开资源无法恢复，手动发布时可选 `reset-compatibility`。本地可用 `python3 scripts/stage_site.py /tmp/next --unified --previous-site site` 检查相邻两版。浏览器本地进度按来源隔离，旧子域名的访客记录不会自动转移到主站。
 
 ## 数据从哪里来
 

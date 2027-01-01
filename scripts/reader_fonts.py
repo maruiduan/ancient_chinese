@@ -1,15 +1,19 @@
 """Shared reader inventories and offline, article-sized WOFF2 packing."""
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import os
 import re
 import string
+import sys
 import unicodedata
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
+import brotli
+import fontTools
 from fontTools import subset
 from fontTools.ttLib import TTFont, woff2
 
@@ -115,11 +119,11 @@ def subset_font(font, points):
 def sfnt(path):
     """Decompress once before sharing read-only sources with the packing workers."""
     font = TTFont(path, recalcTimestamp=False)
-    points = set(font.getBestCmap())
+    font.getBestCmap()
     font.flavor = font.flavorData = None
     dest = io.BytesIO()
     font.save(dest)
-    return dest.getvalue(), points
+    return dest.getvalue()
 
 
 def pack_plan(root, available):
@@ -150,7 +154,6 @@ def init_worker(sources):
     _sources = sources
     # FontTools' WOFF2 writer uses Brotli's default quality 11 with no quality
     # option. Limit this override to the disposable packing worker processes.
-    import brotli
     from functools import partial
     from types import SimpleNamespace
     woff2.brotli = SimpleNamespace(compress=partial(brotli.compress, quality=5), decompress=brotli.decompress, MODE_FONT=brotli.MODE_FONT)
@@ -166,20 +169,70 @@ def pack(job):
     font.save(path)
     if set(TTFont(path).getBestCmap()) != points:
         raise ValueError(f"Packed cmap disagrees with requested glyphs: {path}")
-    return path.stat().st_size
 
 
-def generate(root, sources):
-    """Only write to a staging directory. No upstream fonts or downloads needed."""
-    kai, available = sfnt(sources / "kai.woff2")
-    title, _ = sfnt(sources / "title.woff2")
-    indices, packs = pack_plan(root, available)
+def pack_missing(jobs, sources):
+    if not jobs:
+        return
+    # Converting a master to SFNT is costly too. Do it only for faces we need.
+    masters = {face: sfnt(sources / f"{face}.woff2") for face in {path.parent.name for path, _ in jobs}}
+    with ProcessPoolExecutor(max_workers=min(os.cpu_count() or 1, 6, len(jobs)), initializer=init_worker,
+                             initargs=(masters,)) as pool:
+        list(pool.map(pack, jobs, chunksize=8))
+
+
+def pack_cached(root, sources, jobs, cache):
+    """Bind each cached file to its master, packing code, tools and exact glyph set."""
+    versions = (sys.version_info[:3], fontTools.__version__, brotli.__version__)
+    recipe = Path(__file__).read_bytes() + repr(versions).encode()
+    faces = {face: hashlib.sha256(recipe + (sources / f"{face}.woff2").read_bytes()).digest()
+             for face in ("kai", "title")}
+    manifest = cache / "checksums.json"
+    try:
+        checksums = json.loads(manifest.read_bytes())
+        if not isinstance(checksums, dict):
+            checksums = {}
+    except (OSError, ValueError):
+        checksums = {}
+
+    def checksum(path, points, data):
+        signature = faces[path.parent.name] + str(sorted(points)).encode()
+        return hashlib.sha256(signature + data).hexdigest()
+
+    # Only materialize files in the fresh plan. Never copy a cached tree
+    # (removed works, old indices and stale hashed copies must stay out).
+    missing = []
+    for path, points in jobs:
+        name = path.relative_to(root).as_posix()
+        if name in checksums and (cache / name).is_file():
+            data = (cache / name).read_bytes()
+            if checksum(path, points, data) == checksums[name]:
+                path.write_bytes(data)
+                continue
+        missing.append((path, points))
+    pack_missing(missing, sources)
+    for path, points in missing:
+        name = path.relative_to(root).as_posix()
+        data = path.read_bytes()
+        (cache / name).parent.mkdir(parents=True, exist_ok=True)
+        (cache / name).write_bytes(data)
+        checksums[name] = checksum(path, points, data)
+    if missing:
+        manifest.write_text(json.dumps(checksums, sort_keys=True))
+    return len(missing)
+
+
+def generate(root, sources, cache=None):
+    """Always plan from staged content. The optional cache holds only packed faces."""
+    indices, packs = pack_plan(root, set(TTFont(sources / "kai.woff2").getBestCmap()))
     for directory in ("kai", "title", "index"):
         (root / "css/fonts" / directory).mkdir(parents=True, exist_ok=True)
     jobs = [(root / name, points) for name, points in sorted(packs.items())]
-    with ProcessPoolExecutor(max_workers=min(os.cpu_count() or 1, 6), initializer=init_worker,
-                             initargs=({"kai": kai, "title": title},)) as pool:
-        total = sum(pool.map(pack, jobs, chunksize=8))
+    if cache:
+        packed = pack_cached(root, sources, jobs, cache)
+    else:
+        pack_missing(jobs, sources)
+        packed = len(jobs)
     for group, items in indices.items():
         (root / f"css/fonts/index/{group}.json").write_text(json.dumps(items, separators=(",", ":")))
-    print(f"Packed {len(jobs)} reading fonts ({total:,} bytes) in {len(indices)} indexes")
+    print(f"Packed {packed} reading fonts, reused {len(jobs) - packed} in {len(indices)} indexes")
