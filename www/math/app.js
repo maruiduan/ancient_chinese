@@ -17,18 +17,31 @@ const synth = window.speechSynthesis;
 let narration;
 setupSound(mute);
 
+globalThis.addEventListener?.('lucca:guide', stopVoice);
 function stopVoice() {
+  globalThis.LuccaVoice?.stopReading();
   if (!narration) return;
   narration = null;
   speak.setAttribute('aria-pressed', 'false');
-  synth.cancel?.();
+  synth?.cancel?.();
 }
 
-speak.disabled = !synth?.speak || !window.SpeechSynthesisUtterance;
+speak.disabled = !globalThis.LuccaVoice && (!synth?.speak || !window.SpeechSynthesisUtterance);
 speak.addEventListener('click', () => {
   if (narration) return stopVoice();
   if (document.hidden) return;
   const text = [$('#idea'), $('#use')].map(p => p.textContent).join(' ');
+  if (globalThis.LuccaVoice?.has(text, t('zh','en'))) {
+    narration = speak;
+    speak.setAttribute('aria-pressed', 'true');
+    LuccaVoice.play(text, t('zh','en'), {
+      done() { narration = null; speak.setAttribute('aria-pressed', 'false'); },
+      fallback: () => synthesize(text),
+    });
+  } else synthesize(text);
+});
+function synthesize(text) {
+  if (!synth?.speak || !window.SpeechSynthesisUtterance) return;
   const voice = new SpeechSynthesisUtterance(text);
   voice.lang = t('zh-CN', 'en-US');
   voice.rate = .96;
@@ -47,7 +60,7 @@ speak.addEventListener('click', () => {
     synth.cancel?.();
     synth.speak(voice);
   } catch { finish(); }
-});
+}
 let current, stage, announcement;
 const labs = {
   balance: [['代数', 'Algebra'], ['天平解方程', 'Balance equations'], [balance]],

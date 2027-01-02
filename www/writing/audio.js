@@ -50,10 +50,12 @@ function recording(pinyin) {
 let clip, cancelLine;
 
 export function stopSpeech() {
+  globalThis.LuccaVoice?.stopReading();
   clip?.pause();
   clip = null;
   cancelLine?.();
 }
+globalThis.addEventListener?.('lucca:guide', stopSpeech);
 
 async function playClip(url) {
   if (!url || !window.Audio) return false;
@@ -69,14 +71,26 @@ async function playClip(url) {
 // Resolve false only when the caller needs to display a no-audio hint.
 export async function speak(text, pinyin = '') {
   stopSpeech();
+  globalThis.LuccaVoice?.stopGuide();
   const url = recording(pinyin);
+  if (url && await playClip(url)) return true;
+  if (globalThis.LuccaVoice?.has(text, 'zh')) {
+    return new Promise(resolve => {
+      LuccaVoice.play(text, 'zh', {
+        done: ok => { if (ok !== false) resolve(true); },
+        fallback: () => resolve(synthesize(text)),
+      });
+    });
+  }
+  return synthesize(text);
+}
+
+function synthesize(text) {
   const synth = window.speechSynthesis;
   const voices = synth?.getVoices?.();
   const voice = voices?.find(v => /^zh[-_]CN$/i.test(v.lang)) ||
     voices?.find(v => /^(cmn|zh)([-_]Hans)?([-_](CN|SG|TW))?$/i.test(v.lang));
-  // Isolated polyphonic characters can be read with the wrong dictionary tone.
-  if (!synth || !window.SpeechSynthesisUtterance || (voices && !voice) ||
-      (url && '长少中好看'.includes(text))) return playClip(url);
+  if (!synth || !window.SpeechSynthesisUtterance || (voices && !voice)) return false;
 
   return new Promise(resolve => {
     const line = new SpeechSynthesisUtterance(text);
@@ -90,7 +104,7 @@ export async function speak(text, pinyin = '') {
       line.onend = line.onerror = null;
       cancelLine = null;
       if (!ok) synth.cancel();
-      resolve(ok || playClip(url));
+      resolve(ok);
     }
     cancelLine = () => { finish(true); synth.cancel(); };
     line.onstart = () => clearTimeout(timer);

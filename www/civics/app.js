@@ -1,3 +1,6 @@
+import '../shared/voice.js'
+import '../shared/guides.js'
+import '../shared/voice/civics.js'
 import { services, events, initialLevels, allocate, remaining, emergency, moods, shuffle, decide,
   balanced, scenarios, balance, trade } from './civics-core.js'
 import { studio } from './studio.js'

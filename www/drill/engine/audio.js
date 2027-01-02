@@ -9,13 +9,16 @@ export function unlock() {
 
 export function silence() {
   sequence++;
+  globalThis.LuccaVoice?.stopReading();
   if (clip) clip.pause();
   clip = null;
   window.speechSynthesis?.cancel();
 }
+globalThis.addEventListener?.('lucca:guide', silence);
 
 export function speak(item, lang, unavailable) {
   silence();
+  globalThis.LuccaVoice?.stopGuide();
   const current = sequence;
   const fail = () => { if (current === sequence) unavailable?.(); };
   function synthesize() {
@@ -28,7 +31,12 @@ export function speak(item, lang, unavailable) {
       window.speechSynthesis.speak(voice);
     } catch { fail(); }
   }
-  if (!item.prompt.audio) return synthesize();
+  if (!item.prompt.audio) {
+    if (!globalThis.LuccaVoice?.play(item.prompt.speech || item.prompt.text, lang, {
+      fallback: synthesize,
+    })) synthesize();
+    return;
+  }
   clip = new Audio(item.prompt.audio);
   clip.play().catch(synthesize);
 }

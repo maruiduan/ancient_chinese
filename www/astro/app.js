@@ -1020,6 +1020,7 @@ function earthPage(page = 'phase', annular = false) {
   clear();
   if (page !== 'phase') backTo(tr('月相'), () => earthPage());
   moon.mode = page;
+  $('lucca-guide').setAttribute('topic', page === 'phase' ? 'moon' : 'astro');
   moon.play = false;
   const season = page === 'season',
     phase = page === 'phase';
@@ -1308,6 +1309,7 @@ function setTab(id) {
 }
 function showTab(id) {
   tab = id;
+  $('lucca-guide').setAttribute('topic', 'astro');
   mode = undefined;
   Array.from($('nav').children).forEach((b, i) => b.setAttribute('aria-pressed', steps[i] === id));
   ({

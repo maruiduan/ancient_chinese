@@ -7,11 +7,15 @@
   <title>拼音矿场 · 熟练度闯关</title>
   <link rel="canonical" href="https://lucca.top/drill/index.html">
   <link rel="icon" href="pick.svg">
-  <link rel="stylesheet" href="../shared/print.css?v=b4e1c453f38b">
+  <link rel="stylesheet" href="../shared/print.css?v=6d81cee887c8">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="stars.css">
   <link rel="stylesheet" href="parent.css">
   <script type="module" src="app.js"></script>
+  <link rel="stylesheet" href="/shared/voice.css">
+  <script defer src="/shared/voice.js"></script>
+  <script defer src="/shared/guides.js"></script>
+  <script defer src="/shared/voice/drill.js"></script>
 </head>
 <body>
   <svg width="0" height="0" class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -51,6 +55,7 @@
   <div id="app">
     <header class="topbar">
       <h1><a href="/" aria-label="返回首页"><img src="pick.svg" alt="" width="44" height="44"></a><span id="title">拼音矿场</span></h1>
+      <lucca-guide topic="drill"></lucca-guide>
       <button id="modes" aria-haspopup="dialog">换模式<svg class="icon"><use href="#i-down"/></svg></button>
       <nav>
         <button id="mistakes"><svg class="icon"><use href="#i-book"/></svg>错题本<span id="badge" hidden></span></button>

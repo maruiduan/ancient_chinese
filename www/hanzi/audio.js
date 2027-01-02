@@ -3,13 +3,18 @@
 let context,noise,captionTimer,last;
 const caption=document.querySelector('#subtitle');
 export function quiet() {
+  globalThis.LuccaVoice?.stopReading();
   last=null;
   try { window.speechSynthesis?.cancel(); } catch {}
   clearTimeout(captionTimer);
   caption.hidden=true;
 }
-export function speak(words,lang='zh-CN') {
+globalThis.addEventListener?.('lucca:guide',quiet);
+export function speak(words,lang='zh-CN',native=false) {
   quiet();
+  if (!native && globalThis.LuccaVoice?.play(words,lang,{
+    fallback:()=>speak(words,lang,true)
+  })) return;
   const show=()=>{
     caption.textContent=words;
     caption.hidden=false;

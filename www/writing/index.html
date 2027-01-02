@@ -10,9 +10,13 @@
   <meta name="description" content="听读音、看笔顺，在田字格和米字格里点选笔画，给一年级小朋友的 108 个汉字。">
   <link rel="canonical" href="https://lucca.top/writing/index.html">
   <link rel="icon" href="./seal.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/shared/print.css?v=b4e1c453f38b">
+  <link rel="stylesheet" href="/shared/print.css?v=6d81cee887c8">
   <link rel="stylesheet" href="./styles.css">
   <script src="/shared/pinyin-audio.js" defer></script>
+  <link rel="stylesheet" href="/shared/voice.css">
+  <script defer src="/shared/voice.js"></script>
+  <script defer src="/shared/guides.js"></script>
+  <script defer src="/shared/voice/writing.js"></script>
   <script type="module" src="./app.js"></script>
 </head>
 <body>
@@ -56,6 +60,7 @@
     <div class="brand">
       <a class="round" href="/" aria-label="回到首页"><svg><use href="#back"/></svg></a>
       <h1>汉字写字</h1>
+      <lucca-guide topic="writing"></lucca-guide>
       <img src="./seal.svg" width="30" height="30" alt="">
     </div>
     <div class="today">

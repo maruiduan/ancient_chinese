@@ -22,6 +22,10 @@
 
   let syllableAudio = null;
   let syllableRequest = 0;
+  globalThis.addEventListener?.("lucca:guide", () => {
+    syllableRequest++;
+    syllableAudio?.pause();
+  });
   let audioManifestPromise = null;
 
   function audioPath(syl) {
@@ -45,6 +49,7 @@
 
   async function playSyllable(syl) {
     if (!syl) return false;
+    globalThis.LuccaVoice?.stopGuide();
     const request = ++syllableRequest;
     let audio;
     try {

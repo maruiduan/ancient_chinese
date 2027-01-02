@@ -781,7 +781,9 @@ function wordOptions(w) {
 }
 function wordTask(w) { var o = wordOptions(w); return o ? { word: w, opts: o } : null; }
 // 连着播一个词的每个音节（每个音节都是核对过的录音）
+if (window.addEventListener) window.addEventListener('lucca:guide', stopSpeech);
 function speakWord(ks) {
+  if (window.LuccaVoice) window.LuccaVoice.stop();
   stopSpeech();
   var request = playRequest;
   return Promise.all(ks.map(loadBuf)).then(function (bs) {
@@ -1276,7 +1278,11 @@ var HOW = {
   camp: '冒险里每一题都有时间。看到字，点出它的拼音；看到图，点出它的拼音；看到拼音、听到读音，就点出对的字。答对了就能挖矿、射箭、打末影龙。',
   pick: '看字，点出它的拼音。小心声调、前鼻音后鼻音、平舌翘舌。'
 };
-function sayHow(kind) {
+function sayHow(kind, native) {
+  stopSpeech();
+  if (!native && window.LuccaVoice && window.LuccaVoice.play(HOW[kind], 'zh', {
+    fallback: function () { sayHow(kind, true); }
+  })) return;
   try {
     if (!window.speechSynthesis) return;
     var u = new SpeechSynthesisUtterance(HOW[kind]); u.lang = 'zh-CN'; u.rate = .95;
@@ -1284,7 +1290,7 @@ function sayHow(kind) {
     speechSynthesis.cancel(); speechSynthesis.speak(u);
   } catch (e) {}
 }
-function stopHow() { try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {} }
+function stopHow() { if (window.LuccaVoice) window.LuccaVoice.stopReading(); try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {} }
 function howHTML(kind) {
   var ic = function (n) { return '<i class="ic" data-ic="' + n + '"></i>'; }, ar = '<b class="arrow">→</b>';
   var pyRow = '<div class="how-row"><span class="how-ch big">双</span>' + ar + '<span class="how-pyo">shuān</span><span class="how-pyo ok">shuāng</span><span class="how-pyo">suāng</span>' + ar + ic('pick') + '</div>';

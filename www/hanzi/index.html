@@ -10,10 +10,14 @@
   <meta name="description" content="看汉字怎样从图画变成文字，试着写一笔、拼个字、听四声，再印出自己的名字。" data-en="Explore Chinese scripts, trace a stroke, build characters, hear the four tones and print your name.">
   <link rel="canonical" href="https://lucca.top/hanzi/index.html">
   <link rel="icon" href="/favicon.ico">
-  <link rel="stylesheet" href="/shared/print.css?v=b4e1c453f38b">
+  <link rel="stylesheet" href="/shared/print.css?v=6d81cee887c8">
   <link rel="stylesheet" href="./styles.css">
   <script type="importmap">{"imports":{"three":"/shared/three/three.module.js"}}</script>
   <script src="/astro/language.js" defer></script>
+  <link rel="stylesheet" href="/shared/voice.css">
+  <script defer src="/shared/voice.js"></script>
+  <script defer src="/shared/guides.js"></script>
+  <script defer src="/shared/voice/hanzi.js"></script>
   <script type="module" src="./app.js"></script>
 </head>
 <body>
@@ -49,6 +53,7 @@
     <div class="brand">
       <a href="/" id="home" aria-label="返回首页" data-en="Back home"><svg><use href="#back"/></svg><span>lucca</span></a>
       <h1 data-en="Chinese Writing">汉字与拼音</h1>
+      <lucca-guide topic="hanzi"></lucca-guide>
     </div>
     <button id="why"><svg><use href="#voice"/></svg><span data-en="Why Hanzi?">为何学汉字</span></button>
     <div class="language"><button data-lang="zh">中</button><span>/</span><button data-lang="en">EN</button></div>

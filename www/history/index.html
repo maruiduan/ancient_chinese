@@ -6,7 +6,7 @@
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; connect-src 'self' blob:; script-src 'self' 'sha256-UlhC4R/EGW/Qgy9qJzKUhQ4pmF68aJidKuln03S/dyc=' 'sha256-5sWv8SAY4Y4i5vaLYPGSh7AaK3YbLmBNsb3VOCJU0Lg=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'" />
     <title>Lucca 历史长河 · 从宇宙大爆炸到今天</title>
     <meta name="description" content="沿着六个时代，对照中国与世界的历史，近看文物和化石。" />
-    <link rel="stylesheet" href="/shared/print.css?v=b4e1c453f38b" />
+    <link rel="stylesheet" href="/shared/print.css?v=6d81cee887c8" />
     <link rel="icon" href="/favicon.ico" />
     <script type="importmap">
       { "imports": { "three": "/shared/three/three.module.js" } }
@@ -39,6 +39,9 @@
         .time-facts span:first-child{opacity:1}
       }
     </style>
+    <link rel="stylesheet" href="/shared/voice.css">
+    <script defer src="/shared/voice.js"></script>
+    <script defer src="/shared/guides.js"></script>
     <script type="module" src="./app.js"></script>
   </head>
   <body>
@@ -93,6 +96,7 @@
             <path fill="currentColor" d="M16 12H31Q30 16 24 21Q18 17 16 12M15 43Q23 32 32 43Z"/>
           </svg>
           <h1>历史长河</h1>
+          <lucca-guide topic="history"></lucca-guide>
           <div class="search">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
             <input id="global-search" type="search" autocomplete="off" aria-label="搜索历史长河" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="search-results" placeholder="搜索人物、朝代或事件" />

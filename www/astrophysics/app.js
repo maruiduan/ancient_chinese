@@ -78,6 +78,7 @@ async function mount(id, reset = false) {
   const mission = Object.hasOwn(missions,id) && missions[id];
   if (!mission && !exhibit && !Object.hasOwn(labs,id)) id = 'orbits';
   requested = id;
+  $('lucca-guide').setAttribute('topic', id === 'falcon' ? 'falcon' : 'astrophysics');
   selectTopic(id);
   const ticket = ++revision;
   let space;

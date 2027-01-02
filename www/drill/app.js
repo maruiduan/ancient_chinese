@@ -36,6 +36,9 @@ function resume() {
     paused = false;
   }
 }
+// Listening to the introduction should not count towards an answer's time.
+window.addEventListener('lucca:guide', pause);
+window.addEventListener('lucca:guideend', resume);
 document.addEventListener('visibilitychange', () => document.hidden ? pause() : resume());
 document.addEventListener('pointerdown', unlock, { once: true });
 setInterval(() => { if (!paused) updateClock(); }, 100);

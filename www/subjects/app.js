@@ -16,12 +16,20 @@ const directory = () => t('科学实验', 'Science')
 const url = path => '/' + path + 'index.html' + t('', '?lang=en')
 
 function renderHeader() {
+  const topic = { chemistry: 'reactions', biology: 'plants', physics: 'subjects' }[hall?.id] || 'tree'
+  // Keep the playing guide when a child follows it into the experiment.
+  if (header.querySelector('lucca-guide')?.getAttribute('topic') === topic &&
+      header.querySelector('#lang').textContent === t('EN','中文')) {
+    header.querySelector('.score').textContent = counter()
+    return
+  }
   header.innerHTML = `<div class="bar">
     <a class="brand" href="#tree"><span aria-hidden="true" class="seal">L</span><span class="wordmark">lucca</span>${directory()}</a>
     <a href="${url('')}">${t('首页','Home')}</a>
+    <lucca-guide topic="${topic}"></lucca-guide>
     <strong class="score" aria-live="polite">${counter()}</strong>
     <button id="lang">${t('EN','中文')}</button></div>`
-  header.querySelector('button').addEventListener('click', () => {
+  header.querySelector('#lang').addEventListener('click', () => {
     stopNarration()
     setLang(t('en','zh'))
     render()
@@ -108,18 +116,22 @@ function answer() {
 
 let narration
 function stopNarration() {
+  globalThis.LuccaVoice?.stopReading()
   if (!narration) return
   narration = null
   try { window.speechSynthesis?.cancel() } catch { /* Speech may be disabled. */ }
 }
 
-function narrate() {
+function narrate(native = false) {
   stopNarration()
   try {
-    const synth = window.speechSynthesis
-    if (!synth?.speak || !window.SpeechSynthesisUtterance) return
     const words = revealed && main.querySelector('.why').open ?
       pick(current.answer) : pick(current.question) + ' ' + pick(current.tryPrompt)
+    if (!native && globalThis.LuccaVoice?.play(words, t('zh','en'), {
+      fallback: () => narrate(true)
+    })) return
+    const synth = window.speechSynthesis
+    if (!synth?.speak || !window.SpeechSynthesisUtterance) return
     const line = new window.SpeechSynthesisUtterance(words)
     line.lang = t('zh-CN','en-US')
     const child = synth.getVoices?.().find(v =>

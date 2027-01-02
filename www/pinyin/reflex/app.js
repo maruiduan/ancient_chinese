@@ -30,7 +30,9 @@
     if (data.today?.date!==B.day()) data.today={date:B.day(),lit:[],drops:[],count:0,hits:0,ms:0};
     return data.today;
   }
+  globalThis.addEventListener?.('lucca:guide', stop);
   function stop() {
+    globalThis.LuccaVoice?.stopReading();
     cancelAudio?.();
     clearTimeout(stepTimer);
     window.speechSynthesis?.cancel();
@@ -38,6 +40,7 @@
     $('#split .active')?.classList.remove('active');
   }
   function playKey(key,complete,quiet=false) {
+    globalThis.LuccaVoice?.stop();
     const clip=new Audio(audio.url(key));
     const finish=failed=>{
       if (cancelAudio!==cancel) return;
@@ -70,11 +73,12 @@
       tick();
     });
   }
-  function speakWord(card) {
+  function speakWord(card,native=false) {
+    stop();
+    if (!native && globalThis.LuccaVoice?.play(card.word,'zh',{fallback:()=>speakWord(card,true)})) return;
     const synth=window.speechSynthesis;
     const voice=synth?.getVoices().find(v=>/^zh[-_]CN/i.test(v.lang) && v.localService);
     if (!voice) return play(card);
-    stop();
     const utterance=new SpeechSynthesisUtterance(card.word);
     utterance.lang='zh-CN';
     utterance.voice=voice;

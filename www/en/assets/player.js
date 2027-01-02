@@ -14,6 +14,8 @@ class AudioProvider extends Base{
     a.load();
   })}
   play(){
+    globalThis.LuccaVoice?.stopReading();
+    window.speechSynthesis?.cancel();
     this.a.preload='auto';
     if(this.cue!=null){this.a.currentTime=this.cue;this.cue=null}
     const p=this.a.play();p&&p.catch(()=>{})}

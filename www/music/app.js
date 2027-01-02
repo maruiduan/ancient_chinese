@@ -14,10 +14,16 @@ function toolbar() {
   }
   $('#slices').hidden = compact;
   $('#slice-select').hidden = !compact;
+  // On short phones the seven existing toolbar buttons fill the row.
+  const guide = $('lucca-guide');
+  const lab = $('article:not([hidden])');
+  const host = compact ? lab.querySelector(lab.id === 'rhythm' ? '.legend' : '.heading') : $('.brand');
+  if (guide.parentElement !== host) host.append(guide);
 }
 shortPhone.addEventListener('change', toolbar);
 
 let current;
+window.addEventListener('lucca:guide', stop);
 function stop() {
   cancelStrokes();
   silence();
@@ -30,6 +36,7 @@ function show(id) {
   current = labs[id];
   for (const article of all('article')) article.hidden = article.id !== id;
   press('[data-lab]', button => button.dataset.lab === id);
+  toolbar();
   current.refresh();
 }
 
@@ -49,7 +56,6 @@ function language(lang) {
   for (const button of all('#labs button, #restart-song, #modes button')) {
     button.setAttribute('aria-label', button.textContent.trim());
   }
-  toolbar();
   try { localStorage.setItem('lucca-lang', lang); } catch { /* Use the URL in private mode. */ }
   show(location.hash.slice(1));
 }
