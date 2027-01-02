@@ -14,6 +14,7 @@ import base64
 import email.utils
 import hashlib
 import hmac
+import http.client
 import logging
 import os
 import sys
@@ -47,14 +48,18 @@ def sign_v1(text: str, secret: str) -> str:
     return base64.b64encode(digest).decode("ascii")
 
 
-def request_headers(bucket: str, key: str, body: bytes, now: str | None = None) -> dict[str, str]:
+def content_headers(key: str, body: bytes) -> dict[str, str]:
     content_type, cache = oss_headers.object_metadata(key)
-    headers = {
+    return {
         "Content-Type": content_type,
         "Content-MD5": base64.b64encode(hashlib.md5(body).digest()).decode("ascii"),
         "Cache-Control": cache,
-        "Date": now or email.utils.formatdate(usegmt=True),
     }
+
+
+def request_headers(bucket: str, key: str, body: bytes, now: str | None = None) -> dict[str, str]:
+    headers = content_headers(key, body)
+    headers["Date"] = now or email.utils.formatdate(usegmt=True)
     persistent = oss_headers.persistent_header_value(bucket, key)
     if oss_headers.requires_persistent(key) and not persistent:
         raise RuntimeError(f"refusing to PUT {key} without persistent headers")
@@ -82,7 +87,37 @@ def bucket_origin(bucket: str) -> str:
     return f"https://{bucket}.{host}/"
 
 
-def put_object(local: Path, destination: str, attempts: int = 3, sleep=time.sleep, opener=None) -> None:
+def uploaded_asset_matches(local: Path, bucket: str, key: str, opener=None) -> bool:
+    """Reuse an interrupted PUT only if OSS confirms its content and cache policy."""
+    if oss_headers.requires_persistent(key):
+        return False
+    url = bucket_origin(bucket) + urllib.parse.quote(key)
+    request = urllib.request.Request(f"{url}?release-check={time.time_ns()}",
+                                     headers={"Cache-Control": "no-cache"}, method="HEAD")
+    opener = opener or urllib.request.urlopen
+    try:
+        with opener(request, timeout=20) as response:
+            remote = response.headers
+    except urllib.error.HTTPError as exc:
+        exc.close()
+        return False
+    except (OSError, http.client.HTTPException):
+        # An inconclusive HEAD falls back to the normal PUT with retries.
+        return False
+    return all(remote.get(k) == v for k, v in content_headers(key, local.read_bytes()).items())
+
+
+def _error_detail(exc: urllib.error.HTTPError) -> str:
+    try:
+        with exc:
+            return exc.read(400).decode("utf-8", "replace") or exc.reason
+    except (OSError, http.client.HTTPException, ValueError):
+        return exc.reason
+
+
+def put_object(local: Path, destination: str, attempts: int = 5, sleep=time.sleep, opener=None) -> None:
+    if attempts < 1:
+        raise ValueError("OSS PUT requires at least one attempt")
     bucket, key = parse_destination(destination)
     body = local.read_bytes()
     access_key = os.environ.get("OSS_ACCESS_KEY_ID") or ""
@@ -91,26 +126,36 @@ def put_object(local: Path, destination: str, attempts: int = 3, sleep=time.slee
         raise RuntimeError("OSS_ACCESS_KEY_ID / OSS_ACCESS_KEY_SECRET required")
     url = bucket_origin(bucket) + urllib.parse.quote(key, safe='/')
     opener = opener or urllib.request.urlopen
-    headers = request_headers(bucket, key, body)
-    signed = string_to_sign("PUT", headers, bucket, key)
-    headers["Authorization"] = f"OSS {access_key}:{sign_v1(signed, secret)}"
-    for attempt in range(attempts):
+    # Retry stalled small uploads sooner, retaining the larger timeout for big files.
+    timeout = 20 if len(body) <= 1024 * 1024 else 60
+    for attempt in range(1, attempts + 1):
+        headers = request_headers(bucket, key, body)
+        signed = string_to_sign("PUT", headers, bucket, key)
+        headers["Authorization"] = f"OSS {access_key}:{sign_v1(signed, secret)}"
         request = urllib.request.Request(url, data=body, headers=headers, method="PUT")
         try:
-            with opener(request, timeout=60) as response:
+            with opener(request, timeout=timeout) as response:
                 response.read()
+        except urllib.error.HTTPError as exc:
+            transient = exc.code in (408, 429) or 500 <= exc.code < 600
+            if not transient or attempt == attempts:
+                raise RuntimeError(f"OSS PUT {bucket}/{key} failed: {exc.code} {_error_detail(exc)}") from exc
+            exc.close()
+            reason = f"HTTP {exc.code}"
+        except (OSError, http.client.IncompleteRead, http.client.BadStatusLine) as exc:
+            # Includes URLError, socket timeouts and connection resets.
+            reason = str(exc) or type(exc).__name__
+            if attempt == attempts:
+                raise RuntimeError(f"OSS PUT {bucket}/{key} failed: {reason}") from exc
+        else:
             names = ",".join(sorted(oss_headers.decode_persistent_headers(headers["x-oss-persistent-headers"]))) if "x-oss-persistent-headers" in headers else "-"
             logging.getLogger(__name__).info("put %s/%s %s %s persistent:%s", bucket, key,
                                              headers["Content-Type"], headers["Cache-Control"], names)
             return
-        except urllib.error.HTTPError as exc:
-            detail = exc.read().decode("utf-8", "replace")[:400]
-            if exc.code not in {408, 429, 500, 502, 503, 504} or attempt == attempts - 1:
-                raise RuntimeError(f"OSS PUT {bucket}/{key} failed: {exc.code} {detail}") from exc
-        except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
-            if attempt == attempts - 1:
-                raise RuntimeError(f"OSS PUT {bucket}/{key} failed: {exc}") from exc
-        sleep(2 ** attempt)
+        delay = min(2 ** (attempt - 1), 8)
+        logging.getLogger(__name__).warning("OSS PUT %s/%s attempt %d/%d failed (%s), retrying in %ds",
+                                            bucket, key, attempt, attempts, reason, delay)
+        sleep(delay)
 
 
 def main(argv: list[str] | None = None) -> int:
