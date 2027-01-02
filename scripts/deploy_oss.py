@@ -13,7 +13,7 @@ import urllib.error
 import uuid
 
 import oss_headers
-from put_oss_object import bucket_origin, put_object
+from put_oss_object import bucket_origin, put_object, uploaded_asset_matches
 from stage_site import validate
 import verify_live
 
@@ -49,18 +49,19 @@ def read_state(origin: str, key: str, opener) -> dict | None:
     return state
 
 
-def previous_release(origin: str, opener) -> tuple[str | None, dict, set[str]]:
+def previous_release(origin: str, opener) -> tuple[str | None, dict, set[str] | None]:
     manifest = read_state(origin, MANIFEST, opener)
     if manifest is None:
         print("No OSS manifest found, uploading the full audited tree.")
-        return None, {}, set()
+        return None, {}, None
     if not manifest.get("id") or not isinstance(manifest["id"], str) or not isinstance(manifest.get("files"), dict):
         raise ValueError("Invalid OSS deployment manifest")
 
     # An interrupted upload can leave new bytes under a mutable key. Even a
     # revert to the last successful digest must overwrite those bytes again.
     pending = read_state(origin, PENDING, opener)
-    dirty = set()
+    # An empty key list still marks an interrupted release with only new assets.
+    dirty = None
     if pending is not None:
         keys = pending.get("keys")
         if (not isinstance(pending.get("base"), str) or not isinstance(keys, list)
@@ -82,7 +83,8 @@ def publish_files(files: dict[str, Path], bucket: str, *, partial: bool = False,
         raise ValueError("The unified version.json is generated after public verification")
     origin = bucket_origin(bucket)
     current = {key: fingerprint(bucket, key, path) for key, path in files.items()}
-    base, previous, dirty = previous_release(origin, opener)
+    base, previous, pending = previous_release(origin, opener)
+    dirty = pending or set()
     changed = {key for key, value in current.items() if key in dirty or previous.get(key) != value}
     if partial:
         # A standalone reader or pinyin publish must not forget other modules.
@@ -105,6 +107,13 @@ def publish_files(files: dict[str, Path], bucket: str, *, partial: bool = False,
     def upload(key):
         uploader(files[key], f"oss://{bucket}/{key}")
 
+    def upload_asset(key):
+        # Always repair potentially overwritten keys, even on a revert.
+        if (pending is not None and key not in previous
+                and uploaded_asset_matches(files[key], bucket, key, opener)):
+            return key
+        upload(key)
+
     def check(key):
         verify_live.verify_file(origin, key, current[key]["sha256"], opener=opener)
 
@@ -124,9 +133,13 @@ def publish_files(files: dict[str, Path], bucket: str, *, partial: bool = False,
         # Every asset PUT includes Content-MD5. Wait for all of them before any
         # HTML, then verify nested lessons before exposing their parent pages.
         assets = sorted(changed - pages - last)
-        for count, _ in enumerate(pool.map(upload, assets), 1):
-            if count % 1000 == 0:
-                print(f"Uploaded {count}/{len(assets)} assets.", flush=True)
+        reused = 0
+        for count, skipped in enumerate(pool.map(upload_asset, assets), 1):
+            if skipped is not None:
+                changed.remove(skipped)
+                reused += 1
+            if count % 1000 == 0 or count == len(assets):
+                print(f"Processed {count}/{len(assets)} assets ({reused} reused).", flush=True)
         for depth in sorted({key.count("/") for key in pages}, reverse=True):
             list(pool.map(publish_page, sorted(key for key in pages if key.count("/") == depth)))
         # Keep the reader index/version pair together, then the directory last.
@@ -137,7 +150,7 @@ def publish_files(files: dict[str, Path], bucket: str, *, partial: bool = False,
             list(pool.map(check, group))
 
     print(f"Verified {len(pages) + len(last)} public pages and entry points.")
-    if base and not dirty and current == previous:
+    if base and pending is None and current == previous:
         # A standalone reader upload can update guwen/version.json without
         # advancing the unified stamp. Only skip a genuinely complete rerun.
         if not release_sha or (read_state(origin, "version.json", opener) or {}).get("sha") == release_sha:
