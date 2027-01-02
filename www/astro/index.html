@@ -21,7 +21,7 @@
     <link rel="preload" href="./language.js" as="script" />
     <link rel="modulepreload" href="./i18n.js" />
     <script type="module" src="./boot.js"></script>
-    <link rel="stylesheet" href="/shared/print.css?v=b4e1c453f38b" />
+    <link rel="stylesheet" href="/shared/print.css?v=6d81cee887c8" />
     <style>
       #loader {
         position: fixed;
@@ -93,6 +93,9 @@
         .orbit-dot > g > g { transform: rotate(calc(-1 * var(--angle))) }
       }
     </style>
+    <link rel="stylesheet" href="/shared/voice.css">
+    <script defer src="/shared/voice.js"></script>
+    <script defer src="/shared/guides.js"></script>
   </head>
   <body>
     <div id="loader">
@@ -170,6 +173,7 @@
             </g>
           </svg>
           <h1 data-en="Astronomy">星空天文</h1>
+          <lucca-guide topic="astro"></lucca-guide>
           <div class="language" role="group" aria-label="语言" data-en="Language">
             <button data-lang="zh" aria-label="切换到中文" data-en="Switch to Chinese">中</button>
             <button data-lang="en" aria-label="Switch to English">EN</button>

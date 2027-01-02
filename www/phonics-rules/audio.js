@@ -39,8 +39,10 @@ export function starChime() {
 
 export function stop() {
   ++request;
+  globalThis.LuccaVoice?.stopReading();
   cancel?.();
 }
+globalThis.addEventListener?.('lucca:guide', stop);
 if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
 }
@@ -138,7 +140,13 @@ export async function say(item) {
   if (!item || item.transfer === 'pseudo') return false;
   const token = request;
   const text = typeof item === 'string' ? item : item.audioText || item.word;
-  let ok = await speak(token, text, 'en-US');
+  globalThis.LuccaVoice?.stopGuide();
+  let ok = false;
+  if (globalThis.LuccaVoice?.has(text, 'en')) {
+    ok = await new Promise(done => LuccaVoice.play(text, 'en', { done }));
+    if (ok === null) return null;
+  }
+  if (!ok && token === request) ok = await speak(token, text, 'en-US');
   if (!ok && token === request) ok = await local(token, text);
   return token === request ? ok : null;
 }
@@ -179,6 +187,7 @@ function phone(text, index, rule, example, active) {
 
 export async function soundOf(text, index, rule, example, active) {
   stop();
+  globalThis.LuccaVoice?.stopGuide();
   const token = request;
   const key = phone(text, index, rule, example, active);
   if (await local(token, key)) return true;

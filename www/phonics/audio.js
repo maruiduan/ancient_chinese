@@ -61,11 +61,15 @@ export function effect(kind) {
 }
 
 export function hush() {
+  globalThis.LuccaVoice?.stopReading();
   try { window.speechSynthesis?.cancel(); } catch { /* Speech provider is optional. */ }
 }
 
-export function speak(word, slow = false) {
+export function speak(word, slow = false, native = false) {
   hush();
+  if (!native && globalThis.LuccaVoice?.play(word, 'en', {
+    rate: slow ? .66 : 1, fallback: () => speak(word, slow, true),
+  })) return;
   try {
     const synth = window.speechSynthesis;
     if (!synth || !window.SpeechSynthesisUtterance) return;

@@ -2,6 +2,7 @@
 let ctx, output, muted = false;
 const speech = window.speechSynthesis;
 export function silence() {
+  globalThis.LuccaVoice?.stopReading();
   speech?.cancel();
 }
 export function setMuted(value) {
@@ -10,8 +11,14 @@ export function setMuted(value) {
   if (output) output.gain.value = muted ? 0 : 1;
 }
 export function speak(text) {
-  if (muted || !speech || !window.SpeechSynthesisUtterance) return;
+  if (muted) return;
   silence();
+  if (!globalThis.LuccaVoice?.play(text, document.documentElement.lang, {
+    fallback: () => synthesize(text),
+  })) synthesize(text);
+}
+function synthesize(text) {
+  if (!speech || !window.SpeechSynthesisUtterance) return;
   const line = new SpeechSynthesisUtterance(text);
   line.lang = document.documentElement.lang === 'en' ? 'en-US' : 'zh-CN';
   line.rate = .91;

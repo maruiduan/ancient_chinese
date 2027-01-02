@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN" class="print"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Dragonword Isles: a persistent Pinyin and Phonics reading adventure."><title>龙语群岛 · Dragonword Isles</title>
-<link rel="stylesheet" href="/shared/print.css?v=b4e1c453f38b">
+<link rel="stylesheet" href="/shared/print.css?v=6d81cee887c8">
 <style>
 :root{color-scheme:light;font:1rem/1.5 var(--sans);font-synthesis:none}
 *{box-sizing:border-box}
@@ -275,6 +275,10 @@ th,td{text-align:left;padding:8px;border-bottom:1px solid var(--rule);vertical-a
 <script src="/shared/pinyin-audio.js"></script>
 <script src="/shared/pinyin-rules.js"></script>
 <script type="importmap">{"imports":{"three":"/shared/three/three.module.js"}}</script>
+  <link rel="stylesheet" href="/shared/voice.css">
+  <script defer src="/shared/voice.js"></script>
+  <script defer src="/shared/guides.js"></script>
+  <script defer src="/shared/voice/fluency.js"></script>
 </head><body><canvas id="world" aria-label="Dragonword Isles"></canvas><div id="labels"></div><div id="hud"></div><div id="questCard"></div><div id="compass"></div><div id="dragonStatus"></div><div id="focusHint"></div><div id="movePad" hidden role="group">
  <button data-move="ArrowUp">↑</button>
  <button data-move="ArrowLeft">←</button>
@@ -528,35 +532,50 @@ async function importSave(file){
  }catch{toast(tr('saveBad'));}
 }
 const AudioEngine={token:0,current:null,history:[],voices:[],available:true,
- stop(){this.token++;if(this.current){this.current.pause();this.current.src='';this.current=null;}globalThis.speechSynthesis?.cancel();},
+ stop(){this.token++;globalThis.LuccaVoice?.stopReading();if(this.current){this.current.pause();this.current.src='';this.current=null;}globalThis.speechSynthesis?.cancel();},
  refresh(){this.voices=globalThis.speechSynthesis?.getVoices()||[];},
  voice(track){this.refresh();const lang=track==='py'?'zh-CN':S.settings.accent;const key=track==='py'?S.settings.voicePy:S.settings.voiceEn;const all=this.voices.filter(v=>track==='py'?/^(zh[-_]CN|cmn[-_]CN|zh[-_]Hans)/i.test(v.lang):/^en/i.test(v.lang));return all.find(v=>v.voiceURI===key)||all.find(v=>v.lang.toLowerCase()===lang.toLowerCase()&&/Tingting|Samantha|Daniel/i.test(v.name))||all.find(v=>v.lang.toLowerCase()===lang.toLowerCase())||all[0];},
  async speak(text,track='en',kind='word',keep=false){
  if(!keep)this.stop();const token=this.token;const v=this.voice(track);this.history.push({kind,text,track,time:Date.now()});
+ const lang=track==='py'?'zh':'en';
+ globalThis.LuccaVoice?.stopGuide();
+ if(kind!=='letter-name'&&globalThis.LuccaVoice?.has(text,lang)){
+   const ok=await new Promise(done=>LuccaVoice.play(text,lang,{rate:clamp(S.settings.rate+.12,.7,1.15),done}));
+   if(token!==this.token||ok===null)return false;
+   if(ok)return true;
+ }
  if(!v||!globalThis.speechSynthesis){this.available=false;toast(tr('noVoice'));return false;}
  return await new Promise(resolve=>{const u=new SpeechSynthesisUtterance(text);u.voice=v;u.lang=v.lang;u.rate=clamp(S.settings.rate,.55,1.1);let ended=false;const done=ok=>{if(!ended){ended=true;clearTimeout(timer);resolve(ok&&this.token===token);}};u.onend=()=>done(true);u.onerror=e=>{if(!['interrupted','canceled'].includes(e.error)&&this.token===token)toast(tr('noAudio'));done(false);};const timer=setTimeout(()=>done(false),Math.max(15000,text.length*250));speechSynthesis.speak(u);});
  },
  async clip(url,kind='phoneme',keep=false){
- if(!keep)this.stop();const token=this.token;this.history.push({kind,url,time:Date.now()});
+ if(!keep)this.stop();globalThis.LuccaVoice?.stop();const token=this.token;this.history.push({kind,url,time:Date.now()});
  return new Promise(resolve=>{const a=new Audio();this.current=a;a.playbackRate=clamp(S.settings.rate+.12,.7,1);let doneAlready=false;const done=ok=>{if(doneAlready)return;doneAlready=true;clearTimeout(timer);resolve(ok&&this.token===token);};a.onended=()=>done(true);a.onerror=()=>{if(this.token===token)toast(tr('noAudio'));done(false);};const timer=setTimeout(()=>{if(this.token===token){a.pause();toast(tr('noAudio'));}done(false);},12000);a.src=url;a.play().catch(()=>{if(this.token===token)toast(tr('audioBlocked'));done(false);});});
  },
  async phoneme(code,keep=false){code=code==='AH0'?'AX':code.replace(/[012]/g,'');const src=DB.audio.englishSources?.[code];const url=src?.selected||src?.urls?.[0];if(!url){toast(tr('phonemeUnavailable'));return false;}return this.clip(url,'phoneme:'+code,keep);},
  async material(m,kind='target'){
  if(m.neutralSpeech){toast(tr('neutralContext'));return this.speak(m.neutralSpeech,'py','neutral-in-phrase');}
  if(m.type==='letter')return this.speak(m.text.toUpperCase(),'en','letter-name');
- if(m.track==='py'&&m.type==='syllable'){if(await this.pinyinClip(m.audioKey))return true;if(this.hasMandarinVoice())return this.speak(m.speech||m.hanzi||m.text,'py',kind);toast(tr('noVoice'));return false;}
- if(m.track==='py'&&m.type==='word'&&m.parts&&!this.hasMandarinVoice()){for(const part of m.parts){const item=DB.materials.find(x=>x.type==='syllable'&&x.text===part);if(!item||!(await this.pinyinClip(item.audioKey,true))){toast(tr('noVoice'));return false;}}return true;}
+ if(m.track==='py'&&m.type==='syllable'){
+   this.stop();const token=this.token;
+   if(await this.pinyinClip(m.audioKey,true))return true;
+   if(token!==this.token)return false;
+   const word=m.speech||m.hanzi||m.text;
+   if(globalThis.LuccaVoice?.has(word,'zh')||this.hasMandarinVoice())return this.speak(word,'py',kind);
+   toast(tr('noVoice'));return false;
+ }
+ if(m.track==='py'&&m.type==='word'&&m.parts&&!globalThis.LuccaVoice?.has(m.speech||m.text,'zh')&&!this.hasMandarinVoice()){for(const part of m.parts){const item=DB.materials.find(x=>x.type==='syllable'&&x.text===part);if(!item||!(await this.pinyinClip(item.audioKey,true))){toast(tr('noVoice'));return false;}}return true;}
  return this.speak(m.speech||m.text,m.track,kind);
  },
  async pinyinClip(key,keep=false){const url=globalThis.LuccaPinyinAudio&&LuccaPinyinAudio.url(key);if(url)return this.clip(url,'pinyin-syllable',keep);return false;},
  hasMandarinVoice(){const v=this.voice('py');return !!(v&&/zh|cmn/i.test(v.lang||''));},
  async parts(m){this.stop();const token=this.token;
  if(m.track==='en'&&m.phonemes?.length){for(const p of m.phonemes){if(token!==this.token)return false;if(!await this.phoneme(p,true))return false;}if(token!==this.token)return false;return this.speak(m.speech,'en','whole-after-phonemes',true);}
- if(m.track==='py'&&m.type==='word'){for(const part of m.parts){if(token!==this.token)return false;const item=DB.materials.find(x=>x.type==='syllable'&&x.text===part);if(item){if(await this.pinyinClip(item.audioKey,true))continue;if(item.tone===5&&this.hasMandarinVoice()){if(!await this.speak(item.speech||item.hanzi||item.text,'py','syllable',true))return false;continue;}toast(tr('phonemeUnavailable'));return false;}toast(tr('phonemeUnavailable'));return false;}if(token!==this.token)return false;if(this.hasMandarinVoice())return this.speak(m.speech,'py','whole-after-syllables',true);return true;}
+ if(m.track==='py'&&m.type==='word'){for(const part of m.parts){if(token!==this.token)return false;const item=DB.materials.find(x=>x.type==='syllable'&&x.text===part);if(item){if(await this.pinyinClip(item.audioKey,true))continue;if(token!==this.token)return false;if(item.tone===5&&(globalThis.LuccaVoice?.has(item.speech||item.hanzi||item.text,'zh')||this.hasMandarinVoice())){if(!await this.speak(item.speech||item.hanzi||item.text,'py','syllable',true))return false;continue;}toast(tr('phonemeUnavailable'));return false;}toast(tr('phonemeUnavailable'));return false;}if(token!==this.token)return false;if(this.hasMandarinVoice())return this.speak(m.speech,'py','whole-after-syllables',true);return true;}
  if(m.track==='py'&&m.type==='syllable'){toast(tr('syllableExample'));return this.material(m,'syllable-example');}
  return this.material(m,'whole-example');
  }
 };
+globalThis.addEventListener?.('lucca:guide',()=>AudioEngine.stop());
 if(globalThis.speechSynthesis){speechSynthesis.addEventListener('voiceschanged',()=>AudioEngine.refresh());AudioEngine.refresh();}
 function helpUsed(level=1){if(!UI.task||UI.task.solved)return;UI.task.help=Math.max(UI.task.help,level);syncActive();logEvent('help',{skill:UI.task.skill,material:UI.task.material,question:UI.task.id,level});}
 function syncActive(){if(UI.quest){S.active={...UI.quest,task:UI.task?JSON.parse(JSON.stringify(UI.task)):null};save();}}
@@ -591,7 +610,7 @@ function renderHUD(){
  for(const button of $('#movePad').querySelectorAll('[data-move]'))button.setAttribute('aria-label',directions[button.dataset.move]);
  $('#useNearby').textContent=flTxt('互动','Use');
  const r=REGION.get(S.region),completed=DB.regions.filter(r=>['py','en'].includes(r.track)&&S.completed[r.id]).length;
- $('#hud').innerHTML=`<div class="topbar"><div class="brand"><div class="brand-title">${esc(tr('title'))}</div></div><div class="toolbar"><a class="interactive small" href="/">lucca</a><span class="count">${mcImg('diamond','')||esc(tr('stars'))} ${S.stars}</span>${flButton('拼音快读','Pinyin Fluency','fluency','primary small')}${btn('report','report','ghost small')}${btn('settings','settings','ghost small')}<button class="small ghost" data-act="language">${S.settings.lang==='zh'?'EN':'中文'}</button></div></div><div id="regionLabel"></div><div class="bottomBar"><nav class="hotbar" aria-label="${esc(tr('map'))}"><button data-act="map"><b>${mcImg('mapi','')}</b>${esc(tr('map'))}</button><button data-act="atlas"><b>${mcImg('gem','')}</b>${esc(tr('atlas'))}</button><button data-act="review"><b>${mcImg('crystal','')}</b>${esc(tr('review'))}${dueSkills().length?' · '+dueSkills().length:''}</button><button data-act="camp"><b>${mcImg('house','')}</b>${esc(tr('camp'))}</button></nav><div class="keyhint">${esc(tr('control'))}</div><button class="ghost" data-act="help">?</button></div>`;
+ $('#hud').innerHTML=`<div class="topbar"><div class="brand"><div class="brand-title">${esc(tr('title'))}</div></div><div class="toolbar"><a class="interactive small" href="/">lucca</a><lucca-guide topic="islands"></lucca-guide><span class="count">${mcImg('diamond','')||esc(tr('stars'))} ${S.stars}</span>${flButton('拼音快读','Pinyin Fluency','fluency','primary small')}${btn('report','report','ghost small')}${btn('settings','settings','ghost small')}<button class="small ghost" data-act="language">${S.settings.lang==='zh'?'EN':'中文'}</button></div></div><div id="regionLabel"></div><div class="bottomBar"><nav class="hotbar" aria-label="${esc(tr('map'))}"><button data-act="map"><b>${mcImg('mapi','')}</b>${esc(tr('map'))}</button><button data-act="atlas"><b>${mcImg('gem','')}</b>${esc(tr('atlas'))}</button><button data-act="review"><b>${mcImg('crystal','')}</b>${esc(tr('review'))}${dueSkills().length?' · '+dueSkills().length:''}</button><button data-act="camp"><b>${mcImg('house','')}</b>${esc(tr('camp'))}</button></nav><div class="keyhint">${esc(tr('control'))}</div><button class="ghost" data-act="help">?</button></div>`;
  $('#regionLabel').innerHTML=`<span class="pill"><span class="dot"></span>${esc(tr(r.track))}</span><h2>${esc(loc(r.name))}</h2><div class="coordinates">${esc(tr('regionIndex'))} ${String(DB.regions.indexOf(r)+1).padStart(2,'0')} / 22</div>`;
  const stage=S.repairs[r.id]||0;
  $('#questCard').innerHTML=`<div class="eyebrow">${esc(tr('journey'))}</div><h3>${esc(S.completed[r.id]?tr('complete'):loc(r.goal))}</h3><p>${esc(S.completed[r.id]?loc(r.change):r.id==='home'?(S.settings.lang==='zh'?'龙正在寻找探索者。点亮水晶，让她看见你的信号。':'The dragon seeks an explorer. Light the crystal so she can see your signal.'):loc(r.goal))}</p><div class="progress"><span style="width:${r.id==='home'?(S.homeCrystal?100:0):stage/3*100}%"></span></div><div class="questline"><span>${completed} / 18 ${esc(tr('beacons'))}</span></div><div class="row">${btn(S.active?'pausedQuest':r.id==='home'?'begin':S.completed[r.id]?'practice':'begin',S.active?'resume':'begin','primary small')}${btn('map','map','ghost small')}</div>`;
@@ -608,6 +627,7 @@ function renderWelcome(){
  openPanel(`<div class="welcome">
    <div class="row spread welcome-top">
     <a href="/"><b aria-hidden="true">L</b>lucca</a>
+    <lucca-guide topic="fluency"></lucca-guide>
     <button class="small ghost" data-act="language">${flTxt('English','中文')}</button>
    </div>
    <div><h1 class="welcome-title">${esc(tr('title'))}</h1><p>${esc(tr('welcomeCopy'))}</p></div>

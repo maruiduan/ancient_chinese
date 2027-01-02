@@ -8,7 +8,7 @@
 <meta name="description" content="看拼音认字、看字选拼音、按读音找字，还有矿洞、守村、末地三章冒险。覆盖普通话全部常用带调音节，练到又对又快。">
 <link rel="canonical" href="https://lucca.top/pinyin/index.html">
 <link rel="icon" href="/favicon.ico" sizes="any">
-<link rel="stylesheet" href="/shared/print.css?v=b4e1c453f38b">
+<link rel="stylesheet" href="/shared/print.css?v=6d81cee887c8">
 <link rel="preload" href="{{PIXEL}}" as="font" type="font/woff2" crossorigin>
 <style>@font-face{font-family:"LuccaPixel";src:url("{{PIXEL}}") format("woff2");font-display:swap}</style>
 <link rel="stylesheet" href="{{CSS}}">
@@ -26,6 +26,10 @@ _hmt.push(["_trackPageview", "/pinyin/index.html"]);
   if (s && s.parentNode) s.parentNode.insertBefore(hm, s); else document.head.appendChild(hm);
 })();
 </script>
+  <link rel="stylesheet" href="/shared/voice.css">
+  <script defer src="/shared/voice.js"></script>
+  <script defer src="/shared/guides.js"></script>
+  <script defer src="/shared/voice/pinyin.js"></script>
 </head>
 <body>
 <div id="world" aria-hidden="true">
@@ -38,6 +42,7 @@ _hmt.push(["_trackPageview", "/pinyin/index.html"]);
 
 <section id="home" class="screen">
   <a class="site-link" href="/"><i class="ic" data-ic="back"></i>lucca.top</a>
+  <lucca-guide topic="pinyin"></lucca-guide>
   <div class="logo-wrap">
     <canvas class="logo-pick" width="16" height="16" data-sprite="pickaxe"></canvas>
     <h1 class="logo">拼音闯关</h1>

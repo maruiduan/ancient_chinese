@@ -1,0 +1,71 @@
+lucca-guide {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 6px;
+  vertical-align: middle;
+}
+lucca-guide:not(:defined), lucca-guide[hidden] { display: none }
+lucca-guide[topic="hanzi"] { order: 3 }
+lucca-guide button.voice-play {
+  --voice-ink: #236657;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 3px;
+  box-sizing: border-box;
+  flex: none;
+  min-width: 48px;
+  width: auto;
+  height: 48px;
+  min-height: 48px;
+  margin: 0;
+  padding: 0 10px;
+  color: #fffaf0;
+  background: var(--voice-ink);
+  border-radius: 25px;
+  border: 1px solid #163c363d;
+  box-shadow: inset 0 0 0 3px #ffffff1c, 0 2px 0 #142b251f;
+  font: 600 14px/1 system-ui, sans-serif;
+  letter-spacing: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+lucca-guide button.voice-play svg {
+  width: 25px;
+  height: 24px;
+  stroke: none;
+  fill: currentColor;
+  color: inherit;
+  pointer-events: none;
+}
+lucca-guide button.voice-play:focus-visible { outline: 3px solid #bf7923; outline-offset: 2px }
+lucca-guide button.voice-play:active { transform: translateY(1px) }
+lucca-guide button.voice-play[aria-pressed=true] { background: #a23724 }
+lucca-guide .voice-play[aria-pressed=false] rect,
+lucca-guide .voice-play[aria-pressed=true] g { display: none }
+lucca-guide:is([topic="drill"], [topic="pinyin"]) button.voice-play {
+  border-radius: 5px;
+  border: 3px solid #293c34;
+  box-shadow: inset 2px 2px #ffffff40, inset -2px -2px #0003;
+}
+lucca-guide:is([topic="astro"], [topic="moon"], [topic="guwen"]) button.voice-play {
+  --voice-ink: #993c2c;
+}
+lucca-guide:is([topic="en"], [topic="book"], [topic="decodable"], [topic="hat"]) button.voice-play {
+  --voice-ink: #283e5a;
+}
+#home lucca-guide[topic="pinyin"] { position: absolute; top: 24px; left: 210px; z-index: 2 }
+@media (max-width: 760px) {
+  #home lucca-guide[topic="pinyin"] { top: 18px; right: 20px; left: auto }
+}
+@media (max-width: 700px) {
+  lucca-guide button.voice-play {
+    min-width: 44px;
+    min-height: 44px;
+    height: 44px;
+    padding: 0 7px;
+  }
+}
+@media print { lucca-guide { display: none } }

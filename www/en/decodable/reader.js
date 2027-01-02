@@ -87,13 +87,15 @@
     if (!current) return;
     const previous = current;
     current = null;
+    globalThis.LuccaVoice?.stopReading();
     clearTimeout(previous.timer);
     previous.active?.classList.remove('speaking');
     if (previous.page) readState(false);
     if (previous.speech) cancelSpeech();
   }
 
-  function speak(buttons, page) {
+  window.addEventListener('lucca:guide', stop);
+  function speak(buttons, page, native = false) {
     stop();
     const run = { page, started: false };
     current = run;
@@ -113,7 +115,7 @@
       run.active = buttons[i];
       run.active.classList.add('speaking');
       // Show the first word immediately, but wait for the voice before timing it.
-      if (run.speech && !run.started) return;
+      if (run.recorded || (run.speech && !run.started)) return;
       const pause = page && /[.!?]$/.test(run.active.textContent) ? 210 / rate : 0;
       run.timer = setTimeout(() => {
         if (current !== run) return;
@@ -125,6 +127,19 @@
       }, delay + pause);
     }
 
+    // The MP3 cues follow the media clock even when the reader changes speed.
+    if (!native && globalThis.LuccaVoice?.has(text, 'en')) {
+      run.recorded = true;
+      mark(0);
+      LuccaVoice.play(text, 'en', {
+        rate: page ? rate : 1,
+        word: i => mark(i),
+        done(ok) { if (current === run && ok !== false) stop(); },
+        fallback() { if (current === run) speak(buttons, page, true); },
+      });
+      return;
+    }
+    globalThis.LuccaVoice?.stopGuide();
     if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return mark(0);
     const u = EN.utterance(text, rate);
     run.speech = u;
@@ -171,7 +186,10 @@
   }
 
   function paintPage() {
+    globalThis.LuccaVoice?.stopGuide();
     const page = book.pages[index];
+    document.querySelector('lucca-guide').setAttribute('topic',
+      book.id === 'sam-red-hat' && index === 5 ? 'hat' : 'book');
     const last = index === book.pages.length - 1;
     $('picture').innerHTML = StoryArt.paint(book, page) + (last ? stamp : '');
     const sentences = [];

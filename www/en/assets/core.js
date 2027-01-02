@@ -47,7 +47,9 @@ if(window.speechSynthesis){pickVoice();speechSynthesis.onvoiceschanged=pickVoice
 function utterance(t,rate){
   if(!voice)pickVoice();
   const u=new SpeechSynthesisUtterance(t);u.lang='en-US';if(voice)u.voice=voice;u.rate=rate||0.9;return u}
-function speak(t,rate){if(!window.speechSynthesis){toast('这个浏览器不支持朗读');return}
+function speak(t,rate,native=false){
+  if(!native&&globalThis.LuccaVoice?.play(t,'en',{rate:rate||1,fallback:()=>speak(t,rate,true)}))return;
+  if(!window.speechSynthesis){toast('这个浏览器不支持朗读');return}
   speechSynthesis.cancel();speechSynthesis.speak(utterance(t,rate))}
 let tt;function toast(msg,ms){let el=document.querySelector('.toast');if(!el){el=document.createElement('div');el.className='toast';document.body.appendChild(el)}
   el.textContent=msg;el.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('show'),ms||2200)}

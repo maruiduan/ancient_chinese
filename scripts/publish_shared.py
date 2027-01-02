@@ -20,6 +20,9 @@ REQUIRED = (
     'shared/three/addons/loaders/GLTFLoader.js',
     'shared/three/addons/libs/meshopt_decoder.module.js',
     'shared/print.css',
+    'shared/voice.css',
+    'shared/voice.js',
+    'shared/guides.js',
 )
 
 

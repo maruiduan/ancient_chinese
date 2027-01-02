@@ -10,9 +10,12 @@
   <meta name="description" content="转动机翼，驾驶帆船、潜水艇和热气球，看看风和水怎样推动它们。" data-en="Tilt a wing, tack a sailboat, dive a submarine and fly a hot-air balloon to see how air and water push them.">
   <link rel="canonical" href="https://lucca.top/flight/index.html">
   <link rel="icon" href="/favicon.ico">
-  <link rel="stylesheet" href="/shared/print.css?v=b4e1c453f38b">
+  <link rel="stylesheet" href="/shared/print.css?v=6d81cee887c8">
   <link rel="stylesheet" href="./styles.css">
   <link rel="modulepreload" href="../shared/three/three.module.js">
+  <link rel="stylesheet" href="/shared/voice.css">
+  <script defer src="/shared/voice.js"></script>
+  <script defer src="/shared/guides.js"></script>
   <script type="module" src="./app.js"></script>
 </head>
 <body>
@@ -34,6 +37,7 @@
       <b>L</b><span>lucca</span>
     </a>
     <h1 data-en="Flight &amp; Sailing">飞行与航海</h1>
+    <lucca-guide topic="flight"></lucca-guide>
     <button id="mute" aria-label="静音" data-label="Mute"><svg aria-hidden="true"><use href="#speaker"/></svg></button>
     <div class="language" role="group" aria-label="语言" data-label="Language">
       <button data-lang="zh" lang="zh-CN">中</button><span>/</span><button data-lang="en" lang="en">EN</button>

@@ -42,7 +42,10 @@ export function createAudio() {
     } catch { /* Audio is optional. */ }
   }
 
-  function cancel() { speech?.cancel() }
+  function cancel() {
+    globalThis.LuccaVoice?.stopReading()
+    speech?.cancel()
+  }
   return {
     sound, cancel,
     get muted() { return muted },
@@ -51,11 +54,15 @@ export function createAudio() {
       if (muted) cancel()
       if (volume) volume.gain.value = muted ? 0 : .25
     },
-    speak(text, language, manual = false) {
+    speak(text, language, manual = false, native = false) {
       if (manual) narrate = true
-      if (muted || !narrate || !speech || !window.SpeechSynthesisUtterance) return
+      if (muted || !narrate) return
       try {
         cancel()
+        if (!native && globalThis.LuccaVoice?.play(text, language, {
+          fallback: () => this.speak(text, language, false, true)
+        })) return
+        if (!speech || !window.SpeechSynthesisUtterance) return
         const line = new SpeechSynthesisUtterance(text)
         line.lang = language === 'en' ? 'en-US' : 'zh-CN'
         const voices = speech.getVoices().filter(v => v.lang.replace('_', '-') === line.lang)

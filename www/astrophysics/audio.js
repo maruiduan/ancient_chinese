@@ -79,7 +79,9 @@ function clearSpeech() {
   $('#listen')?.setAttribute('aria-pressed', 'false');
 }
 
+globalThis.addEventListener?.('lucca:guide', cancelSpeech);
 function cancelSpeech() {
+  globalThis.LuccaVoice?.stopReading();
   if (speech) {
     try { window.speechSynthesis.cancel(); } catch { /* Still clear the control. */ }
   }
@@ -94,6 +96,14 @@ export function silence() {
 export function audioControls(id) {
   const voice = button('listen',t('听讲解','Listen'),() => {
     if (speech) return cancelSpeech();
+    const text = t(...narration[id]);
+    speech = voice;
+    voice.setAttribute('aria-pressed','true');
+    if (!globalThis.LuccaVoice?.play(text, t('zh','en'), {
+      done: clearSpeech, fallback: synthesize,
+    })) synthesize();
+  },'listen');
+  function synthesize() {
     try {
       const line = new SpeechSynthesisUtterance(t(...narration[id]));
       line.lang = t('zh-CN','en-US');
@@ -107,10 +117,10 @@ export function audioControls(id) {
     } catch {
       clearSpeech();
     }
-  },'listen');
+  }
   voice.setAttribute('aria-pressed','false');
   try {
-    voice.disabled = !window.speechSynthesis || !window.SpeechSynthesisUtterance;
+    voice.disabled = !globalThis.LuccaVoice && (!window.speechSynthesis || !window.SpeechSynthesisUtterance);
   } catch {
     voice.disabled = true;
   }

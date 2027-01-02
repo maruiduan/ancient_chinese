@@ -403,6 +403,10 @@ aside p { font-size: .99rem; font-weight: 400; line-height: 1.8; margin-top: 5px
   summary .illustration { width: 26px }
   details { margin-top: 14px }
 }
+@media (max-width: 420px) {
+  .brand h1 span:first-child { display: none }
+  .brand .short { display: inline !important }
+}
 @media (max-width: 389px) {
   main, header { padding-inline: 8px }
   .stage, #rhythm .stage { width: calc(100% + 12px); margin-inline: -6px }
@@ -424,13 +428,14 @@ aside p { font-size: .99rem; font-weight: 400; line-height: 1.8; margin-top: 5px
 }
 
 @media (max-width: 374px) {
-  .brand h1 span:first-child { display: none }
-  .brand .short { display: inline !important }
   .hint { font-size: 12px }
   .selectors, .selectors label { gap: 4px }
   .selectors select { padding-inline: 2px; font-size: 14px }
   #keys:has(:nth-child(7)) button { flex-basis: 23% }
   #marimba { min-height: 236px }
+}
+@media (max-width: 355px) {
+  .language button[aria-pressed=true], .language button + button::before { display: none }
 }
 @media (min-width: 375px) and (max-width: 389px) {
   #keys, #rail { column-gap: 0 }
@@ -469,7 +474,7 @@ aside p { font-size: .99rem; font-weight: 400; line-height: 1.8; margin-top: 5px
 /* A single toolbar frees a row for the second bank of bars. Keep accessible
    names on the icon buttons and offer the other language as a toggle. */
 @media (max-width: 389px) and (max-height: 655px) {
-  header { padding: 2px 3px 5px; grid-template-columns: auto 1fr auto; gap: 2px }
+  header { padding: 2px 0 5px; grid-template-columns: auto 1fr auto; gap: 2px }
   #labs { grid-area: 1 / 2; gap: 2px }
   #labs .illustration { width: 34px }
   .brand h1, #labs button span, #restart-song span, .language button + button::before { display: none }
@@ -486,6 +491,9 @@ aside p { font-size: .99rem; font-weight: 400; line-height: 1.8; margin-top: 5px
   #slice-select { padding: 2px 4px; min-width: 48px }
   .legend { gap: 3px }
   .legend button { font-size: 11px }
+  .legend [data-voice=block]:lang(en) { flex-basis: 20px }
+  #waves .heading { gap: 4px }
+  #waves .heading .hint { white-space: normal }
   #waves .panel { display: grid; grid-template-columns: 1fr 1fr; gap: 6px }
   #waves .actions { grid-area: 1 / 2; gap: 5px }
   #waves .actions .icon, #modes span { display: none }

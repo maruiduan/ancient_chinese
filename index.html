@@ -103,6 +103,7 @@
       <a class="brand" href="#/">古文</a>
       <span id="crumb" class="crumb-more"></span>
     </nav>
+    <lucca-guide topic="guwen"></lucca-guide>
     <div class="read-tools" id="read-tools" hidden>
       <button type="button" class="tool-py tool-font" id="tool-font" aria-pressed="false">繁体</button>
       <button type="button" class="tool-py" id="tool-py" aria-pressed="true">拼音</button>
@@ -234,6 +235,21 @@
         }).catch(function () {});
       });
     })();
+  </script>
+  <script>
+    // The standalone reader also runs on its own, without the directory assets.
+    if (location.pathname.startsWith('/guwen/')) {
+      const style = document.createElement('link');
+      style.rel = 'stylesheet';
+      style.href = '/shared/voice.css';
+      document.head.append(style);
+      for (const src of ['/shared/voice.js', '/shared/guides.js']) {
+        const script = document.createElement('script');
+        script.async = false;
+        script.src = src;
+        document.head.append(script);
+      }
+    }
   </script>
 </body>
 </html>

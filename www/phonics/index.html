@@ -8,9 +8,13 @@
   <title>自然拼读 · lucca.top</title>
   <meta name="description" content="拖动磁铁，转动滚筒，听一听英语单词是怎么变的。">
   <link rel="icon" href="/favicon.ico">
-  <link rel="stylesheet" href="/shared/print.css?v=b4e1c453f38b">
+  <link rel="stylesheet" href="/shared/print.css?v=6d81cee887c8">
   <link rel="stylesheet" href="./style.css">
   <link rel="modulepreload" href="/shared/three/three.module.js">
+  <link rel="stylesheet" href="/shared/voice.css">
+  <script defer src="/shared/voice.js"></script>
+  <script defer src="/shared/guides.js"></script>
+  <script defer src="/shared/voice/phonics.js"></script>
   <script type="module" src="./app.js"></script>
 </head>
 <body>
@@ -25,6 +29,7 @@
   <div class="brand">
     <a href="/" aria-label="返回首页" data-en="Back home"><svg viewBox="0 0 24 24"><path d="M21 12H3m8-8-8 8 8 8"/></svg></a>
     <h1 data-en="Phonics">自然拼读</h1>
+    <lucca-guide topic="phonics"></lucca-guide>
   </div>
   <nav aria-label="拼读规则" data-en="Phonics patterns">
     <button data-machine="magic-e" aria-pressed="true">

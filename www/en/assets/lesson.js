@@ -308,7 +308,7 @@ function updVCount(){const n=Object.keys(Vocab.all()).length;$('#vCount').textCo
 function nextBar(k){const g=seg(),last=st.seg>=SEG.length-1;
   if(k<4)return '<div class="nextbar"><button class="btn ok big" id="nextStep">完成「'+STEPS[k][0]+'」，下一步'+STEPS[k+1][0]+' →</button></div>';
   return '<div class="nextbar"><button class="btn ok big" id="nextStep">'+(last?'完成最后一段':'完成本段，下一段 · '+esc(SEG[st.seg+1].zh)+' →')+'</button></div>'}
-function bindNext(k){$('#nextStep').onclick=()=>{pause();window.speechSynthesis?.cancel();markDone(k,false);
+function bindNext(k){$('#nextStep').onclick=()=>{pause();globalThis.LuccaVoice?.stopReading();window.speechSynthesis?.cancel();markDone(k,false);
   if(k<4){selStep(k+1)}else if(st.seg<SEG.length-1){toast('第 '+seg().n+' 段完成！');selSeg(st.seg+1)}else{resetLoops();toast('全部 '+SEG.length+' 段都学完了！去生词本复习吧');renderSegs()}}}
 function renderPanel(){const g=seg(),k=st.step,el=$('#panel');
   const head=(t,how)=>'<h2>'+t+'<span class="pos">第 '+g.n+' 段 · 步骤 '+(k+1)+'/5</span></h2><div class="how">'+how+'</div>';
